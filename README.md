@@ -70,61 +70,42 @@ psql -h <HOST> -p <PORT> -U <USER> -d <DB_NAME> -f install-database/rat-db-insta
 > 💡 **Tip for Windows Users:** If the `createdb` or `psql` commands are not recognized in your command prompt or PowerShell, you need to provide the full path to your PostgreSQL installation (e.g., `"C:\Program Files\PostgreSQL\17\bin\psql.exe"`).
 >
 
-## Local Database Sync Guide (Flask & PostgreSQL)
+## Database migrations (Flask & PostgreSQL)
 
-In this project, we do not track the `migrations` folder in Git. Instead, whenever you pull the latest code and receive an updated `models.py`, you will generate a local migration from scratch to automatically update your PostgreSQL database.
+Schema changes are versioned in `rat-frontend/migrations/versions/` and are part of the repository. Every change to `models.py` that affects the database comes with a migration file, so all installations end up with exactly the same schema.
 
-This process calculates the exact differences between your current local database and the new `models.py` (like new columns or tables) and applies them safely without deleting your existing data.
+All commands below are run inside `rat-frontend/` with the virtual environment active.
 
----
-
-### How to update your database to match `models.py`
-
-Whenever you pull new code and need to update your database schema, run through these quick steps:
-
-#### Step 1: Clean up old tracking files
-Delete the `migrations/` folder in your local project directory (if it exists). 
-*(Note: If you are using a code editor like VS Code, you can just right-click and delete it, or run `rm -rf migrations` in the terminal).*
-
-#### Step 2: Clear the tracking table in Postgres
-We need to tell PostgreSQL to forget any previous migration history so it can start fresh. Open your database (via pgAdmin, DBeaver, or `psql`) and execute this SQL command:
-```sql
-DROP TABLE IF EXISTS alembic_version;
-```
-
-#### Step 3: Initialize the fresh migration environment
-In your terminal, inside the project folder, run:
+### New installation
+After importing `install-database/rat-db-install.sql` (see above), bring the schema to the current version:
 ```bash
-flask db init
+flask --app app db upgrade
 ```
-*(This recreates the `migrations/` folder).*
 
-#### Step 4: Generate the update script
-Tell Flask to look at the new `models.py`, compare it to your current Postgres database, and automatically write the update instructions:
+### Existing installation, first time with versioned migrations
+Databases that were set up or updated before the migrations were versioned may differ from `models.py`. Check and repair them once, then hand them over to the migrations:
 ```bash
-flask db migrate -m "Sync local database"
+flask --app app schema-check          # lists missing tables and columns, changes nothing
+flask --app app schema-check --fix    # adds them (existing data is kept)
+flask --app app db upgrade
 ```
-*(You will see output in the terminal showing exactly what it found, like `add_column` or `create_table`).*
+If you followed the old procedure (local `flask db init` / `migrate`), delete your local `rat-frontend/migrations/` changes first and run `DROP TABLE IF EXISTS alembic_version;` in the database, then run the three commands above.
 
-#### Step 5: Apply the updates
-Execute the script to safely update your PostgreSQL tables:
+### After pulling new code
 ```bash
-flask db upgrade
+flask --app app db upgrade
 ```
+`flask --app app db current` shows the version of your database.
 
-🎉 **You're done!** Your local database now perfectly matches the new `models.py` and is ready to use. 
+### Changing `models.py` (developers)
+1. Change the model.
+2. Generate a migration and **review it** (renames, defaults for new `NOT NULL` columns):
+   ```bash
+   flask --app app db migrate -m "short description"
+   ```
+3. Apply it locally with `flask --app app db upgrade` and commit the new file in `migrations/versions/` together with the model change.
 
----
-
-### Starting completely from scratch? (Empty Database)
-If you are setting up the project for the very first time and your PostgreSQL database is completely empty, the process is exactly the same! 
-
-Skip Step 1 and Step 2 (since you have no folder and no tables yet), and just run:
-1. `flask db init`
-2. `flask db migrate -m "Initial setup"`
-3. `flask db upgrade`
-
-*(This will automatically create all the tables defined in `models.py`).*
+Never delete or edit migrations that are already on `main`; add a new one instead.
 
 ---
 
@@ -253,10 +234,8 @@ python3 add_rat_user.py
 
 #### Database Initialization & Production Deployment
 ```bash
-# Run database migrations
-export FLASK_APP=rat.py
-flask db init
-flask db upgrade
+# Bring the database schema to the current version (see "Database migrations")
+flask --app app db upgrade
 ```
 
 Create a systemd service file at `/etc/systemd/system/rat-frontend.service` using **Gunicorn** to serve the `wsgi:app` entry point, then run:

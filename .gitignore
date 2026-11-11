@@ -9,7 +9,6 @@
 !empty.txt
 **/node_modules/
 tests/coverage/
-migrations/
 .vscode/settings.json
 rat-backend/config/config_db.ini
 rat-backend/config/config_sources.ini

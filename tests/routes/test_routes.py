@@ -254,3 +254,44 @@ class TestLoginTrackingDoesNotBlockLogin:
         monkeypatch.setattr(_db.session, 'commit', original_commit)
         assert calls['n'] >= 1
         assert r.status_code == 302
+
+
+class TestSchemaCheckCommand:
+    """flask schema-check compares the database with models.py."""
+
+    def test_reports_match_for_complete_schema(self, app):
+        result = app.test_cli_runner().invoke(args=['schema-check'])
+        assert result.exit_code == 0
+        assert 'matches app/models.py' in result.output
+
+    def test_reports_missing_table_without_changing_anything(self, app):
+        from app import db as _db
+        from sqlalchemy import inspect, text
+        with app.app_context():
+            _db.session.execute(text('DROP TABLE analytics_event'))
+            _db.session.commit()
+        try:
+            result = app.test_cli_runner().invoke(args=['schema-check'])
+            assert 'missing table:  analytics_event' in result.output
+            with app.app_context():
+                assert 'analytics_event' not in inspect(_db.engine).get_table_names()
+        finally:
+            with app.app_context():
+                _db.metadata.tables['analytics_event'].create(bind=_db.engine, checkfirst=True)
+
+
+def test_migration_chain_is_linear():
+    """Every migration file has a unique revision and the chain has exactly one head."""
+    import importlib.util, os
+    vdir = os.path.join(os.path.dirname(__file__), '..', '..', 'rat-frontend', 'migrations', 'versions')
+    revs = {}
+    for f in sorted(os.listdir(vdir)):
+        if f.endswith('.py'):
+            spec = importlib.util.spec_from_file_location(f[:-3], os.path.join(vdir, f))
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            assert m.revision not in revs, f'duplicate revision {m.revision}'
+            revs[m.revision] = m.down_revision
+    heads = set(revs) - set(revs.values())
+    assert len(heads) == 1, f'expected one head, got {heads}'
+    assert list(revs.values()).count(None) == 1, 'expected exactly one base revision'
