@@ -42,6 +42,24 @@ def _default_sql(column, dialect):
     return None
 
 
+@app.cli.command("delete-study")
+@click.argument("study_id", type=int)
+@click.option("--yes", is_flag=True, help="Do not ask for confirmation.")
+def delete_study_command(study_id, yes):
+    """Delete a study completely (data, participants, sources, files)."""
+    from .models import Study
+    from .utils.study_deletion import delete_study_completely
+    study = db.session.get(Study, study_id)
+    if study is None:
+        raise click.ClickException(f"No study with id {study_id}.")
+    if not yes:
+        click.confirm(f"Delete study {study_id} '{study.name}' and all its data permanently?", abort=True)
+    db.session.close()
+    stats = delete_study_completely(app, db, study_id)
+    for key, value in stats.items():
+        click.echo(f"{key:22} {value}")
+
+
 @app.cli.command("schema-check")
 @click.option("--fix", is_flag=True, help="Create missing tables and add missing columns.")
 def schema_check(fix):

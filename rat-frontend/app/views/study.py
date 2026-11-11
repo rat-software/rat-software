@@ -1046,80 +1046,15 @@ def edit_study(id):
 
 def background_delete_study(app, study_id):
     """
-    Executes the massive database and file deletion process in the background
-    to prevent 504 Gateway Timeouts for large studies.
+    Deletes a study completely in the background (see app/utils/study_deletion.py).
+    Runs in one transaction; on failure the study is renamed to "[DELETION FAILED] ..."
+    and the error is logged.
     """
-    with app.app_context():
-        try:
-            study = Study.query.get(study_id)
-            if not study:
-                return
-
-            files_to_delete = []
-            
-            # 1. Collect files
-            sid = {'sid': study.id}
-            
-            serp_files = db.session.execute(text("SELECT file_path FROM serp WHERE study = :sid AND file_path IS NOT NULL"), sid).fetchall()
-            img_files = db.session.execute(text("SELECT file_path FROM result_image WHERE study = :sid AND file_path IS NOT NULL"), sid).fetchall()
-            src_files = db.session.execute(text("""
-                SELECT s.file_path FROM source s 
-                JOIN result_source rs ON s.id = rs.source 
-                JOIN result r ON rs.result = r.id 
-                WHERE r.study = :sid AND s.file_path IS NOT NULL
-            """), sid).fetchall()
-
-            for row in serp_files + img_files + src_files:
-                files_to_delete.append(row[0])
-
-            # 2. BULK DELETE in the correct order (Bypass ORM Timeouts)
-            for tbl in ['answer', 'classifier_indicator', 'classifier_result']:
-                db.session.execute(text(f"DELETE FROM {tbl} WHERE result IN (SELECT id FROM result WHERE study = :sid)"), sid)
-                db.session.execute(text(f"DELETE FROM {tbl} WHERE result_ai IN (SELECT id FROM result_ai WHERE study = :sid)"), sid)
-                db.session.execute(text(f"DELETE FROM {tbl} WHERE result_ai_source IN (SELECT id FROM result_ai_source WHERE study = :sid)"), sid)
-                db.session.execute(text(f"DELETE FROM {tbl} WHERE result_chatbot IN (SELECT id FROM result_chatbot WHERE study = :sid)"), sid)
-                db.session.execute(text(f"DELETE FROM {tbl} WHERE result_image IN (SELECT id FROM result_image WHERE study = :sid)"), sid)
-                db.session.execute(text(f"DELETE FROM {tbl} WHERE study = :sid"), sid)
-
-            db.session.execute(text("DELETE FROM ai_segment_source WHERE segment_id IN (SELECT id FROM result_ai_segment WHERE result_ai IN (SELECT id FROM result_ai WHERE study = :sid))"), sid)
-            db.session.execute(text("DELETE FROM result_ai_segment WHERE result_ai IN (SELECT id FROM result_ai WHERE study = :sid)"), sid)
-            
-            db.session.execute(text("DELETE FROM result_ai_source WHERE study = :sid"), sid)
-            db.session.execute(text("DELETE FROM result_ai WHERE study = :sid"), sid)
-            db.session.execute(text("DELETE FROM result_chatbot WHERE study = :sid"), sid)
-            db.session.execute(text("DELETE FROM result_image WHERE study = :sid"), sid)
-            
-            db.session.execute(text("DELETE FROM result_source WHERE result IN (SELECT id FROM result WHERE study = :sid)"), sid)
-            db.session.execute(text("DELETE FROM question_result WHERE result IN (SELECT id FROM result WHERE study = :sid)"), sid)
-            db.session.execute(text("DELETE FROM result WHERE study = :sid"), sid)
-            db.session.execute(text("DELETE FROM serp WHERE study = :sid"), sid)
-            
-            db.session.execute(text("DELETE FROM scraper WHERE study = :sid"), sid)
-            db.session.execute(text("DELETE FROM query WHERE study = :sid"), sid)
-            db.session.execute(text("DELETE FROM question WHERE study = :sid"), sid)
-            db.session.execute(text("DELETE FROM study_url_filter WHERE study = :sid"), sid)
-            db.session.execute(text("DELETE FROM range_study WHERE study = :sid"), sid)
-            db.session.execute(text("DELETE FROM study_resulttype WHERE study = :sid"), sid)
-            
-            db.session.delete(study)
-            db.session.commit()
-
-            # 3. Delete physical files
-            storage_dir = app.config.get('STORAGE_FOLDER', os.path.join(app.root_path, 'static', 'storage'))
-            deleted_count = 0
-            for filename in set(files_to_delete): 
-                file_path = os.path.join(storage_dir, filename)
-                if os.path.exists(file_path):
-                    try:
-                        os.remove(file_path)
-                        deleted_count += 1
-                    except: pass
-            print(f"Background deletion completed. {deleted_count} files removed.")
-
-        except Exception as e:
-            db.session.rollback()
-            import traceback
-            traceback.print_exc()
+    from ..utils.study_deletion import delete_study_completely
+    try:
+        delete_study_completely(app, db, study_id)
+    except Exception:
+        pass  # already logged and marked by delete_study_completely
 
 
 @app.route('/study/<id>/delete', methods=['GET', 'POST'])

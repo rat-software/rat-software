@@ -33,6 +33,34 @@ def upload():
     
     return {"message": "Upload OK", "filename": filename}, 200
 
+@app.route('/delete', methods=['POST'])
+def delete_files():
+    """
+    Delete stored files, e.g. when a study is deleted in the frontend.
+    Body: {"filenames": ["a.zip", "b.zip", ...]} (max. 1000 per request).
+    Only plain file names inside STORAGE_FOLDER are accepted.
+    """
+    if request.headers.get('X-API-Key') != app.config['API_KEY']:
+        return {"error": "Unauthorized"}, 401
+
+    names = (request.get_json(silent=True) or {}).get('filenames')
+    if not isinstance(names, list) or len(names) > 1000:
+        return {"error": "Expected a JSON list 'filenames' with at most 1000 entries"}, 400
+
+    folder = os.path.realpath(app.config['STORAGE_FOLDER'])
+    deleted, missing = 0, 0
+    for name in names:
+        safe = secure_filename(str(name))
+        path = os.path.realpath(os.path.join(folder, safe))
+        if not safe or not path.startswith(folder + os.sep):
+            continue
+        if os.path.isfile(path):
+            os.remove(path)
+            deleted += 1
+        else:
+            missing += 1
+    return {"deleted": deleted, "missing": missing}, 200
+
 @app.route('/view/<filename>/<file_type>')
 def view(filename, file_type):
     """

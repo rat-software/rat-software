@@ -366,5 +366,45 @@ class TestViewFileDelivery(_Base):
         self.assertIn('text/html', resp.content_type)
 
 
+
+# ═════════════════════════════════════════════════════════════════════════════
+# /delete — remove files of deleted studies
+# ═════════════════════════════════════════════════════════════════════════════
+
+class TestDelete(_Base):
+
+    def _post(self, names, key=TEST_API_KEY):
+        return self.client.post('/delete', json={'filenames': names}, headers={'X-API-Key': key})
+
+    def test_requires_api_key(self):
+        open(os.path.join(self.tmpdir, 'a.zip'), 'w').close()
+        r = self._post(['a.zip'], key='wrong')
+        self.assertEqual(r.status_code, 401)
+        self.assertTrue(os.path.exists(os.path.join(self.tmpdir, 'a.zip')))
+
+    def test_deletes_files_and_counts_missing(self):
+        for n in ('a.zip', 'b.zip'):
+            open(os.path.join(self.tmpdir, n), 'w').close()
+        r = self._post(['a.zip', 'b.zip', 'gone.zip'])
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.get_json(), {'deleted': 2, 'missing': 1})
+        self.assertEqual(os.listdir(self.tmpdir), [])
+
+    def test_path_traversal_cannot_leave_storage_folder(self):
+        outside = os.path.join(os.path.dirname(self.tmpdir), 'outside_storage_test.zip')
+        open(outside, 'w').close()
+        try:
+            r = self._post(['../outside_storage_test.zip', '..\outside_storage_test.zip'])
+            self.assertEqual(r.status_code, 200)
+            self.assertTrue(os.path.exists(outside))
+        finally:
+            os.remove(outside)
+
+    def test_rejects_bad_body(self):
+        r = self.client.post('/delete', json={'filenames': 'a.zip'}, headers={'X-API-Key': TEST_API_KEY})
+        self.assertEqual(r.status_code, 400)
+        r = self._post(['x'] * 1001)
+        self.assertEqual(r.status_code, 400)
+
 if __name__ == '__main__':
     unittest.main()
