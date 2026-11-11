@@ -10,7 +10,7 @@ What is removed:
   SERPs, scrapers, queries, questions/options, filters, ranges, settings links
 - all answers and classifier results/indicators of the study
 - participants who take part only in this study (with all their answers);
-  participants of several studies only lose the link to this one
+  participants of several studies lose the link and their survey answers for this study
 - sources (scraped pages) no longer used by any other study, with their files
 - screenshot/HTML files of SERPs and image results
 Usage statistics (analytics_event) are kept, without the study reference.
@@ -18,6 +18,7 @@ If anything fails, the transaction is rolled back and the study stays unchanged.
 
 Fast deletion relies on the foreign key indexes of migration 0003.
 """
+import json
 import logging
 import os
 import time
@@ -76,6 +77,30 @@ def delete_study_rows(conn, study_id):
         stats["answers"] += run(f"DELETE FROM answer WHERE {col} IN (SELECT id FROM {item_table} WHERE study = :sid)")
     stats["answers"] += run("DELETE FROM answer WHERE result_serp IN (SELECT id FROM serp WHERE study = :sid)")
     stats["answers"] += run("DELETE FROM answer WHERE question IN (SELECT id FROM question WHERE study = :sid)")
+
+    # --- participants in other studies too: drop their survey answers for this study ---
+    # pre/post_survey_answers are JSON objects keyed by study id
+    stats["survey_answers_removed"] = 0
+    key = str(study_id)
+    for pid, pre, post in conn.execute(_sql("""
+            SELECT p.id, p.pre_survey_answers, p.post_survey_answers FROM participant p
+            JOIN participant_study ps ON ps.participant = p.id
+            WHERE ps.study = :sid AND (p.pre_survey_answers IS NOT NULL OR p.post_survey_answers IS NOT NULL)"""), p).all():
+        if pid in exclusive_participants:
+            continue
+        cleaned = {}
+        for field, raw in (("pre_survey_answers", pre), ("post_survey_answers", post)):
+            try:
+                data = json.loads(raw) if raw else None
+            except ValueError:
+                continue
+            if isinstance(data, dict) and key in data:
+                data.pop(key)
+                cleaned[field] = json.dumps(data) if data else None
+        if cleaned:
+            sets = ", ".join(f"{f} = :{f}" for f in cleaned)
+            conn.execute(_sql(f"UPDATE participant SET {sets} WHERE id = :pid"), {**cleaned, "pid": pid})
+            stats["survey_answers_removed"] += 1
 
     # --- participants who only belong to this study ---
     if exclusive_participants:

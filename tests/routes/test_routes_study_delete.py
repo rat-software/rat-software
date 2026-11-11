@@ -120,6 +120,26 @@ class TestDeleteStudyRows:
         assert stats['participants'] == 1 and stats['sources'] == 1
 
 
+class TestSurveyAnswersOfSharedParticipants:
+
+    def test_only_answers_of_deleted_study_are_removed(self, app, two_studies):
+        import json
+        a, b = two_studies['A']['study'], two_studies['B']['study']
+        pid = two_studies['shared_participant']
+        with app.app_context():
+            db.session.execute(text('UPDATE participant SET pre_survey_answers = :pre, post_survey_answers = :post WHERE id = :p'),
+                               {'pre': json.dumps({str(a): {'age': '30'}, str(b): {'age': '31'}}),
+                                'post': json.dumps({str(a): {'q': 'x'}}), 'p': pid})
+            db.session.commit()
+        stats, _ = _delete(app, a)
+        with app.app_context():
+            pre, post = db.session.execute(
+                text('SELECT pre_survey_answers, post_survey_answers FROM participant WHERE id = :p'), {'p': pid}).one()
+        assert json.loads(pre) == {str(b): {'age': '31'}}
+        assert post is None
+        assert stats['survey_answers_removed'] == 1
+
+
 class TestDeleteRoute:
 
     def test_post_deletes_study_directly_and_reports_it(self, app, auth_client, two_studies, monkeypatch):
