@@ -6,6 +6,7 @@ if _RAT_BACKEND not in _sys.path:
     _sys.path.insert(0, _RAT_BACKEND)
 from rat_logging import get_logger as _get_logger
 rat_log = _get_logger("classifier")
+from rat_net import server_side_url  # 127.0.0.1 instead of localhost (Windows IPv6 delay)
 
 import os
 import requests
@@ -29,7 +30,7 @@ class Helper:
                 config_data = json.load(f)
             
             self.api_key = config_data.get("api-key", "default_key_if_missing")
-            raw_url = config_data.get("storage-url", "default_url_if_missing")
+            raw_url = server_side_url(config_data.get("storage-url", "default_url_if_missing"))
             self.base_url = raw_url.removesuffix('/upload').removesuffix('/upload/')
             
         except FileNotFoundError:

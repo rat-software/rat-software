@@ -26,6 +26,8 @@ import time
 import requests
 from sqlalchemy import bindparam, text
 
+from .net import server_side_url
+
 log = logging.getLogger(__name__)
 
 # (table, column) pairs that point at study items; deleted before the items
@@ -162,7 +164,7 @@ def delete_files(filenames, storage_base_url="", api_key="", local_folder=""):
         try:
             removed = 0
             for i in range(0, len(filenames), 500):
-                r = requests.post(storage_base_url.rstrip("/") + "/delete", json={"filenames": filenames[i:i + 500]},
+                r = requests.post(server_side_url(storage_base_url).rstrip("/") + "/delete", json={"filenames": filenames[i:i + 500]},
                                   headers={"X-API-Key": api_key}, timeout=60)
                 r.raise_for_status()
                 removed += r.json().get("deleted", 0)

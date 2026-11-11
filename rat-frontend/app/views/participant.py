@@ -10,7 +10,8 @@ from .. import app, db
 from ..utils.access import study_access_required, can_access_study
 from flask_security import login_required
 from app.models import (Study, Participant, Answer, Result, Question, ResultAi, 
-                        ResultChatbot, ResultSource, Serp, RangeStudy, ResultType, AnalyticsEvent, Query)
+                        ResultChatbot, ResultSource, Serp, RangeStudy, ResultType, AnalyticsEvent, Query,
+                        ResultAiSource, ResultImage)
 from ..forms import JoinForm, ParticipantLogInForm, ConfirmationForm
 from flask import render_template, flash, redirect, url_for, request, send_file, abort
 from datetime import datetime
@@ -18,7 +19,7 @@ from flask_login import logout_user
 import random
 from io import BytesIO
 import sqlalchemy
-from sqlalchemy import func, update, or_, and_, literal_column
+from sqlalchemy import func, update, or_, and_, literal_column, case
 from ..helpers import clean_filter_string
 from datetime import timedelta
 
@@ -42,34 +43,45 @@ def participants(id):
     info = []
     questions_count = len(study.questions) or 1
 
+    # All numbers are computed with one grouped query for the whole study instead of
+    # several queries per participant (the page took ~1 s per 30 participants).
+    if study.group_by_query:
+        query_id = func.coalesce(Result.query_id, ResultAi.query_id, ResultChatbot.query_id, Serp.query_id,
+                                 ResultAiSource.query_id, ResultImage.query_id)
+        rows = (db.session.query(Answer.participant_id, query_id,
+                                 func.max(case((Answer.status == 0, 1), else_=0)))
+                .outerjoin(Result, Result.id == Answer.result_id)
+                .outerjoin(ResultAi, ResultAi.id == Answer.result_ai_id)
+                .outerjoin(ResultChatbot, ResultChatbot.id == Answer.result_chatbot_id)
+                .outerjoin(Serp, Serp.id == Answer.result_serp_id)
+                .outerjoin(ResultAiSource, ResultAiSource.id == Answer.result_ai_source_id)
+                .outerjoin(ResultImage, ResultImage.id == Answer.result_image_id)
+                .filter(Answer.study_id == study.id)
+                .group_by(Answer.participant_id, query_id)
+                .all())
+        queries_by_participant = {}
+        for pid, q_id, has_open in rows:
+            if q_id is None:
+                continue
+            seen, open_ = queries_by_participant.setdefault(pid, (set(), set()))
+            seen.add(q_id)
+            if has_open:
+                open_.add(q_id)
+        total_study_queries = db.session.query(Query.id).filter_by(study_id=study.id).count()
+    else:
+        status_counts = {}
+        for pid, status, n in (db.session.query(Answer.participant_id, Answer.status, func.count(Answer.id))
+                               .filter(Answer.study_id == study.id)
+                               .group_by(Answer.participant_id, Answer.status).all()):
+            status_counts[(pid, status)] = n
+
     for participant in study.participants:
         if study.group_by_query:
-            all_ans = db.session.query(Answer).filter(
-                Answer.participant_id == participant.id,
-                Answer.study_id == study.id
-            ).all()
-            
-            seen_queries = set()
-            open_queries = set()
-            
-            for ans in all_ans:
-                q_id = None
-                if ans.result_id and ans.result.query_id: q_id = ans.result.query_id
-                elif ans.result_ai_id and ans.result_ai.query_id: q_id = ans.result_ai.query_id
-                elif ans.result_chatbot_id and ans.result_chatbot.query_id: q_id = ans.result_chatbot.query_id
-                elif ans.result_serp_id and ans.result_serp.query_id: q_id = ans.result_serp.query_id
-                elif ans.result_ai_source_id and ans.result_ai_source.query_id: q_id = ans.result_ai_source.query_id
-                elif ans.result_image_id and ans.result_image.query_id: q_id = ans.result_image.query_id
-                
-                if q_id:
-                    seen_queries.add(q_id)
-                    if ans.status == 0: open_queries.add(q_id)
-                    
+            seen_queries, open_queries = queries_by_participant.get(participant.id, (set(), set()))
+
             closed_count = len(seen_queries) - len(open_queries)
-            skipped_count = 0 
-            
-            # NEW: Calculate how many queries actually exist in the study
-            total_study_queries = db.session.query(Query.id).filter_by(study_id=study.id).count()
+            skipped_count = 0
+
             has_more_queries = total_study_queries > len(seen_queries)
             
             if (study.max_queries_per_participant or 0) > 0:
@@ -85,15 +97,10 @@ def participants(id):
             if open_count < 0: open_count = 0
             
         else:
-            base_query = db.session.query(Answer).filter(
-                Answer.participant_id == participant.id,
-                Answer.study_id == study.id
-            )
-            
-            closed_count = base_query.filter(Answer.status == 1).count() // questions_count
-            skipped_count = base_query.filter(Answer.status == 2).count() // questions_count
+            closed_count = status_counts.get((participant.id, 1), 0) // questions_count
+            skipped_count = status_counts.get((participant.id, 2), 0) // questions_count
             finished_count = closed_count + skipped_count
-            open_ans_count = base_query.filter(Answer.status == 0).count() // questions_count
+            open_ans_count = status_counts.get((participant.id, 0), 0) // questions_count
 
             if study.limit_per_participant and (study.max_results_per_participant or 0) > 0:
                 all_count = study.max_results_per_participant

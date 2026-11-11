@@ -6,6 +6,7 @@ if _RAT_BACKEND not in _sys.path:
     _sys.path.insert(0, _RAT_BACKEND)
 from rat_logging import get_logger as _get_logger
 rat_log = _get_logger("sources")
+from rat_net import server_side_url  # 127.0.0.1 instead of localhost (Windows IPv6 delay)
 
 from datetime import datetime
 from selenium.webdriver.chrome.service import Service
@@ -71,7 +72,7 @@ try:
 
     API_KEY = sources_cnf.get('api-key', '')
     # Safely construct STORAGE_URL
-    base_storage_url = sources_cnf.get('storage-url')
+    base_storage_url = server_side_url(sources_cnf.get('storage-url'))
     if base_storage_url:
         STORAGE_URL = base_storage_url.rstrip('/') + "/upload"
     else:

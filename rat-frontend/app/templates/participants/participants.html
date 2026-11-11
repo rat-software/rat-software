@@ -52,7 +52,7 @@
                 <td class="text-success">{{ p[3] }}</td>
                 <td class="text-warning">{{ p[2] }}</td>
                 <td class="text-danger">{{ p[4] }}</td>
-                <td>{{ p[0].created_at.strftime('%d.%m.%Y') }}</td>
+                <td>{{ p[0].created_at.strftime('%d.%m.%Y') if p[0].created_at else '–' }}</td>
                 <td><a href="{{url_for('participant', id=p[0].id)}}" class="btn btn-sm btn-outline-primary fw-bold">View / Participate</a></td>
               </tr>
               {% endfor %}

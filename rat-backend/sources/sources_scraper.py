@@ -14,6 +14,7 @@ if _RAT_BACKEND not in _sys.path:
     _sys.path.insert(0, _RAT_BACKEND)
 from rat_logging import get_logger as _get_logger
 rat_log = _get_logger("sources")
+from rat_net import server_side_url  # 127.0.0.1 instead of localhost (Windows IPv6 delay)
 
 
 # Load custom internal libraries
@@ -519,7 +520,7 @@ if __name__ == "__main__":
     # PRE-FLIGHT CHECK: STORAGE SERVER
     # Verify the remote file storage server is actively responding
     # =========================================================
-    storage_url = sources_cnf.get('storage-url')
+    storage_url = server_side_url(sources_cnf.get('storage-url'))
     
     if not storage_url:
         msg = "CRITICAL ERROR: 'storage-url' missing in config_sources.ini! Production scraping aborted."

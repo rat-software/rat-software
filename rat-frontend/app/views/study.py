@@ -8,6 +8,7 @@ and manages all settings associated with the evaluation workspace and search ind
 """
 
 from .. import app, db
+from ..utils.net import server_side_url
 from ..utils.access import study_access_required, get_study_or_403, can_access_study, is_super_admin
 from ..forms import StudyForm, ConfirmationForm, StudySettingsForm, UploadResultsForm, ConfirmUploadForm
 from ..models import (Study, Query, Answer,
@@ -48,7 +49,7 @@ def upload_to_storage(file_data, filename):
     """
     Transfers captured assets (such as HTML or screenshot ZIPs) to the remote or local storage service.
     """
-    base_url = app.config.get('STORAGE_BASE_URL')
+    base_url = server_side_url(app.config.get('STORAGE_BASE_URL'))
     
     if "127.0.0.1" in base_url or "localhost" in base_url:
         api_url = f"{base_url.rstrip('/')}/upload"
