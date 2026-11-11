@@ -485,3 +485,71 @@ class TestCleanupDriver(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# save_code(): one retry with a fresh browser after a lost browser window
+# ═════════════════════════════════════════════════════════════════════════════
+
+_LOST = {"code": 5, "bin_data": 5, "error_codes": "Content processing failed: Message: no such window: "
+                                                   "target window already closed; "}
+_OK = {"code": 12404, "bin_data": 52073, "error_codes": ""}
+
+
+class TestSaveCodeRetryAfterLostWindow(unittest.TestCase):
+
+    def _sources(self, *results):
+        src = Sources.__new__(Sources)
+        src._save_code_once = MagicMock(side_effect=list(results))
+        return src
+
+    def test_lost_window_is_retried_once(self):
+        src = self._sources(dict(_LOST), dict(_OK))
+        result = src.save_code('https://example.org', timeout=300)
+        self.assertEqual(src._save_code_once.call_count, 2)
+        self.assertEqual(result['bin_data'], 52073)
+
+    def test_retry_gets_the_remaining_time(self):
+        src = self._sources(dict(_LOST), dict(_OK))
+        src.save_code('https://example.org', timeout=300)
+        remaining = src._save_code_once.call_args_list[1][0][3]
+        self.assertLessEqual(remaining, 300)
+        self.assertGreater(remaining, 250)
+
+    def test_other_errors_are_not_retried(self):
+        other = {"code": 5, "bin_data": 5, "error_codes": "Page load timed out; "}
+        src = self._sources(dict(other))
+        src.save_code('https://example.org', timeout=300)
+        self.assertEqual(src._save_code_once.call_count, 1)
+
+    def test_success_is_not_retried(self):
+        src = self._sources(dict(_OK))
+        src.save_code('https://example.org', timeout=300)
+        self.assertEqual(src._save_code_once.call_count, 1)
+
+    def test_no_retry_when_too_little_time_is_left(self):
+        src = self._sources(dict(_LOST))
+        clock = iter([1000.0])          # start, then 250 s later for every further call
+
+        def fake_time():
+            return next(clock, 1250.0)
+
+        with patch.object(_mod.time, 'time', side_effect=fake_time):
+            src.save_code('https://example.org', timeout=300)
+        self.assertEqual(src._save_code_once.call_count, 1)
+
+
+class TestLostWindowHelpers(unittest.TestCase):
+
+    def test_markers(self):
+        self.assertTrue(_mod.is_lost_window_error('Message: no such window: target window already closed'))
+        self.assertTrue(_mod.is_lost_window_error('from unknown error: web view not found'))
+        self.assertTrue(_mod.is_lost_window_error('invalid session id'))
+        self.assertFalse(_mod.is_lost_window_error('Page load timed out'))
+        self.assertFalse(_mod.is_lost_window_error(None))
+
+    def test_diagnostics_never_raise(self):
+        driver = MagicMock()
+        type(driver).window_handles = property(lambda self: (_ for _ in ()).throw(RuntimeError('gone')))
+        text = _mod.driver_diagnostics(driver)
+        self.assertIn('windows=unavailable', text)

@@ -57,6 +57,56 @@ except Exception as e:
 
 from libs.lib_helper import Helper
 
+
+# --- Lost browser window: detection and diagnostics ---------------------------
+# Occasionally Chrome (SeleniumBase UC mode) loses its window during a scrape
+# ("no such window: target window already closed / web view not found").
+# save_code() then retries once with a fresh browser, and the diagnostics below
+# are logged to narrow down the cause.
+LOST_WINDOW_MARKERS = ("no such window", "web view not found", "target window already closed",
+                       "invalid session id", "chrome not reachable", "not connected to devtools")
+
+
+def is_lost_window_error(text):
+    text = str(text or "").lower()
+    return any(marker in text for marker in LOST_WINDOW_MARKERS)
+
+
+def _scrape_failed(result):
+    """
+    True if a save_code result holds no usable content. The worker returns the
+    *lengths* of code/bin_data (or the string "error"), so a tiny or missing
+    length means nothing was captured.
+    """
+    size = result.get("bin_data")
+    return not isinstance(size, int) or size < 1000
+
+
+def driver_diagnostics(driver):
+    """Short state of the browser for the log: open windows, own processes, Chrome processes on the host."""
+    parts = []
+    try:
+        parts.append(f"windows={len(driver.window_handles)}")
+    except Exception as e:
+        parts.append(f"windows=unavailable ({type(e).__name__})")
+    try:
+        service_pid = driver.service.process.pid
+        children = psutil.Process(service_pid).children(recursive=True)
+        parts.append(f"chromedriver_pid={service_pid}, browser_processes={len(children)}")
+    except Exception:
+        parts.append("chromedriver_pid=unknown")
+    try:
+        chrome = [p for p in psutil.process_iter(["name"]) if "chrome" in (p.info["name"] or "").lower()]
+        parts.append(f"chrome_processes_on_host={len(chrome)}")
+    except Exception:
+        pass
+    try:
+        parts.append(f"scrapers_running={sum(1 for p in psutil.process_iter(['cmdline']) if 'sources_scraper.py' in ' '.join(p.info['cmdline'] or []))}")
+    except Exception:
+        pass
+    return ", ".join(parts)
+
+
 # Initialize the Helper instance
 helper = Helper()
 
@@ -280,7 +330,7 @@ class Sources:
                 })
                 rat_log.info("CDP: Cookie consent provider successfully blocked.")
             except Exception as e:
-                rat_log.error(f"CDP Network enable/block failed: {e}")
+                rat_log.error(f"CDP Network enable/block failed: {e}" + (f" [{driver_diagnostics(driver)}]" if is_lost_window_error(e) else ""))
 
             driver.execute_script("""
                 window._networkResponses = [];
@@ -363,7 +413,7 @@ class Sources:
                     content_type = "text/html"
 
         except Exception as e:
-            rat_log.error(f"CDP header detection failed: {e}")
+            rat_log.error(f"CDP header detection failed: {e}" + (f" [{driver_diagnostics(driver)}]" if is_lost_window_error(e) else ""))
             # Fallback to the original get_url_header method
             pass
 
@@ -1216,6 +1266,28 @@ class Sources:
 
     def save_code(self, url, proxy=None, country_code=None, timeout=None):
         """
+        Save the content of a URL. If the browser window is lost during the scrape
+        (see LOST_WINDOW_MARKERS), the page is loaded once more with a fresh
+        browser, as long as at least a third of the time budget is left.
+        """
+        actual_timeout = timeout if timeout is not None else GLOBAL_TIMEOUT
+        started = time.time()
+        result = self._save_code_once(url, proxy, country_code, actual_timeout)
+        if _scrape_failed(result) and is_lost_window_error(result.get("error_codes")):
+            remaining = actual_timeout - (time.time() - started)
+            if remaining >= max(60, actual_timeout / 3):
+                rat_log.warning("Browser window lost while scraping %s; retrying once with a fresh browser "
+                                "(%.0f s left)", url, remaining)
+                retry = self._save_code_once(url, proxy, country_code, remaining)
+                retry["execution_time"] = time.time() - started
+                rat_log.info("Retry after lost browser window %s for %s",
+                             "failed" if _scrape_failed(retry) else "succeeded", url)
+                return retry
+            rat_log.warning("Browser window lost while scraping %s; no retry, only %.0f s left", url, remaining)
+        return result
+
+    def _save_code_once(self, url, proxy=None, country_code=None, timeout=None):
+        """
         Main method to save the content from a URL with a global timeout.
         Modified with improved process termination for Debian.
 
@@ -1672,7 +1744,7 @@ class Sources:
                     # -------------------------------------------------------------------
                     
                 except Exception as e:
-                    rat_log.error(f"CDP Network enable failed: {e}")
+                    rat_log.error(f"CDP Network enable failed: {e}" + (f" [{driver_diagnostics(driver)}]" if is_lost_window_error(e) else ""))
                     
             except Exception as e:
                 error_codes += f"Driver initialization failed: {e}; "
