@@ -172,3 +172,34 @@ class TestCompatibilityLogger(_LogDirTestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestDriverStacktrace(_LogDirTestCase):
+    """Selenium's native ChromeDriver stack trace is removed, the message stays."""
+
+    MSG = ("CDP Network enable failed: Message: no such window: target window already closed\n"
+           "from unknown error: web view not found\n"
+           "  (Session info: chrome=157.0.8103.39)\n"
+           "Stacktrace:\n"
+           "        uc_driver!GetHandleVerifier [0x7ff79e9f9cf5+4cf5]\n"
+           "        uc_driver!(No symbol) [0x7ff79e8f9540]\n"
+           "        KERNEL32!BaseThreadInitThunk [0x7ffca836dda7+17]\n"
+           "        ntdll!RtlUserThreadStart [0x7ffca9bbee4c+2c]\n")
+
+    def test_driver_stacktrace_is_removed(self):
+        rat_logging.get_logger('sources').error(self.MSG)
+        text = '\n'.join(self.lines())
+        self.assertIn('target window already closed', text)
+        self.assertIn('Session info: chrome=157', text)
+        self.assertNotIn('Stacktrace:', text)
+        self.assertNotIn('uc_driver!', text)
+        self.assertNotIn('ntdll!', text)
+
+    def test_python_traceback_is_kept(self):
+        try:
+            raise ValueError('kaputt')
+        except ValueError:
+            rat_logging.get_logger('sources').exception('boom')
+        text = '\n'.join(self.lines())
+        self.assertIn('Traceback (most recent call last)', text)
+        self.assertIn('ValueError: kaputt', text)

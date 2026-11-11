@@ -94,9 +94,22 @@ def mask_secrets(text):
     return text
 
 
+_DRIVER_STACKTRACE = re.compile(r"\n\s*Stacktrace:\n(?:[ \t]+\S.*(?:\n|$))*")
+
+
+def shorten_driver_errors(text):
+    """
+    Drop the native ChromeDriver stack trace ("Stacktrace:" followed by lines like
+    'uc_driver!GetHandleVerifier [0x...]') that Selenium appends to every error
+    message. It carries no information but buries the actual message.
+    Python tracebacks (log.exception) are not affected.
+    """
+    return _DRIVER_STACKTRACE.sub("\n", text) if "Stacktrace:" in text else text
+
+
 class _MaskingFormatter(logging.Formatter):
     def format(self, record):
-        return mask_secrets(super().format(record))
+        return mask_secrets(shorten_driver_errors(super().format(record)))
 
 
 class _ContextFilter(logging.Filter):

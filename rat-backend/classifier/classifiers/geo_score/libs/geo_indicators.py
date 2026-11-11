@@ -126,7 +126,7 @@ def get_spacy_model(lang_code):
                 SPACY_MODELS[model_name] = spacy.load(model_name)
                 rat_log.info(f"✅ Successfully loaded {model_name}!")
             except Exception as e:
-                rat_log.error(f"⚠️ Failed to download {model_name}. Error: {str(e)}")
+                rat_log.warning(f"Failed to download {model_name}. Error: {str(e)}")
                 
                 # Double Fallback: If downloading a specific language fails (e.g. network error),
                 # try to grab the multilingual model instead before giving up.

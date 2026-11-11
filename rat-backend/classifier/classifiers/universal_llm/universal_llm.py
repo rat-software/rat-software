@@ -174,7 +174,7 @@ class UniversalLlm(Classifier):
                                 api_key = f.decrypt(raw_key.encode('utf-8')).decode('utf-8')
                             
                         except Exception as e:
-                            rat_log.error(f"⚠️ Standalone Entschlüsselungs-Fehler: {e}")
+                            rat_log.warning(f"Standalone Entschlüsselungs-Fehler: {e}")
                             api_key = raw_key
                     else:
                         api_key = raw_key
@@ -280,7 +280,7 @@ class UniversalLlm(Classifier):
                                 raise ValueError("Empty response")
 
                         except (openai.BadRequestError, openai.APIConnectionError, openai.InternalServerError, ValueError) as e:
-                            rat_log.error(f"⚠️ [Fallback] API Error oder leere Antwort. Versuche Standard-Request... ({type(e).__name__}: {str(e)[:300]})")
+                            rat_log.warning(f"[Fallback] API Error oder leere Antwort. Versuche Standard-Request... ({type(e).__name__}: {str(e)[:300]})")
                             if "response_format" in api_kwargs: del api_kwargs["response_format"]
                             try:
                                 response = client.chat.completions.create(**api_kwargs)
@@ -302,7 +302,7 @@ class UniversalLlm(Classifier):
                                 answer = "error_empty"
                                 rat_log.info(f"   ↳ Leere Antwort (finish_reason={finish_reason})")
                             final_answer = answer
-                            rat_log.error(f"⚠️ Attempt {attempt+1}/{max_retries} failed with {final_answer}. Retrying...")
+                            rat_log.warning(f"Attempt {attempt+1}/{max_retries} failed with {final_answer}. Retrying...")
                             continue
                         
                         # =========================================================
@@ -333,7 +333,7 @@ class UniversalLlm(Classifier):
                             break # ERFOLG! Wir verlassen die Retry-Schleife.
                         else:
                             # Das Modell hat Quatsch geantwortet (z.B. "1.1" oder fehlende Klammern)
-                            rat_log.error(f"⚠️ [JSON Error] Attempt {attempt+1}/{max_retries} failed. Output invalid (finish_reason={finish_reason}) -> {answer[:50].replace(chr(10), ' ')}...")
+                            rat_log.warning(f"[JSON Error] Attempt {attempt+1}/{max_retries} failed. Output invalid (finish_reason={finish_reason}) -> {answer[:50].replace(chr(10), ' ')}...")
                             if finish_reason == 'length':
                                 rat_log.info(f"   ↳ Antwort wurde abgeschnitten: max_tokens ({max_tokens}) ist zu klein für dieses Modell.")
                             final_answer = "error_invalid_json"

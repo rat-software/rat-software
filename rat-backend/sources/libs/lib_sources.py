@@ -52,7 +52,7 @@ try:
         cookie_rules = json.load(f)
         rat_log.info(f"{len(cookie_rules)} cookie rules loaded from '{rules_path}'")
 except Exception as e:
-    rat_log.error(f"Warning: rules.json could not be loaded from '{rules_path}' Use the global heuristics. Error: {e}")
+    rat_log.warning(f"rules.json could not be loaded from '{rules_path}' Use the global heuristics. Error: {e}")
     cookie_rules = []
 
 from libs.lib_helper import Helper
@@ -994,7 +994,7 @@ class Sources:
             driver.execute_script(js_payload)
             driver.sleep(2) 
         except Exception as e:
-            rat_log.error(f"Warning: Cookie heuristics failed: {e}")
+            rat_log.warning(f"Cookie heuristics failed: {e}")
     
     def take_screenshot(self, driver):
         screenshot_folder = os.path.join(parentdir, "tmp")
@@ -2146,9 +2146,9 @@ class Sources:
             error_codes += f"Process exceeded the timeout limit of {timeout} seconds (took {elapsed_time:.2f}s); "
             code = "error"
 
-        rat_log.error(f"DEBUG: Status of 'code': {'content found' if code and code != 'error' else 'empty or error'}")
-        rat_log.error(f"DEBUG: Length of 'bin_data': {len(bin_data) if bin_data and bin_data != 'error' else 0} Bytes")
-        rat_log.info(f"DEBUG: Content-Type: {dict_request.get('content_type')}")
+        rat_log.debug(f"Status of 'code': {'content found' if code and code != 'error' else 'empty or error'}")
+        rat_log.debug(f"Length of 'bin_data': {len(bin_data) if bin_data and bin_data != 'error' else 0} Bytes")
+        rat_log.debug(f"Content-Type: {dict_request.get('content_type')}")
 
         file_path = self.upload_to_storage(code, bin_data, dict_request.get("content_type"))
 
