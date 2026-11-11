@@ -17,7 +17,8 @@
     },
     "features": {
       "requiresUuleEncoding": true,
-      "urlDecodingMethod": "none"
+      "urlDecodingMethod": "none",
+      "resolveRedirects": ["/goto?url=", "/url?"]
     },
     "supportedCountries": [
       {

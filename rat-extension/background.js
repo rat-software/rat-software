@@ -5,7 +5,7 @@
  * (keepalive, watchdog, crash recovery, captcha back-off, webhooks, recurring studies).
  */
 
-importScripts('lib/proxy.js', 'lib/human.js');
+importScripts('lib/proxy.js', 'lib/human.js', 'lib/redirects.js');
 
 // --- 1. CONFIGURATION & STATE ---
 const DB_NAME = "RAT_Database";
@@ -1105,6 +1105,16 @@ async function processNextTask(sessionId) {
             if (!response || !response.data) throw new Error("Scrape failed (Content Script did not return data).");
 
             const data = response.data;
+
+            // Search-engine redirect links (e.g. Google /goto?url=...) -> real target URLs,
+            // before duplicates are detected. Configured per engine (features.resolveRedirects).
+            const redirectPatterns = (engineConfig.request && engineConfig.request.features &&
+                engineConfig.request.features.resolveRedirects) || [];
+            if (redirectPatterns.length) {
+                const r = await ratResolveRedirectsInResults(data, redirectPatterns);
+                if (r.total) log(`🔗 REDIRECTS: ${r.resolved}/${r.total} result links resolved to their target URL`);
+            }
+
             const newOrganic = (data.organic || []).filter(r => !existingUrls.has(r.url));
             const newImages = (data.images || []).filter(r => !existingUrls.has(r.url));
             const newVideos = (data.videos || []).filter(r => !existingUrls.has(r.url));
