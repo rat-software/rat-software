@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from getpass import getpass
 from flask_security.utils import hash_password
 from dotenv import load_dotenv
+import re
 import uuid
 
 # Load environment variables from .env file
@@ -66,7 +67,9 @@ def run_installation():
 
     # Execute database operations within the application context
     with app.app_context():
-        print(f"Connecting to database at: {app.config['SQLALCHEMY_DATABASE_URI']}")
+        # Never print the database password
+        db_uri = re.sub(r"//[^@/]*@", "//***@", app.config['SQLALCHEMY_DATABASE_URI'] or "")
+        print(f"Connecting to database at: {db_uri}")
         
         try:
             # Check if a user with this email already exists
