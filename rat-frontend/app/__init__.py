@@ -65,5 +65,6 @@ def internal_server_error(e):
 from .views import (dashboard, study, question,
                     assessment, analysis, participant, export, query, query_sampler, url_filters)
 from . import cli  # noqa: E402,F401  (flask schema-check)
+from .utils import extension  # noqa: E402,F401  (extension_version in templates)
 from .utils.access import block_participants_of_deleted_study  # noqa: E402
 app.before_request(block_participants_of_deleted_study)

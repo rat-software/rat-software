@@ -295,3 +295,27 @@ def test_migration_chain_is_linear():
     heads = set(revs) - set(revs.values())
     assert len(heads) == 1, f'expected one head, got {heads}'
     assert list(revs.values()).count(None) == 1, 'expected exactly one base revision'
+
+
+class TestBrowserExtensionVersion:
+    """The interface shows the version of the ZIP users download, and that ZIP is current."""
+
+    def test_dashboard_shows_version_of_offered_zip(self, auth_client):
+        import json, os, zipfile
+        static_zip = os.path.join(os.path.dirname(__file__), '..', '..', 'rat-frontend', 'app', 'static',
+                                  'rat-extension.zip')
+        with zipfile.ZipFile(static_zip) as z:
+            version = json.loads(z.read('manifest.json'))['version']
+        page = auth_client.get('/dashboard').data.decode()
+        assert f'Current Version: <strong>{version}</strong>' in page
+
+    def test_offered_zip_matches_extension_source(self):
+        import json, os, zipfile
+        root = os.path.join(os.path.dirname(__file__), '..', '..')
+        with open(os.path.join(root, 'rat-extension', 'manifest.json'), encoding='utf-8') as f:
+            source_version = json.load(f)['version']
+        with zipfile.ZipFile(os.path.join(root, 'rat-frontend', 'app', 'static', 'rat-extension.zip')) as z:
+            zip_version = json.loads(z.read('manifest.json'))['version']
+        assert zip_version == source_version, (
+            f'rat-frontend/app/static/rat-extension.zip is version {zip_version}, '
+            f'rat-extension/manifest.json is {source_version}: copy rat-extension/rat-extension.zip over it')
