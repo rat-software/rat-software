@@ -8,6 +8,16 @@ Attributes:
     job_server (str): Name of the job server.
     refresh_time (int): Hours for refreshing scraped sources.
 """
+
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("sources")
+
 # load required libs
 import psycopg2
 from psycopg2.extras import execute_values
@@ -27,9 +37,6 @@ class DB:
         self.job_server = job_server
         self.refresh_time = refresh_time
 
-    def __del__(self):
-        """Destroy Database object"""
-        print('DB object destroyed')
 
     def connect_to_db(self):
         """
@@ -147,7 +154,7 @@ class DB:
             
             conn.commit()
         except Exception as e:
-            print(f"Notice: Could not bulk-update failed sources. Details: {e}")
+            rat_log.error(f"Notice: Could not bulk-update failed sources. Details: {e}")
             conn.rollback()
         finally:
             conn.close()
@@ -165,7 +172,7 @@ class DB:
             cur.execute("SET lock_timeout = '10s';")
             
             # 1. Update AI Sources
-            print("Expiring uncompleted AI sources > 14 days...")
+            rat_log.info("Expiring uncompleted AI sources > 14 days...")
             cur.execute("""
                 UPDATE result_ai_source
                 SET progress = -1, counter = 3
@@ -176,7 +183,7 @@ class DB:
             """)
             
             # 2. Update Image Sources
-            print("Expiring uncompleted Image sources > 14 days...")
+            rat_log.info("Expiring uncompleted Image sources > 14 days...")
             cur.execute("""
                 UPDATE result_image
                 SET progress = -1, counter = 3
@@ -187,7 +194,7 @@ class DB:
             """)
             
             # 3. Update Organic Sources
-            print("Expiring uncompleted Organic sources > 14 days...")
+            rat_log.info("Expiring uncompleted Organic sources > 14 days...")
             cur.execute("""
                 UPDATE result_source
                 SET progress = -1, counter = 3
@@ -199,7 +206,7 @@ class DB:
             """)
             
             # 4. Insert dummy records for untouched Organic Sources
-            print("Generating ghost records for un-attempted Organic sources > 14 days...")
+            rat_log.info("Generating ghost records for un-attempted Organic sources > 14 days...")
             cur.execute("""
                 INSERT INTO result_source (result, progress, counter, created_at, job_server)
                 SELECT r.id, -1, 3, now(), 'expired_14_days'
@@ -211,9 +218,9 @@ class DB:
             """)
             
             conn.commit()
-            print("✅ Expiration of 14-day old sources complete.")
+            rat_log.info("✅ Expiration of 14-day old sources complete.")
         except Exception as e:
-            print(f"❌ Error expiring old sources. Details: {e}")
+            rat_log.error(f"❌ Error expiring old sources. Details: {e}")
             conn.rollback()
         finally:
             conn.close()

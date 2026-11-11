@@ -1,3 +1,12 @@
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("classifier.seo_rule_based")
+
 import os
 import inspect
 import sys
@@ -13,8 +22,8 @@ sys.path.append(currentdir + "/libs/")
 from indicators import *
 
 def main(classifier_id, db, helper, job_server, study_id):
-    print("seo rule based")
-    print(study_id)
+    rat_log.info("seo rule based")
+    rat_log.info("%s", study_id)
     """
     Main function for the classifier, which processes and classifies web results.
 
@@ -37,9 +46,9 @@ def main(classifier_id, db, helper, job_server, study_id):
         Returns:
             bool: Returns False if there are more than 1000 duplicates and processing is done; True otherwise.
         """
-        print(len_duplicates)
+        rat_log.info("%s", len_duplicates)
         if len_duplicates > 1:
-            print("duplicate")
+            rat_log.info("duplicate")
            
             result_ids = db.get_results_result_source(source_id)
 
@@ -106,18 +115,18 @@ def main(classifier_id, db, helper, job_server, study_id):
                 result_id = data["id"]
                 source_id = data.get("source")
 
-                print(result_id)
-                print(classifier_id)
+                rat_log.info("%s", result_id)
+                rat_log.info("%s", classifier_id)
 
                 # ---------------------------------------------------------
                 # 1. Check if the result is already fully processed
                 if db.check_classification_result_not_in_process(classifier_id, result_id):
-                    print(f"Result {result_id} is already finished.")
+                    rat_log.info(f"Result {result_id} is already finished.")
                     continue
 
                 # 2. Check if another server is currently processing it
                 if db.check_classification_result(classifier_id, result_id):
-                    print(f"Result {result_id} is already being processed by another server")
+                    rat_log.info(f"Result {result_id} is already being processed by another server")
                     continue
 
                 # 3. Claim the result by inserting "in process"
@@ -268,13 +277,13 @@ def main(classifier_id, db, helper, job_server, study_id):
                         db.update_classification_result(classification_result, result_id, classifier_id)
 
                     except Exception as e:
-                        print("seo rule based error:\n")
-                        print(str(e))
+                        rat_log.error("seo rule based error:\n")
+                        rat_log.warning("%s", str(e))
                         classification_result = 'error'
                         db.update_classification_result(classification_result, result_id, classifier_id)
 
     # Retrieve results for the given classifier_id and classify them
     results = db.get_results(classifier_id, study_id)
-    print(classifier_id)
-    print(len(results))
+    rat_log.info("%s", classifier_id)
+    rat_log.info("%s", len(results))
     classify_results(results)

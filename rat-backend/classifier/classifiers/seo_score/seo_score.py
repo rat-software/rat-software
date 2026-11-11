@@ -30,6 +30,16 @@ query = data["query"]
 
 """
 
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("classifier.seo_score")
+
+
 import requests
 import os
 import inspect
@@ -97,7 +107,7 @@ class SeoScore(Classifier):
             result_id = result["id"]
 
             if status_code != 200 or error_code:
-                print(f"Skipping result with status code {status_code} or error code {error_code}")
+                rat_log.error(f"Skipping result with status code {status_code} or error code {error_code}")
                 return None
             # Calculate score
             score_results = self.calculate_score(indicators)
@@ -116,7 +126,7 @@ class SeoScore(Classifier):
             return score_results['total_score']
 
         except Exception as e:
-            print(f"Error processing result: {str(e)}")
+            rat_log.error(f"Error processing result: {str(e)}")
             return None
         
     def get_indicators(self, result, helper):

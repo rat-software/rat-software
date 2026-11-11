@@ -12,6 +12,7 @@ import importlib.util
 import os
 import sys
 import types
+import logging
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -41,14 +42,25 @@ def _run_reset(pending=None):
     """
     Call QSReset().reset() with mocked db functions.
     pending: list returned by get_keywords_bg (default empty).
-    Returns (mock_reset_hanging, mock_get_bg, printed_output).
+    Returns (mock_reset_hanging, mock_get_bg, logged_messages) — the messages
+    written to the central backend log ('rat' logger).
     """
     printed = []
-    with patch('query_sampler_reset.reset_hanging_qs_jobs') as mock_reset, \
-         patch('query_sampler_reset.get_keywords_bg',
-               return_value=pending if pending is not None else []) as mock_bg, \
-         patch('builtins.print', side_effect=lambda *a, **k: printed.append(' '.join(str(x) for x in a))):
-        QSReset().reset()
+
+    class _Capture(logging.Handler):
+        def emit(self, record):
+            printed.append(record.getMessage())
+
+    capture = _Capture()
+    rat_logger = logging.getLogger('rat')
+    rat_logger.addHandler(capture)
+    try:
+        with patch('query_sampler_reset.reset_hanging_qs_jobs') as mock_reset, \
+             patch('query_sampler_reset.get_keywords_bg',
+                   return_value=pending if pending is not None else []) as mock_bg:
+            QSReset().reset()
+    finally:
+        rat_logger.removeHandler(capture)
     return mock_reset, mock_bg, printed
 
 

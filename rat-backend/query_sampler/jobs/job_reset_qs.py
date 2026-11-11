@@ -5,6 +5,16 @@ This script defines a background job to periodically reset failed QS jobs.
 The scheduler is set to run the reset check at defined intervals.
 """
 
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("query_sampler")
+
+
 # Import processing and scheduling libraries
 import threading
 from subprocess import call
@@ -46,7 +56,7 @@ if __name__ == '__main__':
     """
     Entry point for the job reset QS script.
     """
-    print("QS Reset Scheduler started. Waiting for next execution...")
+    rat_log.info("QS Reset Scheduler started. Waiting for next execution...")
     
     # Create a BackgroundScheduler instance
     scheduler = BackgroundScheduler(job_defaults=job_defaults, timezone='Europe/Berlin')

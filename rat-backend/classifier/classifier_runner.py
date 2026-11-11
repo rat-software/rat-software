@@ -8,6 +8,16 @@ Functions:
     main: Main function to initialize helper, database, and run classifiers.
 """
 
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("classifier")
+
+
 import importlib
 from pathlib import Path
 import json
@@ -40,15 +50,15 @@ class ClassifierRunner:
         for c in classifiers:
             import time
             import traceback  # Zwingt Python, die Fehlergründe preiszugeben!
-            print("\n" + "="*40)
-            print(f"Starte Verarbeitung für Studie {c['study']} (Classifier: {c['name']})")
+            rat_log.info("%s", "\n" + "="*40)
+            rat_log.info(f"Starte Verarbeitung für Studie {c['study']} (Classifier: {c['name']})")
             
             t0 = time.time()
             try:
                 db.flag_dead_sources(c['id'], c['study'], job_server)
-                print(f"⏱️ Zeit für 'flag_dead_sources': {time.time() - t0:.2f} Sekunden")
+                rat_log.info(f"⏱️ Zeit für 'flag_dead_sources': {time.time() - t0:.2f} Sekunden")
             except Exception as e:
-                print(f"❌ Fehler in flag_dead_sources: {e}")
+                rat_log.error(f"❌ Fehler in flag_dead_sources: {e}")
                 
             try:
                 # === JETZT IST AUCH DER IMPORT IM TRY-BLOCK ===
@@ -60,17 +70,17 @@ class ClassifierRunner:
                 
                 t1 = time.time()
                 results = db.get_results(c['id'], c['study'])
-                print(f"⏱️ Zeit für 'get_results' ({len(results)} gefunden): {time.time() - t1:.2f} Sekunden")
+                rat_log.info(f"⏱️ Zeit für 'get_results' ({len(results)} gefunden): {time.time() - t1:.2f} Sekunden")
                 
                 t2 = time.time()
-                print(f"🚀 Starte eigentliche Klassifizierung...")
+                rat_log.info(f"🚀 Starte eigentliche Klassifizierung...")
                 classifier.classify_results(results, helper)
-                print(f"⏱️ Zeit für Klassifizierung: {time.time() - t2:.2f} Sekunden")
+                rat_log.info(f"⏱️ Zeit für Klassifizierung: {time.time() - t2:.2f} Sekunden")
                 
             except Exception as e:
-                print(f"\n❌ KRITISCHER ABSTURZ BEI {c['name']}:")
+                rat_log.error(f"\n❌ KRITISCHER ABSTURZ BEI {c['name']}:")
                 # Dies druckt den ECHTEN Grund (z.B. SyntaxError in Zeile XY) in dein Log!
-                print(traceback.format_exc())
+                rat_log.error("%s", traceback.format_exc())
 
 def main():
     """

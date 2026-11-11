@@ -1,121 +1,173 @@
 """
-Unit tests for rat-backend/sources/libs/lib_logger.py
+Unit tests for the central backend log.
 
-Logger.write_to_log(log)
-    Opens 'sources_scraper.log' in append mode and writes
-    "{DD-MM-YYYY, HH:MM:SS}: {log}\n".
+rat-backend/rat_logging.py
+    get_logger(component) writes every record as one line
+    "YYYY-MM-DD HH:MM:SS | LEVEL | component | server | pid N | message"
+    to <log_dir>/rat-backend_YYYY-MM-DD.log and masks credentials.
+
+rat-backend/sources/libs/lib_logger.py
+    Logger().write_to_log(msg) is kept for compatibility and writes to the
+    same central log.
 """
 
 import importlib.util
+import logging
 import os
+import re
 import sys
+import tempfile
+import time
 import unittest
-from datetime import datetime
-from unittest.mock import patch, mock_open, call
+from unittest.mock import patch
 
-# ── Load module ───────────────────────────────────────────────────────────────
-_LIB_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    'rat-backend', 'sources', 'libs', 'lib_logger.py',
+_BACKEND = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'rat-backend')
+sys.path.insert(0, _BACKEND)
+
+import rat_logging  # noqa: E402
+
+_LIB_PATH = os.path.join(_BACKEND, 'sources', 'libs', 'lib_logger.py')
+_spec = importlib.util.spec_from_file_location('lib_logger_central', _LIB_PATH)
+lib_logger = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(lib_logger)
+
+LINE = re.compile(
+    r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \| (?P<level>[A-Z]+)\s* \| (?P<component>\S+)\s* \| '
+    r'(?P<server>\S+) \| pid \d+ \| (?P<msg>.*)$'
 )
-_spec = importlib.util.spec_from_file_location('lib_logger', _LIB_PATH)
-_mod  = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(_mod)
-sys.modules['lib_logger'] = _mod
-
-from lib_logger import Logger
-
-_FIXED_DT  = datetime(2024, 6, 15, 9, 5, 3)
-_FIXED_STR = '15-06-2024, 09:05:03'
 
 
-def _write(msg='hello', fixed_dt=_FIXED_DT):
-    """Call write_to_log with a mocked datetime and mocked open; return written string."""
-    m = mock_open()
-    with patch('builtins.open', m), \
-         patch('lib_logger.datetime') as mock_dt:
-        mock_dt.now.return_value = fixed_dt
-        Logger().write_to_log(msg)
-    return m().write.call_args[0][0]
+class _LogDirTestCase(unittest.TestCase):
+    """Points the central log at a temp dir and resets it after each test."""
+
+    env = {}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        env = {'RAT_LOG_DIR': self.tmp.name, 'RAT_SERVER_NAME': 'test-server',
+               'RAT_LOG_LEVEL': 'DEBUG', 'RAT_LOG_CONSOLE_LEVEL': 'CRITICAL', **self.env}
+        self.patcher = patch.dict(os.environ, env)
+        self.patcher.start()
+        self.hook = sys.excepthook
+        rat_logging.setup_logging(force=True)
+
+    def tearDown(self):
+        for h in list(logging.getLogger('rat').handlers):
+            h.close()
+        self.patcher.stop()
+        sys.excepthook = self.hook
+        rat_logging.setup_logging(force=True)
+        self.tmp.cleanup()
+
+    def lines(self):
+        files = [f for f in os.listdir(self.tmp.name) if f.endswith('.log')]
+        self.assertEqual(len(files), 1, files)
+        self.assertRegex(files[0], r'^rat-backend_\d{4}-\d{2}-\d{2}\.log$')
+        with open(os.path.join(self.tmp.name, files[0]), encoding='utf-8') as f:
+            return f.read().splitlines()
 
 
-# ═════════════════════════════════════════════════════════════════════════════
-# Instantiation
-# ═════════════════════════════════════════════════════════════════════════════
+class TestFormat(_LogDirTestCase):
 
-class TestLoggerInit(unittest.TestCase):
+    def test_line_has_all_fields(self):
+        rat_logging.get_logger('sources').warning('Timeout after %s s', 300)
+        m = LINE.match(self.lines()[-1])
+        self.assertIsNotNone(m)
+        self.assertEqual(m['level'], 'WARNING')
+        self.assertEqual(m['component'], 'sources')
+        self.assertEqual(m['server'], 'test-server')
+        self.assertEqual(m['msg'], 'Timeout after 300 s')
 
-    def test_instantiation_succeeds(self):
-        self.assertIsInstance(Logger(), Logger)
+    def test_components_share_one_file(self):
+        rat_logging.get_logger('sources').info('a')
+        rat_logging.get_logger('classifier.seo_score').info('b')
+        rat_logging.get_logger('query_sampler').info('c')
+        comps = [LINE.match(l)['component'] for l in self.lines()]
+        self.assertEqual(comps, ['sources', 'classifier.seo_score', 'query_sampler'])
 
-    def test_has_write_to_log_method(self):
-        self.assertTrue(callable(Logger().write_to_log))
-
-
-# ═════════════════════════════════════════════════════════════════════════════
-# File handling
-# ═════════════════════════════════════════════════════════════════════════════
-
-class TestLoggerFileHandling(unittest.TestCase):
-
-    def test_opens_correct_filename(self):
-        m = mock_open()
-        with patch('builtins.open', m), patch('lib_logger.datetime'):
-            Logger().write_to_log('x')
-        self.assertEqual(m.call_args[0][0], 'sources_scraper.log')
-
-    def test_opens_in_append_mode(self):
-        m = mock_open()
-        with patch('builtins.open', m), patch('lib_logger.datetime'):
-            Logger().write_to_log('x')
-        self.assertEqual(m.call_args[0][1], 'a')
-
-    def test_write_called_once_per_log_call(self):
-        m = mock_open()
-        with patch('builtins.open', m), patch('lib_logger.datetime'):
-            Logger().write_to_log('x')
-        m().write.assert_called_once()
+    def test_exception_includes_traceback(self):
+        try:
+            raise ValueError('kaputt')
+        except ValueError:
+            rat_logging.get_logger('classifier').exception('Unexpected error')
+        text = '\n'.join(self.lines())
+        self.assertIn('Traceback', text)
+        self.assertIn('ValueError: kaputt', text)
 
 
-# ═════════════════════════════════════════════════════════════════════════════
-# Written content
-# ═════════════════════════════════════════════════════════════════════════════
+class TestLevels(_LogDirTestCase):
+    env = {'RAT_LOG_LEVEL': 'WARNING'}
 
-class TestLoggerContent(unittest.TestCase):
+    def test_records_below_level_are_dropped(self):
+        log = rat_logging.get_logger('sources')
+        log.info('hidden')
+        log.error('shown')
+        msgs = [LINE.match(l)['msg'] for l in self.lines()]
+        self.assertEqual(msgs, ['shown'])
 
-    def test_log_message_in_output(self):
-        written = _write('my log message')
-        self.assertIn('my log message', written)
 
-    def test_timestamp_format_dd_mm_yyyy(self):
-        written = _write(fixed_dt=_FIXED_DT)
-        self.assertIn(_FIXED_STR, written)
+class TestMasking(unittest.TestCase):
 
-    def test_timestamp_precedes_message(self):
-        written = _write('msg', fixed_dt=_FIXED_DT)
-        ts_pos  = written.index(_FIXED_STR)
-        msg_pos = written.index('msg')
-        self.assertLess(ts_pos, msg_pos)
+    def test_masks_proxy_and_db_credentials(self):
+        self.assertEqual(rat_logging.mask_secrets('proxy user1:geheim@1.2.3.4:8080'), 'proxy user1:***@1.2.3.4:8080')
+        self.assertEqual(rat_logging.mask_secrets('postgresql://rat:pw123@db/rat3'), 'postgresql://rat:***@db/rat3')
 
-    def test_colon_separator_between_timestamp_and_message(self):
-        written = _write('msg', fixed_dt=_FIXED_DT)
-        self.assertIn(f'{_FIXED_STR}: msg', written)
+    def test_masks_key_value_pairs(self):
+        self.assertEqual(rat_logging.mask_secrets('api_key=abc123'), 'api_key=***')
+        self.assertEqual(rat_logging.mask_secrets('{"password": "x9"}'), '{"password": "***"}')
+        self.assertEqual(rat_logging.mask_secrets('Authorization: Bearer abc.def'), 'Authorization: Bearer ***')
 
-    def test_output_ends_with_newline(self):
-        written = _write('anything')
-        self.assertTrue(written.endswith('\n'))
+    def test_masks_known_token_formats(self):
+        self.assertEqual(rat_logging.mask_secrets('key sk-abcdefghijkl'), 'key sk-***')
+        self.assertEqual(rat_logging.mask_secrets('GOCSPX-abcDEF123'), 'GOCSPX-***')
 
-    def test_different_messages_written_correctly(self):
-        written = _write('Reset \t source \t 42')
-        self.assertIn('Reset \t source \t 42', written)
+    def test_leaves_normal_urls_alone(self):
+        url = 'https://example.org/path?q=1'
+        self.assertEqual(rat_logging.mask_secrets(url), url)
 
-    def test_multiple_calls_each_write_to_file(self):
-        m = mock_open()
-        with patch('builtins.open', m), patch('lib_logger.datetime'):
-            logger = Logger()
-            logger.write_to_log('first')
-            logger.write_to_log('second')
-        self.assertEqual(m().write.call_count, 2)
+
+class TestMaskingInFile(_LogDirTestCase):
+
+    def test_secret_never_reaches_file(self):
+        rat_logging.get_logger('sources').error('Proxy failed: bob:topsecret@10.0.0.1:3128')
+        text = '\n'.join(self.lines())
+        self.assertNotIn('topsecret', text)
+        self.assertIn('bob:***@10.0.0.1', text)
+
+
+class TestRetention(unittest.TestCase):
+
+    def test_old_files_are_removed(self):
+        with tempfile.TemporaryDirectory() as d:
+            old = os.path.join(d, 'rat-backend_2000-01-01.log')
+            new = os.path.join(d, 'rat-backend_2099-01-01.log')
+            other = os.path.join(d, 'something_else.log')
+            for p in (old, new, other):
+                open(p, 'w').close()
+            past = time.time() - 40 * 86400
+            os.utime(old, (past, past))
+            os.utime(other, (past, past))
+            rat_logging._remove_old_logs(d, 'rat-backend', 30)
+            self.assertFalse(os.path.exists(old))
+            self.assertTrue(os.path.exists(new))
+            self.assertTrue(os.path.exists(other))
+
+
+class TestCompatibilityLogger(_LogDirTestCase):
+
+    def test_write_to_log_goes_to_central_file(self):
+        lib_logger.Logger().write_to_log('Source scraper started')
+        m = LINE.match(self.lines()[-1])
+        self.assertEqual(m['component'], 'sources')
+        self.assertEqual(m['level'], 'INFO')
+        self.assertEqual(m['msg'], 'Source scraper started')
+
+    def test_write_to_log_with_level(self):
+        lib_logger.Logger().write_to_log('kaputt', level='error')
+        self.assertEqual(LINE.match(self.lines()[-1])['level'], 'ERROR')
+
+    def test_datetime_still_exported_for_star_imports(self):
+        self.assertIn('datetime', lib_logger.__all__)
 
 
 if __name__ == '__main__':

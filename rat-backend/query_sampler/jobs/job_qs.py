@@ -1,3 +1,12 @@
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("query_sampler")
+
 # Processing libraries
 import threading
 from subprocess import call
@@ -33,7 +42,7 @@ def job():
     else:
         workingdir = currentdir
 
-    print(workingdir)
+    rat_log.info("%s", workingdir)
 
     # Construct the command to run the classifier script
     qs_job = 'python ' + os.path.join(workingdir, 'generate_keywords.py')

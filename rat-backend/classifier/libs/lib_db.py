@@ -1,3 +1,12 @@
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("classifier")
+
 import psycopg2
 from psycopg2.extras import execute_values, RealDictCursor, DictCursor
 from datetime import datetime
@@ -28,9 +37,6 @@ class DB:
         self.refresh_time = refresh_time
         self.max_counter = max_counter
 
-    def __del__(self):
-        """Destroy Database object and print a message."""
-        print('DB object destroyed')
 
     def connect_to_db(self):
         """
@@ -181,7 +187,7 @@ class DB:
                         result['searchengine'] = "N/A"
                         
                 except Exception as e:
-                    print(f"Warning: Could not fetch engine_text for {fk_column}:{real_id} - {e}")
+                    rat_log.warning(f"Warning: Could not fetch engine_text for {fk_column}:{real_id} - {e}")
                     result['searchengine'] = "N/A"
                     
         return results
@@ -348,7 +354,7 @@ class DB:
                 conn.commit()
             return True 
         except Exception as e:
-            print(f"Error inserting classification result: {e}")
+            rat_log.error(f"Error inserting classification result: {e}")
             return False
 
     def insert_indicator(self, indicator, value, classifier_id, result, job_server):
@@ -364,7 +370,7 @@ class DB:
                     cur.execute(f"INSERT INTO classifier_indicator (indicator, value, classifier, {fk_column}, created_at, job_server, study) VALUES (%s, %s, %s, %s, %s, %s, (SELECT study FROM {fk_column} WHERE id = %s))", (indicator, value, classifier_id, real_id, created_at, job_server, real_id))
                 conn.commit()
         except Exception as e:
-            print(f"Error inserting indicator: {e}")
+            rat_log.error(f"Error inserting indicator: {e}")
             
     def update_classification_result(self, value, composite_id, classifier_id):
         fk_column, real_id = self._parse_id(composite_id)
@@ -382,7 +388,7 @@ class DB:
                     
                 conn.commit()
         except Exception as e:
-            print(f"Error updating classification result: {e}")
+            rat_log.error(f"Error updating classification result: {e}")
             
     def reset_classifiers(self, result):
         """
@@ -452,9 +458,9 @@ class DB:
                 """)
                 
                 conn.commit()
-                print(f"🧹 Datenbank-Reset erfolgreich durchgeführt. Tote 'in process' Tasks wurden entfernt.")
+                rat_log.info(f"🧹 Datenbank-Reset erfolgreich durchgeführt. Tote 'in process' Tasks wurden entfernt.")
         except Exception as e:
-            print(f"❌ Fehler beim Datenbank-Reset: {e}")
+            rat_log.error(f"❌ Fehler beim Datenbank-Reset: {e}")
 
     def check_classification_result(self, classifier, result):
         fk_column, real_id = self._parse_id(result)
@@ -645,7 +651,7 @@ class DB:
                 conn.commit()
                 
         except Exception as e:
-            print(f"❌ Error in flag_dead_sources: {str(e)}")
+            rat_log.error(f"❌ Error in flag_dead_sources: {str(e)}")
 
     def check_db_connection(self):
         """
@@ -658,7 +664,7 @@ class DB:
             with self.connect_to_db():
                 return True
         except Exception as e:
-            print(f"Error checking DB connection: {e}")
+            rat_log.error(f"Error checking DB connection: {e}")
             return False
             
     def get_study_llm_config(self, study_id):
@@ -677,7 +683,7 @@ class DB:
                         return row['llm_classifiers_json']
                     return None
             except Exception as e:
-                print(f"Error fetching LLM config for study {study_id}: {e}")
+                rat_log.error(f"Error fetching LLM config for study {study_id}: {e}")
                 return None
                 
                 
@@ -708,7 +714,7 @@ class DB:
                     row = cur.fetchone()
                     return row['text'] if row and row['text'] else ""
             except Exception as e:
-                print(f"Error fetching AI segment text: {e}")
+                rat_log.error(f"Error fetching AI segment text: {e}")
                 return ""
 
     def get_sibling_sources_for_segment(self, source_id):
@@ -734,7 +740,7 @@ class DB:
                 
                 return [dict(row) for row in cur.fetchall()]
         except Exception as e:
-            print(f"Error fetching sibling sources: {e}")
+            rat_log.error(f"Error fetching sibling sources: {e}")
             return []
 
     def lock_llm_indicator(self, indicator, classifier_id, result_id, job_server):
@@ -777,5 +783,5 @@ class DB:
 
                     return False
             except Exception as e:
-                print(f"Lock Error: {e}")
+                rat_log.error(f"Lock Error: {e}")
                 return False

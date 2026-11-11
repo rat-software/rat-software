@@ -1,3 +1,12 @@
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("classifier")
+
 import os
 import requests
 import zipfile
@@ -24,11 +33,11 @@ class Helper:
             self.base_url = raw_url.removesuffix('/upload').removesuffix('/upload/')
             
         except FileNotFoundError:
-            print(f"Critical Error: Configuration file not found at {config_path}")
+            rat_log.error(f"Critical Error: Configuration file not found at {config_path}")
             self.api_key = None
             self.base_url = None
         except json.JSONDecodeError:
-            print(f"Critical Error: Failed to decode JSON from {config_path}. Ensure it is formatted as JSON.")
+            rat_log.error(f"Critical Error: Failed to decode JSON from {config_path}. Ensure it is formatted as JSON.")
             self.api_key = None
             self.base_url = None
 
@@ -63,15 +72,15 @@ class Helper:
                     return response.text
                         
                 elif response.status_code == 403:
-                    print(f"Warning: 403 Forbidden for ID {filename}. Attempt {attempt + 1}/3. Retrying...")
+                    rat_log.warning(f"Warning: 403 Forbidden for ID {filename}. Attempt {attempt + 1}/3. Retrying...")
                     time.sleep(1) 
                     
                 else:
-                    print(f"Error: Storage server responded with status code {response.status_code} for ID {filename}")
+                    rat_log.error(f"Error: Storage server responded with status code {response.status_code} for ID {filename}")
                     break 
                     
             except requests.exceptions.RequestException as e:
-                print(f"Connection error retrieving source code for ID {filename}: {e}")
+                rat_log.error(f"Connection error retrieving source code for ID {filename}: {e}")
                 time.sleep(1)
                 
         return ""
@@ -97,20 +106,18 @@ class Helper:
                 if response.status_code == 200:
                     return response.content
                 elif response.status_code == 403:
-                    print(f"Warning: 403 for screenshot {filename}. Attempt {attempt + 1}/3. Retrying...")
+                    rat_log.warning(f"Warning: 403 for screenshot {filename}. Attempt {attempt + 1}/3. Retrying...")
                     time.sleep(1)
                 else:
-                    print(f"Error: Server responded with status code {response.status_code} for {filename}")
+                    rat_log.error(f"Error: Server responded with status code {response.status_code} for {filename}")
                     break
                     
             except Exception as e:
-                print(f"Connection error retrieving image: {e}")
+                rat_log.error(f"Connection error retrieving image: {e}")
                 time.sleep(1)
                 
         return None
     
-    def __del__(self):
-        print('Helper object destroyed')
 
     def file_to_dict(self, path):
         with open(path, encoding="utf-8") as f:

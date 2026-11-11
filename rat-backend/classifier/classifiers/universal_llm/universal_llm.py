@@ -5,6 +5,16 @@ Includes robust timeout handling, prompt flexibility, dynamic support for Ollama
 Optimized for sequential execution to maximize GPU efficiency.
 """
 
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("classifier.universal_llm")
+
+
 import bs4
 import hashlib
 import requests
@@ -155,7 +165,7 @@ class UniversalLlm(Classifier):
                             master_key = os.environ.get('LLM_SECRET_KEY')
                             
                             if not master_key:
-                                print("⚠️ WARNUNG: LLM_SECRET_KEY fehlt in der .env auf dem Worker-Server!")
+                                rat_log.warning("⚠️ WARNUNG: LLM_SECRET_KEY fehlt in der .env auf dem Worker-Server!")
                             else:
                                 key_bytes = hashlib.sha256(master_key.encode('utf-8')).digest()
                                 fernet_key = base64.urlsafe_b64encode(key_bytes)
@@ -164,20 +174,20 @@ class UniversalLlm(Classifier):
                                 api_key = f.decrypt(raw_key.encode('utf-8')).decode('utf-8')
                             
                         except Exception as e:
-                            print(f"⚠️ Standalone Entschlüsselungs-Fehler: {e}")
+                            rat_log.error(f"⚠️ Standalone Entschlüsselungs-Fehler: {e}")
                             api_key = raw_key
                     else:
                         api_key = raw_key
                         
                 if api_key and api_key.startswith('gAAAA'):
-                    print(f"❌ KRITISCHER FEHLER: Standalone-Worker konnte den API-Key nicht entschlüsseln!")
+                    rat_log.error(f"❌ KRITISCHER FEHLER: Standalone-Worker konnte den API-Key nicht entschlüsseln!")
                     api_key = "FEHLER_ENTSCHLUESSELUNG_FEHLGESCHLAGEN"
 
                 if not api_key:
                     api_key = "ollama-dummy-key" if is_ollama else "FEHLER_KEY_FEHLT"
 
                 key_prefix = api_key[:8] if api_key else 'NONE'
-                print(f"\n⚙️ Task: '{task_display_name}' | Loading Model: {model_name} (via {'Local/Ollama' if is_ollama else 'Cloud'}) for {len(items_to_process)} pending items...")
+                rat_log.info(f"\n⚙️ Task: '{task_display_name}' | Loading Model: {model_name} (via {'Local/Ollama' if is_ollama else 'Cloud'}) for {len(items_to_process)} pending items...")
 
                 client = OpenAI(base_url=base_url, api_key=api_key, default_headers=extra_headers)
 
@@ -270,7 +280,7 @@ class UniversalLlm(Classifier):
                                 raise ValueError("Empty response")
 
                         except (openai.BadRequestError, openai.APIConnectionError, openai.InternalServerError, ValueError) as e:
-                            print(f"⚠️ [Fallback] API Error oder leere Antwort. Versuche Standard-Request... ({type(e).__name__}: {str(e)[:300]})")
+                            rat_log.error(f"⚠️ [Fallback] API Error oder leere Antwort. Versuche Standard-Request... ({type(e).__name__}: {str(e)[:300]})")
                             if "response_format" in api_kwargs: del api_kwargs["response_format"]
                             try:
                                 response = client.chat.completions.create(**api_kwargs)
@@ -278,21 +288,21 @@ class UniversalLlm(Classifier):
                                 finish_reason = response.choices[0].finish_reason
                                 answer = raw_content.strip() if raw_content else ""
                             except Exception as fallback_error:
-                                print(f"   ↳ Fallback fehlgeschlagen: {type(fallback_error).__name__}: {str(fallback_error)[:300]}")
+                                rat_log.warning(f"   ↳ Fallback fehlgeschlagen: {type(fallback_error).__name__}: {str(fallback_error)[:300]}")
                                 answer = "error_api"
                                 
                         except openai.APITimeoutError:
                             answer = "error_timeout"
                         except Exception as e:
-                            print(f"   ↳ API-Fehler: {type(e).__name__}: {str(e)[:300]}")
+                            rat_log.error(f"   ↳ API-Fehler: {type(e).__name__}: {str(e)[:300]}")
                             answer = "error_api"
                         
                         if not answer or answer in ["error_api", "error_timeout"]:
                             if not answer:
                                 answer = "error_empty"
-                                print(f"   ↳ Leere Antwort (finish_reason={finish_reason})")
+                                rat_log.info(f"   ↳ Leere Antwort (finish_reason={finish_reason})")
                             final_answer = answer
-                            print(f"⚠️ Attempt {attempt+1}/{max_retries} failed with {final_answer}. Retrying...")
+                            rat_log.error(f"⚠️ Attempt {attempt+1}/{max_retries} failed with {final_answer}. Retrying...")
                             continue
                         
                         # =========================================================
@@ -323,15 +333,15 @@ class UniversalLlm(Classifier):
                             break # ERFOLG! Wir verlassen die Retry-Schleife.
                         else:
                             # Das Modell hat Quatsch geantwortet (z.B. "1.1" oder fehlende Klammern)
-                            print(f"⚠️ [JSON Error] Attempt {attempt+1}/{max_retries} failed. Output invalid (finish_reason={finish_reason}) -> {answer[:50].replace(chr(10), ' ')}...")
+                            rat_log.error(f"⚠️ [JSON Error] Attempt {attempt+1}/{max_retries} failed. Output invalid (finish_reason={finish_reason}) -> {answer[:50].replace(chr(10), ' ')}...")
                             if finish_reason == 'length':
-                                print(f"   ↳ Antwort wurde abgeschnitten: max_tokens ({max_tokens}) ist zu klein für dieses Modell.")
+                                rat_log.info(f"   ↳ Antwort wurde abgeschnitten: max_tokens ({max_tokens}) ist zu klein für dieses Modell.")
                             final_answer = "error_invalid_json"
                             continue # Zwingt das Skript in den nächsten API-Versuch!
                     
                     # Speichern in der DB (Hier landet GARANTIERT nur noch fehlerfreies JSON oder ein Error-Code)
                     self.insert_indicator(indicator_name, final_answer, result_id)
-                    print(f"  └ {model_name} -> {result_id}: {final_answer[:50]}...")
+                    rat_log.info(f"  └ {model_name} -> {result_id}: {final_answer[:50]}...")
 
                 # Schließt die Verbindung sofort nach den 10 Items ab (Verhindert das Einfrieren)
                 try:
@@ -370,7 +380,7 @@ class UniversalLlm(Classifier):
                 
                 self.db.update_classification_result(status, result_id, self.classifier_id)
 
-            print(f"✅ Batch for Study {study_id} finished!")
+            rat_log.info(f"✅ Batch for Study {study_id} finished!")
 
     def get_indicators(self, result, helper):
         """Not used in UniversalLlm due to custom classify_results override."""

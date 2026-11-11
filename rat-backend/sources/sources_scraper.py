@@ -6,6 +6,16 @@ scraping, utilizes proxies based on country configurations, fetches the raw HTML
 screenshots via the storage server, and updates the database with the results.
 """
 
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("sources")
+
+
 # Load custom internal libraries
 from libs.lib_logger import *
 from libs.lib_db import *
@@ -60,18 +70,6 @@ class SourcesScraper:
         self.sources = sources
         self.country = country
 
-    def __del__(self):
-        """
-        Destructor for the SourcesScraper object. 
-        Cleans up and prints a termination message to the console.
-
-        Args:
-            None
-
-        Returns:
-            None
-        """
-        print('Sources Scraper object destroyed')
 
 
     def scrape(self):
@@ -114,8 +112,7 @@ class SourcesScraper:
             result_dict = None
             
             try:
-                print(f"[{datetime.now().strftime('%H:%M:%S')}] Starting download: {sources_url[:80]}... (Is image: {is_image_task_flag})")
-                self.logger.write_to_log(f"Starting scrape for URL: {sources_url} with timeout {timeout}s")
+                rat_log.info(f"Starting download: {sources_url[:80]}... (Is image: {is_image_task_flag})")
                 start_time = time.time()
                 
                 with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
@@ -128,13 +125,11 @@ class SourcesScraper:
                             future = executor.submit(self.sources.save_code, sources_url, proxy, country_code)
                             result_dict = future.result(timeout=timeout)
                         elapsed = time.time() - start_time
-                        print(f"[{datetime.now().strftime('%H:%M:%S')}] ✓ Download finished ({elapsed:.2f}s): {sources_url[:80]}...")
-                        self.logger.write_to_log(f"Scraping completed for {sources_url} in {elapsed:.2f}s")
+                        rat_log.info(f"✓ Download finished ({elapsed:.2f}s): {sources_url[:80]}...")
                     except concurrent.futures.TimeoutError as te:
                         # Handle cases where the target site hangs or the proxy is too slow
                         error_msg = f"Scraping timed out after {timeout}s for URL: {sources_url}"
-                        print(f"[{datetime.now().strftime('%H:%M:%S')}] ❌ TIMEOUT: {sources_url[:80]}...")
-                        self.logger.write_to_log(error_msg)
+                        rat_log.error(f"❌ TIMEOUT: {sources_url[:80]}...")
                         result_dict = {
                             "file_path": None, 
                             "request": {"content_type": "error", "status_code": -1},
@@ -145,8 +140,7 @@ class SourcesScraper:
                         }
                     except Exception as e:
                         error_msg = f"Error during scraping: {str(e)}"
-                        print(f"[{datetime.now().strftime('%H:%M:%S')}] ❌ ERROR: {error_msg}")
-                        self.logger.write_to_log(error_msg)
+                        rat_log.error(f"❌ ERROR: {error_msg}")
                         result_dict = {
                             "file_path": None, 
                             "request": {"content_type": "error", "status_code": -1},
@@ -158,7 +152,7 @@ class SourcesScraper:
                 
                 # Failsafe: Ensure result_dict is always populated even if the executor failed silently
                 if result_dict is None:
-                    self.logger.write_to_log(f"No result returned for {sources_url} - creating default error result")
+                    rat_log.error(f"No result returned for {sources_url} - creating default error result")
                     result_dict = {
                         "file_path": None, 
                         "request": {"content_type": "error", "status_code": -1},
@@ -168,7 +162,7 @@ class SourcesScraper:
                         "content_dict": {"":""}
                     }
             except Exception as outer_e:
-                self.logger.write_to_log(f"Critical error in scrape_url function: {str(outer_e)}")
+                rat_log.error(f"Critical error in scrape_url function: {str(outer_e)}")
                 result_dict = {
                     "file_path": None, 
                     "request": {"content_type": "error", "status_code": -1},
@@ -180,7 +174,7 @@ class SourcesScraper:
             finally:
                 # Signal the main loop that the dictionary is populated and the thread is finishing
                 elapsed = time.time() - start_time
-                self.logger.write_to_log(f"Setting result available for {sources_url} after {elapsed:.2f}s")
+                rat_log.info(f"Setting result available for {sources_url} after {elapsed:.2f}s")
                 result_dict_available.set()
 
 
@@ -202,8 +196,7 @@ class SourcesScraper:
             safe_url = str(url).strip() if url else ""
             if not safe_url.startswith(('http://', 'https://')):
                 msg = f"FAST FAIL: Invalid URL format (No HTTP/HTTPS): {safe_url[:80]}..."
-                print(f"[{datetime.now().strftime('%H:%M:%S')}] 🛑 {msg}")
-                self.logger.write_to_log(msg)
+                rat_log.warning(f"🛑 {msg}")
                 
                 # Instantly mark as permanently dead (progress = -1, counter = 3)
                 created_at = datetime.now()
@@ -221,7 +214,7 @@ class SourcesScraper:
                 
                 self.db.update_result(result_id, base_ip, base_main, url)
             except Exception as e:
-                self.logger.write_to_log(f"Error during initial URL parsing for {url}: {e}")
+                rat_log.error(f"Error during initial URL parsing for {url}: {e}")
 
             try:
                 # Retrieve an appropriate proxy based on target country
@@ -229,11 +222,11 @@ class SourcesScraper:
             except Exception as e:
                 proxy = None
                 proxy_error = f"Proxy selection failed: {str(e)}"
-                self.logger.write_to_log(f"Critical proxy error: {proxy_error}")
+                rat_log.error(f"Critical proxy error: {proxy_error}")
             
             if proxy_error:
                 log = f"Proxy error for {country_proxy}: {proxy_error}"
-                self.logger.write_to_log(log)
+                rat_log.info(log)
                          
             progress = 2 
             created_at = datetime.now() 
@@ -244,8 +237,7 @@ class SourcesScraper:
             # Prevent race conditions by checking if another job server picked this up
             if self.db.check_progress(url, result_id):
                 msg = f"Skipping {url} (ID: {result_id}) - already in progress"
-                print(f"[{datetime.now().strftime('%H:%M:%S')}] ⚠️ {msg}")
-                self.logger.write_to_log(msg)
+                rat_log.warning(f"⚠️ {msg}")
                 continue
             else:
                 try:
@@ -253,14 +245,14 @@ class SourcesScraper:
                     source_id_check = self.db.get_source_check(url, country_proxy) 
 
                     if source_id_check:
-                        print(f"[{datetime.now().strftime('%H:%M:%S')}] ♻️ Deduplication: URL already scraped -> Mapping Source ID {source_id_check}")
+                        rat_log.info(f"♻️ Deduplication: URL already scraped -> Mapping Source ID {source_id_check}")
                         log = str(source_id_check)+"_"+str(result_id)+"\t"+url+"\tupdate result"
-                        self.logger.write_to_log(log)
+                        rat_log.info(log)
                         
                         try:
                             counter = self.db.get_source_counter_result(result_id)
                         except Exception as e:
-                            self.logger.write_to_log(f"Error getting counter for result {result_id}: {str(e)}")
+                            rat_log.error(f"Error getting counter for result {result_id}: {str(e)}")
                             counter = 1
 
                         # Link the existing scraped source data to the current search result ID
@@ -278,7 +270,7 @@ class SourcesScraper:
 
                                 self.db.update_result(result_id, ip, main, final_url)
                         except Exception as e:
-                            self.logger.write_to_log(f"Error updating duplicate content for {result_id}: {str(e)}")
+                            rat_log.error(f"Error updating duplicate content for {result_id}: {str(e)}")
 
                     else:
                         # Handle new source insertion
@@ -291,7 +283,7 @@ class SourcesScraper:
                                 source_id = source_id[0]
                                 counter = 1
                             created_at = datetime.now()
-                            print(f"[{datetime.now().strftime('%H:%M:%S')}] New Source ID: {source_id}")
+                            rat_log.info(f"New Source ID: {source_id}")
                             self.db.update_result_source(result_id, source_id, 2, counter, created_at, self.job_server)
                         else:
                             source_id = False
@@ -301,7 +293,7 @@ class SourcesScraper:
                                 try:
                                     counter = self.db.get_source_counter_result(result_id)
                                 except Exception as e:
-                                    self.logger.write_to_log(f"Error getting counter for result {result_id}: {str(e)}")
+                                    rat_log.error(f"Error getting counter for result {result_id}: {str(e)}")
                                     counter = 1
                                 
                                 # Abort early if the proxy is strictly required but missing
@@ -311,7 +303,7 @@ class SourcesScraper:
                                     status_code = -1
                                     error = "error"
                                     log = f"{source_id}_{result_id}\t{url}\t{progress}\t{error_code}"
-                                    self.logger.write_to_log(log)
+                                    rat_log.info(log)
                                     created_at = datetime.now()
                                     self.db.update_source(source_id, None, progress, error, error_code, status_code, created_at, content_dict)                                    
                                     self.db.update_result_source(result_id, source_id, progress, counter, created_at, self.job_server)
@@ -333,16 +325,16 @@ class SourcesScraper:
                                     result_dict_available.wait(5)
                                     elapsed = time.time() - wait_start_time
                                     if elapsed > wait_timeout:
-                                        self.logger.write_to_log(f"Timeout waiting for result from {url} after {elapsed:.2f}s")
+                                        rat_log.warning(f"Timeout waiting for result from {url} after {elapsed:.2f}s")
                                         break
                                     if int(elapsed) % 60 == 0:
-                                        self.logger.write_to_log(f"Still waiting for result from {url} ({elapsed:.2f}s elapsed)")
+                                        rat_log.info(f"Still waiting for result from {url} ({elapsed:.2f}s elapsed)")
                                     if result_dict is not None:
-                                        self.logger.write_to_log(f"Result available for {url} after {elapsed:.2f}s")
+                                        rat_log.info(f"Result available for {url} after {elapsed:.2f}s")
                                         break
                                 
                                 if result_dict is None:
-                                    self.logger.write_to_log(f"Result dict not available for {url} after {time.time() - wait_start_time:.2f}s")
+                                    rat_log.info(f"Result dict not available for {url} after {time.time() - wait_start_time:.2f}s")
                                     result_dict = {
                                         "file_path": None, 
                                         "request": {"content_type": "error", "status_code": -1},
@@ -431,9 +423,9 @@ class SourcesScraper:
                                     self.db.update_result(result_id, ip, main, final_url)
 
                                 except Exception as e:
-                                    self.logger.write_to_log("Updating source table failed \t \t \t"+str(e))
+                                    rat_log.error("Updating source table failed \t \t \t"+str(e))
                                     log = str(source_id)+"_"+str(result_id)+"\t"+url+"\t"+str(progress)+"\t"+error_code
-                                    self.logger.write_to_log(log)
+                                    rat_log.info(log)
 
                                     proxy_info = f" (Proxy: {proxy})" if proxy else ""
                                     if proxy_error:
@@ -446,7 +438,7 @@ class SourcesScraper:
                                     content_dict = "error"
                                     log = str(source_id)+"_"+str(result_id)+"\t"+url+"\t"+str(progress)+"\t"+error_code
                                     created_at = datetime.now()
-                                    self.logger.write_to_log(log)
+                                    rat_log.info(log)
                                     self.db.update_source(source_id, None, progress, error, error_code, status_code, created_at, content_dict)
                                     self.db.update_result_source(result_id, source_id, progress, counter, created_at, self.job_server) 
 
@@ -461,13 +453,13 @@ class SourcesScraper:
                                     proxy_info += f" Proxy issues: {proxy_error}"
                                     
                                 error_code = f"Final Source Controller scraping failed: {str(e)}{proxy_info}"
-                                print(f"[{datetime.now().strftime('%H:%M:%S')}] ❌ ERROR: {error_code}")
+                                rat_log.error(f"❌ ERROR: {error_code}")
                                 error = "error"
                                 progress = -1
                                 status_code = -1
                                 log = str(source_id)+"_"+str(result_id)+"\t"+url+"\t"+str(progress)+"\t"+error_code
                                 created_at = datetime.now() 
-                                self.logger.write_to_log(log)
+                                rat_log.info(log)
                                 self.db.update_source(source_id, None, progress, error, error_code, status_code, created_at, content_dict)                                
                                 self.db.update_result_source(result_id, source_id, progress, counter, created_at, self.job_server) 
 
@@ -477,13 +469,13 @@ class SourcesScraper:
                         proxy_info += f" Proxy issues: {proxy_error}"
                         
                     error_code = f"Process failed Source Controller scraping failed: {str(e)}{proxy_info}" 
-                    print(f"[{datetime.now().strftime('%H:%M:%S')}] ❌ FATAL EXCEPTION: {error_code}")
+                    rat_log.error(f"❌ FATAL EXCEPTION: {error_code}")
                     error = "error"
                     progress = -1
                     status_code = -1
                     content_dict = "error"  
                     log = "Skipped Result:"+str(result_id)+"\t"+str(e)+"\t \t \t "
-                    self.logger.write_to_log(log)
+                    rat_log.info(log)
                     created_at = datetime.now() 
                     if source_id:  
                         self.db.update_source(source_id, None, progress, error, error_code, status_code, created_at, content_dict) 
@@ -508,7 +500,7 @@ if __name__ == "__main__":
 
     path_db_cnf = currentdir+"/../config/config_db.ini"
     path_sources_cnf = currentdir+"/../config/config_sources.ini"
-    print(path_db_cnf)
+    rat_log.info("%s", path_db_cnf)
 
     helper = Helper()
 
@@ -531,24 +523,22 @@ if __name__ == "__main__":
     
     if not storage_url:
         msg = "CRITICAL ERROR: 'storage-url' missing in config_sources.ini! Production scraping aborted."
-        print(msg)
-        logger.write_to_log(msg)
+        rat_log.info("%s", msg)
         sys.exit(1)
         
     try:
         # Extract the base URL (in case '/upload' was accidentally included in the config)
         base_url = storage_url.replace('/upload', '').rstrip('/')
-        print(f"Pinging Storage Server at {base_url}...")
+        rat_log.info(f"Pinging Storage Server at {base_url}...")
         
         # Short test call to the root route of the Flask server ("RAT Storage Service is running!")
         response = requests.get(base_url, timeout=10)
         if response.status_code != 200:
             raise Exception(f"Server returned status {response.status_code}")
-        print("✅ Storage Server is online and ready.")
+        rat_log.info("✅ Storage Server is online and ready.")
     except Exception as e:
         msg = f"CRITICAL ERROR: Storage Server at {base_url} is unreachable. Scraping aborted! ({e})"
-        print(msg)
-        logger.write_to_log(msg)
+        rat_log.warning("%s", msg)
         sys.exit(1)
     # =========================================================
 
@@ -556,11 +546,10 @@ if __name__ == "__main__":
     try:
         db = DB(db_cnf, job_server, refresh_time)
         if not db.check_db_connection():
-            print("Could not establish database connection. Exiting...")
-            logger.write_to_log("CRITICAL ERROR: Database connection failed.")
+            rat_log.warning("Could not establish database connection. Exiting...")
             sys.exit(1)
     except Exception as e:
-        print(f"Error initializing database connection: {str(e)}")
+        rat_log.error(f"Error initializing database connection: {str(e)}")
         sys.exit(1)
 
     sources = Sources()
@@ -569,23 +558,21 @@ if __name__ == "__main__":
     try:
         get_sources = db.get_sources(job_server) 
         if not get_sources:
-            print("No sources to scrape found.")
-            logger.write_to_log("No sources to scrape found")
+            rat_log.info("No sources to scrape found.")
             del logger
             del helper
             del db
             del sources
             sys.exit(0)
     except Exception as e:
-        print(f"Error getting sources: {str(e)}")
-        logger.write_to_log(f"Error getting sources: {str(e)}")
+        rat_log.error(f"Error getting sources: {str(e)}")
         del logger
         del helper
         del db
         del sources
         sys.exit(1)
 
-    print(f"Found URLs to scrape: {len(get_sources)}")
+    rat_log.info(f"Found URLs to scrape: {len(get_sources)}")
 
     # Establish an overarching runtime limit to ensure cron jobs do not overlap infinitely
     MAX_TOTAL_RUNTIME = 7200  
@@ -601,15 +588,15 @@ if __name__ == "__main__":
             try:
                 future.result(timeout=MAX_TOTAL_RUNTIME)
             except concurrent.futures.TimeoutError:
-                logger.write_to_log(f"Scraper exceeded maximum runtime of {MAX_TOTAL_RUNTIME}s")
+                rat_log.info(f"Scraper exceeded maximum runtime of {MAX_TOTAL_RUNTIME}s")
             except Exception as e:
-                logger.write_to_log(f"Scraper error: {str(e)}")
+                rat_log.error(f"Scraper error: {str(e)}")
     except Exception as e:
-        logger.write_to_log(f"Critical scraper error: {str(e)}")
+        rat_log.error(f"Critical scraper error: {str(e)}")
 
     # Log metrics
     runtime = time.time() - start_time
-    logger.write_to_log(f"Total runtime: {runtime:.2f}s for {len(get_sources)} sources")
+    rat_log.info(f"Total runtime: {runtime:.2f}s for {len(get_sources)} sources")
 
     # Orderly garbage collection
     del logger

@@ -1,6 +1,16 @@
 """
 Library for checking if proxies are working and getting a working proxy.
 """
+
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("sources")
+
 import requests
 import time
 import random
@@ -20,7 +30,7 @@ def check_proxy(proxy, test_url="https://www.google.com", timeout=10):
     Returns:
         bool: True if proxy is working, False otherwise
     """
-    print(f"Testing proxy: {proxy}")
+    rat_log.info(f"Testing proxy: {proxy}")
     try:
         # Format the proxy for the requests library
         proxies = {
@@ -43,13 +53,13 @@ def check_proxy(proxy, test_url="https://www.google.com", timeout=10):
         # Check if the request was successful
         request_time = time.time() - start_time
         if response.status_code == 200:
-            print(f"Proxy {proxy} is working (response time: {request_time:.2f}s)")
+            rat_log.info(f"Proxy {proxy} is working (response time: {request_time:.2f}s)")
             return True
         else:
-            print(f"Proxy {proxy} returned status code {response.status_code}")
+            rat_log.info(f"Proxy {proxy} returned status code {response.status_code}")
             return False
     except Exception as e:
-        print(f"Proxy {proxy} failed: {str(e)}")
+        rat_log.error(f"Proxy {proxy} failed: {str(e)}")
         return False
 
 def get_working_proxy(country_proxy, max_attempts=3):
@@ -68,7 +78,7 @@ def get_working_proxy(country_proxy, max_attempts=3):
     proxies = []
     error_code = ""
     
-    print(f"Searching for working proxy in country: {country_proxy}")
+    rat_log.info(f"Searching for working proxy in country: {country_proxy}")
     
     # Get the directory path to locate the proxy file
     currentdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))
@@ -80,7 +90,7 @@ def get_working_proxy(country_proxy, max_attempts=3):
     # Check if the CSV file exists
     if not os.path.exists(csv_path):
         error_msg = f"Proxy file not found: {csv_file}"
-        print(error_msg)
+        rat_log.info("%s", error_msg)
         return None, error_msg
     
     # Load proxies from a CSV file
@@ -91,15 +101,15 @@ def get_working_proxy(country_proxy, max_attempts=3):
                 if row:  # Check if row is not empty
                     proxies.append(row[0])
         
-        print(f"Loaded {len(proxies)} proxies from {csv_file}")
+        rat_log.info(f"Loaded {len(proxies)} proxies from {csv_file}")
     except Exception as e:
         error_msg = f"Failed to read proxy file {csv_file}: {str(e)}"
-        print(error_msg)
+        rat_log.warning("%s", error_msg)
         return None, error_msg
     
     if not proxies:
         error_msg = f"No proxies found in {csv_file}"
-        print(error_msg)
+        rat_log.info("%s", error_msg)
         return None, error_msg
     
     # Shuffle the proxies for random selection
@@ -127,7 +137,7 @@ def get_working_proxy(country_proxy, max_attempts=3):
     if len(tested_proxies) > 5:
         error_code += f" and {len(tested_proxies) - 5} more"
     
-    print(error_code)
+    rat_log.info("%s", error_code)
     return None, error_code
 def get_proxy_for_scraping(country_proxy, country):
     """

@@ -1,3 +1,12 @@
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("sources")
+
 import json
 import base64
 from bs4 import BeautifulSoup
@@ -14,11 +23,6 @@ class Helper:
         # Initialization logic can be added here if needed
         pass
 
-    def __del__(self):
-        """
-        Destructor for the Helper class, which is called when an object is destroyed.
-        """
-        print('Helper object destroyed')
 
     def file_to_dict(self, path):
         """

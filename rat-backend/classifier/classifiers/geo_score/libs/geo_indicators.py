@@ -1,3 +1,12 @@
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", "..", "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("classifier.geo_score")
+
 import fnmatch
 from urllib.parse import urlparse
 import csv
@@ -47,7 +56,7 @@ try:
     # Loads a very fast, lightweight embedding model
     EMBEDDING_MODEL = SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')
 except ImportError:
-    print("Warning: sentence_transformers or scikit-learn not found. Semantic overlap will fallback to 0. Run: pip install sentence-transformers scikit-learn")
+    rat_log.warning("Warning: sentence_transformers or scikit-learn not found. Semantic overlap will fallback to 0. Run: pip install sentence-transformers scikit-learn")
     EMBEDDING_MODEL = None
 
 # --- DYNAMIC NLP MODELS ---
@@ -111,18 +120,18 @@ def get_spacy_model(lang_code):
             SPACY_MODELS[model_name] = spacy.load(model_name)
         except OSError:
             # Not on hard drive? Auto-download it!
-            print(f"📦 Auto-downloading spaCy model for language '{lang_code}': {model_name}...")
+            rat_log.warning(f"📦 Auto-downloading spaCy model for language '{lang_code}': {model_name}...")
             try:
                 spacy_download(model_name)
                 SPACY_MODELS[model_name] = spacy.load(model_name)
-                print(f"✅ Successfully loaded {model_name}!")
+                rat_log.info(f"✅ Successfully loaded {model_name}!")
             except Exception as e:
-                print(f"⚠️ Failed to download {model_name}. Error: {str(e)}")
+                rat_log.error(f"⚠️ Failed to download {model_name}. Error: {str(e)}")
                 
                 # Double Fallback: If downloading a specific language fails (e.g. network error),
                 # try to grab the multilingual model instead before giving up.
                 if model_name != 'xx_ent_wiki_sm':
-                    print("🔄 Falling back to multilingual model (xx_ent_wiki_sm)...")
+                    rat_log.warning("🔄 Falling back to multilingual model (xx_ent_wiki_sm)...")
                     return get_spacy_model('xx')
                     
                 SPACY_MODELS[model_name] = None
@@ -547,7 +556,7 @@ def identify_structure_elements(source):
             'list_items': len(soup.find_all('li'))
         }
     except Exception as e:
-        print(f"Error in identify_structure_elements: {str(e)}")
+        rat_log.error(f"Error in identify_structure_elements: {str(e)}")
         return {'tables': 0, 'ul_lists': 0, 'ol_lists': 0, 'list_items': 0}
 
 def identify_faqs_advanced(source):
@@ -622,7 +631,7 @@ def analyze_paragraphs(source):
             'avg_sentences_per_p': round(total_sentences / valid_p_count, 2)
         }
     except Exception as e:
-        print(f"Error in analyze_paragraphs: {str(e)}")
+        rat_log.error(f"Error in analyze_paragraphs: {str(e)}")
         return {'p_count': 0, 'avg_words_per_p': 0, 'avg_sentences_per_p': 0}
 
 def analyze_readability(source, lang_code='en'):
@@ -705,7 +714,7 @@ def identify_statistics_and_entities_universal(source, nlp_model):
         
         return results
     except Exception as e:
-        print(f"Error in identify_statistics_and_entities_universal: {str(e)}")
+        rat_log.error(f"Error in identify_statistics_and_entities_universal: {str(e)}")
         return results
 
 def extract_clean_text_for_ngrams(html_content):
@@ -760,7 +769,7 @@ def analyze_multi_source_overlap_semantic(ai_segment_text, sources_dict):
             results[src_id] = {'semantic_similarity_percentage': sim_pct}
             
     except Exception as e:
-        print(f"Error in vector similarity: {e}")
+        rat_log.error(f"Error in vector similarity: {e}")
         for src_id in sources_dict.keys():
             results[src_id] = {'semantic_similarity_percentage': 0.0}
             

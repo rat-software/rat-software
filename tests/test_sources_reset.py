@@ -19,6 +19,7 @@ import importlib.util
 import os
 import sys
 import types
+import logging
 import unittest
 from unittest.mock import MagicMock, call, patch
 
@@ -83,12 +84,27 @@ def _pending_row(composite_id='result:5', source_id=99):
     return (composite_id, source_id)
 
 
+class _LogCapture(logging.Handler):
+    """Collects messages written to the central backend log ('rat' logger)."""
+    def __init__(self):
+        super().__init__()
+        self.messages = []
+
+    def emit(self, record):
+        self.messages.append(record.getMessage())
+
+
 def _run(pending=None, counter=3):
-    db     = _make_db(pending=pending, counter=counter)
-    logger = _make_logger()
-    with patch('builtins.print'):
+    db      = _make_db(pending=pending, counter=counter)
+    logger  = _make_logger()
+    capture = _LogCapture()
+    rat_logger = logging.getLogger('rat')
+    rat_logger.addHandler(capture)
+    try:
         SourcesReset(db, logger).reset(db, _JOB_SERVER)
-    return db, logger
+    finally:
+        rat_logger.removeHandler(capture)
+    return db, logger, capture.messages
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -119,15 +135,15 @@ class TestSourcesResetInit(unittest.TestCase):
 class TestSourcesResetDbCalls(unittest.TestCase):
 
     def test_get_sources_pending_called_with_job_server(self):
-        db, _ = _run()
+        db, _, _ = _run()
         db.get_sources_pending.assert_called_once_with(_JOB_SERVER)
 
     def test_update_sources_failed_always_called(self):
-        db, _ = _run()
+        db, _, _ = _run()
         db.update_sources_failed.assert_called_once_with(_JOB_SERVER)
 
     def test_update_sources_failed_called_when_no_pending(self):
-        db, _ = _run(pending=[])
+        db, _, _ = _run(pending=[])
         db.update_sources_failed.assert_called_once()
 
 
@@ -139,14 +155,13 @@ class TestSourcesResetWithSourceId(unittest.TestCase):
 
     def setUp(self):
         row          = _pending_row(composite_id='result:5', source_id=99)
-        self.db, self.logger = _run(pending=[row], counter=3)
+        self.db, self.logger, self.logs = _run(pending=[row], counter=3)
 
-    def test_logger_write_to_log_called(self):
-        self.logger.write_to_log.assert_called()
+    def test_reset_is_logged(self):
+        self.assertTrue(self.logs)
 
     def test_log_contains_source_id(self):
-        log_arg = self.logger.write_to_log.call_args[0][0]
-        self.assertIn('99', log_arg)
+        self.assertTrue(any('99' in m for m in self.logs))
 
     def test_get_source_counter_result_called_with_composite_id(self):
         self.db.get_source_counter_result.assert_called_once_with('result:5')
@@ -180,7 +195,7 @@ class TestSourcesResetWithSourceId(unittest.TestCase):
             _pending_row(composite_id='result:1', source_id=10),
             _pending_row(composite_id='result:2', source_id=20),
         ]
-        db, _ = _run(pending=rows)
+        db, _, _ = _run(pending=rows)
         self.assertEqual(db.reset_result_source.call_count, 2)
         self.assertEqual(db.delete_source_pending.call_count, 2)
 
@@ -193,10 +208,10 @@ class TestSourcesResetWithoutSourceId(unittest.TestCase):
 
     def setUp(self):
         row = _pending_row(composite_id='result_ai_source:77', source_id=None)
-        self.db, self.logger = _run(pending=[row], counter=3)
+        self.db, self.logger, self.logs = _run(pending=[row], counter=3)
 
-    def test_logger_write_to_log_called(self):
-        self.logger.write_to_log.assert_called()
+    def test_reset_is_logged(self):
+        self.assertTrue(any('result_ai_source:77' in m for m in self.logs))
 
     def test_update_result_source_result_called_with_composite_id(self):
         args = self.db.update_result_source_result.call_args[0]

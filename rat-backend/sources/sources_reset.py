@@ -11,6 +11,16 @@ Dependencies:
     - Custom libraries: lib_db, lib_logger, lib_helper
 """
 
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("sources")
+
+
 # Import custom libraries
 from libs.lib_db import *
 from libs.lib_logger import *
@@ -46,13 +56,6 @@ class SourcesReset:
         self.db = db
         self.logger = logger
 
-    def __del__(self):
-        """
-        Destructor for the SourcesReset object.
-
-        Prints a message when the SourcesReset object is destroyed.
-        """
-        print('Sources Reset object destroyed')
 
     def reset(self, db: object, job_server):
         """
@@ -80,12 +83,12 @@ class SourcesReset:
             waiting = cur.fetchone()[0]
             conn.close()
             if waiting and waiting > 0:
-                print(f"INFO: {waiting} job(s) are stuck in Progress 2/-1 but are not yet 10 minutes old. They will be ignored in this run!")
+                rat_log.info(f"INFO: {waiting} job(s) are stuck in Progress 2/-1 but are not yet 10 minutes old. They will be ignored in this run!")
         except Exception as e:
             pass
             
         sources_pending = db.get_sources_pending(job_server)  # Retrieve all pending sources
-        print(f"Found jobs qualifying for reset (> 10 min old): {len(sources_pending)}")      
+        rat_log.info(f"Found jobs qualifying for reset (> 10 min old): {len(sources_pending)}")      
 
         for s in sources_pending:
             # 1. Ensure that we don't throw any IndexErrors
@@ -100,9 +103,9 @@ class SourcesReset:
             result_source_id = result_id 
 
             if source_id:
-                print(f"Resetting source ID: {source_id} (Composite: {raw_composite_id})")
+                rat_log.info(f"Resetting source ID: {source_id} (Composite: {raw_composite_id})")
                 log = f"Reset \t source \t {source_id} \t"
-                self.logger.write_to_log(log)
+                rat_log.info(log)
                 
                 # IMPORTANT: Pass raw_composite_id so the DB knows whether it is 'result', 'result_ai_source' or 'result_image'!
                 counter = db.get_source_counter_result(raw_composite_id) + 1
@@ -113,9 +116,9 @@ class SourcesReset:
                 db.delete_source_pending(source_id, progress, created_at)
 
             else:
-                print(f"Resetting missing source for entity: {raw_composite_id}")
+                rat_log.warning(f"Resetting missing source for entity: {raw_composite_id}")
                 log = f"Reset \t source_failed_missing_id \t {raw_composite_id} \t"
-                self.logger.write_to_log(log)
+                rat_log.info(log)
                 
                 # IMPORTANT: Instead of deleting the entry (which leads to an infinite loop),
                 # we reset it and increase the counter.
@@ -131,11 +134,11 @@ class SourcesReset:
 
         # --- NEW CODE: Expire old sources stuck beyond 14 days ---
         try:
-            print("Expiring old stuck sources older than 14 days...")
+            rat_log.info("Expiring old stuck sources older than 14 days...")
             db.expire_old_pending_sources()
         except Exception as e:
-            self.logger.write_to_log(f"Error expiring old sources: {str(e)}")
-            print(f"Error expiring old sources: {str(e)}")
+            rat_log.error(f"Error expiring old sources: {str(e)}")
+            rat_log.error(f"Error expiring old sources: {str(e)}")
             
 
 if __name__ == "__main__":
@@ -146,7 +149,7 @@ if __name__ == "__main__":
     """
     # Initialize the logger
     logger = Logger()
-    logger.write_to_log("Reset \t \t sources \t ")
+    rat_log.info("Reset \t \t sources \t ")
 
     # Determine the directory containing the configuration files
     currentdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))

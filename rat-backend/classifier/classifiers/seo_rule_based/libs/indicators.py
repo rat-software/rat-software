@@ -1,3 +1,12 @@
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", "..", "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("classifier.seo_rule_based")
+
 import fnmatch
 from urllib.parse import urlparse
 import csv
@@ -59,12 +68,12 @@ def save_robot_txt(main):
         try:
             driver.quit()
         except Exception as e:
-            print(str(e))
+            rat_log.warning("%s", str(e))
 
     try:
         driver.quit()
     except Exception as e:
-        print(str(e))
+        rat_log.warning("%s", str(e))
         
 
     return code
@@ -104,12 +113,12 @@ def calculate_loading_time(url):
         try:
             driver.quit()
         except Exception as e:
-            print(str(e))
+            rat_log.warning("%s", str(e))
 
     try:
         driver.quit()
     except Exception as e:
-        print(str(e))
+        rat_log.warning("%s", str(e))
     
 
     return loading_time

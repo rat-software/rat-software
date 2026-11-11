@@ -3,6 +3,16 @@ The `main` function orchestrates the classification process for a classifier by 
 duplicates, classifying results, and updating the database with classification information.
 """
 
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("classifier.geo_score")
+
+
 import requests
 import os
 import inspect
@@ -207,7 +217,7 @@ class GeoScore(Classifier):
 
             return score_results['total_score']
         except Exception as e:
-            print(f"Error processing result: {str(e)}")
+            rat_log.error(f"Error processing result: {str(e)}")
             return 'error'
 
     def get_classification(self, score):

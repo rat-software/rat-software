@@ -13,5 +13,9 @@
     "counter": 5,
     "api-key": "your_api_key",
     "storage-url": "your_storage_url",
-    "local-storage-path": "your_local_storage_path"
+    "local-storage-path": "your_local_storage_path",
+    "log_level": "INFO",
+    "log_console_level": "WARNING",
+    "log_dir": "logs",
+    "log_retention_days": 30
 }

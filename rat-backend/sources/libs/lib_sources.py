@@ -1,3 +1,12 @@
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("sources")
+
 from datetime import datetime
 from selenium.webdriver.chrome.service import Service
 from selenium.common.exceptions import TimeoutException, WebDriverException, SessionNotCreatedException
@@ -40,9 +49,9 @@ rules_path = os.path.abspath(os.path.join(parentdir, "config", "rules.json"))
 try:
     with open(rules_path, 'r', encoding='utf-8') as f:
         cookie_rules = json.load(f)
-        print(f"{len(cookie_rules)} cookie rules loaded from '{rules_path}'")
+        rat_log.info(f"{len(cookie_rules)} cookie rules loaded from '{rules_path}'")
 except Exception as e:
-    print(f"Warning: rules.json could not be loaded from '{rules_path}' Use the global heuristics. Error: {e}")
+    rat_log.error(f"Warning: rules.json could not be loaded from '{rules_path}' Use the global heuristics. Error: {e}")
     cookie_rules = []
 
 from libs.lib_helper import Helper
@@ -71,7 +80,7 @@ try:
     LOCAL_STORAGE_PATH = sources_cnf.get('local-storage-path', None)
 
 except Exception as e:
-    print(f"Notice: config_sources.ini missing or incomplete (if you want to use RAT in production you need to setup a rat-storage-server). Running in standalone mode. ({e})")
+    rat_log.warning(f"Notice: config_sources.ini missing or incomplete (if you want to use RAT in production you need to setup a rat-storage-server). Running in standalone mode. ({e})")
     # Set safe defaults for testing
     headless = True
     GLOBAL_TIMEOUT = 300
@@ -95,12 +104,12 @@ class Sources:
         try:
             self.screenshot_folder = os.path.join(parentdir, "tmp")
             os.makedirs(self.screenshot_folder, exist_ok=True)
-            print(f"Screenshot folder created/verified: {self.screenshot_folder}")
+            rat_log.info(f"Screenshot folder created/verified: {self.screenshot_folder}")
         except Exception as e:
             # Fallback to current directory if parentdir/tmp fails
             self.screenshot_folder = os.path.join(os.getcwd(), "tmp")
             os.makedirs(self.screenshot_folder, exist_ok=True)
-            print(f"Using alternative screenshot folder: {self.screenshot_folder}")
+            rat_log.warning(f"Using alternative screenshot folder: {self.screenshot_folder}")
 
     def upload_to_storage(self, html_content, bin_data, content_type):
         zip_filename = f"{uuid.uuid4()}.zip"
@@ -127,17 +136,17 @@ class Sources:
                 headers = {"X-API-Key": API_KEY}
                 files = {"file": (zip_filename, zip_buffer, "application/zip")}
                 
-                print(f"Trying to upload to API: {STORAGE_URL}")
+                rat_log.info(f"Trying to upload to API: {STORAGE_URL}")
                 response = requests.post(STORAGE_URL, headers=headers, files=files, timeout=30)
                 
                 if response.status_code == 200:
                     remote_filename = response.json().get("filename")
-                    print(f"API upload successful: {remote_filename}")
+                    rat_log.info(f"API upload successful: {remote_filename}")
                     return remote_filename
                 else:
-                    print(f"API upload failed: {response.status_code} - {response.text}")
+                    rat_log.error(f"API upload failed: {response.status_code} - {response.text}")
             except Exception as e:
-                print(f"API Error: {e}")
+                rat_log.error(f"API Error: {e}")
         
         # CASE B: No API or upload failed -> Save locally
         try:
@@ -149,7 +158,7 @@ class Sources:
             except PermissionError:
                 local_storage_path = os.path.join(parentdir, "tmp", "local_storage")
                 os.makedirs(local_storage_path, exist_ok=True)
-                print(f"Notice: No access to /var/www/. Saving fallback to {local_storage_path}")
+                rat_log.warning(f"Notice: No access to /var/www/. Saving fallback to {local_storage_path}")
             
             local_filepath = os.path.join(local_storage_path, zip_filename)
             
@@ -158,19 +167,14 @@ class Sources:
             with open(local_filepath, "wb") as f:
                 f.write(zip_buffer.read())
             
-            print(f"Saved locally: {local_filepath}")
+            rat_log.info(f"Saved locally: {local_filepath}")
             return zip_filename
             
         except Exception as e:
-            print(f"Critical error during local saving: {e}")
+            rat_log.error(f"Critical error during local saving: {e}")
             return None
 
         
-    def __del__(self):
-        """
-        Destructor for the Sources class, called when the object is destroyed.
-        """
-        print('Sources object destroyed')
 
     def _cleanup_driver(self, driver):
         if driver:
@@ -215,9 +219,9 @@ class Sources:
                 hostname = parsed_url.netloc
                 main = f"{parsed_url.scheme}://{hostname}/"
             else:
-                print(f"Parsing Warning: Invalid URL structure for '{url}'. 'main' remains original URL.")
+                rat_log.warning(f"Parsing Warning: Invalid URL structure for '{url}'. 'main' remains original URL.")
         except Exception as e:
-            print(f"Parsing Error for '{url}': {e}. 'main' remains original URL.")
+            rat_log.error(f"Parsing Error for '{url}': {e}. 'main' remains original URL.")
             # Here not to abort, we still have the fallback value for 'main'
 
         # 3. Attempt to get the IP address, if a hostname was found
@@ -226,7 +230,7 @@ class Sources:
                 ip = socket.gethostbyname(hostname)
             except Exception as e:
                 # The IP lookup failed, but 'main' could still be correct
-                print(f"DNS Error for host '{hostname}': {e}. IP will be set to '-1'.")
+                rat_log.error(f"DNS Error for host '{hostname}': {e}. IP will be set to '-1'.")
                 ip = "-1"
 
         return {"ip": ip, "main": main}
@@ -244,7 +248,7 @@ class Sources:
             dict: A dictionary containing ‘content_type’ and ‘status_code’.
         """
 
-        print("Try to use CDP")
+        rat_log.info("Try to use CDP")
         # Standard defaults
         content_type = "error"
         status_code = -1
@@ -273,9 +277,9 @@ class Sources:
                         "*cookie-script.com*"       # Cookie-Script
                     ]
                 })
-                print("CDP: Cookie consent provider successfully blocked.")
+                rat_log.info("CDP: Cookie consent provider successfully blocked.")
             except Exception as e:
-                print(f"CDP Network enable/block failed: {e}")
+                rat_log.error(f"CDP Network enable/block failed: {e}")
 
             driver.execute_script("""
                 window._networkResponses = [];
@@ -358,14 +362,14 @@ class Sources:
                     content_type = "text/html"
 
         except Exception as e:
-            print(f"CDP header detection failed: {e}")
+            rat_log.error(f"CDP header detection failed: {e}")
             # Fallback to the original get_url_header method
             pass
 
-        print(status_code)
+        rat_log.info("%s", status_code)
         
         if status_code == -1 or status_code == 0:
-            print("Trying normal get_url_header")
+            rat_log.info("Trying normal get_url_header")
             return self.get_url_header(url, driver)
 
         # Normalize the Content-Type
@@ -408,7 +412,7 @@ class Sources:
         max_total_time = 30  # Max 30 seconds for the whole function
         
         # Method 1: Try with http.client (with strict timeout)
-        print("Trying http.client")
+        rat_log.info("Trying http.client")
         try:
             # Set socket timeout
             import socket
@@ -444,7 +448,7 @@ class Sources:
                 
                 # If thread is still alive after timeout, it's hanging
                 if request_thread.is_alive():
-                    print("http.client request timed out")
+                    rat_log.warning("http.client request timed out")
                     try:
                         conn.close()
                     except:
@@ -454,12 +458,12 @@ class Sources:
                 # Restore original socket timeout
                 socket.setdefaulttimeout(original_timeout)
         except Exception as e:
-            print(f"Connection error: {e}")
-            print("Trying urllib")
+            rat_log.error(f"Connection error: {e}")
+            rat_log.warning("Trying urllib")
         
         # Check if we're running out of time
         if time.time() - start_time > max_total_time:
-            print(f"Header retrieval timeout reached after {time.time() - start_time:.2f}s")
+            rat_log.warning(f"Header retrieval timeout reached after {time.time() - start_time:.2f}s")
             return {"content_type": content_type, "status_code": status_code}
 
         # Method 2: Try with urllib if Method 1 didn't return a valid status
@@ -473,12 +477,12 @@ class Sources:
                 status_code = e.code
                 content_type = e.headers.get('Content-Type', '')
             except Exception as e:
-                print(f"Connection error: {e}")
-                print("Trying requests")
+                rat_log.error(f"Connection error: {e}")
+                rat_log.warning("Trying requests")
 
         # Check if we're running out of time
         if time.time() - start_time > max_total_time:
-            print(f"Header retrieval timeout reached after {time.time() - start_time:.2f}s")
+            rat_log.warning(f"Header retrieval timeout reached after {time.time() - start_time:.2f}s")
             return {"content_type": content_type, "status_code": status_code}
 
         # Method 3: Try with requests if previous methods failed
@@ -513,11 +517,11 @@ class Sources:
                     mt = mimetypes.guess_type(url)
                     if mt and mt[0]:
                         content_type = mt[0]
-                    print("Try method existing driver")
+                    rat_log.warning("Try method existing driver")
 
                 # Check if we're running out of time before trying driver method
                 if time.time() - start_time > max_total_time:
-                    print(f"Header retrieval timeout reached after {time.time() - start_time:.2f}s")
+                    rat_log.warning(f"Header retrieval timeout reached after {time.time() - start_time:.2f}s")
                     return {"content_type": content_type, "status_code": status_code}
 
                 # Method 4: Try to use the existing driver if it's available and previous methods failed
@@ -559,7 +563,7 @@ class Sources:
                             js_thread.join(5)  # Wait max 5 seconds
                             
                             if js_thread.is_alive():
-                                print("JavaScript execution timed out")
+                                rat_log.warning("JavaScript execution timed out")
                                 raise TimeoutError("JavaScript timeout")
                                 
                         except Exception:
@@ -583,9 +587,9 @@ class Sources:
                             status_code = 200
                         
                     except Exception as e:
-                        print(f"Driver-based content type detection failed: {e}")
+                        rat_log.error(f"Driver-based content type detection failed: {e}")
             except Exception as e:
-                print(f"Request methods failed: {e}")
+                rat_log.error(f"Request methods failed: {e}")
 
         # Normalize content type and adapt for specific cases
         if content_type and ("binary" in content_type or "json" in content_type or "plain" in content_type):
@@ -603,7 +607,7 @@ class Sources:
         if 200 < status_code < 300:
             status_code = 200
 
-        print(f"Header retrieval completed in {time.time() - start_time:.2f}s with status {status_code}")
+        rat_log.info(f"Header retrieval completed in {time.time() - start_time:.2f}s with status {status_code}")
         return {"content_type": content_type, "status_code": status_code}
         
 
@@ -636,7 +640,7 @@ class Sources:
             # Use streaming to handle large files better
             with requests.get(url, allow_redirects=True, stream=True, timeout=timeout, headers=headers, verify=False) as response:
                 if response.status_code != 200:
-                    print(f"PDF download failed with status code: {response.status_code}")
+                    rat_log.error(f"PDF download failed with status code: {response.status_code}")
                     return None
                     
                 # Check content type headers for PDF or octet-stream
@@ -648,7 +652,7 @@ class Sources:
                     # PDF files typically start with %PDF
                     first_bytes = next(response.iter_content(256), b'')
                     if not first_bytes.startswith(b'%PDF'):
-                        print(f"Downloaded content does not appear to be a PDF. Content-Type: {content_type}")
+                        rat_log.info(f"Downloaded content does not appear to be a PDF. Content-Type: {content_type}")
                         # Only return None if we're confident this isn't a PDF
                         if 'html' in content_type and b'<!DOCTYPE html>' in first_bytes:
                             return None
@@ -663,27 +667,27 @@ class Sources:
                     with open(pdf_file, 'rb') as f:
                         header = f.read(10)
                         if not header.startswith(b'%PDF'):
-                            print("Downloaded file may not be a valid PDF, but proceeding anyway")
+                            rat_log.info("Downloaded file may not be a valid PDF, but proceeding anyway")
                 except Exception as e:
-                    print(f"Error verifying PDF content: {e}")
+                    rat_log.error(f"Error verifying PDF content: {e}")
                 
                 # Read binary file content
                 with open(pdf_file, 'rb') as f:
                     pdf_data = f.read() 
-                print(f"PDF downloaded successfully ({os.path.getsize(pdf_file)} bytes)")
+                rat_log.info(f"PDF downloaded successfully ({os.path.getsize(pdf_file)} bytes)")
                 return pdf_data
                 
         except requests.exceptions.Timeout:
-            print(f"PDF download timed out for URL: {url}")
+            rat_log.warning(f"PDF download timed out for URL: {url}")
             return None
         except requests.exceptions.TooManyRedirects:
-            print(f"Too many redirects when downloading PDF from URL: {url}")
+            rat_log.warning(f"Too many redirects when downloading PDF from URL: {url}")
             return None
         except requests.exceptions.ConnectionError:
-            print(f"Connection error when downloading PDF from URL: {url}")
+            rat_log.error(f"Connection error when downloading PDF from URL: {url}")
             return None
         except Exception as e:
-            print(f"PDF download failed: {str(e)}")
+            rat_log.error(f"PDF download failed: {str(e)}")
             return None
         finally:
             # Always try to clean up the temp file
@@ -691,7 +695,7 @@ class Sources:
                 try:
                     os.remove(pdf_file)
                 except Exception as e:
-                    print(f"Failed to remove temporary PDF file: {e}")
+                    rat_log.error(f"Failed to remove temporary PDF file: {e}")
             
         return None
 
@@ -729,10 +733,10 @@ class Sources:
                 
                 with open(pdf_file, 'rb') as f: # Read binary
                     bin_data = f.read()
-                print(f"PDF downloaded with fallback session ({os.path.getsize(pdf_file)} bytes)")
+                rat_log.info(f"PDF downloaded with fallback session ({os.path.getsize(pdf_file)} bytes)")
                 return bin_data
         except Exception as e:
-            print(f"Fallback session download failed: {e}")
+            rat_log.error(f"Fallback session download failed: {e}")
         finally:
             if os.path.exists(pdf_file):
                 try:
@@ -757,10 +761,10 @@ class Sources:
             
             with open(pdf_file, 'rb') as f:
                 bin_data = f.read()            
-                print(f"PDF downloaded with urllib fallback ({os.path.getsize(pdf_file)} bytes)")
+                rat_log.info(f"PDF downloaded with urllib fallback ({os.path.getsize(pdf_file)} bytes)")
             return bin_data
         except Exception as e:
-            print(f"Urllib fallback download failed: {e}")
+            rat_log.error(f"Urllib fallback download failed: {e}")
         finally:
             if os.path.exists(pdf_file):
                 try:
@@ -989,7 +993,7 @@ class Sources:
             driver.execute_script(js_payload)
             driver.sleep(2) 
         except Exception as e:
-            print(f"Warning: Cookie heuristics failed: {e}")
+            rat_log.error(f"Warning: Cookie heuristics failed: {e}")
     
     def take_screenshot(self, driver):
         screenshot_folder = os.path.join(parentdir, "tmp")
@@ -1078,7 +1082,7 @@ class Sources:
                 """)
                 time.sleep(1) # Short pause for the browser to recalculate the layout
             except Exception as e:
-                print(f"Failed to unlock scroll: {e}")
+                rat_log.error(f"Failed to unlock scroll: {e}")
 
             try:
                 driver.execute_script("window.scrollTo(0,1)")
@@ -1091,10 +1095,10 @@ class Sources:
                 driver = scrolling[0]
                 required_height = scrolling[1]
             except Exception as e:
-                print(str(e))
+                rat_log.warning("%s", str(e))
 
             
-            print(f"Change Viewport Size ({target_w}x900)")
+            rat_log.info(f"Change Viewport Size ({target_w}x900)")
             driver.set_window_size(target_w, 900)
             time.sleep(10)
 
@@ -1121,13 +1125,13 @@ class Sources:
                 with open(temp_png, "wb") as f:
                     f.write(base64.b64decode(screenshot_base64['data']))
             except Exception as e:
-                print(f"CDP Screenshot failed, using Fallback: {e}")
+                rat_log.error(f"CDP Screenshot failed, using Fallback: {e}")
                 driver.set_window_size(target_w, final_height)
                 driver.save_screenshot(temp_png)
 
             
         except Exception as e:
-            print(f"Error in take_screenshot: {e}")
+            rat_log.error(f"Error in take_screenshot: {e}")
             driver.save_screenshot(temp_png)
 
         
@@ -1142,7 +1146,7 @@ class Sources:
         if sources_cnf.get("debug_screenshots", 0) != 0:
             with open(temp_jpg, "wb") as f:
                 f.write(screenshot_bytes)
-            print(f"Debug-Screenshot saved: {temp_jpg}")
+            rat_log.info(f"Debug-Screenshot saved: {temp_jpg}")
 
         if os.path.exists(temp_png):
                 try:
@@ -1258,7 +1262,7 @@ class Sources:
                 if platform.system() != 'Windows':
                     # Unix-based systems - use direct kill commands
                     try:
-                        print(f"Attempting to terminate process {proc_id} with SIGTERM")
+                        rat_log.info(f"Attempting to terminate process {proc_id} with SIGTERM")
                         # First try SIGTERM (15) - graceful termination
                         subprocess.run(f"kill -15 {proc_id}", shell=True)
                         
@@ -1268,22 +1272,22 @@ class Sources:
                         # Check if process still exists and use SIGKILL if needed
                         try:
                             os.kill(proc_id, 0)  # Signal 0 is used to check if process exists
-                            print(f"Process {proc_id} still running, using SIGKILL")
+                            rat_log.info(f"Process {proc_id} still running, using SIGKILL")
                             subprocess.run(f"kill -9 {proc_id}", shell=True)
                         except OSError:
                             # Process no longer exists
-                            print(f"Process {proc_id} terminated successfully with SIGTERM")
+                            rat_log.info(f"Process {proc_id} terminated successfully with SIGTERM")
                     
                         # Also kill any child processes
-                        print("Attempting to kill any child processes")
+                        rat_log.info("Attempting to kill any child processes")
                         subprocess.run(f"pkill -9 -P {proc_id}", shell=True)
                         
                         # Additional cleanup for chrome and chromedriver processes
-                        print("Cleaning up any remaining browser processes")
+                        rat_log.info("Cleaning up any remaining browser processes")
                         subprocess.run("pkill -9 -f chrome", shell=True)
                         subprocess.run("pkill -9 -f chromedriver", shell=True)
                     except Exception as e:
-                        print(f"Error in Unix process termination: {e}")
+                        rat_log.error(f"Error in Unix process termination: {e}")
                 else:
                     # Windows - use existing psutil approach
                     try:
@@ -1295,9 +1299,9 @@ class Sources:
                     except psutil.NoSuchProcess:
                         pass
                     except Exception as e:
-                        print(f"Error in Windows process termination: {e}")
+                        rat_log.error(f"Error in Windows process termination: {e}")
             except Exception as e:
-                print(f"Failed to kill process {proc_id}: {e}")
+                rat_log.error(f"Failed to kill process {proc_id}: {e}")
         
         # Use ThreadPoolExecutor with timeout for the entire function
         with ThreadPoolExecutor(max_workers=1) as executor:
@@ -1320,17 +1324,17 @@ class Sources:
             except FutureTimeoutError:
                 # Handle timeout exception
                 elapsed_time = time.time() - start_time
-                print(f"Scraping timed out after {elapsed_time:.2f} seconds for URL: {url}")
+                rat_log.warning(f"Scraping timed out after {elapsed_time:.2f} seconds for URL: {url}")
                 
                 # Try to forcefully cancel the future
                 cancelled = future.cancel()
-                print(f"Future cancelled: {cancelled}")
+                rat_log.warning(f"Future cancelled: {cancelled}")
                 
                 # In case of timeout, use improved process termination
                 try:
                     current_process = psutil.Process()
                     parent_pid = current_process.pid
-                    print(f"Finding and terminating child processes of {parent_pid}")
+                    rat_log.warning(f"Finding and terminating child processes of {parent_pid}")
                     
                     # DEBIAN SPECIFIC: Use system commands for more reliable process termination
                     # 1. First try to use psutil to find browser processes
@@ -1348,18 +1352,18 @@ class Sources:
                                 if not any(x in child.name().lower() for x in ('chrome', 'driver', 'selenium')):
                                     continue
                                     
-                                print(f"Terminating child process: {child.pid} ({child.name()})")
+                                rat_log.warning(f"Terminating child process: {child.pid} ({child.name()})")
                                 found_processes.append(child.pid)
                                 subprocess.run(f"kill -9 {child.pid}", shell=True)
                             except Exception as e:
-                                print(f"Error killing process {child.pid}: {e}")
+                                rat_log.error(f"Error killing process {child.pid}: {e}")
                     except Exception as e:
-                        print(f"Error finding child processes: {e}")
+                        rat_log.error(f"Error finding child processes: {e}")
                     
                     # 2. If no processes found with psutil, or as an additional measure,
                     # use direct system commands to find and kill browser processes
                     if not found_processes:
-                        print("Using system commands to find and terminate browser processes")
+                        rat_log.warning("Using system commands to find and terminate browser processes")
                         try:
                             # Find chrome processes
                             ps_chrome = subprocess.run("ps aux | grep -i chrome | grep -v grep | awk '{print $2}'", 
@@ -1374,22 +1378,22 @@ class Sources:
                             # Kill found processes
                             for pid in chrome_pids + driver_pids:
                                 if pid and pid.strip():
-                                    print(f"Killing process {pid} found via ps")
+                                    rat_log.warning(f"Killing process {pid} found via ps")
                                     subprocess.run(f"kill -9 {pid}", shell=True)
                         except Exception as e:
-                            print(f"Error using system commands to kill processes: {e}")
+                            rat_log.error(f"Error using system commands to kill processes: {e}")
                     
                     # 3. Final broad attempt with pkill (will catch anything we missed)
                     try:
-                        print("Final cleanup with pkill")
+                        rat_log.warning("Final cleanup with pkill")
                         subprocess.run("pkill -9 -f chrome", shell=True)
                         subprocess.run("pkill -9 -f chromedriver", shell=True)
                         subprocess.run("pkill -9 -f selenium", shell=True)
                     except Exception as e:
-                        print(f"Error with pkill cleanup: {e}")
+                        rat_log.error(f"Error with pkill cleanup: {e}")
                         
                 except Exception as e:
-                    print(f"Error during forced process termination: {str(e)}")
+                    rat_log.error(f"Error during forced process termination: {str(e)}")
                 
                 # Return error information with the SAME STRUCTURE as the original
                 return {
@@ -1405,7 +1409,7 @@ class Sources:
             except Exception as e:
                 # Handle any other exceptions that might occur
                 elapsed_time = time.time() - start_time
-                print(f"Error during scraping: {str(e)}")
+                rat_log.error(f"Error during scraping: {str(e)}")
                 return {
                     "code": "error", 
                     "bin_data": "error", 
@@ -1470,10 +1474,10 @@ class Sources:
                 pass
                 
         if is_likely_pdf:
-            print(f"PDF detected BEFORE starting browser: {url}")
+            rat_log.info(f"PDF detected BEFORE starting browser: {url}")
             pdf_data = self.get_pdf_with_fallback(url, timeout=30)
             if pdf_data:
-                print("PDF successfully downloaded directly, skipping browser!")
+                rat_log.warning("PDF successfully downloaded directly, skipping browser!")
                 try:
                     meta = self.get_result_meta(url)
                 except: 
@@ -1490,7 +1494,7 @@ class Sources:
                     "content_dict": {"":""}
                 }
             else:
-                print("Direct PDF download failed; starting normal browser process...")
+                rat_log.error("Direct PDF download failed; starting normal browser process...")
         # =========================================================================
 
         # Watchdog timer that can forcefully terminate operations if needed
@@ -1499,15 +1503,15 @@ class Sources:
             while not cancel_event.is_set():
                 elapsed = time.time() - start_time
                 if elapsed > timeout * 0.95:  # 95% of timeout used
-                    print(f"Watchdog timeout triggered after {elapsed:.2f}s for {url}")
+                    rat_log.warning(f"Watchdog timeout triggered after {elapsed:.2f}s for {url}")
                     # Force cleanup if driver exists
                     try:
                         if driver_instance["driver"]:
-                            print("Watchdog forcing driver cleanup")
+                            rat_log.info("Watchdog forcing driver cleanup")
                             self._cleanup_driver(driver_instance["driver"])
                             driver_instance["driver"] = None
                     except Exception as e:
-                        print(f"Watchdog cleanup error: {e}")
+                        rat_log.error(f"Watchdog cleanup error: {e}")
                     
                     # Force termination of any stuck child processes
                     try:
@@ -1515,24 +1519,24 @@ class Sources:
                         children = current_process.children(recursive=True)
                         for child in children:
                             try:
-                                print(f"Terminating child process: {child.pid}")
+                                rat_log.info(f"Terminating child process: {child.pid}")
                                 child.terminate()
                                 time.sleep(0.5)
                                 if child.is_running():
-                                    print(f"Force killing child process: {child.pid}")
+                                    rat_log.info(f"Force killing child process: {child.pid}")
                                     child.kill()
                             except Exception as e:
-                                print(f"Error killing process {child.pid}: {e}")
+                                rat_log.error(f"Error killing process {child.pid}: {e}")
                     except Exception as e:
-                        print(f"Error handling child processes: {e}")
+                        rat_log.error(f"Error handling child processes: {e}")
 
                     try:
                         if platform.system() != 'Windows':
-                            print("Killing any remaining Chrome processes")
+                            rat_log.info("Killing any remaining Chrome processes")
                             os.system("pkill -f 'chrome' || true")
                             os.system("pkill -f 'chromedriver' || true")
                     except Exception as e:
-                        print(f"Error killing Chrome processes: {e}")                        
+                        rat_log.error(f"Error killing Chrome processes: {e}")                        
                         
                     # Set the cancellation event
                     cancel_event.set()
@@ -1567,7 +1571,7 @@ class Sources:
                     if operation_name:
                         message += f", during {operation_name}"
                     error_codes += message + "; "
-                    print(message)
+                    rat_log.info("%s", message)
                     return True
                 return False
                 
@@ -1637,9 +1641,9 @@ class Sources:
                         "meta": meta, "error_codes": error_codes, "content_dict": content_dict}
 
                 if proxy:
-                    print(f"Using proxy {proxy} for scraping {url}")
+                    rat_log.info(f"Using proxy {proxy} for scraping {url}")
                 else:
-                    print(f"Direct connection (no proxy) for scraping {url}")
+                    rat_log.info(f"Direct connection (no proxy) for scraping {url}")
 
                 # Set timeouts aggressively to prevent hanging
                 driver.set_page_load_timeout(page_load_timeout)
@@ -1667,7 +1671,7 @@ class Sources:
                     # -------------------------------------------------------------------
                     
                 except Exception as e:
-                    print(f"CDP Network enable failed: {e}")
+                    rat_log.error(f"CDP Network enable failed: {e}")
                     
             except Exception as e:
                 error_codes += f"Driver initialization failed: {e}; "
@@ -1697,7 +1701,7 @@ class Sources:
                         # --- NEW: Consent redirect monitoring & fallback click ---
                         current_url = driver.current_url
                         if "consent.youtube.com" in current_url or "consent.google.com" in current_url:
-                            print(f"⚠️ Consent redirect detected ({current_url}). Clicking and waiting for redirect...")
+                            rat_log.warning(f"⚠️ Consent redirect detected ({current_url}). Clicking and waiting for redirect...")
                             try:
                                 # Hard JS click that guarantees firing Google's forms
                                 driver.execute_script("""
@@ -1716,7 +1720,7 @@ class Sources:
                             wait_start = time.time()
                             while time.time() - wait_start < 10:
                                 if "consent." not in driver.current_url:
-                                    print("✅ Successfully returned from consent page!")
+                                    rat_log.info("✅ Successfully returned from consent page!")
                                     time.sleep(2) # Wait briefly until YouTube renders layout
                                     break
                                 time.sleep(0.5)
@@ -1730,7 +1734,7 @@ class Sources:
                         try:
                             content_length = len(driver.page_source) if driver.page_source else 0
                             if content_length > 500:  # If we have substantial content
-                                print(f"Page load timed out but received {content_length} bytes of content. Processing anyway.")
+                                rat_log.warning(f"Page load timed out but received {content_length} bytes of content. Processing anyway.")
                                 return "partial"  # Return a special value to indicate partial success
                             return False
                         except:
@@ -1753,7 +1757,7 @@ class Sources:
                         try:
                             content_length = len(driver.page_source) if driver.page_source else 0
                             if content_length > 500:  # If we have substantial content
-                                print(f"Page load timed out but received {content_length} bytes of content. Processing anyway.")
+                                rat_log.warning(f"Page load timed out but received {content_length} bytes of content. Processing anyway.")
                                 page_load_success = True
                                 error_codes += "Processing with partial content; "
                                 
@@ -1979,7 +1983,7 @@ class Sources:
                                             if page_source and len(page_source) > 1000:
                                                 # Check if this might be PDF content that was rendered in the browser
                                                 if "pdf" in page_source.lower()[:1000] or "adobe" in page_source.lower()[:1000]:
-                                                    print("PDF download failed but PDF might be embedded in page. Processing as HTML.")
+                                                    rat_log.error("PDF download failed but PDF might be embedded in page. Processing as HTML.")
                                                     code = page_source
                                                     dict_request["content_type"] = "html"
                                                     error_codes += "PDF download failed but processing embedded PDF as HTML; "
@@ -2141,9 +2145,9 @@ class Sources:
             error_codes += f"Process exceeded the timeout limit of {timeout} seconds (took {elapsed_time:.2f}s); "
             code = "error"
 
-        print(f"DEBUG: Status of 'code': {'content found' if code and code != 'error' else 'empty or error'}")
-        print(f"DEBUG: Length of 'bin_data': {len(bin_data) if bin_data and bin_data != 'error' else 0} Bytes")
-        print(f"DEBUG: Content-Type: {dict_request.get('content_type')}")
+        rat_log.error(f"DEBUG: Status of 'code': {'content found' if code and code != 'error' else 'empty or error'}")
+        rat_log.error(f"DEBUG: Length of 'bin_data': {len(bin_data) if bin_data and bin_data != 'error' else 0} Bytes")
+        rat_log.info(f"DEBUG: Content-Type: {dict_request.get('content_type')}")
 
         file_path = self.upload_to_storage(code, bin_data, dict_request.get("content_type"))
 

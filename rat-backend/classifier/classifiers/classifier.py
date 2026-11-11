@@ -1,3 +1,12 @@
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("classifier")
+
 from flask import json
 import os
 import inspect
@@ -84,9 +93,9 @@ class Classifier:
         # ==========================================
         # 🐛 GLOBAL Debug
         # ==========================================
-        print(f"\n{'='*50}")
-        print(f"🔍 [GLOBAL DEBUG] Classifier ID {self.classifier_id} gestartet!")
-        print(f"📦 Empfangene Datensätze von der DB: {len(results)}")
+        rat_log.info(f"\n{'='*50}")
+        rat_log.info(f"🔍 [GLOBAL DEBUG] Classifier ID {self.classifier_id} gestartet!")
+        rat_log.info(f"📦 Empfangene Datensätze von der DB: {len(results)}")
         
         for r in results:
             r_id = r.get('id')
@@ -104,14 +113,14 @@ class Classifier:
             result_id = data["id"]
 
             result_counter -= 1
-            print(f"Remaining: {result_counter} | ID: {result_id}")
+            rat_log.info(f"Remaining: {result_counter} | ID: {result_id}")
 
             try:
                 try:
                     # 🐛 Debugging für die Text-Extraktion
                     clean_text, extraction_error = self.extract_clean_text(data, helper)
                     if extraction_error:
-                        print(f"⚠️ [DEBUG] Extraktions-Warnung für {result_id}: {extraction_error}")
+                        rat_log.warning(f"⚠️ [DEBUG] Extraktions-Warnung für {result_id}: {extraction_error}")
                 
                     indicators = self.get_indicators(data, helper)
 
@@ -130,15 +139,15 @@ class Classifier:
                             continue
                             
                     classification_value = self.process_result(result, indicators)
-                    print(f"✅ Classification result for {result_id}: {classification_value}")
+                    rat_log.info(f"✅ Classification result for {result_id}: {classification_value}")
                     self.db.update_classification_result(classification_value, result_id, self.classifier_id)
 
                 except Exception as e:
-                    print(f"❌ Error in classification logic: {str(e)}")
+                    rat_log.error(f"❌ Error in classification logic: {str(e)}")
                     self.db.update_classification_result('error', result_id, self.classifier_id)
 
             except Exception as e:
-                print(f"❌ General error processing result {result_id}: {str(e)}")
+                rat_log.error(f"❌ General error processing result {result_id}: {str(e)}")
                 self.db.update_classification_result('error', result_id, self.classifier_id)
     
     def process_result(self, result, indicators=None):

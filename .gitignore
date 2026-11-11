@@ -37,3 +37,6 @@ venv_rat/
 rat-frontend/app/extension_downloads.csv
 rat-extension/engines/bing.jsonZone.Identifier
 *.Identifier
+
+# Central backend log (rat-backend/rat_logging.py)
+rat-backend/logs/

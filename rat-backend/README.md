@@ -103,6 +103,46 @@ WantedBy=multi-user.target
 
 ---
 
+## 📝 5. Logging
+
+All backend modules (sources scraper, classifier, query sampler, reset jobs) write to **one central log file per day**:
+
+```
+rat-backend/logs/rat-backend_YYYY-MM-DD.log
+```
+
+Every line has the same structure, so it can be filtered with `grep`:
+
+```
+2026-11-11 14:32:05 | WARNING  | sources               | scraper-01 | pid 4711 | Timeout after 300 s: https://...
+2026-11-11 14:32:07 | ERROR    | classifier.seo_score  | scraper-01 | pid 4790 | robots.txt could not be fetched
+```
+
+* **Component**: `sources`, `classifier`, `classifier.<name>`, `query_sampler`.
+* **Server**: the `job_server` value from `config_sources.ini` (or the host name).
+* **Credentials are masked** (`user:***@host`, `api_key=***`, `Bearer ***`).
+* Many processes write at the same time; a lock file (`logs/.rat-backend.lock`) keeps lines intact.
+* Files older than the retention period are deleted automatically.
+
+Useful commands:
+
+```bash
+tail -f logs/rat-backend_$(date +%F).log              # follow live
+grep "| ERROR" logs/rat-backend_$(date +%F).log        # errors only
+grep "| classifier" logs/rat-backend_$(date +%F).log   # one component
+```
+
+Optional settings in `config/config_sources.ini` (environment variables override them):
+
+| Key | Environment variable | Default | Meaning |
+| :--- | :--- | :--- | :--- |
+| `log_level` | `RAT_LOG_LEVEL` | `INFO` | Minimum level written to the file (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
+| `log_console_level` | `RAT_LOG_CONSOLE_LEVEL` | `WARNING` | Minimum level also shown in the terminal |
+| `log_dir` | `RAT_LOG_DIR` | `logs` | Log directory (relative to `rat-backend/` or absolute) |
+| `log_retention_days` | `RAT_LOG_RETENTION_DAYS` | `30` | Days to keep old log files (`0` = keep forever) |
+
+---
+
 ## 📜 License
 
 GNU GENERAL PUBLIC LICENSE Version 3, 29 June 2007

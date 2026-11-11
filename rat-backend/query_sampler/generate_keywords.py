@@ -14,6 +14,16 @@
 # limitations under the License.
 """This example generates keyword ideas from a list of seed keywords."""
 
+# Central backend log, see rat-backend/rat_logging.py
+import os as _os
+import sys as _sys
+_RAT_BACKEND = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), ".."))
+if _RAT_BACKEND not in _sys.path:
+    _sys.path.insert(0, _RAT_BACKEND)
+from rat_logging import get_logger as _get_logger
+rat_log = _get_logger("query_sampler")
+
+
 
 import argparse
 import sys
@@ -40,7 +50,7 @@ keywords = get_keywords_bg()
 
 if keywords:
     for k in keywords:
-        print(k)
+        rat_log.info("%s", k)
         study_id = k['study_id']
         keyword_id = k['keyword_id']
         status = 0
@@ -168,13 +178,11 @@ if keywords:
                         page_url,
                     )
                 except GoogleAdsException as ex:
-                    print(
-                        f'Request with ID "{ex.request_id}" failed with status '
-                        f'"{ex.error.code().name}" and includes the following errors:'
-                    )
+                    rat_log.error(f'Request with ID "{ex.request_id}" failed with status '
+                        f'"{ex.error.code().name}" and includes the following errors:')
                     for error in ex.failure.errors:
-                        print(f'\tError with message "{error.message}".')
+                        rat_log.error(f'\tError with message "{error.message}".')
                         if error.location:
                             for field_path_element in error.location.field_path_elements:
-                                print(f"\t\tOn field: {field_path_element.field_name}")
+                                rat_log.warning(f"\t\tOn field: {field_path_element.field_name}")
                     sys.exit(1)

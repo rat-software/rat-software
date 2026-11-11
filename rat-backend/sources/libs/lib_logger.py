@@ -1,36 +1,30 @@
-from datetime import datetime
+"""
+Bridge from the source scraper to the central backend log (rat-backend/rat_logging.py).
+
+The old ``Logger().write_to_log(...)`` API is kept so existing callers keep
+working; it now writes to the shared log file instead of sources_scraper.log.
+"""
+import os
+import sys
+from datetime import datetime  # noqa: F401  (re-exported: job scripts rely on it via star import)
+
+_BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+if _BACKEND_DIR not in sys.path:
+    sys.path.insert(0, _BACKEND_DIR)
+
+from rat_logging import get_logger, mask_secrets  # noqa: E402
+
+log = get_logger("sources")
+
 
 class Logger:
-    """
-    A simple logger class that writes log messages to a file with a timestamp.
-    """
+    """Compatibility wrapper around the central logger."""
 
-    def __init__(self):
-        """
-        Initializes the Logger instance.
-        """
-        # Initialization logic can be added here if needed
-        pass
+    def __init__(self, component="sources"):
+        self._log = get_logger(component)
 
-    def __del__(self):
-        """
-        Destructor for the Logger class, which is called when the object is destroyed.
-        """
-        print('Logger object destroyed')
+    def write_to_log(self, message, level="info"):
+        getattr(self._log, level, self._log.info)(message)
 
-    def write_to_log(self, log):
-        """
-        Writes a log message to the log file with a timestamp.
 
-        Args:
-            log (str): The log message to be written to the log file.
-        """
-        # Get the current timestamp
-        timestamp = datetime.now()
-        # Format the timestamp as a string
-        timestamp_str = timestamp.strftime("%d-%m-%Y, %H:%M:%S")
-        
-        # Open the log file in append mode
-        with open("sources_scraper.log", "a") as f:
-            # Write the timestamp and log message to the file
-            f.write(f"{timestamp_str}: {log}\n")
+__all__ = ["Logger", "get_logger", "mask_secrets", "log", "datetime"]
