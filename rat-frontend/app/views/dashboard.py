@@ -30,9 +30,18 @@ from sqlalchemy import func, or_
 
 @user_logged_in.connect_via(app)
 def track_login(sender, user, **extra):
-    """Automatically records a login event every time a user authenticates."""
-    db.session.add(AnalyticsEvent(event_type='login', user_id=user.id))
-    db.session.commit()
+    """Automatically records a login event every time a user authenticates.
+
+    Usage statistics must never block a login: if the event cannot be stored
+    (e.g. the analytics table is missing in an outdated database), the error
+    is logged and the login continues.
+    """
+    try:
+        db.session.add(AnalyticsEvent(event_type='login', user_id=user.id))
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('Could not record login event (is the analytics_event table missing?)')
 
 # ==============================================================================
 # ANALYTICS HELPER FUNCTIONS (TIME SERIES)

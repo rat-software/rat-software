@@ -551,7 +551,8 @@ class Study(db.Model):
     visible = db.Column(db.Boolean, default=True, nullable=False)
     group_by_query = db.Column(db.Boolean, default=True)
 
-    global_duplicate_filtering = db.Column(db.Boolean, default=False, nullable=False)
+    # server_default lets migrations add this NOT NULL column to tables that already have rows
+    global_duplicate_filtering = db.Column(db.Boolean, default=False, server_default=db.false(), nullable=False)
 
     
     

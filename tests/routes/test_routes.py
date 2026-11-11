@@ -232,3 +232,25 @@ class TestStudyDelete:
 
         r = auth_client.get(f'/study/{sid}')
         assert r.status_code == 404
+
+
+class TestLoginTrackingDoesNotBlockLogin:
+    """A failing analytics insert (e.g. missing table) must not break the login."""
+
+    def test_login_succeeds_when_event_cannot_be_stored(self, app, client, monkeypatch):
+        from app import db as _db
+        original_commit = _db.session.commit
+        calls = {'n': 0}
+
+        def failing_first_commit():
+            calls['n'] += 1
+            if calls['n'] == 1:
+                raise RuntimeError('relation "analytics_event" does not exist')
+            return original_commit()
+
+        monkeypatch.setattr(_db.session, 'commit', failing_first_commit)
+        r = client.post('/login', data={'email': 'admin@example.com', 'password': 'Test1234!'},
+                        follow_redirects=False)
+        monkeypatch.setattr(_db.session, 'commit', original_commit)
+        assert calls['n'] >= 1
+        assert r.status_code == 302
