@@ -912,8 +912,11 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
         }
 
         // 2. Process Organic, Images, Videos, and Ads
-        const mainArea = selConfig.organic?.mainCol ? document.querySelector(selConfig.organic.mainCol) : 
-                         selConfig.images?.mainCol ? document.querySelector(selConfig.images.mainCol) : document;
+        // All page areas listed in mainCol are searched (e.g. Bing: top area, results and
+        // right column all carry ads). Each element is taken once, in page order.
+        const areaSelector = selConfig.organic?.mainCol || selConfig.images?.mainCol || null;
+        const mainAreas = areaSelector ? [...document.querySelectorAll(areaSelector)] : [document.documentElement];
+        const mainArea = mainAreas.length > 0 ? mainAreas[0] : null;
 
         if (mainArea) {
             const querySelectors = [];
@@ -923,7 +926,8 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
             if (selConfig.ads?.container) querySelectors.push(selConfig.ads.container);
 
             if (querySelectors.length > 0) {
-                const allItems = mainArea.querySelectorAll(querySelectors.join(', '));
+                const allItems = [...document.querySelectorAll(querySelectors.join(', '))]
+                    .filter(item => mainAreas.some(area => area.contains(item)));
                 
                 for (let item of allItems) {
                     
@@ -1054,6 +1058,17 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                         const imgEl = item.querySelector(rule.image);
                         if (imgEl) imageUrl = imgEl.src || imgEl.getAttribute('data-src') || imgEl.getAttribute('src') || "";
                     }
+
+					// Optional per engine: the real target sits in an attribute (e.g. Bing video tiles
+					// link to Bing's own video page, the YouTube URL is in "ourl").
+					//   "urlFromAttribute": { "selector": ".mc_vtvc_con_rc", "attribute": "ourl" }
+					if (rule.urlFromAttribute && rule.urlFromAttribute.attribute) {
+						const src = rule.urlFromAttribute.selector
+							? (item.matches(rule.urlFromAttribute.selector) ? item : item.querySelector(rule.urlFromAttribute.selector))
+							: item;
+						const attrUrl = src ? externalUrlOrNull(src.getAttribute(rule.urlFromAttribute.attribute)) : null;
+						if (attrUrl) finalUrl = attrUrl;
+					}
 
 					if (!finalUrl || finalUrl === "N/A") continue;
                     

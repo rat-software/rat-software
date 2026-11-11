@@ -219,7 +219,7 @@
       "fallbackActiveSibling": ".sb_pagS"
     },
     "organic": {
-      "mainCol": "#b_results",
+      "mainCol": "#b_topw, #b_results, #b_context",
       "container": "li.b_algo, li.b_algo_group",
       "excludeContainers": [
         ".algoSlug_icon"
@@ -232,13 +232,22 @@
       }
     },
     "ads": {
-      "container": "li.b_ad li:has(h2 a[href*='/aclk'])",
-      "title": "h2",
-      "url": "h2 a[href*='/aclk']",
+      "container": "li.b_ad li:has(h2 a[href*='/aclk']), .pa_item",
+      "title": "h2, .pa_title",
+      "url": "h2 a[href*='/aclk'], a[href*='/aclk']",
       "snippet": {
-        "selector": ".b_ad_description, .b_lineclamp",
+        "selector": ".b_ad_description, .b_lineclamp, .pa_caption",
         "maxLength": 200
       }
+    },
+    "videos": {
+      "container": ".mc_vtvc",
+      "title": ".mc_vtvc_title",
+      "url": "a.mc_vtvc_link",
+      "urlFromAttribute": { "selector": ".mc_vtvc_con_rc", "attribute": "ourl" },
+      "channel": ".mc_vtvc_meta_row_channel",
+      "duration": ".mc_bc",
+      "date": ".meta_pd_content"
     },
     "ai_overview": {
       "container": "li.b_ans.b_top, #copans_container, .answer_container",
