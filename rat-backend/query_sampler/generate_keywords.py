@@ -37,10 +37,21 @@ import inspect
 
 currentdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))
 parentdir = os.path.dirname(currentdir)
+if currentdir not in sys.path:
+    sys.path.insert(0, currentdir)
 
-google_ads_client = parentdir+"/query_sampler/google-ads.yaml"
+# Customer id and API credentials come from query_sampler/.env (see .env.tpl).
+from qs_config import get_customer_id, create_google_ads_client, QuerySamplerConfigError
 
-customer_id = "your_customer_id"
+if __name__ == "__main__":
+    # Check the configuration before any keyword is claimed, so a missing
+    # setting does not leave keywords stuck in status 2.
+    try:
+        customer_id = get_customer_id()
+        googleads_client = create_google_ads_client(GoogleAdsClient)
+    except QuerySamplerConfigError as config_error:
+        rat_log.error("Query sampler is not configured: %s", config_error)
+        sys.exit(1)
 
 #importing required module
 from db import *
@@ -164,10 +175,6 @@ if keywords:
 
 
             if __name__ == "__main__":
-                googleads_client = GoogleAdsClient.load_from_storage(google_ads_client)
-
-
-
                 try:
                     main(
                         googleads_client,

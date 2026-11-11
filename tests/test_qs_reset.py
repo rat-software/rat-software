@@ -121,9 +121,9 @@ class TestQSResetWithPendingKeywords(unittest.TestCase):
         output = ' '.join(self.printed)
         self.assertIn('pending', output.lower())
 
-    def test_mentions_google_ads_yaml_when_pending(self):
+    def test_mentions_env_settings_when_pending(self):
         output = ' '.join(self.printed)
-        self.assertIn('google-ads.yaml', output)
+        self.assertIn('query_sampler/.env', output)
 
     def test_does_not_print_clean_state_message(self):
         output = ' '.join(self.printed)
@@ -145,7 +145,7 @@ class TestQSResetNoPendingKeywords(unittest.TestCase):
 
     def test_does_not_print_pending_count(self):
         output = ' '.join(self.printed)
-        self.assertNotIn('google-ads.yaml', output)
+        self.assertNotIn('query_sampler/.env', output)
 
     def test_does_not_print_keyword_count(self):
         # The pending-count message ("There are currently N QS keywords pending")

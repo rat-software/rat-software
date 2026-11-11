@@ -90,9 +90,9 @@ def main(client_secrets_path, scopes):
 
     print(f"\nYour refresh token is: {refresh_token}\n")
     print(
-        "Add your refresh token to your client library configuration as "
-        "described here: "
-        "https://developers.google.com/google-ads/api/docs/client-libs/python/configuration"
+        "Add it to rat-backend/query_sampler/.env as\n"
+        "    GOOGLE_ADS_REFRESH_TOKEN=<the token above>\n"
+        "(see .env.tpl in the same directory)."
     )
 
 

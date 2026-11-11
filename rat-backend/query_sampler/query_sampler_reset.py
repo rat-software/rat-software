@@ -47,7 +47,7 @@ class QSReset:
         pending_keywords = get_keywords_bg()
         if pending_keywords:
             rat_log.info(f"INFO: There are currently {len(pending_keywords)} QS keywords pending (status 0).")
-            rat_log.info("If this number does not decrease, check your Google Ads API token in google-ads.yaml.")
+            rat_log.info("If this number does not decrease, check the Google Ads settings in query_sampler/.env.")
         else:
             rat_log.info("No pending QS keywords found. Everything is up to date.")
 
