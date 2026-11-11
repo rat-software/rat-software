@@ -416,19 +416,21 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                 }
             } catch(e) {}
         }
-        return toAbsoluteUrl(url);
+        return url;
     }
 
     /**
-     * Turn relative links (e.g. "/s?tbm=map&...") into absolute URLs of the
-     * current page's site. getAttribute('href') returns links exactly as written
-     * in the HTML; relative ones were stored as-is and could not be scraped.
+     * Only real external links are captured. A relative link in a result page
+     * (e.g. "/s?tbm=map&...", "/maps/place/...") always points to the search
+     * engine itself and is not a SERP element, so it is dropped (null).
+     * Protocol-relative links ("//example.org/x") are external and kept as https.
      */
-    function toAbsoluteUrl(url) {
-        if (!url || url === "N/A" || typeof url !== "string") return url;
+    function externalUrlOrNull(url) {
+        if (!url || typeof url !== "string") return null;
         url = url.trim();
-        if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return url;   // already absolute (http:, https:, data:, ...)
-        try { return new URL(url, window.location.href).href; } catch (e) { return url; }
+        if (/^https?:\/\//i.test(url)) return url;
+        if (url.startsWith("//")) return "https:" + url;
+        return null;
     }
 
     function initRankOffset(queryParamName) {
@@ -454,7 +456,7 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
 	function isValidSourceUrl(url, config) {
         if (!url || typeof url !== 'string') return false;
         url = url.trim();
-        if (!url.startsWith('http') && !url.startsWith('/')) return false;
+        if (!externalUrlOrNull(url)) return false;   // relative links are search-engine internal
         if (url.includes('favicon')) return false;
         if (url.includes('gstatic.com')) return false;
         if (url.includes('google.com/search')) return false;
@@ -573,7 +575,7 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                         }
                     }
                     
-                    currentCitations.push({ text: citeText, url: toAbsoluteUrl(url) || null, uuid: uuid || null, isMedia: false });
+                    currentCitations.push({ text: citeText, url: externalUrlOrNull(url), uuid: uuid || null, isMedia: false });
                     return; 
                 }
 
@@ -585,7 +587,7 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                         if (!mediaTitle) mediaTitle = "Media Element";
                         
                         node.childNodes.forEach(child => walkDOM(child));
-                        currentCitations.push({ text: mediaTitle, url: toAbsoluteUrl(url), uuid: null, isMedia: true });
+                        currentCitations.push({ text: mediaTitle, url: externalUrlOrNull(url), uuid: null, isMedia: true });
                         return;
                     }
                 }
@@ -890,7 +892,7 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                                     }
 
                                     result.ai_overview.sources.push({ 
-                                        id: newId, title: newTitle, url: toAbsoluteUrl(targetUrl), type: sourceType 
+                                        id: newId, title: newTitle, url: externalUrlOrNull(targetUrl), type: sourceType 
                                     });
                                     matchedCitationIds.add(newId);
                                 }
