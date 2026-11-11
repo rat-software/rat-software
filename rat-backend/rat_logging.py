@@ -255,9 +255,14 @@ def setup_logging(force=False):
     previous_hook = sys.excepthook
 
     def _log_uncaught(exc_type, exc, tb):
-        if not issubclass(exc_type, KeyboardInterrupt):
-            root.critical("Uncaught exception", exc_info=(exc_type, exc, tb))
-        previous_hook(exc_type, exc, tb)
+        if issubclass(exc_type, KeyboardInterrupt):
+            previous_hook(exc_type, exc, tb)
+            return
+        root.critical("Uncaught exception", exc_info=(exc_type, exc, tb))
+        # The console handler already shows CRITICAL records with the traceback;
+        # Python's default hook would print the same traceback a second time.
+        if previous_hook is not sys.__excepthook__:
+            previous_hook(exc_type, exc, tb)
 
     sys.excepthook = _log_uncaught
     _configured = True

@@ -113,6 +113,41 @@ class TestClientCreation(unittest.TestCase):
         self.assertNotIn('GOOGLE_ADS_DEVELOPER_TOKEN', msg)
 
 
+class RefreshError(Exception):
+    """Stand-in for google.auth.exceptions.RefreshError (matched by class name)."""
+
+
+class TestRejectedCredentials(unittest.TestCase):
+
+    def _create_with_error(self, detail):
+        mod = _load({})
+        client_cls = MagicMock()
+        client_cls.load_from_dict.side_effect = RefreshError(detail, {'error': detail.split(':')[0]})
+        with patch.dict(os.environ, _FULL):
+            with self.assertRaises(mod.QuerySamplerConfigError) as ctx:
+                mod.create_google_ads_client(client_cls)
+        return str(ctx.exception)
+
+    def test_invalid_grant_explains_new_refresh_token(self):
+        msg = self._create_with_error('invalid_grant: Bad Request')
+        self.assertIn('invalid_grant', msg)
+        self.assertIn('GOOGLE_ADS_REFRESH_TOKEN', msg)
+        self.assertIn('generate_user_credentials.py', msg)
+        self.assertIn('query_sampler/.env', msg)
+
+    def test_invalid_client_points_to_client_id_and_secret(self):
+        msg = self._create_with_error('invalid_client: Unauthorized')
+        self.assertIn('GOOGLE_ADS_CLIENT_SECRET', msg)
+
+    def test_other_errors_are_not_swallowed(self):
+        mod = _load({})
+        client_cls = MagicMock()
+        client_cls.load_from_dict.side_effect = ValueError('kaputt')
+        with patch.dict(os.environ, _FULL):
+            with self.assertRaises(ValueError):
+                mod.create_google_ads_client(client_cls)
+
+
 class TestEnvFile(unittest.TestCase):
 
     def test_env_file_is_read_without_overriding_real_env(self):

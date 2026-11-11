@@ -14,6 +14,7 @@ Real environment variables take precedence over the .env file.
 For existing installations the API credentials may still come from
 google-ads.yaml in this directory if they are not set in .env.
 """
+import logging
 import os
 
 QS_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -89,20 +90,50 @@ def google_ads_config():
     return config
 
 
+def _oauth_error_detail(exc):
+    """Short reason from a google.auth RefreshError, e.g. 'invalid_grant: Bad Request'."""
+    return str(exc.args[0]) if getattr(exc, "args", None) else str(exc)
+
+
 def create_google_ads_client(client_class=None):
     """Create a GoogleAdsClient from .env, falling back to google-ads.yaml."""
     if client_class is None:
         from google.ads.googleads.client import GoogleAdsClient as client_class
     config = google_ads_config()
     if config is not None:
-        return client_class.load_from_dict(config)
-    if os.path.exists(LEGACY_YAML):
-        return client_class.load_from_storage(LEGACY_YAML)
-    missing = [env for env in CREDENTIAL_KEYS.values() if not _get(env)]
-    raise QuerySamplerConfigError(
-        "Google Ads credentials are missing: " + ", ".join(missing) +
-        ". Set them in query_sampler/.env (see .env.tpl)."
-    )
+        source, load = "query_sampler/.env", lambda: client_class.load_from_dict(config)
+    elif os.path.exists(LEGACY_YAML):
+        partly_set = [env for env in CREDENTIAL_KEYS.values() if _get(env)]
+        if partly_set:
+            missing = [env for env in CREDENTIAL_KEYS.values() if not _get(env)]
+            logging.getLogger("rat.query_sampler").warning(
+                "query_sampler/.env is incomplete (missing: %s); using google-ads.yaml instead.", ", ".join(missing))
+        source, load = "query_sampler/google-ads.yaml", lambda: client_class.load_from_storage(LEGACY_YAML)
+    else:
+        missing = [env for env in CREDENTIAL_KEYS.values() if not _get(env)]
+        raise QuerySamplerConfigError(
+            "Google Ads credentials are missing: " + ", ".join(missing) +
+            ". Set them in query_sampler/.env (see .env.tpl)."
+        )
+    try:
+        return load()
+    except Exception as exc:
+        # The client exchanges the refresh token right away; Google answers
+        # with a RefreshError if the token or the OAuth client is not valid.
+        if type(exc).__name__ != "RefreshError":
+            raise
+        detail = _oauth_error_detail(exc)
+        if "invalid_grant" in detail:
+            hint = ("The refresh token was rejected (expired or revoked). Create a new one with "
+                    "generate_user_credentials.py and set GOOGLE_ADS_REFRESH_TOKEN in query_sampler/.env. "
+                    "Note: while the OAuth consent screen is in 'Testing' mode, Google lets refresh "
+                    "tokens expire after 7 days.")
+        elif "invalid_client" in detail:
+            hint = ("The OAuth client was rejected. Check GOOGLE_ADS_CLIENT_ID and "
+                    "GOOGLE_ADS_CLIENT_SECRET (they must belong to the client that issued the refresh token).")
+        else:
+            hint = "Check the OAuth settings (client id, client secret, refresh token)."
+        raise QuerySamplerConfigError(f"Google rejected the credentials from {source} ({detail}). {hint}") from exc
 
 
 load_env()
