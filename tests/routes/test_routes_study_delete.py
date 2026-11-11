@@ -181,3 +181,97 @@ class TestDeleteFiles:
             assert outside.exists()
         finally:
             outside.unlink(missing_ok=True)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Very large studies: background deletion with progress
+# ─────────────────────────────────────────────────────────────────────────────
+
+@pytest.fixture
+def sync_background(monkeypatch):
+    """Run the background thread synchronously and skip file deletion."""
+    from app.utils import study_deletion
+
+    class _SyncThread:
+        def __init__(self, target, args, **kwargs):
+            self.target, self.args = target, args
+
+        def start(self):
+            self.target(*self.args)
+
+    monkeypatch.setattr(study_deletion.threading, 'Thread', _SyncThread)
+    monkeypatch.setattr(study_deletion, 'delete_files', lambda *a, **k: 0)
+    return study_deletion
+
+
+class TestBackgroundDeletion:
+
+    def test_chunked_deletion_removes_study_and_keeps_other(self, app, two_studies, sync_background, monkeypatch):
+        monkeypatch.setattr(sync_background, 'CHUNK_SIZE', 1)   # many small steps
+        sid = two_studies['A']['study']
+        sync_background.run_background_deletion(app, db, sid)
+        with app.app_context():
+            assert _count('SELECT count(*) FROM study WHERE id = :s', s=sid) == 0
+            assert _count('SELECT count(*) FROM answer WHERE study = :s', s=sid) == 0
+            assert _count('SELECT count(*) FROM study WHERE id = :s', s=two_studies['B']['study']) == 1
+            assert _count('SELECT count(*) FROM answer WHERE study = :s', s=two_studies['B']['study']) == 2
+
+    def test_large_study_goes_to_background_from_the_delete_button(self, app, auth_client, two_studies,
+                                                                   sync_background, monkeypatch):
+        monkeypatch.setattr(sync_background, 'BACKGROUND_THRESHOLD', 0)
+        sid = two_studies['A']['study']
+        r = auth_client.post(f'/study/{sid}/delete', data={'submit': 'Confirm'}, follow_redirects=True)
+        assert b'deleted in the background' in r.data
+        with app.app_context():
+            assert _count('SELECT count(*) FROM study WHERE id = :s', s=sid) == 0
+
+    def test_status_endpoint(self, app, auth_client, two_studies):
+        sid = two_studies['A']['study']
+        with app.app_context():
+            db.session.execute(text('UPDATE study SET deletion_started_at = :t, deletion_heartbeat_at = :t, '
+                                    'deletion_total = 100 WHERE id = :s'), {'t': datetime.utcnow(), 's': sid})
+            db.session.commit()
+        body = auth_client.get(f'/study/{sid}/deletion_status').get_json()
+        assert body['state'] == 'running'   # fresh heartbeat: another worker may be deleting it
+        assert 0 <= body['percent'] <= 99
+        assert auth_client.get('/study/999999/deletion_status').get_json()['state'] == 'done'
+
+    def test_interrupted_deletion_can_be_resumed(self, app, auth_client, two_studies, sync_background):
+        sid = two_studies['A']['study']
+        with app.app_context():
+            db.session.execute(text("UPDATE study SET deletion_started_at = :t, deletion_heartbeat_at = :t, "
+                                    "deletion_total = 10 WHERE id = :s"),
+                               {'t': datetime(2026, 1, 1), 's': sid})
+            db.session.commit()
+        page = auth_client.get('/dashboard').data
+        assert b'Deletion was interrupted' in page and b'Resume' in page
+        r = auth_client.post(f'/study/{sid}/delete', data={'submit': 'Confirm'}, follow_redirects=True)
+        assert b'has been resumed' in r.data
+        with app.app_context():
+            assert _count('SELECT count(*) FROM study WHERE id = :s', s=sid) == 0
+
+
+class TestStudyIsLockedWhileDeleting:
+
+    def _mark(self, app, sid):
+        with app.app_context():
+            db.session.execute(text('UPDATE study SET deletion_started_at = :t, deletion_heartbeat_at = :t '
+                                    'WHERE id = :s'), {'t': datetime.utcnow(), 's': sid})
+            db.session.commit()
+
+    def test_researcher_pages_redirect_to_dashboard(self, app, auth_client, two_studies):
+        sid = two_studies['A']['study']
+        self._mark(app, sid)
+        r = auth_client.get(f'/study/{sid}', follow_redirects=False)
+        assert r.status_code == 302 and 'dashboard' in r.location
+
+    def test_participants_cannot_join(self, app, client, two_studies):
+        sid = two_studies['A']['study']
+        self._mark(app, sid)
+        assert client.get(f'/join/{sid}').status_code == 404
+        assert client.get(f'/join/{two_studies["B"]["study"]}').status_code == 200
+
+    def test_dashboard_shows_progress_bar(self, app, auth_client, two_studies):
+        self._mark(app, two_studies['A']['study'])
+        page = auth_client.get('/dashboard').data
+        assert b'rat-deletion' in page and b'deletion_status' in page

@@ -554,6 +554,12 @@ class Study(db.Model):
     # server_default lets migrations add this NOT NULL column to tables that already have rows
     global_duplicate_filtering = db.Column(db.Boolean, default=False, server_default=db.false(), nullable=False)
 
+    # Background deletion of very large studies (see app/utils/study_deletion.py)
+    deletion_started_at = db.Column(db.DateTime, nullable=True)
+    deletion_heartbeat_at = db.Column(db.DateTime, nullable=True)
+    deletion_total = db.Column(db.BigInteger, nullable=True)
+    deletion_error = db.Column(db.Text, nullable=True)
+
     
     
     limit_by_query = db.Column(db.Boolean, default=True) 

@@ -1051,11 +1051,34 @@ def delete_study(id):
     form = ConfirmationForm()
     
     if form.validate_on_submit():
-        # Deleted directly in this request (a few seconds even for large studies,
-        # thanks to the foreign key indexes of migration 0003). Everything happens
-        # in one transaction: on failure nothing is deleted.
-        from ..utils.study_deletion import delete_study_completely
+        from ..utils.study_deletion import (delete_study_completely, deletion_state, count_study_rows,
+                                            start_background_deletion, BACKGROUND_THRESHOLD)
+        app_obj = current_app._get_current_object()
         study_name, study_id = study.name, study.id
+
+        # A deletion is already under way (or was interrupted): show it / resume it.
+        state = deletion_state(study)
+        if state == 'running':
+            flash(f'The study "{study_name}" is already being deleted. The dashboard shows the progress.', 'info')
+            return redirect(url_for('dashboard'))
+        if state in ('stalled', 'failed'):
+            db.session.close()
+            start_background_deletion(app_obj, db, study_id)
+            flash(f'The deletion of "{study_name}" has been resumed. The dashboard shows the progress.', 'info')
+            return redirect(url_for('dashboard'))
+
+        # Very large studies would exceed the web server timeout: delete them in the
+        # background, in steps, with a progress bar on the dashboard.
+        rows = count_study_rows(db.session.connection(), study_id)
+        if rows > BACKGROUND_THRESHOLD:
+            db.session.close()
+            start_background_deletion(app_obj, db, study_id, total_rows=rows)
+            flash(f'The study "{study_name}" is very large ({rows:,} data rows) and is being deleted in the '
+                  f'background. The dashboard shows the progress; you can keep working meanwhile.', 'info')
+            return redirect(url_for('dashboard'))
+
+        # Everything else is deleted directly in this request, in one transaction:
+        # on failure nothing is deleted.
         db.session.close()
         try:
             stats = delete_study_completely(current_app._get_current_object(), db, study_id)
@@ -1070,6 +1093,19 @@ def delete_study(id):
         return redirect(url_for('dashboard'))
 
     return render_template('studies/delete_study.html', form=form, study=study)
+
+
+@app.route('/study/<int:id>/deletion_status')
+@login_required
+def study_deletion_status(id):
+    """Progress of a background deletion, polled by the dashboard (JSON)."""
+    from ..utils.study_deletion import deletion_progress
+    study = db.session.get(Study, id)
+    if study is not None and not can_access_study(study):
+        abort(403)
+    return jsonify(deletion_progress(db, id))
+
+
 @app.route('/study/<id>/close')
 @login_required
 @study_access_required()

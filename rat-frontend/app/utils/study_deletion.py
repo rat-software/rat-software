@@ -199,3 +199,140 @@ def delete_study_completely(app, db, study_id):
         stats["seconds"] = round(time.monotonic() - started, 2)
         log.info("Study %s deleted: %s", study_id, stats)
         return stats
+
+
+# ==============================================================================
+# Background deletion of very large studies (with progress)
+# ==============================================================================
+#
+# Small and medium studies are deleted directly in the request (a few seconds).
+# Very large ones would exceed the web server timeout, so they are deleted in a
+# background thread in steps of CHUNK_SIZE rows. Each step is committed, so the
+# progress is visible to every web worker. If the server restarts during the
+# deletion, it can be resumed from the dashboard; all steps are idempotent.
+# The last step is delete_study_completely(), which removes the rest
+# (participants, sources, settings, files) in one transaction.
+
+import threading
+from datetime import datetime, timedelta
+
+BACKGROUND_THRESHOLD = 500_000   # rows; below this the study is deleted directly
+CHUNK_SIZE = 20_000
+STALLED_AFTER = timedelta(minutes=3)
+
+# rows counted for the size estimate and the progress bar
+_SIZE_QUERIES = [
+    "SELECT count(*) FROM answer WHERE study = :sid",
+    "SELECT count(*) FROM classifier_indicator WHERE study = :sid",
+    "SELECT count(*) FROM classifier_result WHERE study = :sid",
+    "SELECT count(*) FROM result WHERE study = :sid",
+    "SELECT count(*) FROM result_ai_source WHERE study = :sid",
+    "SELECT count(*) FROM result_ai WHERE study = :sid",
+    "SELECT count(*) FROM result_chatbot WHERE study = :sid",
+    "SELECT count(*) FROM result_image WHERE study = :sid",
+]
+
+# (table, key column, condition) deleted in chunks, children before parents
+_CHUNK_STEPS = (
+    [("classifier_indicator", "id", "study = :sid"),
+     ("classifier_result", "id", "study = :sid"),
+     ("answer", "id", "study = :sid")]
+    + [(t, "id", f"{col} IN (SELECT id FROM {item} WHERE study = :sid)")
+       for t in ("classifier_indicator", "classifier_result", "answer") for item, col in _ITEM_REFS]
+    + [("result_source", "id", "result IN (SELECT id FROM result WHERE study = :sid)"),
+       ("question_result", "result", "result IN (SELECT id FROM result WHERE study = :sid)"),
+       ("ai_segment_source", "source_id", "source_id IN (SELECT id FROM result_ai_source WHERE study = :sid)"),
+       ("ai_segment_source", "segment_id", "segment_id IN (SELECT s.id FROM result_ai_segment s "
+                                           "JOIN result_ai a ON a.id = s.result_ai WHERE a.study = :sid)"),
+       ("result_ai_segment", "id", "result_ai IN (SELECT id FROM result_ai WHERE study = :sid)"),
+       ("result_ai_source", "id", "study = :sid"),
+       ("result_image", "id", "study = :sid"),
+       ("result_chatbot", "id", "study = :sid"),
+       ("result_ai", "id", "study = :sid"),
+       ("result", "id", "study = :sid")]
+)
+
+_running = set()          # study ids deleted by a thread of this process
+_running_lock = threading.Lock()
+
+
+def count_study_rows(conn, study_id):
+    """Number of data rows of a study (answers, classifier output, results)."""
+    return sum(conn.execute(text(q), {"sid": study_id}).scalar() or 0 for q in _SIZE_QUERIES)
+
+
+def deletion_state(study):
+    """'none', 'running', 'stalled' (interrupted) or 'failed' for a Study object."""
+    if study is None or study.deletion_started_at is None:
+        return "none"
+    if study.deletion_error:
+        return "failed"
+    heartbeat = study.deletion_heartbeat_at or study.deletion_started_at
+    if study.id not in _running and datetime.utcnow() - heartbeat > STALLED_AFTER:
+        return "stalled"
+    return "running"
+
+
+def deletion_progress(db, study_id):
+    """Progress for the dashboard: {'state': ..., 'percent': 0-100, 'error': str|None}."""
+    from ..models import Study
+    study = db.session.get(Study, study_id)
+    if study is None:
+        return {"state": "done", "percent": 100, "error": None}
+    state = deletion_state(study)
+    total = study.deletion_total or 0
+    remaining = count_study_rows(db.session.connection(), study_id) if state != "none" else total
+    percent = 100 if total == 0 else max(0, min(99, int(100 * (total - remaining) / total)))
+    return {"state": state, "percent": percent, "error": study.deletion_error}
+
+
+def _set_status(db, study_id, **values):
+    sets = ", ".join(f"{k} = :{k}" for k in values)
+    with db.engine.begin() as conn:
+        conn.execute(text(f"UPDATE study SET {sets} WHERE id = :sid"), {**values, "sid": study_id})
+
+
+def run_background_deletion(app, db, study_id):
+    """Delete a large study step by step; resumable. Runs inside a background thread."""
+    with app.app_context():
+        try:
+            for table, key, condition in _CHUNK_STEPS:
+                stmt = text(f"DELETE FROM {table} WHERE {key} IN "
+                            f"(SELECT {key} FROM {table} WHERE {condition} LIMIT :n)")
+                while True:
+                    with db.engine.begin() as conn:
+                        deleted = conn.execute(stmt, {"sid": study_id, "n": CHUNK_SIZE}).rowcount
+                    _set_status(db, study_id, deletion_heartbeat_at=datetime.utcnow())
+                    if not deleted:
+                        break
+            delete_study_completely(app, db, study_id)
+        except Exception as exc:
+            log.exception("Background deletion of study %s failed", study_id)
+            try:
+                _set_status(db, study_id, deletion_error=str(exc)[:500])
+            except Exception:
+                log.exception("Could not store the deletion error of study %s", study_id)
+        finally:
+            with _running_lock:
+                _running.discard(study_id)
+
+
+def start_background_deletion(app, db, study_id, total_rows=None):
+    """
+    Mark the study as being deleted and start the background thread.
+    With total_rows=None an interrupted or failed deletion is resumed and keeps
+    its original start time and total (so the progress bar continues).
+    """
+    with _running_lock:
+        if study_id in _running:
+            return False
+        _running.add(study_id)
+    now = datetime.utcnow()
+    if total_rows is None:
+        _set_status(db, study_id, deletion_heartbeat_at=now, deletion_error=None)
+    else:
+        _set_status(db, study_id, deletion_started_at=now, deletion_heartbeat_at=now,
+                    deletion_total=total_rows, deletion_error=None)
+    threading.Thread(target=run_background_deletion, args=(app, db, study_id),
+                     name=f"delete-study-{study_id}", daemon=True).start()
+    return True

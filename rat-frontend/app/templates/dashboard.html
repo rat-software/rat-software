@@ -25,6 +25,29 @@
 {% endblock %}
 
 {% block content %}
+{% macro deletion_progress(s, state) %}
+<div class="ms-3 flex-grow-1 rat-deletion" data-status-url="{{ url_for('study_deletion_status', id=s.id) }}" data-state="{{ state }}">
+  <div class="small {{ 'text-danger' if state in ('failed', 'stalled') else 'text-muted' }}">
+    <i class="fa-solid fa-trash-can me-1"></i>
+    <span class="rat-deletion-label">{% if state == 'failed' %}Deletion failed – resume it with the button on the right{% elif state == 'stalled' %}Deletion was interrupted – resume it with the button on the right{% else %}Being deleted …{% endif %}</span>
+  </div>
+  <div class="progress mt-1" style="height: 6px;" role="progressbar" aria-label="Deletion progress">
+    <div class="progress-bar bg-danger rat-deletion-bar" style="width: 0%;"></div>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro resume_deletion_button(s, state) %}
+{% if state in ('failed', 'stalled') %}
+<form method="POST" action="{{ url_for('delete_study', id=s.id) }}" class="d-inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" name="submit" value="Confirm" class="btn btn-sm btn-outline-danger">
+    <i class="fa-solid fa-rotate-right me-1"></i> Resume
+  </button>
+</form>
+{% endif %}
+{% endmacro %}
+
 
 <h1 class="sr-only">RAT</h1>
 
@@ -108,13 +131,22 @@
           {% if rat_studies %}
             {% for s in rat_studies %}
             <div class="row align-items-center py-2 border-bottom">
+              {% set del_state = deletion_states.get(s.id) %}
               <div class="col-md-10 d-flex align-items-center">
+                {% if del_state %}
+                <span class="text-muted fw-bold">{{ s.name }}</span>
+                {{ deletion_progress(s, del_state) }}
+                {% else %}
                 <a class="text-dark fw-bold" href="{{ url_for('study', id=s.id) }}">{{ s.name }}</a>
                 <span class="badge bg-light text-muted border ms-3" style="font-weight: normal;">
                   <i class="fa-regular fa-calendar-days me-1"></i> {{ s.created_at.strftime('%Y-%m-%d') if s.created_at else 'N/A' }}
                 </span>
+                {% endif %}
               </div>
               <div class="col-md-2 text-end">
+                {% if del_state %}
+                {{ resume_deletion_button(s, del_state) }}
+                {% else %}
                 <div class="btn-group" role="group">
                   <a href="{{ url_for('study', id=s.id) }}" class="btn btn-sm btn-outline-secondary" data-bs-toggle="tooltip" data-bs-title="View"><i class="fa-solid fa-eye"></i></a>
                   {% if s.status == 0 %}
@@ -122,6 +154,7 @@
                   {% endif %}
                   <a href="{{ url_for('delete_study', id=s.id) }}" class="btn btn-sm btn-outline-danger" data-bs-toggle="tooltip" data-bs-title="Delete"><i class="fa-solid fa-trash"></i></a>
                 </div>
+                {% endif %}
               </div>
             </div>
             {% endfor %}
@@ -231,6 +264,7 @@
                     <tr>
                       <td class="align-middle">
                         <span class="fw-bold text-truncate d-block" title="{{ s.name }}">{{ s.name }}</span>
+                        {% if deletion_states.get(s.id) %}{{ deletion_progress(s, deletion_states.get(s.id)) }}{% endif %}
                         {% if user in s.users %}
                           <span class="badge bg-primary ms-2" style="font-size: 0.65rem;">Me</span>
                         {% endif %}
@@ -270,6 +304,7 @@
                     <tr>
                       <td class="align-middle">
                         <span class="fw-bold text-truncate d-block" title="{{ s.name }}">{{ s.name }}</span>
+                        {% if deletion_states.get(s.id) %}{{ deletion_progress(s, deletion_states.get(s.id)) }}{% endif %}
                         {% if user in s.users %}
                           <span class="badge bg-primary ms-2" style="font-size: 0.65rem;">Me</span>
                         {% endif %}
@@ -370,4 +405,37 @@
 </script>
 {% endif %}
 
+
+<script>
+  // Progress of studies that are deleted in the background
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".rat-deletion").forEach(function (box) {
+      const bar = box.querySelector(".rat-deletion-bar");
+      const label = box.querySelector(".rat-deletion-label");
+      let reloaded = false;
+      function poll() {
+        fetch(box.dataset.statusUrl, {credentials: "same-origin"})
+          .then(r => r.json())
+          .then(function (s) {
+            bar.style.width = s.percent + "%";
+            if (s.state === "done") {
+              label.textContent = "Deleted";
+              bar.classList.replace("bg-danger", "bg-success");
+              setTimeout(function () { const row = box.closest(".row, tr"); if (row) row.remove(); }, 1500);
+              return;
+            }
+            if (s.state === "running") {
+              label.textContent = "Being deleted … " + s.percent + " %";
+              setTimeout(poll, 3000);
+            } else if (box.dataset.state !== s.state && !reloaded) {
+              reloaded = true;
+              window.location.reload();   // shows the resume button
+            }
+          })
+          .catch(function () { setTimeout(poll, 10000); });
+      }
+      poll();
+    });
+  });
+</script>
 {% endblock %}

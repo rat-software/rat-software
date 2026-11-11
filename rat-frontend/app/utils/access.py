@@ -8,7 +8,7 @@ must pass through these helpers.
 """
 from functools import wraps
 
-from flask import abort
+from flask import abort, flash, redirect, request, url_for
 from flask_security import current_user
 
 from .. import db
@@ -69,10 +69,34 @@ def study_access_required(arg="id", resolve=None):
         def wrapper(*args, **kwargs):
             value = kwargs.get(arg)
             study_id = resolve(value) if resolve else value
-            get_study_or_403(study_id)
+            study = get_study_or_403(study_id)
+            # A study that is being deleted in the background can only be deleted
+            # (resume) any more; every other page sends the user to the dashboard.
+            if study.deletion_started_at is not None and view.__name__ != "delete_study":
+                flash(f'The study "{study.name}" is being deleted.', "info")
+                return redirect(url_for("dashboard"))
             return view(*args, **kwargs)
         return wrapper
     return decorator
+
+
+# Participant pages that must not be used while a study is being deleted
+PARTICIPANT_ENDPOINTS = {"new_participant", "returning_participant", "assessments", "assessment",
+                         "dynamic_survey"}
+
+
+def block_participants_of_deleted_study():
+    """before_request hook: participant pages of a study under deletion answer 404."""
+    if request.endpoint not in PARTICIPANT_ENDPOINTS:
+        return None
+    study_id = (request.view_args or {}).get("study_id")
+    try:
+        study = db.session.get(Study, int(study_id))
+    except (TypeError, ValueError):
+        return None
+    if study is not None and study.deletion_started_at is not None:
+        abort(404)
+    return None
 
 
 def qs_study_access_required(arg="id"):
