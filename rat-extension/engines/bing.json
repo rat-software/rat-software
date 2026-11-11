@@ -219,7 +219,7 @@
       "fallbackActiveSibling": ".sb_pagS"
     },
     "organic": {
-      "mainCol": "#b_topw, #b_results, #b_context",
+      "mainCol": "#b_pole, #b_topw, #b_results, #b_context",
       "container": "li.b_algo, li.b_algo_group",
       "excludeContainers": [
         ".algoSlug_icon"
@@ -227,7 +227,7 @@
       "title": "h2 a",
       "url": "h2 a",
       "snippet": {
-        "selector": ".b_caption p, .b_algoSlug, .b_algo_snippet, .b_lineclamp",
+        "selector": ".b_caption p, .b_algoSlug, .b_algo_snippet, [class*='b_lineclamp'], .acf_t_c_body",
         "minLength": 0
       }
     },
@@ -237,6 +237,7 @@
       "url": "h2 a[href*='/aclk'], a[href*='/aclk']",
       "snippet": {
         "selector": ".b_ad_description, .b_lineclamp, .pa_caption",
+        "removeSelectors": ["acf-badge", ".ta-slug-pos-wrapper"],
         "maxLength": 200
       }
     },
@@ -244,7 +245,14 @@
       "container": ".mc_vtvc",
       "title": ".mc_vtvc_title",
       "url": "a.mc_vtvc_link",
-      "urlFromAttribute": { "selector": ".mc_vtvc_con_rc", "attribute": "ourl" },
+      "urlFromAttribute": [
+        { "selector": ".vrhdata", "attribute": "vrhm", "jsonKey": "murl" },
+        { "selector": ".mc_vtvc_con_rc", "attribute": "ourl" }
+      ],
+      "titleFromAttribute": [
+        { "selector": ".vrhdata", "attribute": "vrhm", "jsonKey": "vt" },
+        { "selector": "img[alt]", "attribute": "alt" }
+      ],
       "channel": ".mc_vtvc_meta_row_channel",
       "duration": ".mc_bc",
       "date": ".meta_pd_content"

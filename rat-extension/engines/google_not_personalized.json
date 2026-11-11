@@ -163,7 +163,7 @@
     },
     "videos": {
       "container": ".Tu1FGd, .RzdJxc, .vZHw0e, .V3FYNc, .ct3b9e, .g:has(.J8kk3), .g:has([aria-label*='Dauer']), .g:has(a[href*='youtube.com/watch']), .xrOenc, .ktTVvf",
-      "title": ".cHaqb, .ZxS7Db, [role=\"heading\"], h3, .fcGjWe, .oz3bsb, .V5XKdd",
+      "title": ".cHaqb, .ZxS7Db, .fcGjWe, .oz3bsb, [role=\"heading\"], h3, .V5XKdd",
       "url": "a.rIRoqf, a.XVwoZ, a.vIWmYe, a",
       "channel": ".Sg4azc, cite, .pcJO7e, .FzXzMc, .Od5Jsd, .O3DxF, .REaq6c, .soPc9",
       "duration": ".c8rnLc, .J8kk3, .YGG51c, .B7GWhc, [aria-label*='Dauer']",
@@ -172,7 +172,8 @@
     },
     "ai_overview": {
       "container": ".pWvJNd",
-      "excludeContainers": [ ".Wt5Tfe" ], 
+      "excludeContainers": [ ".Wt5Tfe", "[data-q]" ],
+      "excludeSourcesWithin": [ "[data-q]" ],
       "text": {
         "selector": ".pWvJNd",
         "elementsToRemove": [

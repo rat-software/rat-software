@@ -440,6 +440,67 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
         return null;
     }
 
+    /** Split a selector list at top-level commas (keeps ":has(a, b)" and "[x='a,b']" intact). */
+    function splitSelectorList(list) {
+        const parts = [];
+        let depth = 0, quote = null, cur = "";
+        for (const ch of String(list || "")) {
+            if (quote) { if (ch === quote) quote = null; }
+            else if (ch === '"' || ch === "'") quote = ch;
+            else if (ch === "(" || ch === "[") depth++;
+            else if (ch === ")" || ch === "]") depth--;
+            else if (ch === "," && depth === 0) { if (cur.trim()) parts.push(cur.trim()); cur = ""; continue; }
+            cur += ch;
+        }
+        if (cur.trim()) parts.push(cur.trim());
+        return parts;
+    }
+
+    /**
+     * Like root.querySelector(list), but the selectors are tried in the order they are
+     * written, not in document order: the first selector that matches wins. Lets an
+     * engine config list the precise selector first and broader ones as fallbacks.
+     */
+    function querySelectorByPriority(root, list) {
+        for (const sel of splitSelectorList(list)) {
+            try {
+                const el = root.querySelector(sel);
+                if (el) return el;
+            } catch (e) { /* invalid selector in config: try the next one */ }
+        }
+        return null;
+    }
+
+    /**
+     * Read a value from an attribute of the item (or of a descendant), optionally a key
+     * of a JSON attribute. A rule or a list of rules (first non-empty value wins):
+     *   { "selector": ".vrhdata", "attribute": "vrhm", "jsonKey": "murl" }
+     */
+    function valueFromAttributeRules(item, rules) {
+        for (const r of (Array.isArray(rules) ? rules : [rules])) {
+            if (!r || !r.attribute) continue;
+            const src = r.selector ? (item.matches(r.selector) ? item : item.querySelector(r.selector)) : item;
+            let value = src ? src.getAttribute(r.attribute) : null;
+            if (value && r.jsonKey) {
+                try { value = JSON.parse(value)[r.jsonKey]; } catch (e) { value = null; }
+            }
+            if (typeof value === "string" && value.trim()) return value.trim();
+        }
+        return null;
+    }
+
+    /** Text of an element without the given sub-elements (e.g. a "Gesponsert" badge), whitespace collapsed. */
+    function textWithout(el, removeSelectors) {
+        if (!el) return "";
+        if (!removeSelectors || !removeSelectors.length || !removeSelectors.some(s => el.querySelector(s))) {
+            return ((el.innerText || "").trim() ? el.innerText : (el.textContent || "")).replace(/\s+/g, " ").trim();
+        }
+        const clone = el.cloneNode(true);
+        removeSelectors.forEach(s => clone.querySelectorAll(s).forEach(n => n.remove()));
+        // a detached clone has no layout, so innerText is not usable here
+        return (clone.textContent || "").replace(/\s+/g, " ").trim();
+    }
+
     function initRankOffset(queryParamName) {
         const urlParams = new URLSearchParams(window.location.search);
         const currentQuery = urlParams.get(queryParamName) || "";
@@ -718,7 +779,11 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                         
                         sourceElements.forEach(el => {
                             let organicContainerSelector = selConfig.organic?.container || null;
-                            if (organicContainerSelector && el.closest(organicContainerSelector)) return; 
+                            if (organicContainerSelector && el.closest(organicContainerSelector)) return;
+                            // blocks that sit inside the overview but are not part of the answer
+                            // (Google: "Weitere Fragen" follow-ups, each with its own answer and sources)
+                            const excludeWithin = selConfig.ai_overview.excludeSourcesWithin || [];
+                            if (excludeWithin.some(ex => el.closest(ex))) return;
                             
                             let linkEl = null, url = "";
                             
@@ -955,7 +1020,7 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                     
                     if (!rule) continue;
                     
-					const titleEl = rule.title ? item.querySelector(rule.title) : null;
+					const titleEl = rule.title ? querySelectorByPriority(item, rule.title) : null;
 					let linkEl = null;
 
 					// 1. Link aus Titel extrahieren (mit fallback auf das umschließende <a> Element)
@@ -988,10 +1053,14 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                     // innerText is empty for text that is not visibly rendered at this moment
                     // (collapsed or not yet laid out); fall back to the text in the HTML.
                     const textOf = el => el ? ((el.innerText || "").trim() || (el.textContent || "").replace(/\s+/g, " ").trim()) : "";
-                    let title = textOf(titleEl) || textOf(linkEl)
+                    // Optional per engine: title from an attribute when the item has no title element
+                    // (e.g. Bing short-video tiles: title only in the tile's JSON or the image alt).
+                    const attrTitle = rule.titleFromAttribute ? valueFromAttributeRules(item, rule.titleFromAttribute) : null;
+                    let title = (textOf(titleEl) || attrTitle || textOf(linkEl)
                         || (linkEl.getAttribute('aria-label') || linkEl.getAttribute('title') || "").trim()
-                        || (type === "video" ? "Video Result" : (type === "image" ? "Image Result" : "Result"));
-                    
+                        || (type === "video" ? "Video Result" : (type === "image" ? "Image Result" : "Result")))
+                        .replace(/\s+/g, " ").trim();
+
                     let snippet = "";
                     if (rule.snippet && rule.snippet.selector) {
                         if (rule.snippet.selector === "inner_text") {
@@ -999,7 +1068,8 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                         } else {
                             const blocks = item.querySelectorAll(rule.snippet.selector);
                             for (let b of blocks) {
-                                const text = textOf(b);
+                                // badges such as "Gesponsert" are labels, not part of the snippet
+                                const text = textWithout(b, rule.snippet.removeSelectors);
                                 // skip only the heading itself, not descriptions that mention the title
                                 // (e.g. title "Kaffee", description "Kaffee ist ein ...")
                                 const isTitleBlock = (titleEl && (b.contains(titleEl) || titleEl.contains(b))) || text === title;
@@ -1071,15 +1141,17 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
 					// Optional per engine: the real target sits in an attribute (e.g. Bing video tiles
 					// link to Bing's own video page, the YouTube URL is in "ourl").
 					//   "urlFromAttribute": { "selector": ".mc_vtvc_con_rc", "attribute": "ourl" }
-					if (rule.urlFromAttribute && rule.urlFromAttribute.attribute) {
-						const src = rule.urlFromAttribute.selector
-							? (item.matches(rule.urlFromAttribute.selector) ? item : item.querySelector(rule.urlFromAttribute.selector))
-							: item;
-						const attrUrl = src ? externalUrlOrNull(src.getAttribute(rule.urlFromAttribute.attribute)) : null;
+					// A list of rules is tried in order; "jsonKey" reads a key of a JSON attribute.
+					if (rule.urlFromAttribute) {
+						const attrUrl = externalUrlOrNull(valueFromAttributeRules(item, rule.urlFromAttribute));
 						if (attrUrl) finalUrl = attrUrl;
 					}
 
 					if (!finalUrl || finalUrl === "N/A") continue;
+
+					// Inline thumbnails (data: URIs, often several KB of base64) are no image URL.
+					imageUrl = externalUrlOrNull(imageUrl) || "";
+					snippet = snippet.replace(/\s+/g, " ").trim();
                     
                     // --- VERBESSERTER FILTER ---
                     // Schließt Shorts nur aus, wenn die URL auch wirklich zu YouTube gehört

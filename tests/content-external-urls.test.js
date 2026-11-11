@@ -96,8 +96,8 @@ test('Bing engine: every ad is its own container with an aclk title link', () =>
 describe('Bing engine: ads from all page areas, shopping ads, videos', () => {
   const bing = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'rat-extension', 'engines', 'bing.json'), 'utf8'));
 
-  test('top area, results and right column are searched', () => {
-    expect(bing.selectors.organic.mainCol.split(',').map(s => s.trim())).toEqual(['#b_topw', '#b_results', '#b_context']);
+  test('top shopping area, top area, results and right column are searched', () => {
+    expect(bing.selectors.organic.mainCol.split(',').map(s => s.trim())).toEqual(['#b_pole', '#b_topw', '#b_results', '#b_context']);
   });
 
   test('shopping ads (.pa_item) are ads with their product title', () => {
@@ -106,9 +106,12 @@ describe('Bing engine: ads from all page areas, shopping ads, videos', () => {
     expect(bing.selectors.ads.snippet.selector).toContain('.pa_caption');
   });
 
-  test('video tiles take the real video URL from the "ourl" attribute', () => {
+  test('video tiles take the real video URL from the tile JSON, else the "ourl" attribute', () => {
     expect(bing.selectors.videos.container).toBe('.mc_vtvc');
-    expect(bing.selectors.videos.urlFromAttribute).toEqual({ selector: '.mc_vtvc_con_rc', attribute: 'ourl' });
+    expect(bing.selectors.videos.urlFromAttribute).toEqual([
+      { selector: '.vrhdata', attribute: 'vrhm', jsonKey: 'murl' },
+      { selector: '.mc_vtvc_con_rc', attribute: 'ourl' },
+    ]);
   });
 
   test('content.js searches every mainCol area and supports urlFromAttribute', () => {
