@@ -7,10 +7,12 @@ landing panels, concurrent signup pipelines, and session recovery routes.
 """
 
 from .. import app, db
+from ..utils.access import study_access_required, can_access_study
+from flask_security import login_required
 from app.models import (Study, Participant, Answer, Result, Question, ResultAi, 
                         ResultChatbot, ResultSource, Serp, RangeStudy, ResultType, AnalyticsEvent, Query)
 from ..forms import JoinForm, ParticipantLogInForm, ConfirmationForm
-from flask import render_template, flash, redirect, url_for, request, send_file
+from flask import render_template, flash, redirect, url_for, request, send_file, abort
 from datetime import datetime
 from flask_login import logout_user
 import random
@@ -21,6 +23,8 @@ from ..helpers import clean_filter_string
 from datetime import timedelta
 
 @app.route('/study/<id>/participants')
+@login_required
+@study_access_required()
 def participants(id):
     """
     Renders the study participant tracking overview panel for the researcher dashboard.
@@ -364,10 +368,15 @@ def resume(id, code):
         return redirect(url_for('security.login'))
 
 
-@app.route('/participant/<id>/delete', methods=["GET", "POST"])
+@app.route('/participant/<id>/delete', methods=["POST"])
+@login_required
 def delete_participant(id):
     """
     Deletes a participant profile along with all associated manual answer records.
+
+    Only researchers who can access every study the participant belongs to
+    (or a super admin) may delete them, since answers of all those studies
+    are removed. POST only, so the action is CSRF-protected.
 
     Args:
         id (str): Unique primary key identifier of the target Participant record.
@@ -375,9 +384,11 @@ def delete_participant(id):
     Returns:
         Response: Redirect routing rules returning back onto central tracking dashboards.
     """
-    logout_user()
     participant = Participant.query.get(id)
-    
+
+    if participant and not all(can_access_study(s) for s in participant.studies):
+        abort(403)
+
     if participant:
         Answer.query.filter_by(participant_id=id).delete()
         db.session.delete(participant)

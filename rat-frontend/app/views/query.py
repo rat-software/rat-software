@@ -7,6 +7,7 @@ and safe deletion validations that prevent the removal of active research data.
 """
 
 from .. import app, db
+from ..utils.access import study_access_required, study_id_of_query
 from ..models import Study, Query
 from flask import render_template, flash, redirect, url_for, request
 from flask_security import login_required
@@ -15,6 +16,7 @@ from ..models import Result, Serp, Scraper, ResultAi, ResultChatbot
 
 @app.route('/study/<id>/queries', methods=['GET', 'POST'])
 @login_required
+@study_access_required()
 def queries(id):
     """
     Displays a paginated list of queries associated with a specific study.
@@ -40,6 +42,7 @@ def queries(id):
 
 @app.route('/study/<id>/add_queries', methods=['POST'])
 @login_required
+@study_access_required()
 def add_queries(id):
     """
     Parses newline-separated text inputs and registers new keywords to a study.
@@ -93,6 +96,7 @@ def add_queries(id):
 
 @app.route('/query/<int:query_id>/delete', methods=['POST'])
 @login_required
+@study_access_required(arg="query_id", resolve=study_id_of_query)
 def delete_query(query_id):
     """
     Safely deletes a query from the database repository.

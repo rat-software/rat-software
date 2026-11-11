@@ -17,6 +17,7 @@ from flask import (render_template, request, redirect, flash,
                    url_for, current_app, send_file, jsonify)
 from flask_security import login_required, current_user
 from .. import app, db
+from ..utils.access import qs_study_access_required
 from ..models import (Qs_Study, Qs_Keyword, Qs_Keyword_Idea,
                         Qs_Language_Code, Qs_Geotarget, User)
 from ..forms import QuerySamplerWizardForm, ConfirmationForm, EditQsStudyForm
@@ -288,6 +289,7 @@ def create_new_qs_study():
 
 @app.route('/query_sampler/show/<int:id>', methods=['GET'])
 @login_required
+@qs_study_access_required()
 def show_qs_study(id):
     """
     Renders the principal control dashboard showing metrics and logs for a single study.
@@ -335,6 +337,7 @@ def show_qs_study(id):
 
 @app.route('/query_sampler/export/<int:id>')
 @login_required
+@qs_study_access_required()
 def export_keyword_ideas(id):
     """
     Compiles all discovered expansion search keyword ideas into a flattened tabular matrix layout spreadsheet.

@@ -1,0 +1,17 @@
+{% extends "master.html" %}
+
+{% block title %}Study{% endblock %}
+{% block head %}{{ super() }}{% endblock %}
+
+{% block content %}
+<!-- Hidden heading for screen readers to identify the page -->
+<h1 class="sr-only">RAT</h1>
+
+<div class="row">
+  <div class="col">
+    <!-- Shown when a user opens a study (or part of one) they are not a member of -->
+    <p class="lead mt-3">403 - You do not have access to this study.</p>
+    <p><a href="{{ url_for('dashboard') }}">Back to your dashboard</a></p>
+  </div>
+</div>
+{% endblock %}

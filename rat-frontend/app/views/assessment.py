@@ -10,6 +10,8 @@ results, SERP views, chatbot responses, AI summaries, and Image results.
 from app.views.question import questions
 
 from .. import app, db, csrf
+from ..utils.access import study_access_required, study_id_of_serp
+from flask_security import login_required
 from ..models import Study, Participant, Answer, Question, Result, ResultAi, ResultChatbot, ResultSource, Serp, RangeStudy, Query, ResultType, ResultAiSource, ResultImage
 from flask import render_template, flash, redirect, url_for, request
 from flask_login import logout_user
@@ -841,6 +843,8 @@ def assessment(participant_id, study_id):
     return render_template('assessments/assessment.html', form=form, answers=answers_for_item, task_item=task_item, task_type=task_type, all=all_tasks_count, closed=closed_tasks_count, pct=pct, show_urls=study.show_urls, study=study, errors={}, submitted_data={}, query_info_text=query_info_text)
 
 @app.route('/serp_image/<int:id>')
+@login_required
+@study_access_required(resolve=study_id_of_serp)
 def serp_image(id):
     serp = Serp.query.get_or_404(id)
     if not serp.file_path: return "No file", 404
@@ -867,6 +871,8 @@ def dynamic_survey(study_id, survey_type, participant_id):
     return render_template('surveys/survey.html', title=f"{survey_type.capitalize()}-Survey", questions=questions, study=study)
 
 @app.route('/study/<study_id>/preview/survey/<survey_type>')
+@login_required
+@study_access_required(arg="study_id")
 def preview_survey(study_id, survey_type):
     study = Study.query.get_or_404(study_id)
     json_data = study.pre_survey_json if survey_type == 'pre' else study.post_survey_json
@@ -879,6 +885,8 @@ def preview_survey(study_id, survey_type):
                            is_preview=True)
 
 @app.route('/study/<study_id>/preview/assessment')
+@login_required
+@study_access_required(arg="study_id")
 def preview_assessment(study_id):
     study = Study.query.get_or_404(study_id)
     
@@ -942,6 +950,8 @@ def preview_assessment(study_id):
                            is_preview=True)
 
 @app.route('/study/<study_id>/preview/welcome')
+@login_required
+@study_access_required(arg="study_id")
 def preview_welcome(study_id):
     study = Study.query.get_or_404(study_id)
     
@@ -953,6 +963,8 @@ def preview_welcome(study_id):
                            is_preview=True)
 
 @app.route('/study/<study_id>/preview/completed')
+@login_required
+@study_access_required(arg="study_id")
 def preview_completed(study_id):
     study = Study.query.get_or_404(study_id)
     

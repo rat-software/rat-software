@@ -9,11 +9,12 @@ and manages all settings associated with the evaluation workspace and search ind
 import threading
 
 from .. import app, db
+from ..utils.access import study_access_required, get_study_or_403, can_access_study, is_super_admin
 from ..forms import StudyForm, ConfirmationForm, StudySettingsForm, UploadResultsForm, ConfirmUploadForm
 from ..models import (Study, Query, Answer,
                       Result, Classifier, RangeStudy, 
                       ResultAi, ResultAiSource, ResultAiSegment, ResultSource, ResultChatbot, Serp, ClassifierResult, ClassifierIndicator, ResultImage, AnalyticsEvent)
-from flask import Blueprint, render_template, flash, redirect, url_for, request, Response, send_file, jsonify, current_app
+from flask import Blueprint, render_template, flash, redirect, url_for, request, Response, send_file, jsonify, current_app, abort
 from markupsafe import Markup
 from sqlalchemy.orm import raiseload, joinedload
 from sqlalchemy import or_, and_, text, func
@@ -492,6 +493,7 @@ def download_template(template_type):
 
 @app.route('/study/<id>/upload_results', methods=['POST'])
 @login_required
+@study_access_required()
 def upload_study_results(id):
     study = Study.query.get_or_404(id)
     form = UploadResultsForm()
@@ -545,6 +547,7 @@ def upload_study_results(id):
 
 @app.route('/study/<id>/confirm_upload', methods=['POST'])
 @login_required
+@study_access_required()
 def confirm_study_upload(id):
     study = Study.query.get_or_404(id)
     form = ConfirmUploadForm()
@@ -577,6 +580,7 @@ def preview_csv():
 
 @app.route('/study/<int:id>/progress')
 @login_required
+@study_access_required()
 def study_progress(id):
     """
     Serves asynchronous metric payloads outlining exact numerical progressions.
@@ -749,14 +753,17 @@ def study_progress(id):
 
 @app.route('/studies', methods=['GET', 'POST'])
 @login_required
-@roles_accepted('Admin')
 def studies():
+    # The list of all studies is for super admins only.
+    if not is_super_admin():
+        abort(403)
     page = request.args.get('page', 1, type=int)
     pagination = db.session.query(Study).order_by(Study.id.desc()).paginate(page=page, per_page=10)
     return render_template('studies/studies.html', pagination=pagination)
 
 @app.route('/study/<id>', methods=['GET'])
 @login_required
+@study_access_required()
 def study(id):
     study = Study.query.get_or_404(id)
     status, progress_percent = check_and_update_status(study)
@@ -835,6 +842,7 @@ def study(id):
 
 @app.route('/study/<id>/update_settings', methods=['POST'])
 @login_required
+@study_access_required()
 def update_study_settings(id):
     study = Study.query.get_or_404(id)
     form = StudySettingsForm(request.form)
@@ -1019,7 +1027,7 @@ def create_new_study():
         flash('Study created.', 'success')
         return redirect(url_for('study', id=study.id))
     else:
-        study = Study.query.get_or_404(study_id)
+        study = get_study_or_403(study_id)
         study.name = name
         study.description = description
         study.updated_at = datetime.now()
@@ -1029,6 +1037,7 @@ def create_new_study():
 
 @app.route('/study/<id>/edit', methods=['GET'])
 @login_required
+@study_access_required()
 def edit_study(id):
     study = Study.query.get_or_404(id)
     form = StudyForm(obj=study)
@@ -1115,6 +1124,7 @@ def background_delete_study(app, study_id):
 
 @app.route('/study/<id>/delete', methods=['GET', 'POST'])
 @login_required
+@study_access_required()
 def delete_study(id):
     study = Study.query.get_or_404(id)
     form = ConfirmationForm()
@@ -1140,6 +1150,7 @@ def delete_study(id):
     return render_template('studies/delete_study.html', form=form, study=study)
 @app.route('/study/<id>/close')
 @login_required
+@study_access_required()
 def close_study(id):
     study = Study.query.get_or_404(id)
     study.status = 4 
@@ -1174,14 +1185,10 @@ def download_extension():
 @app.route('/study/test_llm_connection', methods=['POST'])
 @login_required
 def test_llm_connection():
-    print("--- TEST CONNECTION TRIGGERED ---")
-    print("Raw Content-Type Header:", request.headers.get('Content-Type'))
-    print("Raw Data:", request.data)
-
+    # Never log request.data here: it contains the plaintext API key.
     data = request.get_json(silent=True)
-    
+
     if data is None:
-        print("❌ ERROR: Flask failed to parse a valid JSON payload from request.data!")
         return jsonify({
             'success': False, 
             'message': 'Data transmission error: Invalid JSON format received from the frontend.'
@@ -1194,7 +1201,10 @@ def test_llm_connection():
     task_id = data.get('task_id')
     
     if not api_key or api_key == "PLACEHOLDER_EXISTING_KEY":
-        study = Study.query.get(study_id)
+        # A stored key may only be used by researchers of that study.
+        study = Study.query.get(study_id) if study_id else None
+        if study is not None and not can_access_study(study):
+            return jsonify({'success': False, 'message': 'Access denied.'}), 403
         if study and study.llm_classifiers_json:
             try:
                 tasks = json.loads(study.llm_classifiers_json)
@@ -1206,14 +1216,12 @@ def test_llm_connection():
             except Exception as e:
                 print(f"❌ Decryption error: {e}")
 
+    # LLM_SECRET_KEY is the master key for encrypting stored API keys and must
+    # never be sent to an external endpoint, so there is no fallback here.
     if not api_key:
-        api_key = app.config.get('LLM_SECRET_KEY') or os.environ.get('LLM_SECRET_KEY')
-
-    if not api_key:
-        print("❌ ERROR: Missing API key. No frontend input and no global fallback found.")
         return jsonify({
-            'success': False, 
-            'message': 'Connection failed: No API Key provided and no global fallback configuration found.'
+            'success': False,
+            'message': 'Connection failed: No API key provided for this task.'
         })
     
     if not base_url or not model:

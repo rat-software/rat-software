@@ -7,6 +7,7 @@ that restrict which links are presented to participants during evaluation tasks.
 """
 
 from .. import app, db
+from ..utils.access import study_access_required
 from ..forms import ConfirmationForm
 from ..models import Study, StudyURLFilter
 from flask import render_template, flash, redirect, url_for, request
@@ -14,6 +15,7 @@ from flask_security import login_required
 
 @app.route('/study/<id>/filters', methods=['GET', 'POST'])
 @login_required
+@study_access_required()
 def url_filters(id):
     """
     Handles the display and update of URL include/exclude filters for a study.

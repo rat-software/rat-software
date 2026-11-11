@@ -7,6 +7,7 @@ from results, evaluations, classifiers, and domains to be passed to the view lay
 """
 
 from .. import app, db
+from ..utils.access import study_access_required
 from ..models import Study
 from flask import render_template, redirect, url_for
 from flask_security import login_required
@@ -260,6 +261,7 @@ def _get_analysis_data(study_id):
 
 @app.route('/<int:id>/analysis')
 @login_required
+@study_access_required()
 def analysis(id):
     """
     Renders the main analysis dashboard for a specific study.
@@ -276,6 +278,7 @@ def analysis(id):
 
 @app.route('/<int:id>/export-analysis')
 @login_required
+@study_access_required()
 def export_analysis(id):
     """
     Deprecated route: Safely redirects to the central export handler.
@@ -290,6 +293,7 @@ def export_analysis(id):
 
 @app.route('/<int:id>/retry_classifier_errors', methods=['POST'])
 @login_required
+@study_access_required()
 def retry_classifier_errors(id):
     """
     Clears out all explicit error states for classifiers and LLM tasks.

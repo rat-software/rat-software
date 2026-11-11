@@ -117,8 +117,8 @@ class TestParticipantsList:
 
     def test_participants_list_requires_login(self, client, study_id):
         r = client.get(f'/study/{study_id}/participants', follow_redirects=False)
-        # participant route hat kein @login_required — zeigt Seite direkt
-        assert r.status_code in (200, 302)
+        assert r.status_code == 302
+        assert 'login' in r.location
 
     def test_participants_list_404_for_nonexistent_study(self, auth_client):
         r = auth_client.get('/study/99999/participants')
@@ -151,11 +151,11 @@ class TestAssessmentFlow:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Teilnehmer löschen (öffentlich — kein Login benötigt)
+# Teilnehmer löschen (nur eingeloggt, nur per POST)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestParticipantDelete:
-    def test_delete_redirects(self, client, app):
+    def test_anonymous_delete_is_redirected_and_keeps_participant(self, client, app):
         from app.models import Participant
         with app.app_context():
             p = Participant(name='delete_me_participant', password=5678, created_at=datetime.now())
@@ -164,9 +164,23 @@ class TestParticipantDelete:
             pid = p.id
         r = client.post(f'/participant/{pid}/delete', follow_redirects=False)
         assert r.status_code == 302
+        assert 'login' in r.location
+        with app.app_context():
+            assert db.session.get(Participant, pid) is not None
 
-    def test_delete_nonexistent_still_redirects(self, client):
-        r = client.post('/participant/99999/delete', follow_redirects=False)
+    def test_delete_via_get_is_not_allowed(self, auth_client, participant_id):
+        r = auth_client.get(f'/participant/{participant_id}/delete')
+        assert r.status_code == 405
+
+    def test_owner_can_delete(self, auth_client, app, participant_id):
+        from app.models import Participant
+        r = auth_client.post(f'/participant/{participant_id}/delete', follow_redirects=False)
+        assert r.status_code == 302
+        with app.app_context():
+            assert db.session.get(Participant, participant_id) is None
+
+    def test_delete_nonexistent_still_redirects(self, auth_client):
+        r = auth_client.post('/participant/99999/delete', follow_redirects=False)
         assert r.status_code == 302
 
 

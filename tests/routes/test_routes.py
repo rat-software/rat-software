@@ -89,9 +89,10 @@ class TestAuthenticatedNavigation:
         assert r.status_code == 302
         assert 'dashboard' in r.location
 
-    def test_studies_list_returns_200(self, auth_client):
+    def test_studies_list_is_forbidden_without_super_admin(self, auth_client):
+        # The list of all studies is reserved for super admins (see test_routes_access.py).
         r = auth_client.get('/studies')
-        assert r.status_code == 200
+        assert r.status_code == 403
 
     def test_new_study_form_returns_200(self, auth_client):
         r = auth_client.get('/study/new')

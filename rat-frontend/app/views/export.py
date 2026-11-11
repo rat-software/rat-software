@@ -1,4 +1,5 @@
 from .. import app, db
+from ..utils.access import study_access_required
 from app.models import (Study, Answer, Question, Result, Participant, ClassifierResult, 
                         Classifier, ClassifierIndicator, participant_study, Option, ResultAi, ResultChatbot, ResultAiSource, Serp, ResultImage, AnalyticsEvent)
 from .analysis_func import (get_result_stats, get_evaluation_stats, get_classifier_stats, 
@@ -15,6 +16,7 @@ import json
 
 @app.route('/<id>/export', methods=['GET', 'POST'])
 @login_required
+@study_access_required()
 def export(id):
     """
     Handles the dynamic export of study data and analysis from the database into an Excel file.

@@ -7,6 +7,7 @@ transfers using automated JSON serialization wrappers.
 """
 
 from .. import app, db
+from ..utils.access import study_access_required, study_id_of_question
 from ..forms import QuestionForm, ConfirmationForm, ImportQuestionsForm
 from ..models import Study, Option, QuestionType, Question
 from ..helpers import get_options
@@ -17,6 +18,7 @@ from datetime import datetime
 
 @app.route("/study/<id>/questions", methods=['GET', 'POST'])
 @login_required
+@study_access_required()
 def questions(id):
     """
     Displays a paginated list of evaluation questions created for a specific study.
@@ -38,6 +40,7 @@ def questions(id):
 
 @app.route("/question/<id>", methods=["GET", "POST"])
 @login_required
+@study_access_required(resolve=study_id_of_question)
 def question(id):
     """
     Displays option choice criteria and configuration properties for a single question.
@@ -58,6 +61,7 @@ def question(id):
 
 @app.route("/study/<id>/question/new", methods=["GET", "POST"])
 @login_required
+@study_access_required()
 def new_question(id):
     """
     Coordinates form evaluations to insert a brand new survey question item into a study loop.
@@ -127,6 +131,7 @@ def new_question(id):
 
 @app.route("/question/<id>/delete", methods=["GET", "POST"])
 @login_required
+@study_access_required(resolve=study_id_of_question)
 def delete_question(id):
     """
     Deletes an evaluation question along with all matching submission rows and option lists.
@@ -162,6 +167,7 @@ def delete_question(id):
 
 @app.route("/study/<id>/questions/export")
 @login_required
+@study_access_required()
 def export_questions_json(id):
     """
     Exports the complete structure list of questions and related options into a JSON document.
@@ -211,6 +217,7 @@ def export_questions_json(id):
 
 @app.route("/study/<id>/questions/import", methods=["GET", "POST"])
 @login_required
+@study_access_required()
 def import_questions_json(id):
     """
     Parses an uploaded JSON document to batch insert questions into a research study.
