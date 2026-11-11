@@ -414,6 +414,13 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                     while (base64str.length % 4 !== 0) base64str += '=';
                     return decodeURIComponent(escape(atob(base64str.replace(/-/g, '+').replace(/_/g, '/'))));
                 }
+                // Bing ads (/aclk?...&u=...): the target is Base64 of the URL-encoded address, without "a1"
+                if (uParam && urlObj.pathname.startsWith('/aclk')) {
+                    let base64str = uParam.replace(/-/g, '+').replace(/_/g, '/');
+                    while (base64str.length % 4 !== 0) base64str += '=';
+                    const target = decodeURIComponent(atob(base64str));
+                    if (/^https?:\/\//i.test(target)) return target;
+                }
             } catch(e) {}
         }
         return url;

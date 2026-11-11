@@ -64,3 +64,31 @@ test('every AI-overview citation goes through externalUrlOrNull', () => {
   pushes.forEach(p => expect(p).toMatch(/url: externalUrlOrNull\(/));
   expect(src).not.toMatch(/toAbsoluteUrl/);
 });
+
+describe('decodeUrl bing_base64 (content.js)', () => {
+  // eslint-disable-next-line no-new-func
+  const decodeUrl = new Function('window', `${extract('decodeUrl')}\nreturn decodeUrl;`)(window);
+  const b64 = s => Buffer.from(s, 'utf8').toString('base64');
+
+  test('organic result links (ck/a, u=a1...)', () => {
+    const u = 'a1' + b64('https://de.wikipedia.org/wiki/Tee').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    expect(decodeUrl(`https://www.bing.com/ck/a?!&&p=abc&u=${u}&ntb=1`, 'bing_base64')).toBe('https://de.wikipedia.org/wiki/Tee');
+  });
+
+  test('ad links (aclk, u=Base64 of the URL-encoded target)', () => {
+    const u = b64(encodeURIComponent('https://www.paulsen-tee.de/?utm_source=bing'));
+    expect(decodeUrl(`https://www.bing.com/aclk?ld=e8xyz&u=${u}&rlid=1&ntb=1`, 'bing_base64'))
+      .toBe('https://www.paulsen-tee.de/?utm_source=bing');
+  });
+
+  test('unknown formats stay unchanged', () => {
+    expect(decodeUrl('https://www.bing.com/aclk?ld=e8xyz', 'bing_base64')).toBe('https://www.bing.com/aclk?ld=e8xyz');
+    expect(decodeUrl('https://example.org/x', 'none')).toBe('https://example.org/x');
+  });
+});
+
+test('Bing engine: every ad is its own container with an aclk title link', () => {
+  const bing = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'rat-extension', 'engines', 'bing.json'), 'utf8'));
+  expect(bing.selectors.ads.container).toContain("h2 a[href*='/aclk']");
+  expect(bing.selectors.ads.url).toContain('/aclk');
+});

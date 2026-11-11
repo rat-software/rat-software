@@ -232,9 +232,9 @@
       }
     },
     "ads": {
-      "container": "li.b_ad",
-      "title": ".tptt, h2",
-      "url": "a",
+      "container": "li.b_ad li:has(h2 a[href*='/aclk'])",
+      "title": "h2",
+      "url": "h2 a[href*='/aclk']",
       "snippet": {
         "selector": ".b_ad_description, .b_lineclamp",
         "maxLength": 200
