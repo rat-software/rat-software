@@ -117,3 +117,23 @@ describe('Bing engine: ads from all page areas, shopping ads, videos', () => {
     expect(src).toMatch(/rule\.urlFromAttribute/);
   });
 });
+
+describe('titles and snippets (content.js)', () => {
+  test('a description that mentions a short title is not discarded', () => {
+    // before: blocks containing the title text were skipped, so "Kaffee ist ein ..." was lost for title "Kaffee"
+    expect(src).not.toMatch(/!b\.innerText\.includes\(title\)/);
+    expect(src).toMatch(/b\.contains\(titleEl\) \|\| titleEl\.contains\(b\)/);
+  });
+
+  test('text that is not visibly rendered falls back to the HTML text', () => {
+    expect(src).toMatch(/const textOf = el =>/);
+    expect(src).toMatch(/el\.textContent/);
+  });
+
+  test('Google ads use the current description classes', () => {
+    for (const f of ['google.json', 'google_not_personalized.json']) {
+      const g = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'rat-extension', 'engines', f), 'utf8'));
+      expect(g.selectors.ads.snippet.selector).toContain('.p4wth');
+    }
+  });
+});

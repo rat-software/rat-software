@@ -985,17 +985,26 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
 }
                     
                     const url = decodeUrl(linkEl.href || linkEl.getAttribute('href'), decodeMethod);
-                    let title = titleEl ? titleEl.innerText.trim() : (linkEl.innerText.trim() || (type === "video" ? "Video Result" : (type === "image" ? "Image Result" : "Result")));
+                    // innerText is empty for text that is not visibly rendered at this moment
+                    // (collapsed or not yet laid out); fall back to the text in the HTML.
+                    const textOf = el => el ? ((el.innerText || "").trim() || (el.textContent || "").replace(/\s+/g, " ").trim()) : "";
+                    let title = textOf(titleEl) || textOf(linkEl)
+                        || (linkEl.getAttribute('aria-label') || linkEl.getAttribute('title') || "").trim()
+                        || (type === "video" ? "Video Result" : (type === "image" ? "Image Result" : "Result"));
                     
                     let snippet = "";
                     if (rule.snippet && rule.snippet.selector) {
                         if (rule.snippet.selector === "inner_text") {
-                            snippet = item.innerText.substring(0, rule.snippet.maxLength || 200).replace(/\n/g, " ");
+                            snippet = textOf(item).substring(0, rule.snippet.maxLength || 200).replace(/\n/g, " ");
                         } else {
                             const blocks = item.querySelectorAll(rule.snippet.selector);
                             for (let b of blocks) {
-                                if ((!rule.snippet.minLength || b.innerText.length > rule.snippet.minLength) && !b.innerText.includes(title)) { 
-                                    snippet = b.innerText.trim(); break; 
+                                const text = textOf(b);
+                                // skip only the heading itself, not descriptions that mention the title
+                                // (e.g. title "Kaffee", description "Kaffee ist ein ...")
+                                const isTitleBlock = (titleEl && (b.contains(titleEl) || titleEl.contains(b))) || text === title;
+                                if (text && (!rule.snippet.minLength || text.length > rule.snippet.minLength) && !isTitleBlock) {
+                                    snippet = text; break;
                                 }
                             }
                         }

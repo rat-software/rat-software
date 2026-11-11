@@ -159,7 +159,7 @@
       "container": "[data-text-ad=\"1\"], .uEierd, .vdQmEd",
       "title": "[role=\"heading\"], h3",
       "url": "a",
-      "snippet": { "selector": ".MUxGbd, .vsiJxb", "maxLength": 200 }
+      "snippet": { "selector": ".p4wth, .r025kc, .dFcyOb, .MUxGbd, .vsiJxb", "maxLength": 200 }
     },
     "videos": {
       "container": ".Tu1FGd, .RzdJxc, .vZHw0e, .V3FYNc, .ct3b9e, .g:has(.J8kk3), .g:has([aria-label*='Dauer']), .g:has(a[href*='youtube.com/watch']), .xrOenc, .ktTVvf",
