@@ -1023,7 +1023,7 @@ async function processNextTask(sessionId) {
     task.pages.forEach(p => p.results.organic.forEach(r => existingUrls.add(r.url)));
 
     const useTyped = typedSearchAllowed(settings, task, engineConfig, resumed);
-    log(`🚀 TASK START: "${task.term}" using ${engineConfig.engine.name}${useTyped ? " (typed search)" : ""}`);
+    log(`🚀 TASK START: "${task.term}" using ${engineConfig.engine.name}${useTyped ? " (typed search)" : ""} | RAT extension v${chrome.runtime.getManifest().version}`);
     broadcastSessionStatus(sessionId);
 
     let tabId = null;
@@ -1112,7 +1112,9 @@ async function processNextTask(sessionId) {
                 engineConfig.request.features.resolveRedirects) || [];
             if (redirectPatterns.length) {
                 const r = await ratResolveRedirectsInResults(data, redirectPatterns);
-                if (r.total) log(`🔗 REDIRECTS: ${r.resolved}/${r.total} result links resolved to their target URL`);
+                if (!r.total) log("🔗 REDIRECTS: no search-engine redirect links on this page");
+                else if (r.resolved === r.total) log(`🔗 REDIRECTS: ${r.resolved}/${r.total} result links resolved to their target URL`);
+                else log(`⚠️ REDIRECTS: only ${r.resolved}/${r.total} result links resolved; the others keep the search-engine link`);
             }
 
             const newOrganic = (data.organic || []).filter(r => !existingUrls.has(r.url));
