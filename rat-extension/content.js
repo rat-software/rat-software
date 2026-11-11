@@ -416,7 +416,19 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                 }
             } catch(e) {}
         }
-        return url;
+        return toAbsoluteUrl(url);
+    }
+
+    /**
+     * Turn relative links (e.g. "/s?tbm=map&...") into absolute URLs of the
+     * current page's site. getAttribute('href') returns links exactly as written
+     * in the HTML; relative ones were stored as-is and could not be scraped.
+     */
+    function toAbsoluteUrl(url) {
+        if (!url || url === "N/A" || typeof url !== "string") return url;
+        url = url.trim();
+        if (/^[a-z][a-z0-9+.-]*:/i.test(url)) return url;   // already absolute (http:, https:, data:, ...)
+        try { return new URL(url, window.location.href).href; } catch (e) { return url; }
     }
 
     function initRankOffset(queryParamName) {
@@ -561,7 +573,7 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                         }
                     }
                     
-                    currentCitations.push({ text: citeText, url: url || null, uuid: uuid || null, isMedia: false });
+                    currentCitations.push({ text: citeText, url: toAbsoluteUrl(url) || null, uuid: uuid || null, isMedia: false });
                     return; 
                 }
 
@@ -573,7 +585,7 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                         if (!mediaTitle) mediaTitle = "Media Element";
                         
                         node.childNodes.forEach(child => walkDOM(child));
-                        currentCitations.push({ text: mediaTitle, url: url, uuid: null, isMedia: true });
+                        currentCitations.push({ text: mediaTitle, url: toAbsoluteUrl(url), uuid: null, isMedia: true });
                         return;
                     }
                 }
@@ -821,7 +833,11 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                             }
                             
                             if (cit.uuid && uuidToUrls.has(cit.uuid)) {
-                                uuidToUrls.get(cit.uuid).forEach(u => urlsToMatch.add(decodeUrl(u, decodeMethod)));
+                                uuidToUrls.get(cit.uuid).forEach(u => {
+                                    // same checks as for the citation's own link (scheme, exclude list)
+                                    const decoded = decodeUrl(u, decodeMethod);
+                                    if (isValidSourceUrl(decoded, config)) urlsToMatch.add(decoded.trim());
+                                });
                             }
                             
                             let sortedUrls = Array.from(urlsToMatch).sort((a, b) => b.length - a.length);
@@ -874,7 +890,7 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                                     }
 
                                     result.ai_overview.sources.push({ 
-                                        id: newId, title: newTitle, url: targetUrl, type: sourceType 
+                                        id: newId, title: newTitle, url: toAbsoluteUrl(targetUrl), type: sourceType 
                                     });
                                     matchedCitationIds.add(newId);
                                 }

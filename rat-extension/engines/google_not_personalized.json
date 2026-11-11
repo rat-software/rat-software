@@ -127,7 +127,9 @@
       "support.google.com",
       "policies.google.com",
       "accounts.google.com",
-      "/search?q="
+      "/search?q=",
+      "/s?tbm=map",
+      "gs_ri=maps"
     ],
     "pagination": {
       "nextButton": "#pnnext",
