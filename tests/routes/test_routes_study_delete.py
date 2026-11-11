@@ -122,24 +122,29 @@ class TestDeleteStudyRows:
 
 class TestDeleteRoute:
 
-    def test_post_deletes_study(self, app, auth_client, two_studies, monkeypatch):
-        import threading
+    def test_post_deletes_study_directly_and_reports_it(self, app, auth_client, two_studies, monkeypatch):
         from app.utils import study_deletion
-
-        class _SyncThread:
-            def __init__(self, target, args):
-                self.target, self.args = target, args
-
-            def start(self):
-                self.target(*self.args)
-
-        monkeypatch.setattr(threading, 'Thread', _SyncThread)
         monkeypatch.setattr(study_deletion, 'delete_files', lambda *a, **k: 0)
         sid = two_studies['A']['study']
-        r = auth_client.post(f'/study/{sid}/delete', data={'submit': 'Confirm'}, follow_redirects=False)
-        assert r.status_code == 302
+        r = auth_client.post(f'/study/{sid}/delete', data={'submit': 'Confirm'}, follow_redirects=True)
+        assert r.status_code == 200
+        assert b'Study A' in r.data and b'has been deleted completely' in r.data
         with app.app_context():
             assert _count('SELECT count(*) FROM study WHERE id = :s', s=sid) == 0
+            assert _count('SELECT count(*) FROM study WHERE id = :s', s=two_studies['B']['study']) == 1
+
+    def test_failed_deletion_keeps_study_and_shows_error(self, app, auth_client, two_studies, monkeypatch):
+        from app.utils import study_deletion
+
+        def boom(conn, study_id):
+            raise RuntimeError('simulated database error')
+
+        monkeypatch.setattr(study_deletion, 'delete_study_rows', boom)
+        sid = two_studies['A']['study']
+        r = auth_client.post(f'/study/{sid}/delete', data={'submit': 'Confirm'}, follow_redirects=True)
+        assert b'could not be deleted' in r.data
+        with app.app_context():
+            assert _count('SELECT count(*) FROM study WHERE id = :s', s=sid) == 1
 
 
 class TestDeleteFiles:

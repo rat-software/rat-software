@@ -6,7 +6,6 @@ research studies. It handles dataset imports (CSV/ZIP), parses generative AI tex
 calculates overall scraping and classifier completion progress, processes LLM API tests, 
 and manages all settings associated with the evaluation workspace and search index mappings.
 """
-import threading
 
 from .. import app, db
 from ..utils.access import study_access_required, get_study_or_403, can_access_study, is_super_admin
@@ -1044,19 +1043,6 @@ def edit_study(id):
     form.id.data = study.id
     return render_template('studies/new_study.html', form=form, study=study, title=f"Edit study: {study.name}")
 
-def background_delete_study(app, study_id):
-    """
-    Deletes a study completely in the background (see app/utils/study_deletion.py).
-    Runs in one transaction; on failure the study is renamed to "[DELETION FAILED] ..."
-    and the error is logged.
-    """
-    from ..utils.study_deletion import delete_study_completely
-    try:
-        delete_study_completely(app, db, study_id)
-    except Exception:
-        pass  # already logged and marked by delete_study_completely
-
-
 @app.route('/study/<id>/delete', methods=['GET', 'POST'])
 @login_required
 @study_access_required()
@@ -1065,23 +1051,24 @@ def delete_study(id):
     form = ConfirmationForm()
     
     if form.validate_on_submit():
-        # Rename the study temporarily so the user knows it's being processed
-        study.name = f"[DELETING] {study.name}"
-        
-        # Status 4 = Archived/Hidden (prevents users from interacting with it while it's being deleted)
-        study.status = 4 
-        db.session.commit()
+        # Deleted directly in this request (a few seconds even for large studies,
+        # thanks to the foreign key indexes of migration 0003). Everything happens
+        # in one transaction: on failure nothing is deleted.
+        from ..utils.study_deletion import delete_study_completely
+        study_name, study_id = study.name, study.id
+        db.session.close()
+        try:
+            stats = delete_study_completely(current_app._get_current_object(), db, study_id)
+        except Exception:
+            flash(f'The study "{study_name}" could not be deleted. Nothing was removed; '
+                  f'the error has been logged.', 'danger')
+            return redirect(url_for('dashboard'))
 
-        # Start the background thread
-        app_instance = current_app._get_current_object()
-        thread = threading.Thread(target=background_delete_study, args=(app_instance, study.id))
-        thread.start()
+        details = (f"{stats.get('results', 0)} results, {stats.get('answers', 0)} answers, "
+                   f"{stats.get('participants', 0)} participants, {stats.get('files', 0)} files")
+        flash(f'The study "{study_name}" has been deleted completely ({details}).', 'success')
+        return redirect(url_for('dashboard'))
 
-        flash('The deletion process for this study has been started in the background. It will be completely removed in a few moments.', 'info')
-        
-        # Redirecting to dashboard is generally safer here so they don't look for the study anymore
-        return redirect(url_for('dashboard')) 
-            
     return render_template('studies/delete_study.html', form=form, study=study)
 @app.route('/study/<id>/close')
 @login_required

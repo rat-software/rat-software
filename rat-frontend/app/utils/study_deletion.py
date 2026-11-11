@@ -14,6 +14,7 @@ What is removed:
 - sources (scraped pages) no longer used by any other study, with their files
 - screenshot/HTML files of SERPs and image results
 Usage statistics (analytics_event) are kept, without the study reference.
+If anything fails, the transaction is rolled back and the study stays unchanged.
 
 Fast deletion relies on the foreign key indexes of migration 0003.
 """
@@ -165,11 +166,8 @@ def delete_study_completely(app, db, study_id):
             with db.engine.begin() as conn:  # one transaction: all or nothing
                 stats, files = delete_study_rows(conn, study_id)
         except Exception:
+            # the transaction was rolled back, so the study is unchanged
             log.exception("Deleting study %s failed; nothing was deleted", study_id)
-            with db.engine.begin() as conn:
-                conn.execute(text("UPDATE study SET name = '[DELETION FAILED] ' || "
-                                  "regexp_replace(name, '^\\[(DELETING|DELETION FAILED)\\] ', '') WHERE id = :sid"),
-                             {"sid": study_id})
             raise
         stats["files"] = delete_files(files, app.config.get("STORAGE_BASE_URL", ""),
                                       app.config.get("API_UPLOAD_KEY", ""), app.config.get("STORAGE_FOLDER", ""))
