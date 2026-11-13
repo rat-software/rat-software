@@ -60,3 +60,7 @@ test('content.js: a video inside the AI overview that is an AI source is no vide
   expect(content).toMatch(/const aiSourceUrls = new Set\(result\.ai_overview\.sources\.map/);
   expect(content).toMatch(/type === "video" && isValidSourceUrl\(finalUrl, config\) && !videoInAiOverview\(item, finalUrl\)/);
 });
+
+test('ads are numbered across pages too', () => {
+  expect(bg).toMatch(/data\.ads = ratRenumber\(data\.ads, ratCountOnEarlierPages\(task\.pages, "ads"\)\)/);
+});

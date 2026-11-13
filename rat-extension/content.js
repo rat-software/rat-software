@@ -628,6 +628,20 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
         return text.trim();
     }
 
+    /**
+     * Title of an AI-overview source chip, or null when the chip text does not name this source.
+     * Google labels a chip that groups several sources with the first one only ("Lavazza DE +3"),
+     * so that label is not the title of the other sources (they get their host name instead).
+     * The chip text is often doubled (visible + screen-reader copy) and has invisible characters.
+     */
+    function aiChipTitle(text) {
+        let t = (text || "").replace(/[​-‍⁠﻿]/g, "").replace(/\s+/g, " ").trim();
+        const half = t.length >> 1;
+        if (t.length % 2 === 1 && t[half] === " " && t.slice(0, half) === t.slice(half + 1)) t = t.slice(0, half);
+        if (/\s\+\d+$/.test(t)) return null;
+        return t.length > 2 ? t : null;
+    }
+
     function extractSegmentedText(rawHtml, inlineConfig, config) {
         if (!rawHtml) return [];
         const parser = new DOMParser();
@@ -683,7 +697,10 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                 if (tag === 'A' && node.hasAttribute('href')) {
                     let url = node.getAttribute('href');
                     if (isValidSourceUrl(url, config) && node.closest('.xrOenc, .ktTVvf, .ZldSN')) {
-                        let titleNode = node.querySelector('.Pcfhk, .VfPpkd-mRLv6, h3, .vv-title, [role="heading"]');
+                        // the title may sit next to the thumbnail link, not inside it
+                        const mediaTitleSel = '.Pcfhk, .VfPpkd-mRLv6, h3, .vv-title, [role="heading"]';
+                        const mediaBox = node.closest('.xrOenc, .ktTVvf, .ZldSN');
+                        let titleNode = node.querySelector(mediaTitleSel) || (mediaBox && mediaBox.querySelector(mediaTitleSel));
                         let mediaTitle = titleNode ? titleNode.textContent.trim() : node.textContent.replace(/\s+/g, ' ').trim();
                         if (!mediaTitle) mediaTitle = "Media Element";
                         
@@ -721,7 +738,25 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
         
         segments.forEach(seg => {
             seg.text = seg.text.replace(/•[ \t]*(?=\n|$)/g, '').replace(/\n{3,}/g, '\n\n').trim();
+            // A video embedded in the overview leaves only its duration ("13:54") as text:
+            // name the video instead.
+            const media = seg.citations.find(c => c.isMedia);
+            if (media && (!seg.text || /^(\d{1,2}:)?\d{1,2}:\d{2}$/.test(seg.text))) {
+                seg.text = `[Video: ${media.text && media.text !== "Media Element" ? media.text : "embedded video"}]`;
+                seg.videoOnly = true;
+            }
         });
+        // ... unless the video's title follows as the next segment: then that one cites the video.
+        for (let i = 0; i < segments.length - 1; i++) {
+            const seg = segments[i], next = segments[i + 1];
+            if (!seg.videoOnly) continue;
+            const media = seg.citations.find(c => c.isMedia);
+            if (next.citations.length === 0 && media.text && next.text.startsWith(media.text)) {
+                next.citations = seg.citations;
+                seg.text = ""; seg.citations = [];
+            }
+        }
+        segments.forEach(seg => delete seg.videoOnly);
 
         return segments.filter(seg => seg.text !== "" || seg.citations.length > 0);
     }
@@ -902,7 +937,10 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
 
                 let textConfig = selConfig.ai_overview.text;
                 if (textConfig) {
-                    let textNode = document.querySelector(textConfig.selector) || aiContainer;
+                    // The text element of the detected overview first (Bing has several kinds of
+                    // AI answers on one page), then anywhere on the page, else the whole container.
+                    let textNode = (aiContainer.matches(textConfig.selector) ? aiContainer : aiContainer.querySelector(textConfig.selector))
+                        || document.querySelector(textConfig.selector) || aiContainer;
                     let clone = textNode.cloneNode(true);
                     
                     let inlineConfig = selConfig.ai_overview.inline_citations || { selector: selConfig.ai_overview.inlineCitationSelector };
@@ -989,8 +1027,9 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                                     if (cit.isMedia) {
                                         newTitle = cit.text && cit.text !== "Media Element" ? cit.text : "Embedded Video";
                                         sourceType = "media";
-                                    } else if (cit.text && cit.text.length > 2) {
-                                        newTitle = cit.text;
+                                    } else {
+                                        const chip = aiChipTitle(cit.text);
+                                        if (chip) newTitle = chip;
                                     }
 
                                     if (newTitle === "Inline Source" || newTitle === "Embedded Video") {
@@ -1222,6 +1261,14 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                         let dateText = dateEl ? dateEl.innerText.trim() : "";
 
                         let extraInfo = [channelText, durationText, dateText].filter(Boolean).join(" | ");
+                        // Optional per engine: description from an attribute when the tile shows none
+                        // (Bing short videos: only the link's aria-label "<title> von YouTube · Dauer: ...").
+                        if (!extraInfo && !snippet && rule.snippetFromAttribute) {
+                            let attrText = (valueFromAttributeRules(item, rule.snippetFromAttribute) || "").replace(/\s+/g, " ").trim();
+                            if (title && attrText.startsWith(title)) attrText = attrText.slice(title.length).replace(/^\s*(von|by|from|de|par)\s+/i, "");
+                            // drop the trailing "· Zur Wiedergabe klicken." / "· Click to play."
+                            snippet = attrText.replace(/\s*·[^·]*\b(klicken|click|cliquer|clic)\b[^·]*$/i, "").trim();
+                        }
 
                         result.videos.push({ 
                             rank: rankOffset + result.videos.length + 1, 

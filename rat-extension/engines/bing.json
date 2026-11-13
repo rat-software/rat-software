@@ -255,12 +255,15 @@
       ],
       "channel": ".mc_vtvc_meta_row_channel",
       "duration": ".mc_bc",
-      "date": ".meta_pd_content"
+      "date": ".meta_pd_content",
+      "snippetFromAttribute": [
+        { "selector": "a.mc_vtvc_link", "attribute": "aria-label" }
+      ]
     },
     "ai_overview": {
       "container": "li.b_ans.b_top:has(.cht_mdroot), #copans_container, .answer_container",
       "text": {
-        "selector": ".cht_mdroot",
+        "selector": ".cht_mdroot, .l_genaibdy .l_wptnewdescov",
         "regexClean": "^((Bilder|Videos|Images|Vidéos|Imágenes|Immagini|Video|Imagens|Vídeos|Afbeeldingen|Video's|Videor|Videoer|Billeder|Kuvat|Videot|Obrazy|Wideo|Картинки|Изображения|Видео|画像|ビデオ)\\s*)+",
         "elementsToRemove": [
           "style",
@@ -296,8 +299,8 @@
       "sources": [
         {
           "type": "standard",
-          "container": ".cht_cit, .hs-source-tile",
-          "title": ".cht_cit_title_text, .hs-source-title",
+          "container": ".cht_cit, .hs-source-tile, a.l_genai_attr_item",
+          "title": ".cht_cit_title_text, .hs-source-title, .l_genai_attritem_ttl",
           "url": "a"
         }
       ]

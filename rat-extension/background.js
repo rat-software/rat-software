@@ -215,7 +215,7 @@ function updateSession(id, mutator) {
 }
 
 /** Writes the runner's working copy of one task back without touching the rest of the session. */
-/** Number of results of one type ("organic", "images", "videos") already saved on earlier pages. */
+/** Number of results of one type ("organic", "images", "videos", "ads") already saved on earlier pages. */
 function ratCountOnEarlierPages(pages, type) {
     return (pages || []).reduce((n, p) => n + ((p.results && p.results[type]) || []).length, 0);
 }
@@ -1160,6 +1160,7 @@ async function processNextTask(sessionId) {
             data.organic = ratRenumber(finalOrganicForPage, ratCountOnEarlierPages(task.pages, "organic"));
             data.images = ratRenumber(finalImagesForPage, ratCountOnEarlierPages(task.pages, "images"));
             data.videos = ratRenumber(finalVideosForPage, ratCountOnEarlierPages(task.pages, "videos"));
+            data.ads = ratRenumber(data.ads, ratCountOnEarlierPages(task.pages, "ads"));
 
             const aiFound = (data.ai_overview && data.ai_overview.found) ? "YES" : "NO";
             const aiSegs = (data.ai_overview && data.ai_overview.segments) ? data.ai_overview.segments.length : 0;
