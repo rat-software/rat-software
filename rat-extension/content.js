@@ -780,10 +780,11 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                         sourceElements.forEach(el => {
                             let organicContainerSelector = selConfig.organic?.container || null;
                             if (organicContainerSelector && el.closest(organicContainerSelector)) return;
-                            // blocks that sit inside the overview but are not part of the answer
-                            // (Google: "Weitere Fragen" follow-ups, each with its own answer and sources)
+                            // Blocks with their own answer and sources (Google: "Weitere Fragen" follow-ups,
+                            // "Ähnliche Fragen" answers) are not part of this overview. The same marker can
+                            // also wrap the main overview itself, so only blocks WITHOUT it are excluded.
                             const excludeWithin = selConfig.ai_overview.excludeSourcesWithin || [];
-                            if (excludeWithin.some(ex => el.closest(ex))) return;
+                            if (excludeWithin.some(ex => { const blk = el.closest(ex); return blk && !blk.contains(aiContainer); })) return;
                             
                             let linkEl = null, url = "";
                             

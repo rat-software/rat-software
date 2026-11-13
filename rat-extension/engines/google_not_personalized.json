@@ -172,7 +172,7 @@
     },
     "ai_overview": {
       "container": ".pWvJNd",
-      "excludeContainers": [ ".Wt5Tfe", "[data-q]" ],
+      "excludeContainers": [ ".Wt5Tfe", ".wQiwMc", ".related-question-pair" ],
       "excludeSourcesWithin": [ "[data-q]" ],
       "text": {
         "selector": ".pWvJNd",
