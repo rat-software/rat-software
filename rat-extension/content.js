@@ -1010,6 +1010,13 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
             }
         }
 
+        // A video shown inside the AI overview is saved there as a source; it is not
+        // a video result of its own (Google repeats it as a video tile in the overview).
+        const aiSourceUrls = new Set(result.ai_overview.sources.map(src => src.url).filter(Boolean));
+        const aiOverviewSelector = selConfig.ai_overview?.container || null;
+        const videoInAiOverview = (item, url) =>
+            !!aiOverviewSelector && aiSourceUrls.has(url) && !!item.closest(aiOverviewSelector);
+
         // 2. Process Organic, Images, Videos, and Ads
         // All page areas listed in mainCol are searched (e.g. Bing: top area, results and
         // right column all carry ads). Each element is taken once, in page order.
@@ -1205,7 +1212,7 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
 
                     if (type === "ad") {
                         result.ads.push({ rank: result.ads.length + 1, title: title, url: finalUrl, snippet: snippet, imageUrl: imageUrl });
-                    } else if (type === "video" && isValidSourceUrl(finalUrl, config)) {
+                    } else if (type === "video" && isValidSourceUrl(finalUrl, config) && !videoInAiOverview(item, finalUrl)) {
                         const channelEl = rule.channel ? item.querySelector(rule.channel) : null;
                         const durationEl = rule.duration ? item.querySelector(rule.duration) : null;
                         const dateEl = rule.date ? item.querySelector(rule.date) : null;

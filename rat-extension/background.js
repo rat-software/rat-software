@@ -215,6 +215,16 @@ function updateSession(id, mutator) {
 }
 
 /** Writes the runner's working copy of one task back without touching the rest of the session. */
+/** Number of results of one type ("organic", "images", "videos") already saved on earlier pages. */
+function ratCountOnEarlierPages(pages, type) {
+    return (pages || []).reduce((n, p) => n + ((p.results && p.results[type]) || []).length, 0);
+}
+
+/** The same results with ranks offset+1, offset+2, ... (no gaps). */
+function ratRenumber(results, offset) {
+    return (results || []).map((r, i) => ({ ...r, rank: offset + i + 1 }));
+}
+
 async function persistTask(sessionId, idx, task) {
     let cancelled = false;
     await updateSession(sessionId, s => {
@@ -1117,9 +1127,18 @@ async function processNextTask(sessionId) {
                 else log(`⚠️ REDIRECTS: only ${r.resolved}/${r.total} result links resolved; the others keep the search-engine link`);
             }
 
-            const newOrganic = (data.organic || []).filter(r => !existingUrls.has(r.url));
-            const newImages = (data.images || []).filter(r => !existingUrls.has(r.url));
-            const newVideos = (data.videos || []).filter(r => !existingUrls.has(r.url));
+            // Duplicates (already on an earlier page, or twice in the same list) are dropped.
+            const firstOccurrences = list => {
+                const seenOnPage = new Set();
+                return (list || []).filter(r => {
+                    if (existingUrls.has(r.url) || seenOnPage.has(r.url)) return false;
+                    seenOnPage.add(r.url);
+                    return true;
+                });
+            };
+            const newOrganic = firstOccurrences(data.organic);
+            const newImages = firstOccurrences(data.images);
+            const newVideos = firstOccurrences(data.videos);
             newOrganic.forEach(r => existingUrls.add(r.url));
             newImages.forEach(r => existingUrls.add(r.url));
             newVideos.forEach(r => existingUrls.add(r.url));
@@ -1136,9 +1155,11 @@ async function processNextTask(sessionId) {
                 finalImagesForPage = newImages.slice(0, Math.max(0, remainingQuota - finalOrganicForPage.length));
                 if (videosAreMain) finalVideosForPage = newVideos.slice(0, Math.max(0, remainingQuota));
             }
-            data.organic = finalOrganicForPage;
-            data.images = finalImagesForPage;
-            data.videos = finalVideosForPage;
+            // Ranks are numbered here, after duplicates were dropped, so that every result
+            // type runs 1, 2, 3, ... without gaps across all pages of the task.
+            data.organic = ratRenumber(finalOrganicForPage, ratCountOnEarlierPages(task.pages, "organic"));
+            data.images = ratRenumber(finalImagesForPage, ratCountOnEarlierPages(task.pages, "images"));
+            data.videos = ratRenumber(finalVideosForPage, ratCountOnEarlierPages(task.pages, "videos"));
 
             const aiFound = (data.ai_overview && data.ai_overview.found) ? "YES" : "NO";
             const aiSegs = (data.ai_overview && data.ai_overview.segments) ? data.ai_overview.segments.length : 0;
