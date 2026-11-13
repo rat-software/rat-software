@@ -4,7 +4,7 @@ const path = require('path');
 const ENGINES_DIR = path.resolve(__dirname, '../rat-extension/engines');
 const INDEX_PATH  = path.join(ENGINES_DIR, 'index.json');
 
-const VALID_DECODE_METHODS = new Set(['none', 'bing_base64']);
+const VALID_DECODE_METHODS = new Set(['none', 'bing_base64', 'duckduckgo']);
 const VALID_SOURCE_TYPES   = new Set(['standard', 'attribute_based']);
 
 // Engines whose selector coverage is still WIP (no real DOM selectors filled in yet).
@@ -114,7 +114,7 @@ describe.each(engines)('$filename', ({ filename, config }) => {
         test('features.requiresUuleEncoding is a boolean', () =>
             expect(typeof req.features.requiresUuleEncoding).toBe('boolean'));
 
-        test('features.urlDecodingMethod is "none" or "bing_base64"', () =>
+        test('features.urlDecodingMethod is "none", "bing_base64" or "duckduckgo"', () =>
             expect(VALID_DECODE_METHODS.has(req.features.urlDecodingMethod)).toBe(true));
 
         test('if requiresUuleEncoding → params.location must be a non-empty string', () => {

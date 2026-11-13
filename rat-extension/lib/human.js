@@ -38,16 +38,30 @@ const mousePos = new Map();
 
 const CDP_TIMEOUT_MS = 15000;
 
+// A single input event normally takes a few milliseconds. When the window is hidden,
+// minimized or covered, Chrome throttles the tab and every event takes seconds; the whole
+// trusted-input run would then crawl until the time budget is used up (minutes per page).
+// One slow event is enough to know: further input fails fast and the caller falls back.
+const CDP_SLOW_INPUT_MS = 2500;
+
 let cdpDeadline = 0;
+let cdpThrottled = false;
 /** Caps the total time trusted input may take; afterwards every CDP call fails fast so the caller can fall back. 0 = no cap. */
-function setCdpBudget(ms) { cdpDeadline = ms ? Date.now() + ms : 0; }
+function setCdpBudget(ms) { cdpDeadline = ms ? Date.now() + ms : 0; cdpThrottled = false; }
 
 function cdpSend(tabId, method, params = {}) {
     return new Promise((resolve, reject) => {
+        if (cdpThrottled) return reject(new Error("input events are throttled (window probably hidden, minimized or covered)"));
         if (cdpDeadline && Date.now() > cdpDeadline) return reject(new Error("CDP time budget exceeded (window probably hidden or covered)"));
-        const timer = setTimeout(() => reject(new Error(`CDP ${method} timed out (tab hidden or unresponsive)`)), CDP_TIMEOUT_MS);
+        const started = Date.now();
+        const isInput = method.startsWith("Input.");
+        const timer = setTimeout(() => {
+            if (isInput) cdpThrottled = true;
+            reject(new Error(`CDP ${method} timed out (tab hidden or unresponsive)`));
+        }, CDP_TIMEOUT_MS);
         chrome.debugger.sendCommand({ tabId }, method, params, (res) => {
             clearTimeout(timer);
+            if (isInput && Date.now() - started > CDP_SLOW_INPUT_MS) cdpThrottled = true;
             if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
             else resolve(res);
         });
@@ -83,6 +97,7 @@ chrome.tabs.onRemoved.addListener((tabId) => { cdpAttached.delete(tabId); mouseP
 
 /** Runs fn(tabId) with the debugger attached; detaches again only if this call attached it. */
 async function withCdp(tabId, fn) {
+    cdpThrottled = false;   // every trusted-input session gets a fresh chance
     // Occluded/background windows stall trusted input, so bring the tab's window to the front first.
     try {
         const t = await chrome.tabs.get(tabId);

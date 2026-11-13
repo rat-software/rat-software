@@ -16,7 +16,7 @@
     },
     "features": {
       "requiresUuleEncoding": false,
-      "urlDecodingMethod": "none"
+      "urlDecodingMethod": "duckduckgo"
     },
     "supportedCountries": [
       {
@@ -236,7 +236,7 @@
       "sources": [
         {
           "type": "standard",
-          "container": "[data-react-module-id=\"wikinlp\"] li, [data-testid=\"duckassist-source\"]",
+          "container": "[data-react-module-id=\"wikinlp\"] li, [data-react-module-id=\"wikinlp\"] a[href^=\"http\"], [data-testid=\"duckassist-source\"]",
           "title": "span",
           "url": "a"
         }

@@ -403,8 +403,45 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
     // --- UTILS ---
     function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
 
+    /**
+     * Target of a Bing ad click link (/aclk or /aclick ...&u=<Base64 of the URL-encoded target>),
+     * decoded locally. The link is never requested: that would count as an ad click.
+     */
+    function bingAdTarget(urlObj) {
+        const uParam = urlObj.searchParams.get('u');
+        if (!uParam || !/^\/(aclk|aclick)$/.test(urlObj.pathname)) return null;
+        let base64str = uParam.replace(/-/g, '+').replace(/_/g, '/');
+        while (base64str.length % 4 !== 0) base64str += '=';
+        const target = decodeURIComponent(atob(base64str));
+        return /^https?:\/\//i.test(target) ? target : null;
+    }
+
     function decodeUrl(url, method) {
         if (!url || url === "N/A") return "N/A";
+        if (method === "duckduckgo") {
+            try {
+                const urlObj = new URL(url, window.location.origin);
+                if (/(^|\.)duckduckgo\.com$/.test(urlObj.hostname)) {
+                    // links leaving DuckDuckGo: /l/?uddg=<target>
+                    const uddg = urlObj.searchParams.get('uddg');
+                    if (urlObj.pathname.startsWith('/l/') && uddg && /^https?:\/\//i.test(uddg)) return uddg;
+                    // ads: /y.js?...&u3=<Bing ad click link>&ad_domain=<advertiser>
+                    if (urlObj.pathname.startsWith('/y.js')) {
+                        const u3 = urlObj.searchParams.get('u3');
+                        if (u3) {
+                            try {
+                                const inner = new URL(u3);
+                                const target = /bing\.com$/.test(inner.hostname) ? bingAdTarget(inner) : null;
+                                if (target) return target;
+                            } catch (e) {}
+                        }
+                        const domain = urlObj.searchParams.get('ad_domain');
+                        if (domain && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain)) return 'https://' + domain + '/';
+                    }
+                }
+            } catch (e) {}
+            return url;
+        }
         if (method === "bing_base64") {
             try {
                 let urlObj = new URL(url);
@@ -415,12 +452,8 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                     return decodeURIComponent(escape(atob(base64str.replace(/-/g, '+').replace(/_/g, '/'))));
                 }
                 // Bing ads (/aclk?...&u=...): the target is Base64 of the URL-encoded address, without "a1"
-                if (uParam && urlObj.pathname.startsWith('/aclk')) {
-                    let base64str = uParam.replace(/-/g, '+').replace(/_/g, '/');
-                    while (base64str.length % 4 !== 0) base64str += '=';
-                    const target = decodeURIComponent(atob(base64str));
-                    if (/^https?:\/\//i.test(target)) return target;
-                }
+                const adTarget = bingAdTarget(urlObj);
+                if (adTarget) return adTarget;
             } catch(e) {}
         }
         return url;

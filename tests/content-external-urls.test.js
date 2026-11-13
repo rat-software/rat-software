@@ -67,7 +67,7 @@ test('every AI-overview citation goes through externalUrlOrNull', () => {
 
 describe('decodeUrl bing_base64 (content.js)', () => {
   // eslint-disable-next-line no-new-func
-  const decodeUrl = new Function('window', `${extract('decodeUrl')}\nreturn decodeUrl;`)(window);
+  const decodeUrl = new Function('window', `${extract('bingAdTarget')}\n${extract('decodeUrl')}\nreturn decodeUrl;`)(window);
   const b64 = s => Buffer.from(s, 'utf8').toString('base64');
 
   test('organic result links (ck/a, u=a1...)', () => {

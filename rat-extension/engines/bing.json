@@ -258,7 +258,7 @@
       "date": ".meta_pd_content"
     },
     "ai_overview": {
-      "container": "li.b_ans.b_top, #copans_container, .answer_container",
+      "container": "li.b_ans.b_top:has(.cht_mdroot), #copans_container, .answer_container",
       "text": {
         "selector": ".cht_mdroot",
         "regexClean": "^((Bilder|Videos|Images|Vidéos|Imágenes|Immagini|Video|Imagens|Vídeos|Afbeeldingen|Video's|Videor|Videoer|Billeder|Kuvat|Videot|Obrazy|Wideo|Картинки|Изображения|Видео|画像|ビデオ)\\s*)+",

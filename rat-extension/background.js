@@ -1124,12 +1124,17 @@ async function processNextTask(sessionId) {
             newImages.forEach(r => existingUrls.add(r.url));
             newVideos.forEach(r => existingUrls.add(r.url));
 
+            // The result quota counts the main results (organic, or images on image searches).
+            // Video boxes on a captured page are always kept in full: otherwise a video box
+            // in position 3 would be dropped just because ten organic results follow it.
+            // Only where videos ARE the main results (no organic/images, e.g. YouTube) they count.
+            const videosAreMain = newOrganic.length === 0 && newImages.length === 0;
             let finalOrganicForPage = newOrganic, finalImagesForPage = newImages, finalVideosForPage = newVideos;
             if (limitMode === "RESULTS") {
                 const remainingQuota = goal - collectedOrganic;
                 finalOrganicForPage = newOrganic.slice(0, Math.max(0, remainingQuota));
                 finalImagesForPage = newImages.slice(0, Math.max(0, remainingQuota - finalOrganicForPage.length));
-                finalVideosForPage = newVideos.slice(0, Math.max(0, remainingQuota - finalOrganicForPage.length - finalImagesForPage.length));
+                if (videosAreMain) finalVideosForPage = newVideos.slice(0, Math.max(0, remainingQuota));
             }
             data.organic = finalOrganicForPage;
             data.images = finalImagesForPage;
@@ -1138,13 +1143,14 @@ async function processNextTask(sessionId) {
             const aiFound = (data.ai_overview && data.ai_overview.found) ? "YES" : "NO";
             const aiSegs = (data.ai_overview && data.ai_overview.segments) ? data.ai_overview.segments.length : 0;
             const adsCount = data.ads ? data.ads.length : 0;
+            const countedNew = finalOrganicForPage.length + finalImagesForPage.length + (videosAreMain ? finalVideosForPage.length : 0);
             const totalNew = finalOrganicForPage.length + finalImagesForPage.length + finalVideosForPage.length;
 
             log(`📊 P${currentPage}: AI: ${aiFound} (${aiSegs} Segs) | Ads: ${adsCount} | Img: ${finalImagesForPage.length} | Vid: ${finalVideosForPage.length} | Org: ${finalOrganicForPage.length} | New: ${totalNew}`);
 
             await savePageContent(sessionId, idx, currentPage, { html: shouldSaveSerp ? response.html_content : null, screenshot: screenshotData });
             task.pages.push({ pageNumber: currentPage, results: data });
-            collectedOrganic += totalNew;
+            collectedOrganic += countedNew;
             task.totalOrganic = collectedOrganic;
             task.resume = null;
             await persistTask(sessionId, idx, task);
