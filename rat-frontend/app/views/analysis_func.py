@@ -11,11 +11,35 @@ from .. import app, db
 from ..models import (Scraper, Answer, Result, ResultAi, ResultSource, 
                       ClassifierResult, ResultAiSource, ResultType, ResultChatbot, ResultImage, ClassifierIndicator)
                       
-from sqlalchemy import func, or_, and_, text, case
+from sqlalchemy import func, or_, and_, text, case, select, union
 from ..helpers import percentage_calc
 import pandas as pd
 from itertools import combinations
 from collections import defaultdict
+
+
+def classifier_rows_of_study(model, study_id):
+    """
+    IDs of the ClassifierResult / ClassifierIndicator rows (``model``) that belong to a study:
+    rows whose own study column is set, plus rows that only point to a result of the study
+    (organic, AI answer, chatbot, AI source or image).
+
+    One indexed lookup per path, combined with UNION. The previous single query joined all
+    five result tables and filtered with ``OR`` across them, which PostgreSQL can only answer
+    by reading the whole classifier table (of all studies).
+    """
+    paths = [
+        (model.result_id, Result),
+        (model.result_ai_id, ResultAi),
+        (model.result_chatbot_id, ResultChatbot),
+        (model.result_ai_source_id, ResultAiSource),
+        (model.result_image_id, ResultImage),
+    ]
+    return union(
+        select(model.id).where(model.study_id == study_id),
+        *[select(model.id).join(target, column == target.id).where(target.study_id == study_id)
+          for column, target in paths],
+    )
 
 def get_result_stats(study):
     """
@@ -266,14 +290,7 @@ def get_classifier_stats(study, use_limit=True):
              .outerjoin(ResultImage, ClassifierIndicator.result_image_id == ResultImage.id) \
              .filter(
                 ClassifierIndicator.classifier_id == classifier.id,
-                or_(
-                    Result.study_id == study.id,
-                    ResultAiSource.study_id == study.id,
-                    ResultAi.study_id == study.id,
-                    ResultChatbot.study_id == study.id,
-                    ResultImage.study_id == study.id,
-                    ClassifierIndicator.study_id == study.id 
-                )
+                ClassifierIndicator.id.in_(classifier_rows_of_study(ClassifierIndicator, study.id))
             ).group_by(source_type_case, ClassifierIndicator.indicator, ClassifierIndicator.value).all()
 
             if stats_query:
@@ -320,14 +337,7 @@ def get_classifier_stats(study, use_limit=True):
              .outerjoin(ResultImage, ClassifierResult.result_image_id == ResultImage.id) \
              .filter(
                 ClassifierResult.classifier_id == classifier.id,
-                or_(
-                    Result.study_id == study.id,
-                    ResultAiSource.study_id == study.id,
-                    ResultAi.study_id == study.id,
-                    ResultChatbot.study_id == study.id,
-                    ResultImage.study_id == study.id,
-                    ClassifierResult.study_id == study.id 
-                )
+                ClassifierResult.id.in_(classifier_rows_of_study(ClassifierResult, study.id))
             ).group_by(source_type_case, ClassifierResult.value).all()
 
             if stats_query:

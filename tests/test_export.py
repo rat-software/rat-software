@@ -36,23 +36,6 @@ def format_domain_df(domain_data, data_key):
     return df
 
 
-def transform_classifier_stats(classifier_stats_data):
-    """Logik aus dem classifier_stats-Lambda in export_options."""
-    if not classifier_stats_data:
-        return pd.DataFrame()
-    rows = [
-        {
-            'Classifier': cls,
-            'Value': val,
-            'Count': data['count'],
-            'Percentage of Total': f"{data['percentage']:.2f}%",
-        }
-        for cls, values in classifier_stats_data.items()
-        for val, data in values.get('raw_stats', {}).items()
-    ]
-    return pd.DataFrame(rows)
-
-
 def build_result_stats_df(result_stats_data):
     """Logik aus dem result_stats-Lambda in export_options."""
     return pd.DataFrame(list(result_stats_data.items()), columns=['Statistic', 'Value'])
@@ -144,64 +127,9 @@ class TestFormatDomainDf:
         assert df.empty
 
 
-# ===========================================================================
-# 2. Classifier-Stats-Transformation
-# ===========================================================================
-
-class TestClassifierStatsTransformation:
-
-    def _sample_stats(self):
-        return {
-            'spam_classifier': {
-                'raw_stats': {
-                    'spam': {'count': 10, 'percentage': 25.0},
-                    'ham': {'count': 30, 'percentage': 75.0},
-                }
-            }
-        }
-
-    def test_row_count(self):
-        df = transform_classifier_stats(self._sample_stats())
-        assert len(df) == 2
-
-    def test_columns_present(self):
-        df = transform_classifier_stats(self._sample_stats())
-        assert set(df.columns) == {'Classifier', 'Value', 'Count', 'Percentage of Total'}
-
-    def test_values_correct(self):
-        df = transform_classifier_stats(self._sample_stats())
-        spam_row = df[df['Value'] == 'spam'].iloc[0]
-        assert spam_row['Classifier'] == 'spam_classifier'
-        assert spam_row['Count'] == 10
-        assert spam_row['Percentage of Total'] == '25.00%'
-
-    def test_percentage_formatted(self):
-        stats = {'cls': {'raw_stats': {'x': {'count': 1, 'percentage': 33.3333}}}}
-        df = transform_classifier_stats(stats)
-        assert df['Percentage of Total'].iloc[0] == '33.33%'
-
-    def test_multiple_classifiers(self):
-        stats = {
-            'cls_a': {'raw_stats': {'yes': {'count': 5, 'percentage': 50.0}}},
-            'cls_b': {'raw_stats': {'no': {'count': 5, 'percentage': 50.0}}},
-        }
-        df = transform_classifier_stats(stats)
-        assert len(df) == 2
-        assert set(df['Classifier'].tolist()) == {'cls_a', 'cls_b'}
-
-    # Leere Eingaben
-    def test_none_returns_empty_df(self):
-        assert transform_classifier_stats(None).empty
-
-    def test_empty_dict_returns_empty_df(self):
-        assert transform_classifier_stats({}).empty
-
-    def test_empty_raw_stats_returns_empty_df(self):
-        assert transform_classifier_stats({'cls': {'raw_stats': {}}}).empty
-
-    def test_missing_raw_stats_key_returns_empty_df(self):
-        assert transform_classifier_stats({'cls': {}}).empty
-
+# 2. Classifier-Stats-Transformation: tested against the real code in
+#    tests/routes/test_export_report.py (the copy here encoded a structure that
+#    get_classifier_stats() never returns, so the sheet was always empty).
 
 # ===========================================================================
 # 3. Result-Stats-DataFrame-Builder

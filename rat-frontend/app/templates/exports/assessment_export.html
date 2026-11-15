@@ -18,79 +18,34 @@
       <h2 class="card-header crd-header">Export Full Report</h2>
       <div class="card-body">
 
-        <div class="mb-4">
-          <h5>Data included in this report:</h5>
-          <p class="text-muted small">The final report includes the following analysis summaries and raw data, each on a
-            separate sheet.</p>
-
-          <h6 class="mt-3 text-secondary">ANALYSIS</h6>
-          <ul class="list-group">
-            {% if available_data.result_stats %}
-            <li class="list-group-item">Result Stats</li>
-            {% endif %}
-            {% if available_data.evaluation_stats %}
-            <li class="list-group-item">Evaluation Stats</li>
-            {% endif %}
-            
-            {% if available_data.evaluation_breakdown %}
-            <li class="list-group-item">Evaluation Breakdown</li>
-            {% endif %}
-            
-            {% if available_data.answer_stats %}
-            <li class="list-group-item">Answer Stats</li>
-            {% endif %}
-            {% if available_data.classifier_stats %}
-            <li class="list-group-item">Classifier Stats</li>
-            {% endif %}
-            {% if available_data.top_domains_standard %}
-            <li class="list-group-item">All Domains (Standard)</li>
-            {% endif %}
-            {% if available_data.top_domains_ai %}
-            <li class="list-group-item">All Domains (AI Sources)</li>
-            {% endif %}
-          </ul>
-
-          <h6 class="mt-3 text-secondary">RAW DATA</h6>
-          <ul class="list-group">
-            {% if available_data.questions %}
-            <li class="list-group-item">Questions</li>
-            {% endif %}
-            
-            {% if available_data.assessments %}
-            <li class="list-group-item">Assessments</li>
-            {% endif %}
-            {% if available_data.search_results %}
-            <li class="list-group-item">Search Results</li>
-            {% endif %}
-            
-            {% if available_data.serp_results_master %}
-            <li class="list-group-item">SERP Results</li>
-            {% endif %}
-            
-            {% if available_data.ai_results %}
-            <li class="list-group-item">AI Overview Results</li>
-            {% endif %}
-            {% if available_data.ai_sources %}
-            <li class="list-group-item">AI Overview Sources</li>
-            {% endif %}
-            {% if available_data.chatbot_results %}
-            <li class="list-group-item">Chatbot Results</li>
-            {% endif %}
-            
-            {% if available_data.classifier_results %}
-            <li class="list-group-item">Classifier Results</li>
-            {% endif %}
-            {% if available_data.classifier_indicators %}
-            <li class="list-group-item">Classifier Indicators</li>
-            {% endif %}
-          </ul>
-        </div>
-
         <form method="POST" action="{{ url_for('export', id=id) }}">
           {{ form.hidden_tag() }}
+          <div class="mb-4">
+            <h5>Data included in this report:</h5>
+            <p class="text-muted small">Each selected item becomes a separate sheet. Large raw-data sheets
+              (e.g. Classifier Indicators) take the longest; leave them out if you do not need them.</p>
+
+            {% set analysis_keys = ['result_stats', 'evaluation_stats', 'evaluation_breakdown', 'answer_stats',
+                                    'classifier_stats', 'top_domains_standard', 'top_domains_ai'] %}
+            {% for group, in_group in [('ANALYSIS', true), ('RAW DATA', false)] %}
+            <h6 class="mt-3 text-secondary">{{ group }}</h6>
+            <ul class="list-group">
+              {% for key, label in sheets if key != 'study_metadata' and available_data[key] and ((key in analysis_keys) == in_group) %}
+              <li class="list-group-item">
+                <div class="form-check mb-0">
+                  <input class="form-check-input" type="checkbox" name="sheets" value="{{ key }}" id="sheet-{{ key }}" checked>
+                  <label class="form-check-label" for="sheet-{{ key }}">{{ label }}</label>
+                </div>
+              </li>
+              {% endfor %}
+            </ul>
+            {% endfor %}
+            <input type="hidden" name="sheets" value="study_metadata">
+          </div>
+
           <div class="d-grid">
             <button type="submit" class="btn btn-primary">
-              <i class="fa-solid fa-download me-2"></i>Download Full Report
+              <i class="fa-solid fa-download me-2"></i>Download Report
             </button>
           </div>
         </form>
