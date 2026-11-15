@@ -1,0 +1,184 @@
+# Updating an existing RAT installation
+
+This guide covers the update to the version with background exports, recapture of failed pages,
+the security fixes and the reworked scraper and classifier. A new installation does not need it
+(see README.md).
+
+**Allow 30–60 minutes.** RAT is offline from step 2 to step 8. Follow the steps in this order:
+the backend must not run against the old database schema, and the frontend must not start
+without the new settings.
+
+## What changes
+
+| Area | Change | What you have to do |
+|---|---|---|
+| Database | 4 new migrations (0006–0009): export jobs, login lock, capture method of a source, score version | `flask db upgrade` (step 4) |
+| Frontend | `SECRET_KEY` and `SECURITY_PASSWORD_SALT` are required, placeholders are refused | check `.env` (step 0) |
+| Frontend | new package `nh3` (safe Markdown) | `pip install -r requirements.txt` |
+| Frontend | exports are built in the background by `export_worker.py` | new systemd service (step 7) |
+| Frontend | uploads of recapture results can be large | nginx `client_max_body_size` (step 6) |
+| Storage | new `/download` endpoint (export archive), placeholder keys are refused | update and restart (step 5) |
+| Backend | scraper and classifier write the new columns | update **after** the database (step 9) |
+| Extension | version 2.3.0 (recapture) | offered for download by the frontend |
+
+## Step 0: settle the secrets (before the update)
+
+Generate new values with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+
+| Setting | Where | If you change it |
+|---|---|---|
+| `SECRET_KEY` | `rat-frontend/.env` | Everybody is logged out; open password-reset and confirmation links stop working. Safe to change. |
+| `SECURITY_PASSWORD_SALT` | `rat-frontend/.env` | **Part of every stored password.** A new value alone locks every user out. See below. |
+| `LLM_SECRET_KEY` | `rat-frontend/.env`, `rat-backend/.env` | Encrypts the LLM API keys stored in the database. Do not change it in this update. |
+| `API_UPLOAD_KEY` | frontend `.env`, storage `.env`, backend `config/config_sources.ini` (`api-key`) | Must be the same in all three places. |
+
+**Password salt.** Keep the current `SECURITY_PASSWORD_SALT` if it is a real random value. Change it
+only if it was never set (older versions then used the built-in value `fallback-salt`, and the new
+version refuses to start) or if it may be known to others. To change it without locking anybody out:
+
+```bash
+SECURITY_PASSWORD_SALT=<new random value>
+SECURITY_PASSWORD_SALT_PREVIOUS=<old value, or fallback-salt if none was set>
+```
+
+With `SECURITY_PASSWORD_SALT_PREVIOUS`, a password that only matches with the old salt is accepted
+and stored again with the new one at the user's next login. Remove the line after a few weeks;
+users who did not log in by then reset their password ("Forgot password" or
+`python reset_rat_password.py`).
+
+## Step 1: stop RAT
+
+On the backend server(s), stop scraper, classifier and query sampler:
+
+```bash
+sudo systemctl stop rat-backend          # or: python backend_controller_stop.py
+```
+
+On the frontend server:
+
+```bash
+sudo systemctl stop rat-frontend
+```
+
+## Step 2: back up
+
+```bash
+pg_dump -Fc -h <HOST> -U <USER> -d <DB_NAME> -f rat_before_update_$(date +%F).dump
+cp rat-frontend/.env rat-frontend/.env.before_update
+cp rat-storage/.env rat-storage/.env.before_update
+cp rat-backend/config/config_sources.ini rat-backend/config/config_sources.ini.before_update
+```
+
+## Step 3: update the code
+
+On every server (frontend, storage, backend), bring the checkout to the new version.
+
+## Step 4: frontend: packages, settings, database
+
+```bash
+cd rat-frontend
+source <venv>/bin/activate
+pip install -r requirements.txt
+```
+
+In `rat-frontend/.env`:
+- `SECRET_KEY`, `SECURITY_PASSWORD_SALT` (and `SECURITY_PASSWORD_SALT_PREVIOUS`, if needed): see step 0.
+- `RAT_BASE_URL=https://<your RAT address>`: link in the export e-mail; default: `https://` + `SERVER_NAME`.
+- Optional: `EXPORT_FOLDER`, `EXPORT_RETENTION_DAYS` (7), `EXPORT_MIN_FREE_MB` (1024).
+- `DEBUG=False` on a server.
+
+Bring the database to the current schema and compare it with the models:
+
+```bash
+flask --app app db upgrade
+flask --app app schema-check          # expected: "The database matches app/models.py."
+```
+
+`db upgrade` also works on databases that were never under version control: the first migration only
+marks the starting point, and all later ones skip what already exists. If `schema-check` still lists
+something, run `flask --app app schema-check --fix`.
+
+## Step 5: storage service
+
+Update the code and check `rat-storage/.env`: `API_UPLOAD_KEY` must be a real value (the same as in the
+frontend and the backend), not a placeholder. Then:
+
+```bash
+sudo systemctl restart rat-storage
+```
+
+## Step 6: nginx
+
+In the frontend's `location /` block (see README.md, "Nginx Reverse Proxy"):
+
+```nginx
+proxy_set_header X-Real-IP $remote_addr;   # login lock per IP address
+client_max_body_size 1G;                   # result ZIPs and recapture results (default: 1 MB)
+proxy_read_timeout 300s;
+```
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+## Step 7: start the frontend and the export worker
+
+```bash
+sudo systemctl start rat-frontend
+```
+
+Export worker (once; edit `User`, `WorkingDirectory` and the paths first; same user as the web app):
+
+```bash
+sudo cp rat-frontend/rat-export-worker.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now rat-export-worker.service
+```
+
+## Step 8: check the installation
+
+```bash
+cd rat-frontend
+flask --app app check-setup --mail-to <your e-mail address>
+```
+
+The command checks the secrets, the database version, the export folder and free disk space, the
+export worker, the mail settings (and sends a test e-mail), the storage service (reachable, current
+version, same API key) and the extension offered for download. Every line should say `OK`.
+A `FAIL` says what to fix; the command exits with code 1 then.
+
+## Step 9: backend
+
+Update the code (step 3), then start it again:
+
+```bash
+sudo systemctl start rat-backend
+```
+
+`config/config_sources.ini` may contain new optional log settings (`log_level`, `log_console_level`,
+`log_dir`, `log_retention_days`, see `config_sources.ini.tpl`); without them the defaults apply.
+
+What behaves differently:
+- The scraper only stops its own browser processes, resets only its own items and records whether a
+  page was captured completely, only as HTML (`partial`) or was blocked by an anti-bot page.
+- Classifiers classify pages that were captured later (recapture) and retry failed LLM calls up to
+  3 times. New SEO and GEO scores use rule version 2 (export column "Score Version");
+  existing results are not recomputed.
+
+## Step 10: try it in the browser
+
+1. Log in (with a researcher account and, if you changed the salt, with an account created before the update).
+2. Export a small study, with and without the archive: the e-mail arrives and the download works.
+3. On a study page, open "Recapture pages that could not be captured automatically"; download a task file.
+4. Download the extension from RAT and check the version (2.3.0) in `chrome://extensions`.
+5. Log in as a participant of a running study.
+
+## If something goes wrong
+
+Stop the services (step 1 and the export worker), restore the backup and go back to the previous code:
+
+```bash
+pg_restore --clean --if-exists -h <HOST> -U <USER> -d <DB_NAME> rat_before_update_<date>.dump
+```
+
+Then restore the `.env` files from step 2 and start the old version.

@@ -3,6 +3,7 @@ Command line helpers for the RAT database schema.
 
     flask --app app schema-check          # report tables/columns missing in the database
     flask --app app schema-check --fix    # create missing tables and add missing columns
+    flask --app app check-setup           # check the installation after an update (UPGRADE.md)
 
 Use this once on databases that were created or updated before the
 migrations were versioned (see README, "Database migrations"). Afterwards
@@ -154,3 +155,177 @@ def reclassify_command(study_id, classifier_name, older_than, yes):
     results.delete(synchronize_session=False)
     db.session.commit()
     click.echo(f"Removed {count} classifier result(s); the classifiers will compute them again.")
+
+
+# ---------------------------------------------------------------------------
+# check-setup: run after an update (see UPGRADE.md)
+# ---------------------------------------------------------------------------
+
+PLACEHOLDER_STORAGE_KEYS = ('', 'your_api_key', 'your_api_key_here', 'test_api')
+
+
+def _check_results(mail_to=None, timeout=10):
+    """List of (status, topic, message); status is 'ok', 'warn' or 'fail'."""
+    import json
+    import os
+    import shutil
+    import subprocess
+    import zipfile
+    from datetime import datetime, timedelta
+
+    import requests
+
+    out = []
+
+    def add(status, topic, message):
+        out.append((status, topic, message))
+
+    # secrets: the app does not start with missing or placeholder values (app/__init__.py)
+    add('ok', 'secrets', 'SECRET_KEY and SECURITY_PASSWORD_SALT are set')
+    if app.config.get('SECURITY_PASSWORD_SALT_PREVIOUS'):
+        add('warn', 'secrets', 'SECURITY_PASSWORD_SALT_PREVIOUS is set: passwords move to the new salt at login; '
+                               'remove it once all users have logged in (UPGRADE.md)')
+
+    # database schema
+    try:
+        from alembic.script import ScriptDirectory
+        config = app.extensions['migrate'].migrate.get_config(
+            os.path.join(os.path.dirname(app.root_path), 'migrations'))
+        heads = set(ScriptDirectory.from_config(config).get_heads())
+        db.session.execute(text('SELECT 1'))       # connection problems are reported once, below
+        try:
+            current = {r[0] for r in db.session.execute(text('SELECT version_num FROM alembic_version'))}
+        except Exception:  # noqa: BLE001  (no alembic_version table yet)
+            db.session.rollback()
+            current = set()
+        if current == heads:
+            add('ok', 'database', f"schema version {', '.join(sorted(current))} (current)")
+        elif not current:
+            add('fail', 'database', 'no migration version recorded: run  flask --app app db upgrade')
+        else:
+            add('fail', 'database', f"schema version {', '.join(sorted(current))}, expected "
+                                    f"{', '.join(sorted(heads))}: run  flask --app app db upgrade")
+        tables, columns = _missing(inspect(db.engine))
+        if tables or columns:
+            names = [t.name for t in tables] + [f'{t.name}.{c.name}' for t, c in columns]
+            add('fail', 'database', 'missing in the database: ' + ', '.join(names[:12]) +
+                (' ...' if len(names) > 12 else ''))
+    except Exception as e:  # noqa: BLE001
+        db.session.rollback()
+        add('fail', 'database', f'not reachable or not readable: {str(e).splitlines()[0][:300]}')
+
+    # export folder
+    folder = app.config.get('EXPORT_FOLDER')
+    try:
+        os.makedirs(folder, exist_ok=True)
+        probe = os.path.join(folder, '.rat_write_test')
+        with open(probe, 'w') as f:
+            f.write('ok')
+        os.remove(probe)
+        free_mb = shutil.disk_usage(folder).free // (1024 * 1024)
+        need = app.config.get('EXPORT_MIN_FREE_MB', 1024)
+        add('ok' if free_mb >= need else 'warn', 'exports',
+            f'{folder} is writable, {free_mb} MB free' + ('' if free_mb >= need else f' (exports need {need} MB)'))
+    except OSError as e:
+        add('fail', 'exports', f'export folder {folder} is not writable: {e}')
+
+    # export worker: queued exports that nobody picked up
+    try:
+        from .models import ExportJob
+        limit = datetime.utcnow() - timedelta(minutes=5)
+        waiting = ExportJob.query.filter(ExportJob.status == 'queued', ExportJob.created_at < limit).count()
+        if waiting:
+            add('fail', 'export worker', f'{waiting} export(s) waiting for more than 5 minutes: '
+                                         'is rat-export-worker.service running?')
+        elif shutil.which('systemctl'):
+            state = subprocess.run(['systemctl', 'is-active', 'rat-export-worker'], capture_output=True,
+                                   text=True).stdout.strip()
+            add('ok' if state == 'active' else 'warn', 'export worker',
+                f'rat-export-worker.service: {state or "unknown"}')
+        else:
+            add('ok', 'export worker', 'no waiting exports (service state not checked: no systemctl)')
+    except Exception as e:  # noqa: BLE001
+        db.session.rollback()
+        add('warn', 'export worker', f'could not check: {str(e).splitlines()[0][:300]}')
+
+    # link in the export e-mail
+    base = app.config.get('RAT_BASE_URL') or ''
+    if base:
+        add('ok' if base.startswith('https://') else 'warn', 'mail link', f'RAT_BASE_URL = {base}')
+    else:
+        add('warn', 'mail link', 'RAT_BASE_URL and SERVER_NAME are empty: the export e-mail has no link')
+
+    # mail
+    if not app.config.get('MAIL_SERVER') or not app.config.get('MAIL_PASSWORD'):
+        add('warn', 'mail', 'MAIL_SERVER or MAIL_PASSWORD is not set: no export e-mails')
+    elif mail_to:
+        try:
+            from flask_mail import Message
+            from . import mail
+            mail.send(Message('RAT: test e-mail (check-setup)', recipients=[mail_to],
+                              body='This e-mail was sent by  flask --app app check-setup.'))
+            add('ok', 'mail', f'test e-mail sent to {mail_to}')
+        except Exception as e:  # noqa: BLE001
+            add('fail', 'mail', f'sending failed: {e}')
+    else:
+        add('ok', 'mail', f"{app.config['MAIL_SERVER']} configured (--mail-to sends a test e-mail)")
+
+    # storage service
+    storage = (app.config.get('STORAGE_BASE_URL') or '').rstrip('/')
+    key = app.config.get('API_UPLOAD_KEY') or ''
+    if key in PLACEHOLDER_STORAGE_KEYS:
+        add('fail', 'storage', 'API_UPLOAD_KEY is empty or a placeholder: uploads and the archive do not work')
+    if not storage:
+        add('fail', 'storage', 'STORAGE_BASE_URL is not set')
+    else:
+        probe_url = storage + '/download/rat_check_setup.zip'
+        try:
+            r = requests.get(storage + '/', timeout=timeout)
+            if r.status_code != 200:
+                add('fail', 'storage', f'{storage}/ answers {r.status_code}')
+            else:
+                # the current storage service protects /download with the API key (401 without it);
+                # an older version has no such route (404)
+                if requests.get(probe_url, timeout=timeout).status_code == 401:
+                    add('ok', 'storage', f'{storage} is reachable and up to date')
+                else:
+                    add('warn', 'storage', f'{storage} is reachable but has no /download endpoint '
+                                           '(old version): update rat-storage for the export archive')
+                    key = ''   # the key test below needs the new endpoint
+                if key and key not in PLACEHOLDER_STORAGE_KEYS:
+                    if requests.get(probe_url, headers={'X-API-Key': key}, timeout=timeout).status_code == 401:
+                        add('fail', 'storage', 'the storage service rejects API_UPLOAD_KEY: the keys differ')
+                    else:
+                        add('ok', 'storage', 'API_UPLOAD_KEY is accepted')
+        except requests.RequestException as e:
+            add('fail', 'storage', f'{storage} is not reachable: {e.__class__.__name__}')
+    local = app.config.get('STORAGE_FOLDER') or ''
+    if local and os.path.isdir(local):
+        add('ok', 'archive', f'reads files directly from {local}')
+    else:
+        add('ok', 'archive', 'reads files through the storage service (STORAGE_FOLDER is not on this server)')
+
+    # browser extension offered for download
+    path = os.path.join(app.root_path, 'static', 'rat-extension.zip')
+    try:
+        with zipfile.ZipFile(path) as z:
+            version = json.loads(z.read('manifest.json'))['version']
+        add('ok', 'extension', f'rat-extension.zip offers version {version}')
+    except Exception as e:  # noqa: BLE001
+        add('warn', 'extension', f'rat-extension.zip is not readable: {e}')
+    return out
+
+
+@app.cli.command("check-setup")
+@click.option("--mail-to", default=None, help="Also send a test e-mail to this address.")
+def check_setup_command(mail_to):
+    """Check the installation after an update: database, exports, mail, storage (see UPGRADE.md)."""
+    results = _check_results(mail_to=mail_to)
+    marks = {'ok': 'OK  ', 'warn': 'WARN', 'fail': 'FAIL'}
+    for status, topic, message in results:
+        click.echo(f"{marks[status]}  {topic:14} {message}")
+    failed = sum(1 for s, _, _ in results if s == 'fail')
+    warned = sum(1 for s, _, _ in results if s == 'warn')
+    click.echo(f"\n{failed} problem(s), {warned} warning(s).")
+    if failed:
+        raise SystemExit(1)

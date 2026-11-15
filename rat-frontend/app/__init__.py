@@ -64,8 +64,14 @@ app.config.from_object(Config)
 _WEAK_SECRETS = {'', 'fallback-key-for-dev-only', 'fallback-salt', 'your_secret_key', 'changeme'}
 for _name in ('SECRET_KEY', 'SECURITY_PASSWORD_SALT'):
     if (app.config.get(_name) or '') in _WEAK_SECRETS:
+        _hint = ''
+        if _name == 'SECURITY_PASSWORD_SALT':
+            # every stored password depends on the salt: a new value alone locks all users out
+            _hint = (" Existing installation: the passwords were stored with the old salt (without a value: "
+                     "'fallback-salt'). Also set SECURITY_PASSWORD_SALT_PREVIOUS to the old value, so passwords "
+                     "are moved to the new salt at the next login (see UPGRADE.md).")
         raise RuntimeError(f"{_name} is not set. Put a long random value into rat-frontend/.env, e.g. "
-                           f"python -c \"import secrets; print(secrets.token_urlsafe(48))\"")
+                           f"python -c \"import secrets; print(secrets.token_urlsafe(48))\"." + _hint)
 csrf = CSRFProtect(app)
 
 db.init_app(app)

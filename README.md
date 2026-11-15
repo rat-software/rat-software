@@ -95,6 +95,8 @@ If you followed the old procedure (local `flask db init` / `migrate`), delete yo
 ```bash
 flask --app app db upgrade
 ```
+For larger updates, [UPGRADE.md](UPGRADE.md) lists all steps in order (settings, services, backend);
+`flask --app app check-setup` checks the installation afterwards.
 `flask --app app db current` shows the version of your database.
 
 ### Changing `models.py` (developers)
@@ -310,6 +312,9 @@ server {
         proxy_pass http://127.0.0.1:5000;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
+        # uploads of result ZIPs and recapture results (nginx default: 1 MB)
+        client_max_body_size 1G;
+        proxy_read_timeout 300s;
     }
 
     # Storage Service

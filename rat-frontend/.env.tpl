@@ -1,9 +1,15 @@
 # Database
 SQLALCHEMY_DATABASE_URI=postgresql://user:password@localhost:5432/db
 
-# Security
+# Security (required). Generate each value with:
+#   python -c "import secrets; print(secrets.token_urlsafe(48))"
+# SECRET_KEY signs sessions and links: a new value only logs everybody out.
+# SECURITY_PASSWORD_SALT is part of every stored password: never change it on an existing
+# installation without SECURITY_PASSWORD_SALT_PREVIOUS (see UPGRADE.md), or nobody can log in.
 SECRET_KEY=generate-a-random-string-here
 SECURITY_PASSWORD_SALT=another-random-string
+# Only while changing the salt: the old value(s), comma-separated
+SECURITY_PASSWORD_SALT_PREVIOUS=
 
 # Domain URL Handling
 SERVER_NAME=your_server.com
@@ -25,8 +31,16 @@ STORAGE_BASE_URL=https://storage.yourdomain.com
 API_UPLOAD_KEY=your_api_key
 STORAGE_FOLDER=/var/www/rat/storage
 
+# Public address of RAT (link in the export e-mail); default: https:// + SERVER_NAME
+RAT_BASE_URL=https://your_server.com
+
+# Background exports (export_worker.py); optional
+# EXPORT_FOLDER=/var/www/rat/exports
+# EXPORT_RETENTION_DAYS=7
+# EXPORT_MIN_FREE_MB=1024
+
 # App Settings
-DEBUG=True
+DEBUG=False
 
 # LLM SECRET_KEY
 LLM_SECRET_KEY="LLM KEY"

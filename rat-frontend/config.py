@@ -49,6 +49,8 @@ class Config(object):
     
     # --- Flask-Security-Too Configuration ---
     SECURITY_PASSWORD_SALT = os.environ.get('SECURITY_PASSWORD_SALT')   # required
+    # old salt(s) while changing SECURITY_PASSWORD_SALT, comma-separated (app/utils/password_salt.py)
+    SECURITY_PASSWORD_SALT_PREVIOUS = os.environ.get('SECURITY_PASSWORD_SALT_PREVIOUS', '')
     SECURITY_EMAIL_SENDER = os.environ.get('SECURITY_EMAIL_SENDER', 'noreply@yourdomain.com')
 
     # Security Features

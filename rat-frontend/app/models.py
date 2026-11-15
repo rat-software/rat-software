@@ -631,6 +631,14 @@ class User(db.Model, UserMixin):
     studies = db.relationship('Study', secondary=study_user, back_populates='users', lazy='select')
     qs_studies = db.relationship('Qs_Study', secondary=qs_study_user, back_populates='users', lazy='select')
 
+    def verify_and_update_password(self, password):
+        # also accepts passwords stored with an old SECURITY_PASSWORD_SALT (and renews them),
+        # see app/utils/password_salt.py
+        if super().verify_and_update_password(password):
+            return True
+        from app.utils.password_salt import verify_with_previous_salt
+        return verify_with_previous_salt(self, password)
+
 # ==============================================================================
 # AI & CHATBOT RESULT MODELS
 # ==============================================================================
