@@ -62,6 +62,13 @@ def run_with_timeout(fn, timeout, *args, **kwargs):
     return box.get('result')
 
 
+def capture_failed(result):
+    """Same rule the scraper uses to mark a source as failed (an anti-bot page counts as failed)."""
+    request = result.get('request') or {}
+    return (request.get('status_code') != 200 or request.get('content_type') == 'error'
+            or not result.get('file_path') or bool(result.get('blocked')))
+
+
 def error_result(url, message):
     """Result of a failed scrape, same structure as a successful one."""
     return {
@@ -134,6 +141,18 @@ class SourcesScraper:
         if result is None:
             rat_log.error(f"No result returned for {url} - creating default error result")
             result = error_result(url, "Critical worker error")
+        if not is_image_task and capture_failed(result):
+            # Fallback: a simple HTTP request often still gives the HTML (no screenshot)
+            try:
+                fallback = run_with_timeout(self.sources.fetch_http_fallback, 40, url, proxy)
+            except Exception as e:
+                rat_log.info(f"HTTP fallback not possible for {url[:80]}: {mask_credentials(str(e))}")
+                fallback = None
+            if fallback:
+                rat_log.info(f"Partial capture by HTTP request for {url[:80]}")
+                fallback["error_codes"] += f"browser: {result.get('error_codes', '')}"[:500]
+                fallback["blocked_in_browser"] = result.get("blocked")
+                return fallback
         return result
 
     def scrape(self):
@@ -321,11 +340,15 @@ class SourcesScraper:
 
                                 critical_errors = ["invalid session id", "content processing failed", "webdriverexception", "sessionnotcreated", "chrome not reachable"]
                                 has_critical_error = any(indicator in error_code.lower() for indicator in critical_errors)
+                                if (result_dict.get('capture') or {}).get('method') == 'http':
+                                    # the browser failed (its error is kept in error_code), the HTTP fallback got the page
+                                    has_timeout = has_critical_error = False
 
                                 # Determine success or failure progress state based on payload integrity
                                 if (status_code != 200 or 
                                     content_type == 'error' or 
                                     file_path is None or  
+                                    bool(result_dict.get('blocked')) or
                                     has_timeout or
                                     has_critical_error): # NEW: Fails if Selenium crashed
                                     progress = -1
@@ -362,6 +385,12 @@ class SourcesScraper:
                                         ) 
                                     created_at = datetime.now()
                                     self.db.update_result_source(result_id, source_id, progress, counter, created_at, self.job_server)
+                                    capture = result_dict.get('capture') or {}
+                                    if progress == 1:
+                                        capture_status = capture.get('status', 'complete')
+                                    else:
+                                        capture_status = 'blocked' if result_dict.get('blocked') else 'failed'
+                                    self.db.update_source_capture(source_id, capture.get('method', 'browser'), capture_status)
                                     
                                     # The second update to the Result table, in case the URL/domain changed due to a website redirect
                                     self.db.update_result(result_id, ip, main, final_url)

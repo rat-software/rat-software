@@ -554,12 +554,17 @@ class StudyReport:
 
     def search_results(self):
         sql = """
-            SELECT r.id, q.id, q.query, r.engine_text, r.title, r.description, r.url, r.main, r.position, r.ip, r.created_at
+            SELECT r.id, q.id, q.query, r.engine_text, r.title, r.description, r.url, r.main, r.position, r.ip, r.created_at,
+                   (SELECT src.capture_method FROM result_source rs JOIN source src ON src.id = rs.source
+                     WHERE rs.result = r.id ORDER BY rs.id DESC LIMIT 1),
+                   (SELECT src.capture_status FROM result_source rs JOIN source src ON src.id = rs.source
+                     WHERE rs.result = r.id ORDER BY rs.id DESC LIMIT 1)
             FROM result r LEFT JOIN query q ON r.query = q.id
             WHERE r.study = :study_id
             ORDER BY q.id, r.position
         """
-        labels = ['Result ID', 'Query ID', 'Keyword', 'Search Engine', 'Title', 'Description', 'URL', 'Main', 'Position', 'IP', 'Timestamp']
+        labels = ['Result ID', 'Query ID', 'Keyword', 'Search Engine', 'Title', 'Description', 'URL', 'Main', 'Position', 'IP',
+                  'Timestamp', 'Capture Method', 'Capture Status']
         return pd.DataFrame.from_records(self._rows(sql), columns=labels).drop_duplicates()
 
     def serp_results_master(self):
@@ -659,11 +664,13 @@ class StudyReport:
 
     def ai_sources(self):
         sql = """
-            SELECT ras.result_ai, ras.engine_text, ras.title, ras.description, ras.url, ras.position, ras.main
-            FROM result_ai_source ras
+            SELECT ras.result_ai, ras.engine_text, ras.title, ras.description, ras.url, ras.position, ras.main,
+                   src.capture_method, src.capture_status
+            FROM result_ai_source ras LEFT JOIN source src ON src.id = ras.source
             WHERE ras.study = :study_id ORDER BY ras.result_ai, ras.position
         """
-        return pd.DataFrame.from_records(self._rows(sql), columns=['AI Result ID', 'Search Engine', 'Title', 'Description', 'URL', 'Position', 'Main'])
+        return pd.DataFrame.from_records(self._rows(sql), columns=['AI Result ID', 'Search Engine', 'Title', 'Description', 'URL',
+                                                                   'Position', 'Main', 'Capture Method', 'Capture Status'])
 
     def image_results(self):
         sql = """

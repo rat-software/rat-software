@@ -520,6 +520,10 @@ class Source(db.Model):
     country = db.Column(db.String)
     job_server = db.Column(db.String)
     content_dict = db.Column(db.String)
+    # how the page was captured: method browser | http | extension,
+    # status complete (HTML + screenshot) | partial (HTML only) | blocked (anti-bot page) | failed
+    capture_method = db.Column(db.String(30))
+    capture_status = db.Column(db.String(20))
     status_code = db.Column(db.Integer)
     created_at = db.Column(db.DateTime)
 

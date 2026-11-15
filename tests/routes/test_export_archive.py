@@ -7,6 +7,7 @@ import io
 import zipfile
 from datetime import datetime
 
+import pandas as pd
 import pytest
 
 from app import app as flask_app, db
@@ -155,3 +156,27 @@ def test_archive_when_selected(app, auth_client, study_with_pages, tmp_path, mon
             assert 'archive/index.csv' in z.namelist()
         db.session.delete(job)
         db.session.commit()
+
+
+def test_capture_method_and_status_are_exported(app, study_with_pages):
+    from app.models import Source
+    from app.models import Study
+    from app.views.export import StudyReport
+    with app.app_context():
+        src = Source.query.filter_by(file_path='src_1.zip').one()
+        src.capture_method, src.capture_status = 'http', 'partial'
+        db.session.commit()
+        report = StudyReport(db.session.get(Study, study_with_pages))
+        results = report.search_results()
+        ai = report.ai_sources()
+    assert results.columns[-2:].tolist() == ['Capture Method', 'Capture Status']
+    by_position = results.set_index('Position')
+    assert by_position.loc[1, 'Capture Status'] == 'partial' and by_position.loc[2, 'Capture Method'] == 'http'
+    assert pd.isna(by_position.loc[3, 'Capture Status'])           # not scraped
+    assert ai.columns[-2:].tolist() == ['Capture Method', 'Capture Status']
+
+
+def test_assessment_template_shows_partial_captures(app):
+    source = app.jinja_env.loader.get_source(app.jinja_env, 'assessments/assessment.html')[0]
+    app.jinja_env.get_template('assessments/assessment.html')     # compiles
+    assert "source.capture_status == 'partial'" in source and '<iframe' in source and 'sandbox' in source

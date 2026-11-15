@@ -14,6 +14,7 @@ from selenium.common.exceptions import TimeoutException, WebDriverException, Ses
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.common.action_chains import ActionChains
 from seleniumbase import Driver
+import re
 import uuid
 import time
 import os
@@ -108,6 +109,56 @@ from libs.lib_helper import Helper
 # are logged to narrow down the cause.
 LOST_WINDOW_MARKERS = ("no such window", "web view not found", "target window already closed",
                        "invalid session id", "chrome not reachable", "not connected to devtools")
+
+
+# --- Pages that are not the website but an anti-bot challenge or block page ---------------
+# Such a page must not be archived as if it were the website: it is recorded as "blocked".
+# RAT never tries to solve challenges or CAPTCHAs.
+STRONG_BLOCK_MARKERS = {
+    'cloudflare': ('cf_chl_opt', '/cdn-cgi/challenge-platform/', 'cf-browser-verification',
+                   'attention required! | cloudflare', 'cf-error-details'),
+    'datadome': ('captcha-delivery.com', 'geo.captcha-delivery'),
+    'perimeterx': ('px-captcha', '_pxhd', 'perimeterx'),
+    'imperva': ('_incapsula_resource', 'incapsula incident id'),
+    'sucuri': ('sucuri website firewall', 'access denied - sucuri'),
+    'ddos-guard': ('ddos-guard',),
+    'akamai': ('errors.edgesuite.net',),
+}
+WEAK_BLOCK_MARKERS = ('just a moment...', 'verify you are human', 'checking your browser',
+                      'are you a robot', 'unusual traffic', 'access denied', 'enable javascript and cookies',
+                      'please complete the security check', 'bot verification', 'captcha')
+
+
+def detect_block_page(html, status_code=None):
+    """
+    Name of the protection (e.g. 'cloudflare') if ``html`` is an anti-bot challenge or block page
+    instead of the website, else None. Strong markers count on pages with little text (a normal
+    page may embed such a script); generic phrases only on nearly empty pages.
+    """
+    if not html or not isinstance(html, str):
+        return None
+    lower = html.lower()
+    try:
+        text = BeautifulSoup(html, 'html.parser').get_text(' ', strip=True)
+    except Exception:
+        text = re.sub(r'<[^>]+>', ' ', html)
+    text_len = len(text)
+    for name, markers in STRONG_BLOCK_MARKERS.items():
+        if text_len < 3000 and any(m in lower for m in markers):
+            return name
+    if text_len < 800 and any(m in lower for m in WEAK_BLOCK_MARKERS):
+        return 'challenge page'
+    if status_code in (403, 429, 503) and text_len < 300:
+        return f'http {status_code}'
+    return None
+
+
+HTTP_FALLBACK_HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
+                  'Chrome/124.0 Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    'Accept-Language': 'de-DE,de;q=0.9,en;q=0.8',
+}
 
 
 def is_lost_window_error(text):
@@ -1307,6 +1358,51 @@ class Sources:
 
 
 
+    def fetch_http_fallback(self, url, proxy=None, timeout=25):
+        """
+        Simple HTTP request (no browser) when the browser capture failed: gives the HTML of many
+        pages, but no screenshot. Returns a result dict like save_code (capture status
+        'partial'), or None if this did not give the website either (error, not HTML, block page).
+        """
+        proxies = None
+        if proxy:
+            proxy_url = proxy if '://' in str(proxy) else f'http://{proxy}'
+            proxies = {'http': proxy_url, 'https': proxy_url}
+        try:
+            r = requests.get(url, headers=HTTP_FALLBACK_HEADERS, proxies=proxies, timeout=timeout, allow_redirects=True)
+        except Exception as e:
+            rat_log.info(f"HTTP fallback failed for {url}: {mask_credentials(str(e))}")
+            return None
+        content_type = (r.headers.get('Content-Type') or '').lower()
+        if r.status_code != 200 or 'html' not in content_type:
+            rat_log.info(f"HTTP fallback for {url}: status {r.status_code}, {content_type or 'no content type'}")
+            return None
+        html = r.text
+        blocked = detect_block_page(html, r.status_code)
+        if blocked:
+            rat_log.info(f"HTTP fallback for {url}: blocked by anti-bot page ({blocked})")
+            return None
+        valid, message = self._evaluate_content_quality("error", html, url, {"content_type": "text/html"})
+        if valid != 1:
+            rat_log.info(f"HTTP fallback for {url}: {message}")
+            return None
+        file_path = self.upload_to_storage(html, None, "text/html")
+        if not file_path:
+            return None
+        meta = self.get_result_meta(r.url)
+        return {
+            "blocked": None,
+            "capture": {"method": "http", "status": "partial"},
+            "file_path": file_path,
+            "code": len(html),
+            "bin_data": 0,
+            "request": {"status_code": 200, "content_type": "text/html"},
+            "final_url": r.url,
+            "meta": meta,
+            "error_codes": "Partial capture by HTTP request (HTML only, no screenshot); ",
+            "content_dict": {"": ""},
+        }
+
     def save_code(self, url, proxy=None, country_code=None, timeout=None):
         """
         Save the content of a URL. If the browser window is lost during the scrape
@@ -2157,9 +2253,19 @@ class Sources:
         rat_log.debug(f"Length of 'bin_data': {len(bin_data) if bin_data and bin_data != 'error' else 0} Bytes")
         rat_log.debug(f"Content-Type: {dict_request.get('content_type')}")
 
-        file_path = self.upload_to_storage(code, bin_data, dict_request.get("content_type"))
+        blocked = detect_block_page(code if isinstance(code, str) else None, dict_request.get("status_code"))
+        if blocked:
+            # an anti-bot page is not the website: do not archive it
+            error_codes += f"Blocked by anti-bot page ({blocked}); page not archived; "
+            code, bin_data = "error", "error"
+            dict_request["content_type"] = "error"
+            file_path = None
+        else:
+            file_path = self.upload_to_storage(code, bin_data, dict_request.get("content_type"))
 
         result_dict = {
+            "blocked": blocked,
+            "capture": {"method": "browser", "status": "complete" if file_path and code != "error" else "failed"},
             "file_path": file_path,
             "code": len(code), 
             "bin_data": len(bin_data),

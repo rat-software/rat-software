@@ -334,6 +334,24 @@ class DB:
         conn.commit()
         conn.close()
 
+    def update_source_capture(self, source_id, method, status):
+        """
+        How a source was captured: method 'browser' | 'http' | 'extension', status 'complete'
+        (HTML + screenshot) | 'partial' (HTML only) | 'blocked' (anti-bot page) | 'failed'.
+        """
+        conn = self.connect_to_db()
+        cur = conn.cursor()
+        try:
+            cur.execute("UPDATE source SET capture_method = %s, capture_status = %s WHERE id = %s",
+                        (method, status, source_id))
+            conn.commit()
+        except psycopg2.Error as e:
+            # e.g. database not migrated yet (frontend migration 0008): never fail the scrape for this
+            conn.rollback()
+            rat_log.warning(f"Could not record the capture of source {source_id}: {e}")
+        finally:
+            conn.close()
+
     def replace_source_bin(self, source_id, bin):
         """
         Update source content when scraping job is done
