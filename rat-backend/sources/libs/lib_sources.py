@@ -6,7 +6,7 @@ if _RAT_BACKEND not in _sys.path:
     _sys.path.insert(0, _RAT_BACKEND)
 from rat_logging import get_logger as _get_logger
 rat_log = _get_logger("sources")
-from rat_net import server_side_url  # 127.0.0.1 instead of localhost (Windows IPv6 delay)
+from rat_net import server_side_url, mask_credentials  # 127.0.0.1 instead of localhost (Windows IPv6 delay)
 
 from datetime import datetime
 from selenium.webdriver.chrome.service import Service
@@ -35,6 +35,49 @@ import urllib.error
 import platform
 import psutil
 import zipfile
+
+
+class NonBlockingExecutor(ThreadPoolExecutor):
+    """
+    ThreadPoolExecutor whose ``with`` block does not wait for a worker that is still running.
+    With the standard executor, ``future.result(timeout=...)`` raised in time, but leaving the
+    ``with`` block then joined the hanging thread, so the timeout had no effect.
+    """
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.shutdown(wait=False, cancel_futures=True)
+        return False
+
+
+BROWSER_PROCESS_NAMES = ('chrome', 'chromium', 'chromedriver', 'uc_driver', 'driver')
+
+
+def kill_own_browser_processes():
+    """
+    Kill the browser and driver processes started by THIS process (its descendants) and nothing
+    else. The previous cleanup ran "pkill -9 -f chrome" and killed every Chrome on the server,
+    including the browsers of parallel scrapers and of the classifier.
+    Returns the number of processes killed.
+    """
+    try:
+        children = psutil.Process().children(recursive=True)
+    except psutil.Error:
+        return 0
+    victims = []
+    for child in children:
+        try:
+            if any(n in child.name().lower() for n in BROWSER_PROCESS_NAMES):
+                victims.append(child)
+        except psutil.Error:
+            continue
+    for proc in victims:
+        try:
+            rat_log.warning(f"Killing own browser process {proc.pid} ({proc.name()})")
+            proc.kill()
+        except psutil.Error:
+            pass
+    psutil.wait_procs(victims, timeout=5)
+    return len(victims)
 import io
 import requests
 from PIL import Image
@@ -1329,55 +1372,8 @@ class Sources:
                 "execution_time": 0
             }
         
-        # Define a killer function using direct system commands
-        def killer(proc_id):
-            try:
-                if platform.system() != 'Windows':
-                    # Unix-based systems - use direct kill commands
-                    try:
-                        rat_log.info(f"Attempting to terminate process {proc_id} with SIGTERM")
-                        # First try SIGTERM (15) - graceful termination
-                        subprocess.run(f"kill -15 {proc_id}", shell=True)
-                        
-                        # Give it a moment to terminate
-                        time.sleep(0.5)
-                        
-                        # Check if process still exists and use SIGKILL if needed
-                        try:
-                            os.kill(proc_id, 0)  # Signal 0 is used to check if process exists
-                            rat_log.info(f"Process {proc_id} still running, using SIGKILL")
-                            subprocess.run(f"kill -9 {proc_id}", shell=True)
-                        except OSError:
-                            # Process no longer exists
-                            rat_log.info(f"Process {proc_id} terminated successfully with SIGTERM")
-                    
-                        # Also kill any child processes
-                        rat_log.info("Attempting to kill any child processes")
-                        subprocess.run(f"pkill -9 -P {proc_id}", shell=True)
-                        
-                        # Additional cleanup for chrome and chromedriver processes
-                        rat_log.info("Cleaning up any remaining browser processes")
-                        subprocess.run("pkill -9 -f chrome", shell=True)
-                        subprocess.run("pkill -9 -f chromedriver", shell=True)
-                    except Exception as e:
-                        rat_log.error(f"Error in Unix process termination: {e}")
-                else:
-                    # Windows - use existing psutil approach
-                    try:
-                        parent = psutil.Process(proc_id)
-                        children = parent.children(recursive=True)
-                        for child in children:
-                            child.kill()
-                        parent.kill()
-                    except psutil.NoSuchProcess:
-                        pass
-                    except Exception as e:
-                        rat_log.error(f"Error in Windows process termination: {e}")
-            except Exception as e:
-                rat_log.error(f"Failed to kill process {proc_id}: {e}")
-        
         # Use ThreadPoolExecutor with timeout for the entire function
-        with ThreadPoolExecutor(max_workers=1) as executor:
+        with NonBlockingExecutor(max_workers=1) as executor:
             # Create a managed thread for execution
             future = executor.submit(self._save_code_worker, url, proxy, country_code, start_time, actual_timeout)
             
@@ -1403,71 +1399,13 @@ class Sources:
                 cancelled = future.cancel()
                 rat_log.warning(f"Future cancelled: {cancelled}")
                 
-                # In case of timeout, use improved process termination
+                # End the browser of this scrape (only processes started by this process)
                 try:
-                    current_process = psutil.Process()
-                    parent_pid = current_process.pid
-                    rat_log.warning(f"Finding and terminating child processes of {parent_pid}")
-                    
-                    # DEBIAN SPECIFIC: Use system commands for more reliable process termination
-                    # 1. First try to use psutil to find browser processes
-                    found_processes = []
-                    try:
-                        # Find and terminate all child processes
-                        children = current_process.children(recursive=True)
-                        for child in children:
-                            try:
-                                # Skip vital system processes
-                                if child.name().lower() in ('python', 'python.exe'):
-                                    continue
-                                    
-                                # Skip any non-chrome, non-driver processes
-                                if not any(x in child.name().lower() for x in ('chrome', 'driver', 'selenium')):
-                                    continue
-                                    
-                                rat_log.warning(f"Terminating child process: {child.pid} ({child.name()})")
-                                found_processes.append(child.pid)
-                                subprocess.run(f"kill -9 {child.pid}", shell=True)
-                            except Exception as e:
-                                rat_log.error(f"Error killing process {child.pid}: {e}")
-                    except Exception as e:
-                        rat_log.error(f"Error finding child processes: {e}")
-                    
-                    # 2. If no processes found with psutil, or as an additional measure,
-                    # use direct system commands to find and kill browser processes
-                    if not found_processes:
-                        rat_log.warning("Using system commands to find and terminate browser processes")
-                        try:
-                            # Find chrome processes
-                            ps_chrome = subprocess.run("ps aux | grep -i chrome | grep -v grep | awk '{print $2}'", 
-                                                    shell=True, capture_output=True, text=True)
-                            chrome_pids = ps_chrome.stdout.strip().split('\n')
-                            
-                            # Find chromedriver processes
-                            ps_driver = subprocess.run("ps aux | grep -i chromedriver | grep -v grep | awk '{print $2}'", 
-                                                    shell=True, capture_output=True, text=True)
-                            driver_pids = ps_driver.stdout.strip().split('\n')
-                            
-                            # Kill found processes
-                            for pid in chrome_pids + driver_pids:
-                                if pid and pid.strip():
-                                    rat_log.warning(f"Killing process {pid} found via ps")
-                                    subprocess.run(f"kill -9 {pid}", shell=True)
-                        except Exception as e:
-                            rat_log.error(f"Error using system commands to kill processes: {e}")
-                    
-                    # 3. Final broad attempt with pkill (will catch anything we missed)
-                    try:
-                        rat_log.warning("Final cleanup with pkill")
-                        subprocess.run("pkill -9 -f chrome", shell=True)
-                        subprocess.run("pkill -9 -f chromedriver", shell=True)
-                        subprocess.run("pkill -9 -f selenium", shell=True)
-                    except Exception as e:
-                        rat_log.error(f"Error with pkill cleanup: {e}")
-                        
+                    killed = kill_own_browser_processes()
+                    rat_log.warning(f"Timeout cleanup: {killed} own browser process(es) killed")
                 except Exception as e:
                     rat_log.error(f"Error during forced process termination: {str(e)}")
-                
+
                 # Return error information with the SAME STRUCTURE as the original
                 return {
                     "code": "error", 
@@ -1604,12 +1542,9 @@ class Sources:
                         rat_log.error(f"Error handling child processes: {e}")
 
                     try:
-                        if platform.system() != 'Windows':
-                            rat_log.info("Killing any remaining Chrome processes")
-                            os.system("pkill -f 'chrome' || true")
-                            os.system("pkill -f 'chromedriver' || true")
+                        kill_own_browser_processes()
                     except Exception as e:
-                        rat_log.error(f"Error killing Chrome processes: {e}")                        
+                        rat_log.error(f"Error killing own browser processes: {e}")
                         
                     # Set the cancellation event
                     cancel_event.set()
@@ -1693,7 +1628,7 @@ class Sources:
                         return None
                     return Driver(**driver_options)
                 
-                with ThreadPoolExecutor(max_workers=1) as executor:
+                with NonBlockingExecutor(max_workers=1) as executor:
                     future_driver = executor.submit(init_driver)
                     try:
                         driver = future_driver.result(timeout=MAX_DRIVER_INIT_TIME)
@@ -1714,7 +1649,7 @@ class Sources:
                         "meta": meta, "error_codes": error_codes, "content_dict": content_dict}
 
                 if proxy:
-                    rat_log.info(f"Using proxy {proxy} for scraping {url}")
+                    rat_log.info(f"Using proxy {mask_credentials(proxy)} for scraping {url}")
                 else:
                     rat_log.info(f"Direct connection (no proxy) for scraping {url}")
 
@@ -1815,7 +1750,7 @@ class Sources:
                     except Exception:
                         return False
                 
-                with ThreadPoolExecutor(max_workers=1) as page_executor:
+                with NonBlockingExecutor(max_workers=1) as page_executor:
                     page_future = page_executor.submit(load_page)
 
                     try:
@@ -1919,7 +1854,7 @@ class Sources:
                                                 def quick_screenshot():
                                                     return self.take_screenshot(driver)
                                                 
-                                                with ThreadPoolExecutor(max_workers=1) as ss_exec:
+                                                with NonBlockingExecutor(max_workers=1) as ss_exec:
                                                     ss_future = ss_exec.submit(quick_screenshot)
                                                     bin_data = ss_future.result(timeout=timeout_screenshot)
                                     except Exception as e:
@@ -1963,7 +1898,7 @@ class Sources:
                             return {"content_type": "error", "status_code": -1}
                         return self.get_url_header_with_cdp(url, driver)
                     
-                    with ThreadPoolExecutor(max_workers=1) as header_executor:
+                    with NonBlockingExecutor(max_workers=1) as header_executor:
                         header_future = header_executor.submit(get_headers)
                         try:
                             dict_request = header_future.result(timeout=MAX_HEADER_TIME)
@@ -2043,7 +1978,7 @@ class Sources:
                                         return None
                                     return self.get_pdf_with_fallback(url, timeout=MAX_PDF_TIME)
                                 
-                                with ThreadPoolExecutor(max_workers=1) as pdf_executor:
+                                with NonBlockingExecutor(max_workers=1) as pdf_executor:
                                     pdf_future = pdf_executor.submit(get_pdf_data)
                                     try:
                                         bin_data = pdf_future.result(timeout=MAX_PDF_TIME)
@@ -2106,7 +2041,7 @@ class Sources:
                                             return None
                                         return self.take_screenshot(driver)
                                     
-                                    with ThreadPoolExecutor(max_workers=1) as screenshot_executor:
+                                    with NonBlockingExecutor(max_workers=1) as screenshot_executor:
                                         screenshot_future = screenshot_executor.submit(take_screenshot_with_timeout)
                                         try:
                                             bin_data = screenshot_future.result(timeout=MAX_SCREENSHOT_TIME)
@@ -2158,7 +2093,7 @@ class Sources:
                                             return None
                                         return self.take_screenshot(driver)
                                     
-                                    with ThreadPoolExecutor(max_workers=1) as screenshot_executor:
+                                    with NonBlockingExecutor(max_workers=1) as screenshot_executor:
                                         screenshot_future = screenshot_executor.submit(take_screenshot_with_timeout)
                                         bin_data = screenshot_future.result(timeout=MAX_SCREENSHOT_TIME)
                                         if not bin_data:

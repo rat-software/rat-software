@@ -14,7 +14,7 @@ if _RAT_BACKEND not in _sys.path:
     _sys.path.insert(0, _RAT_BACKEND)
 from rat_logging import get_logger as _get_logger
 rat_log = _get_logger("sources")
-from rat_net import server_side_url  # 127.0.0.1 instead of localhost (Windows IPv6 delay)
+from rat_net import server_side_url, mask_credentials  # 127.0.0.1 instead of localhost (Windows IPv6 delay)
 
 
 # Load custom internal libraries
@@ -29,12 +29,50 @@ from datetime import datetime
 import json
 import time
 import threading
+import logging
 import concurrent.futures
 import os
 import inspect
 import random
 import csv
 import sys
+
+def run_with_timeout(fn, timeout, *args, **kwargs):
+    """
+    Run ``fn`` in a daemon thread and wait at most ``timeout`` seconds. Raises TimeoutError.
+    Unlike ``with ThreadPoolExecutor()`` + ``future.result(timeout)``, a hanging call does not
+    keep the caller waiting (leaving the ``with`` block joined the hanging thread) and does not
+    keep the process alive at exit.
+    """
+    box = {}
+
+    def target():
+        try:
+            box['result'] = fn(*args, **kwargs)
+        except BaseException as e:  # noqa: BLE001 - handed to the caller
+            box['error'] = e
+
+    thread = threading.Thread(target=target, daemon=True)
+    thread.start()
+    thread.join(timeout)
+    if thread.is_alive():
+        raise TimeoutError(f"timed out after {timeout}s")
+    if 'error' in box:
+        raise box['error']
+    return box.get('result')
+
+
+def error_result(url, message):
+    """Result of a failed scrape, same structure as a successful one."""
+    return {
+        "file_path": None,
+        "request": {"content_type": "error", "status_code": -1},
+        "final_url": url,
+        "meta": {"ip": "-1", "main": url},
+        "error_codes": mask_credentials(message),
+        "content_dict": {"": ""},
+    }
+
 
 class SourcesScraper:
     """
@@ -73,6 +111,31 @@ class SourcesScraper:
 
 
 
+    def scrape_url(self, url, proxy, country_code, timeout=450, is_image_task=False):
+        """
+        Scrape one URL within ``timeout`` seconds and return the result dict (each call gets its
+        own result; before, a global variable was shared, so a scrape that finished late could
+        overwrite the result of the next URL).
+        """
+        start_time = time.time()
+        rat_log.info(f"Starting download: {url[:80]}... (Is image: {is_image_task})")
+        try:
+            if is_image_task:
+                result = run_with_timeout(self.sources.save_image_robust, 35, url, proxy, timeout=30)
+            else:
+                result = run_with_timeout(self.sources.save_code, timeout, url, proxy, country_code)
+            rat_log.info(f"Download finished ({time.time() - start_time:.2f}s): {url[:80]}...")
+        except TimeoutError:
+            rat_log.error(f"TIMEOUT: {url[:80]}...")
+            result = error_result(url, f"Scraping timed out after {timeout}s for URL: {url}")
+        except Exception as e:
+            rat_log.error(f"ERROR: Error during scraping: {mask_credentials(str(e))}")
+            result = error_result(url, f"Error during scraping: {str(e)}")
+        if result is None:
+            rat_log.error(f"No result returned for {url} - creating default error result")
+            result = error_result(url, "Critical worker error")
+        return result
+
     def scrape(self):
         """
         Main execution loop that scrapes URLs and updates the database with source code and metadata.
@@ -88,102 +151,9 @@ class SourcesScraper:
             None
         """
 
-        # Initialize an event-based dictionary to signal when scraping results are ready from the worker thread
-        result_dict_available = threading.Event()      
-
-        def scrape_url(sources_url, proxy, country_code, timeout=450, is_image_task_flag=False):
-            """
-            Thread-safe URL scraper with strict timeout functionality.
-
-            Executes the actual scraping payload within a ThreadPoolExecutor. If the process 
-            exceeds the defined timeout, it safely aborts and constructs an error payload 
-            to prevent the main thread from hanging indefinitely.
-
-            Args:
-                sources_url (str): The target URL to be scraped.
-                proxy (str/dict): The proxy server string or dict to route the request through.
-                country_code (str): The requested country origin for proxy routing.
-                timeout (int): Maximum allowed execution time in seconds. Defaults to 450.
-                is_image_task_flag (bool): Indicates if the url is a direct image download.
-
-            Returns:
-                None (Modifies the global result_dict and sets the threading event)
-            """
-            global result_dict  
-            result_dict = None
-            
-            try:
-                rat_log.info(f"Starting download: {sources_url[:80]}... (Is image: {is_image_task_flag})")
-                start_time = time.time()
-                
-                with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
-                    try:
-                        # Wait for the result up to the configured timeout limit
-                        if is_image_task_flag:
-                            future = executor.submit(self.sources.save_image_robust, sources_url, proxy, timeout=30)
-                            result_dict = future.result(timeout=35)
-                        else:
-                            future = executor.submit(self.sources.save_code, sources_url, proxy, country_code)
-                            result_dict = future.result(timeout=timeout)
-                        elapsed = time.time() - start_time
-                        rat_log.info(f"✓ Download finished ({elapsed:.2f}s): {sources_url[:80]}...")
-                    except concurrent.futures.TimeoutError as te:
-                        # Handle cases where the target site hangs or the proxy is too slow
-                        error_msg = f"Scraping timed out after {timeout}s for URL: {sources_url}"
-                        rat_log.error(f"❌ TIMEOUT: {sources_url[:80]}...")
-                        result_dict = {
-                            "file_path": None, 
-                            "request": {"content_type": "error", "status_code": -1},
-                            "final_url": sources_url,
-                            "meta": {"ip": "-1", "main": sources_url},
-                            "error_codes": error_msg,
-                            "content_dict": {"":""}
-                        }
-                    except Exception as e:
-                        error_msg = f"Error during scraping: {str(e)}"
-                        rat_log.error(f"❌ ERROR: {error_msg}")
-                        result_dict = {
-                            "file_path": None, 
-                            "request": {"content_type": "error", "status_code": -1},
-                            "final_url": sources_url,
-                            "meta": {"ip": "-1", "main": sources_url},
-                            "error_codes": error_msg,
-                            "content_dict": {"":""}
-                        }
-                
-                # Failsafe: Ensure result_dict is always populated even if the executor failed silently
-                if result_dict is None:
-                    rat_log.error(f"No result returned for {sources_url} - creating default error result")
-                    result_dict = {
-                        "file_path": None, 
-                        "request": {"content_type": "error", "status_code": -1},
-                        "final_url": sources_url,
-                        "meta": {"ip": "-1", "main": sources_url},
-                        "error_codes": "Critical worker error",
-                        "content_dict": {"":""}
-                    }
-            except Exception as outer_e:
-                rat_log.error(f"Critical error in scrape_url function: {str(outer_e)}")
-                result_dict = {
-                    "file_path": None, 
-                    "request": {"content_type": "error", "status_code": -1},
-                    "final_url": sources_url,
-                    "meta": {"ip": "-1", "main": sources_url},
-                    "error_codes": "Critical worker error",
-                    "content_dict": {"":""}
-                }
-            finally:
-                # Signal the main loop that the dictionary is populated and the thread is finishing
-                elapsed = time.time() - start_time
-                rat_log.info(f"Setting result available for {sources_url} after {elapsed:.2f}s")
-                result_dict_available.set()
-
-
         # Iterate over all sources assigned to this scraper instance
+        claimed_at = getattr(self.db, 'claimed_at', None)
         for source_to_scrape in self.get_sources:
-            global result_dict
-            result_dict = None
-            
             # Unpack database row
             result_id = source_to_scrape[0] 
             url = source_to_scrape[1] 
@@ -204,6 +174,13 @@ class SourcesScraper:
                 self.db.update_result_source_result(result_id, -1, 3, created_at, self.job_server)
                 continue  # Skip all the heavy scraping logic and jump to the next URL!
             # ---------------------------------------
+
+            # The item may have been given back to the queue (and taken by another scraper) while
+            # this batch was waiting: then it is not ours any more. This also refreshes its
+            # timestamp, the sign of life the reset job looks at.
+            if claimed_at is not None and not self.db.start_item(result_id, claimed_at):
+                rat_log.warning(f"Skipping {result_id}: no longer assigned to this scraper")
+                continue
 
             base_main = url
             base_ip = "-1"
@@ -310,42 +287,8 @@ class SourcesScraper:
                                     self.db.update_result_source(result_id, source_id, progress, counter, created_at, self.job_server)
                                     continue
 
-                                max_scrape_time = 450  
-                                start_time = time.time()
-                                
-                                # Spin up a separate thread so we can track exact elapsed time without blocking
-                                thread = threading.Thread(target=scrape_url, args=(url, proxy, country_code, max_scrape_time, is_image_task))
-                                thread.daemon = True  
-                                thread.start()
-
-                                wait_timeout = max_scrape_time * 1.5  
-                                wait_start_time = time.time()
-                                
-                                # Periodically check if the scraping thread has signaled completion
-                                while not result_dict_available.is_set():
-                                    result_dict_available.wait(5)
-                                    elapsed = time.time() - wait_start_time
-                                    if elapsed > wait_timeout:
-                                        rat_log.warning(f"Timeout waiting for result from {url} after {elapsed:.2f}s")
-                                        break
-                                    if int(elapsed) % 60 == 0:
-                                        rat_log.info(f"Still waiting for result from {url} ({elapsed:.2f}s elapsed)")
-                                    if result_dict is not None:
-                                        rat_log.info(f"Result available for {url} after {elapsed:.2f}s")
-                                        break
-                                
-                                if result_dict is None:
-                                    rat_log.info(f"Result dict not available for {url} after {time.time() - wait_start_time:.2f}s")
-                                    result_dict = {
-                                        "file_path": None, 
-                                        "request": {"content_type": "error", "status_code": -1},
-                                        "final_url": url,
-                                        "meta": {"ip": "-1", "main": url},
-                                        "error_codes": "Result unavailable after waiting",
-                                        "content_dict": {"":""}
-                                    }
-                                    
-                                result_dict_available.clear()
+                                max_scrape_time = 450
+                                result_dict = self.scrape_url(url, proxy, country_code, max_scrape_time, is_image_task)
 
                                 file_path = result_dict.get('file_path')
                                 content_type = result_dict.get('request', {}).get('content_type', "error") 
@@ -428,7 +371,7 @@ class SourcesScraper:
                                     log = str(source_id)+"_"+str(result_id)+"\t"+url+"\t"+str(progress)+"\t"+error_code
                                     rat_log.info(log)
 
-                                    proxy_info = f" (Proxy: {proxy})" if proxy else ""
+                                    proxy_info = f" (Proxy: {mask_credentials(proxy)})" if proxy else ""
                                     if proxy_error:
                                         proxy_info += f" Proxy issues: {proxy_error}"
                                     
@@ -449,7 +392,7 @@ class SourcesScraper:
                                 except:
                                     counter = 1
                                 
-                                proxy_info = f" (Proxy: {proxy})" if proxy else ""
+                                proxy_info = f" (Proxy: {mask_credentials(proxy)})" if proxy else ""
                                 if proxy_error:
                                     proxy_info += f" Proxy issues: {proxy_error}"
                                     
@@ -465,7 +408,7 @@ class SourcesScraper:
                                 self.db.update_result_source(result_id, source_id, progress, counter, created_at, self.job_server) 
 
                 except Exception as e:
-                    proxy_info = f" (Proxy: {proxy})" if proxy else ""
+                    proxy_info = f" (Proxy: {mask_credentials(proxy)})" if proxy else ""
                     if proxy_error:
                         proxy_info += f" Proxy issues: {proxy_error}"
                         
@@ -582,18 +525,16 @@ if __name__ == "__main__":
     # Pass the database, logger, and source target instances down to the controller class
     sources_scraper = SourcesScraper(get_sources, job_server, db, logger, sources, country) 
     
+    timed_out = False
     try:
-        # Wrap the scraper in an executor to enforce the strict total execution timeout boundary
-        with concurrent.futures.ThreadPoolExecutor() as executor:
-            future = executor.submit(sources_scraper.scrape)
-            try:
-                future.result(timeout=MAX_TOTAL_RUNTIME)
-            except concurrent.futures.TimeoutError:
-                rat_log.info(f"Scraper exceeded maximum runtime of {MAX_TOTAL_RUNTIME}s")
-            except Exception as e:
-                rat_log.error(f"Scraper error: {str(e)}")
+        # Overall runtime limit. The scraper runs in a daemon thread: when the limit is hit, this
+        # process ends; unfinished items go back to the queue through the reset job.
+        run_with_timeout(sources_scraper.scrape, MAX_TOTAL_RUNTIME)
+    except TimeoutError:
+        timed_out = True
+        rat_log.info(f"Scraper exceeded maximum runtime of {MAX_TOTAL_RUNTIME}s")
     except Exception as e:
-        rat_log.error(f"Critical scraper error: {str(e)}")
+        rat_log.error(f"Scraper error: {str(e)}")
 
     # Log metrics
     runtime = time.time() - start_time
@@ -608,3 +549,10 @@ if __name__ == "__main__":
     except:
         pass
     del sources
+
+    # A worker thread may still hang in a browser call (after a timeout); it would keep the
+    # process alive at exit and block the scheduler's slot. End the process explicitly.
+    if timed_out:
+        rat_log.warning("Ending the scraper process after the runtime limit")
+    logging.shutdown()
+    os._exit(0)

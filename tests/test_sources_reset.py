@@ -5,13 +5,11 @@ SourcesReset.reset(db, job_server)
     Iterates pending sources from db.get_sources_pending(job_server).
     Each row is (composite_id, source_id), e.g. ('result_ai_source:292', 99).
     composite_id is split via db._parse_id() into (fk_column, real_id).
-    For each entry:
-      - If source_id is truthy:
-          writes to logger, increments counter (keyed by the raw composite_id),
-          calls reset_result_source, calls delete_source_pending.
-      - If source_id is falsy:
-          writes to logger, increments counter (keyed by the raw composite_id),
-          calls update_result_source_result (NOT delete_result_source_pending).
+    For each entry only that item goes back to the queue:
+      update_result_source_result(composite_id, 0, <unchanged counter>, now)
+      (the attempt was counted when the item was claimed; results that share the
+      source are not touched), and if there is a source_id:
+      delete_source_pending(source_id, 0, now), which keeps a successful source.
     Always calls db.update_sources_failed(job_server) at the end.
 """
 
@@ -166,18 +164,14 @@ class TestSourcesResetWithSourceId(unittest.TestCase):
     def test_get_source_counter_result_called_with_composite_id(self):
         self.db.get_source_counter_result.assert_called_once_with('result:5')
 
-    def test_counter_incremented_by_one(self):
-        args = self.db.reset_result_source.call_args[0]
-        # counter is the second positional arg
-        self.assertEqual(args[1], 4)   # counter=3 + 1
+    def test_only_this_item_is_reset_with_unchanged_counter(self):
+        self.db.update_result_source_result.assert_called_once()
+        args = self.db.update_result_source_result.call_args[0]
+        self.assertEqual((args[0], args[1], args[2]), ('result:5', 0, 3))
 
-    def test_reset_result_source_called_with_source_id(self):
-        args = self.db.reset_result_source.call_args[0]
-        self.assertIn(99, args)
-
-    def test_reset_result_source_progress_is_zero(self):
-        args = self.db.reset_result_source.call_args[0]
-        self.assertEqual(args[0], 0)
+    def test_results_sharing_the_source_are_not_reset(self):
+        # reset_result_source(source_id) reset every result of the source, also finished ones
+        self.db.reset_result_source.assert_not_called()
 
     def test_delete_source_pending_called_with_source_id(self):
         args = self.db.delete_source_pending.call_args[0]
@@ -196,7 +190,7 @@ class TestSourcesResetWithSourceId(unittest.TestCase):
             _pending_row(composite_id='result:2', source_id=20),
         ]
         db, _, _ = _run(pending=rows)
-        self.assertEqual(db.reset_result_source.call_count, 2)
+        self.assertEqual(db.update_result_source_result.call_count, 2)
         self.assertEqual(db.delete_source_pending.call_count, 2)
 
 
@@ -221,9 +215,9 @@ class TestSourcesResetWithoutSourceId(unittest.TestCase):
         args = self.db.update_result_source_result.call_args[0]
         self.assertEqual(args[1], 0)
 
-    def test_update_result_source_result_counter_incremented_by_one(self):
+    def test_update_result_source_result_counter_unchanged(self):
         args = self.db.update_result_source_result.call_args[0]
-        self.assertEqual(args[2], 4)   # counter=3 + 1
+        self.assertEqual(args[2], 3)   # counted at the claim, not again here
 
     def test_reset_result_source_not_called(self):
         self.db.reset_result_source.assert_not_called()
@@ -251,7 +245,7 @@ class TestSourcesResetCallOrder(unittest.TestCase):
         db._parse_id.side_effect                  = _parse_id
         db.get_sources_pending.return_value       = [_pending_row(composite_id='result:1', source_id=1)]
         db.get_source_counter_result.return_value = 0
-        db.reset_result_source.side_effect        = lambda *a: call_order.append('reset')
+        db.update_result_source_result.side_effect = lambda *a: call_order.append('reset')
         db.update_sources_failed.side_effect      = lambda *a: call_order.append('update_failed')
 
         with patch('builtins.print'):

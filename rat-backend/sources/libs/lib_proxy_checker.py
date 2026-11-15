@@ -10,6 +10,7 @@ if _RAT_BACKEND not in _sys.path:
     _sys.path.insert(0, _RAT_BACKEND)
 from rat_logging import get_logger as _get_logger
 rat_log = _get_logger("sources")
+from rat_net import mask_credentials  # no proxy passwords in the log
 
 import requests
 import time
@@ -30,7 +31,7 @@ def check_proxy(proxy, test_url="https://www.google.com", timeout=10):
     Returns:
         bool: True if proxy is working, False otherwise
     """
-    rat_log.info(f"Testing proxy: {proxy}")
+    rat_log.info(f"Testing proxy: {mask_credentials(proxy)}")
     try:
         # Format the proxy for the requests library
         proxies = {
@@ -53,13 +54,13 @@ def check_proxy(proxy, test_url="https://www.google.com", timeout=10):
         # Check if the request was successful
         request_time = time.time() - start_time
         if response.status_code == 200:
-            rat_log.info(f"Proxy {proxy} is working (response time: {request_time:.2f}s)")
+            rat_log.info(f"Proxy {mask_credentials(proxy)} is working (response time: {request_time:.2f}s)")
             return True
         else:
-            rat_log.info(f"Proxy {proxy} returned status code {response.status_code}")
+            rat_log.info(f"Proxy {mask_credentials(proxy)} returned status code {response.status_code}")
             return False
     except Exception as e:
-        rat_log.error(f"Proxy {proxy} failed: {str(e)}")
+        rat_log.error(f"Proxy {mask_credentials(proxy)} failed: {mask_credentials(str(e))}")
         return False
 
 def get_working_proxy(country_proxy, max_attempts=3):

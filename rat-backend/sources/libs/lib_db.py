@@ -17,11 +17,21 @@ if _RAT_BACKEND not in _sys.path:
     _sys.path.insert(0, _RAT_BACKEND)
 from rat_logging import get_logger as _get_logger
 rat_log = _get_logger("sources")
+from rat_net import mask_credentials  # no proxy passwords in error codes
 
 # load required libs
 import psycopg2
 from psycopg2.extras import execute_values
 from datetime import datetime
+
+# Claiming work is serialized across all scraper processes and servers with this PostgreSQL
+# advisory lock: two scrapers never take the same result.
+CLAIM_LOCK_ID = 72417001
+# A claimed item (progress 2) counts as stuck after this time without a sign of life. One item
+# takes at most ~11 minutes (450 s scraping + safety margin), and the scraper refreshes the
+# timestamp when it starts an item.
+STUCK_AFTER_MINUTES = 15
+
 
 class DB:
     """Database class"""
@@ -73,7 +83,7 @@ class DB:
     def get_sources_pending(self, job_server):
         """
         Get all pending sources from ALL tables (progress = 2 or progress = -1)
-        OPTIMIZED: 'progress = -1' gets retried instantly, 'progress = 2' gets a 5-minute grace period.
+        'progress = -1' is retried at once, 'progress = 2' only after STUCK_AFTER_MINUTES without a sign of life.
         CRITICAL FIX 1: Uses 'result' instead of 'id' for result_source to match composite ID logic!
         CRITICAL FIX 2: Removed job_server restriction so ANY active server can clean up dead jobs globally.
         """
@@ -83,7 +93,7 @@ class DB:
             SELECT 'result:' || result AS composite_rs_id, source 
             FROM result_source 
             WHERE (
-                (progress = 2 AND created_at < now() - interval '5 minutes') 
+                (progress = 2 AND created_at < now() - make_interval(mins => %(stuck)s)) 
                 OR progress = -1
             ) AND counter < 3
             
@@ -92,7 +102,7 @@ class DB:
             SELECT 'result_ai_source:' || id AS composite_rs_id, source 
             FROM result_ai_source 
             WHERE (
-                (progress = 2 AND created_at < now() - interval '5 minutes') 
+                (progress = 2 AND created_at < now() - make_interval(mins => %(stuck)s)) 
                 OR progress = -1
             ) AND counter < 3
             
@@ -101,10 +111,10 @@ class DB:
             SELECT 'result_image:' || id AS composite_rs_id, source 
             FROM result_image 
             WHERE (
-                (progress = 2 AND created_at < now() - interval '5 minutes') 
+                (progress = 2 AND created_at < now() - make_interval(mins => %(stuck)s)) 
                 OR progress = -1
             ) AND counter < 3
-        """)
+        """, {'stuck': STUCK_AFTER_MINUTES})
         
         sources_pending = cur.fetchall()
         conn.commit()
@@ -122,8 +132,8 @@ class DB:
         conn = self.connect_to_db()
         cur = conn.cursor()
         
-        # Changed from 10 to 5 minutes to speed up the failure detection
-        threshold_time = datetime.now() - timedelta(minutes=5)
+        # same grace as for stuck items: an item in its last attempt may still be running
+        threshold_time = datetime.now() - timedelta(minutes=STUCK_AFTER_MINUTES)
         
         try:
             cur.execute("SET lock_timeout = '10s';")
@@ -309,6 +319,7 @@ class DB:
         return bool(check_progress)
 
     def update_source(self, source_id, file_path, progress, content_type, error_code, status_code, created_at, content_dict):
+        error_code = mask_credentials(error_code)
         conn = self.connect_to_db()
         cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
         
@@ -412,7 +423,9 @@ class DB:
         """
         conn = DB.connect_to_db(self)
         cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
-        cur.execute("Update source SET progress = %s, created_at =%s WHERE id = %s", (progress, created_at, source_id))
+        # a source that was scraped successfully (progress 1) may be shared by other results: keep it
+        cur.execute("UPDATE source SET progress = %s, created_at = %s WHERE id = %s AND progress IS DISTINCT FROM 1",
+                    (progress, created_at, source_id))
         conn.commit()
         conn.close()
 
@@ -454,15 +467,26 @@ class DB:
 
     def reset(self, job_server):
         """
-        Call reset when the sources_controller stops and delete pending sources
+        Called when the sources controller stops: give the items this server had claimed and not
+        finished back to the queue (other servers' running items are left alone).
         """
-        sources_pending = self.get_sources_pending(job_server)
-        for sources_pending in sources_pending:
-            source_id = sources_pending[0]
-            progress = 0
-            created_at = datetime.now()
-            self.delete_source_pending(source_id, progress, created_at)
-            self.reset_result_source(progress, 0, created_at, source_id)
+        conn = self.connect_to_db()
+        cur = conn.cursor()
+        now = datetime.now()
+        try:
+            for table in ('result_source', 'result_ai_source', 'result_image'):
+                cur.execute(f"""
+                    UPDATE source SET progress = 0, created_at = %s
+                    WHERE progress = 2 AND id IN (SELECT source FROM {table} WHERE progress = 2 AND job_server = %s)""",
+                            (now, job_server))
+                cur.execute(f"UPDATE {table} SET progress = 0, created_at = %s WHERE progress = 2 AND job_server = %s",
+                            (now, job_server))
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
 
     def get_result_source(self, result_id):
         fk_column, real_id = self._parse_id(result_id)
@@ -547,31 +571,69 @@ class DB:
             ORDER BY rank_within_study ASC, study_date DESC
             LIMIT 20;
         """
-        cur.execute(sql)
-        sources = cur.fetchall()
-        conn.commit()
-        conn.close()
+        claimed_at = datetime.now()
+        claimed = []
+        try:
+            # one claimer at a time (all processes, all servers); released at commit
+            cur.execute("SELECT pg_advisory_xact_lock(%s)", (CLAIM_LOCK_ID,))
+            cur.execute(sql)
+            for composite_id, url, country_name, code in cur.fetchall():
+                if self._claim(cur, composite_id, claimed_at, job_server):
+                    claimed.append([composite_id, url, country_name, code])
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+        # the claim time identifies this batch: see start_item()
+        self.claimed_at = claimed_at
+        return claimed
 
-        sources_list = []
-        for s in sources:
-            progress = 2
-            result_id = s[0] 
-            result_url = s[1]
-            result_country = s[2]
-            country_code = s[3]
+    def _claim(self, cur, composite_id, claimed_at, job_server):
+        """Mark one item as taken (progress 2, one more attempt) if it is still open. True if claimed."""
+        fk_column, real_id = self._parse_id(composite_id)
+        if fk_column == 'result':
+            cur.execute("""
+                UPDATE result_source SET progress = 2, counter = counter + 1, created_at = %s, job_server = %s
+                WHERE result = %s AND progress = 0 AND counter < 3 RETURNING id""",
+                        (claimed_at, job_server, real_id))
+            if cur.fetchone():
+                return True
+            cur.execute("""
+                INSERT INTO result_source (result, progress, counter, created_at, job_server)
+                SELECT %s, 2, 1, %s, %s
+                WHERE NOT EXISTS (SELECT 1 FROM result_source WHERE result = %s) RETURNING id""",
+                        (real_id, claimed_at, job_server, real_id))
+            return cur.fetchone() is not None
+        table = {'result_ai_source': 'result_ai_source', 'result_image': 'result_image'}.get(fk_column)
+        if table is None:
+            return False
+        cur.execute(f"""
+            UPDATE {table} SET progress = 2, counter = COALESCE(counter, 0) + 1, created_at = %s, job_server = %s
+            WHERE id = %s AND (progress IS NULL OR (progress = 0 AND COALESCE(counter, 0) < 3)) RETURNING id""",
+                    (claimed_at, job_server, real_id))
+        return cur.fetchone() is not None
 
-            if self.get_result_source(result_id):
-                counter = self.get_source_counter_result(result_id)
-                counter = counter + 1
-                created_at = datetime.now()
-                self.update_result_source_result(result_id, progress, counter, created_at, job_server)
-            else:
-                created_at = datetime.now()
-                self.insert_result_source(result_id, progress, created_at, job_server)
-
-            sources_list.append([result_id, result_url, result_country, country_code])
-
-        return sources_list
+    def start_item(self, composite_id, claimed_at):
+        """
+        Right before scraping a claimed item: refresh its timestamp (sign of life for the reset job)
+        and check that it is still ours. False if it was reset and possibly taken by another
+        scraper in the meantime: then this process must skip it.
+        """
+        fk_column, real_id = self._parse_id(composite_id)
+        table, key = {'result': ('result_source', 'result'), 'result_ai_source': ('result_ai_source', 'id'),
+                      'result_image': ('result_image', 'id')}[fk_column]
+        conn = self.connect_to_db()
+        cur = conn.cursor()
+        try:
+            cur.execute(f"UPDATE {table} SET created_at = %s WHERE {key} = %s AND progress = 2 AND created_at = %s RETURNING id",
+                        (datetime.now(), real_id, claimed_at))
+            ok = cur.fetchone() is not None
+            conn.commit()
+            return ok
+        finally:
+            conn.close()
 
     def check_db_connection(self):
         """
