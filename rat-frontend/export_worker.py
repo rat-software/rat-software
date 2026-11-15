@@ -79,7 +79,7 @@ def run_job(job):
                                'Please contact the administrators.')
         started = time.perf_counter()
         sheets = json.loads(job.sheets) if job.sheets else []
-        build_export_zip(study, set(sheets), part_path, progress=_progress(job))
+        build_export_zip(study, set(sheets), part_path, progress=_progress(job), include_archive=job.include_archive)
         os.replace(part_path, final_path)
         job.status, job.progress, job.error = 'done', None, None
         job.file_name, job.file_size = final_name, os.path.getsize(final_path)

@@ -61,6 +61,21 @@ def delete_files():
             missing += 1
     return {"deleted": deleted, "missing": missing}, 200
 
+@app.route('/download/<filename>')
+def download(filename):
+    """
+    The stored file as it is (e.g. for the study archive built by the frontend's export worker).
+    Server-to-server only: requires the API key header.
+    """
+    if request.headers.get('X-API-Key') != app.config['API_KEY']:
+        return {"error": "Unauthorized"}, 401
+    folder = os.path.realpath(app.config['STORAGE_FOLDER'])
+    safe = secure_filename(filename)
+    path = os.path.realpath(os.path.join(folder, safe))
+    if not safe or not path.startswith(folder + os.sep) or not os.path.isfile(path):
+        return {"error": "File not found"}, 404
+    return send_file(path, as_attachment=True, download_name=safe)
+
 @app.route('/view/<filename>/<file_type>')
 def view(filename, file_type):
     """

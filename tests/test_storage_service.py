@@ -406,5 +406,29 @@ class TestDelete(_Base):
         r = self._post(['x'] * 1001)
         self.assertEqual(r.status_code, 400)
 
+class TestDownload(_Base):
+    """/download/<name>: the stored file as it is, for the frontend's export worker (API key only)."""
+
+    def _store(self, name, data=b'PK-data'):
+        with open(os.path.join(self.tmpdir, name), 'wb') as f:
+            f.write(data)
+
+    def test_requires_api_key(self):
+        self._store('a.zip')
+        self.assertEqual(self.client.get('/download/a.zip').status_code, 401)
+        self.assertEqual(self.client.get('/download/a.zip', headers={'X-API-Key': 'wrong'}).status_code, 401)
+
+    def test_returns_the_file(self):
+        self._store('a.zip', b'zip-bytes')
+        r = self.client.get('/download/a.zip', headers={'X-API-Key': TEST_API_KEY})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.data, b'zip-bytes')
+
+    def test_missing_file_and_path_tricks_are_404(self):
+        h = {'X-API-Key': TEST_API_KEY}
+        self.assertEqual(self.client.get('/download/nope.zip', headers=h).status_code, 404)
+        self.assertEqual(self.client.get('/download/..%2F..%2Fetc%2Fpasswd', headers=h).status_code, 404)
+
+
 if __name__ == '__main__':
     unittest.main()

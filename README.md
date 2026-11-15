@@ -269,6 +269,12 @@ Optional settings in `rat-frontend/.env`:
 | `EXPORT_MIN_FREE_MB` | `1024` | an export does not start with less free disk space |
 | `RAT_BASE_URL` | `https://` + `SERVER_NAME` | public address of RAT for the link in the e-mail |
 
+Optionally the export includes an **archive** of the captured pages (screenshots and source code of
+SERP pages and result pages, unpacked into folders with `archive/index.csv`). The worker reads these
+files from `STORAGE_FOLDER` if the storage service runs on the same server, otherwise from the storage
+service's `/download` endpoint with `STORAGE_BASE_URL` and `API_UPLOAD_KEY` (update the storage
+service to this version for that endpoint).
+
 The e-mail uses the normal mail settings (`MAIL_SERVER`, ...). For a one-off run, e.g. for
 testing: `python export_worker.py --once`.
 

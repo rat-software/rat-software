@@ -7,6 +7,7 @@ from .analysis_func import (get_result_stats, get_evaluation_stats, get_classifi
                            get_top_main_domains, get_answer_stats, convert_answer_stats_to_df,
                            classifier_rows_of_study)
 from ..forms import ExportForm
+from ..utils.study_archive import count_archive_files
 from flask import request, render_template, send_file, flash, redirect, url_for, abort
 from markupsafe import Markup, escape
 import os
@@ -294,13 +295,17 @@ README_TEXT = """RAT report export
               Excel sheet (1,048,576 rows) continue on "<sheet> (2)", "<sheet> (3)", ...
 csv/          every raw-data table as CSV (UTF-8, comma separated): no row limit,
               suitable for R, Python or SPSS.
+archive/      (if selected) screenshots and source code of the captured pages:
+              serps/<search engine>/<query>_p<page>_<id>/, sources/<source id>_<domain>/,
+              images/<id>/. archive/index.csv lists which folder belongs to which
+              result (ID = the IDs in the tables) and which pages have no files.
 
 Study: {study_id}  {study_name}
 Created: {created}
 """
 
 
-def build_export_zip(study, sheet_keys, path, progress=None):
+def build_export_zip(study, sheet_keys, path, progress=None, include_archive=False):
     """
     Build the export ZIP for ``study`` at ``path`` (Excel with the selected sheets + CSV of the
     raw-data tables + README). ``progress(text)`` is called before every sheet.
@@ -341,6 +346,11 @@ def build_export_zip(study, sheet_keys, path, progress=None):
                 progress("Writing Excel file")
             workbook.close()
             z.write(xlsx_path, arcname=f"{base}.xlsx")
+            if include_archive:
+                from ..utils.study_archive import write_archive
+                written_files, missing = write_archive(z, study.id, progress=progress)
+                app.logger.info("Export study %s: archive with %d page files (%d missing in storage)",
+                                study.id, written_files, missing)
             z.writestr("README.txt", README_TEXT.format(name=base, study_id=study.id, study_name=study.name or '',
                                                         created=datetime.now().strftime('%Y-%m-%d %H:%M')))
     return written
@@ -745,6 +755,7 @@ def export(id):
             flash('An export of this study is already being prepared. It will appear below when it is ready.', 'info')
         else:
             db.session.add(ExportJob(study_id=study.id, user_id=current_user.id, sheets=json.dumps(selected),
+                                     include_archive=request.form.get('archive') == '1',
                                      status='queued', created_at=datetime.utcnow()))
             db.session.add(AnalyticsEvent(event_type='study_export', user_id=current_user.id, study_id=study.id))
             db.session.commit()
@@ -759,6 +770,7 @@ def export(id):
                            available_data=StudyReport(study).available(),
                            sheets=SHEETS,
                            jobs=jobs,
+                           archive_files=count_archive_files(study.id),
                            now=datetime.utcnow())
 
 

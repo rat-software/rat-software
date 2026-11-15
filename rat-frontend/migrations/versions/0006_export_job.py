@@ -1,8 +1,9 @@
 """Background report exports
 
 Large studies took too long to export within one web request. The export
-page now queues an export_job; export_worker.py builds the ZIP (Excel + CSV)
-and the page offers it for download until it expires.
+page now queues an export_job; export_worker.py builds the ZIP (Excel + CSV,
+optionally the archive of screenshots and source code) and the page offers
+it for download until it expires.
 
 Revision ID: 0006_export_job
 Revises: 0005_relative_ai_source_urls
@@ -23,6 +24,7 @@ def upgrade():
             study INTEGER NOT NULL REFERENCES study(id) ON DELETE CASCADE,
             "user" INTEGER REFERENCES "user"(id) ON DELETE SET NULL,
             sheets TEXT,
+            include_archive BOOLEAN NOT NULL DEFAULT false,
             status VARCHAR(20) NOT NULL DEFAULT 'queued',
             progress VARCHAR(200),
             file_name VARCHAR(255),
