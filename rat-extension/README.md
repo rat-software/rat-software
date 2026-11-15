@@ -112,6 +112,23 @@ SOCKS proxies with credentials are not supported by Chrome and are rejected when
 
 ---
 
+#### 6. Recapturing pages RAT could not capture
+
+Some websites block automated capturing with a check ("verify you are human"). Such pages can be
+captured again in your own browser:
+
+1. In RAT, open the study and follow *Recapture pages* to download a task file (JSON). It only
+   lists result IDs and URLs; no passwords or database access are given to the extension.
+2. In the side panel, click *Recapture failed pages*, load the task file and start. The pages open
+   one after another; screenshot and HTML are saved. When a page shows a check, the extension
+   **waits for you** to complete it and click *Continue* (or *Skip page*). It never tries to solve
+   or get around a check itself.
+3. Download the result ZIP and upload it on the same page in RAT. The pages are marked as captured
+   with the extension (export column "Capture Method").
+
+Use a separate browser profile without personal logins: pages are captured as your browser shows
+them (language, cookies, region).
+
 ### Running unattended (server, container, second PC)
 
 The extension has to run inside a real, non-headless browser window; headless Chrome is detected much more easily. A virtual display is enough.

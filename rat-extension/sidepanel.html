@@ -430,6 +430,7 @@
     </div>
     
     <input type="file" id="importDesignInput" accept=".zip" style="display: none;">
+    <button id="openRecaptureBtn" class="btn-secondary" style="margin-top:8px; font-size:11px;">📸 Recapture failed pages <span class="tooltip" data-tip="Capture pages again that RAT could not capture automatically, using a task file from RAT.">?</span></button>
 
 
     <div style="margin-top:15px; font-size:12px; font-weight:bold; color:#666; margin-bottom:5px">Your Sessions</div>
@@ -712,6 +713,41 @@
   </div>
 
 
+  <div id="recaptureView" class="view">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 2px solid #e9ecef; margin-bottom: 10px; padding-bottom: 8px;">
+        <h2 style="margin-bottom:0; border-bottom:none; padding-bottom:0;">Recapture failed pages</h2>
+        <button id="backFromRecaptureBtn" class="btn-secondary btn-sm" style="width:auto; margin:0; padding:4px 8px;">Back</button>
+    </div>
+    <div style="font-size:12px; line-height:1.45; margin-bottom:10px;">
+        Load a task file from RAT (study page &rarr; <em>Recapture pages</em>). The pages open one after another in a
+        tab; screenshot and HTML are saved. If a page shows a check ("verify you are human"), the extension
+        <strong>waits for you</strong> to complete it &mdash; it never tries to solve it itself.
+        Please use a separate browser profile without personal logins.
+    </div>
+    <input type="file" id="recaptureFile" accept=".json">
+    <div id="recaptureInfo" style="font-size:12px; margin:8px 0;"></div>
+    <label style="display:flex; align-items:center; gap:6px; font-size:12px; margin-top:6px;">
+        <input type="checkbox" id="recaptureManual" style="width:auto; margin:0;"> Pause before every capture (e.g. to close cookie banners)
+    </label>
+    <label style="font-size:12px; margin-top:6px;">Wait after loading (seconds)</label>
+    <input type="number" id="recaptureWait" value="4" min="1" max="60">
+    <div class="row" style="margin-top:10px;">
+        <button id="recaptureStartBtn" class="btn-primary" disabled>Start</button>
+        <button id="recaptureStopBtn" class="btn-secondary" disabled>Stop</button>
+    </div>
+    <div id="recaptureWaitBox" style="display:none; margin-top:10px; padding:8px; background:#fff3cd; border:1px solid #ffeeba; border-radius:4px; font-size:12px;">
+        <div id="recaptureWaitText"></div>
+        <div class="row" style="margin-top:8px;">
+            <button id="recaptureContinueBtn" class="btn-success btn-sm">Continue</button>
+            <button id="recaptureCaptureAnywayBtn" class="btn-warning btn-sm">Capture as is</button>
+            <button id="recaptureSkipBtn" class="btn-secondary btn-sm">Skip page</button>
+        </div>
+    </div>
+    <div id="recaptureStatus" style="font-size:12px; margin-top:10px; font-weight:bold;"></div>
+    <div id="recaptureLog" style="font-size:11px; font-family:monospace; max-height:220px; overflow:auto; margin-top:6px; background:#f8f9fa; border:1px solid #e9ecef; padding:6px; white-space:pre-wrap;"></div>
+    <button id="recaptureDownloadBtn" class="btn-success" style="margin-top:10px;" disabled>Download result ZIP for RAT</button>
+  </div>
+
   <div id="engineView" class="view">
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 2px solid #e9ecef; margin-bottom: 10px; padding-bottom: 8px;">
         <h2 style="margin-bottom:0; border-bottom:none; padding-bottom:0;">Scraper Sandbox</h2>
@@ -890,5 +926,6 @@
 
   <script src="jszip.min.js"></script>
   <script src="sidepanel.js"></script>
+  <script src="recapture-panel.js"></script>
 </body>
 </html>

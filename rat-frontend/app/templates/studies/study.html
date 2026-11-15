@@ -175,6 +175,12 @@
             </button>
           </form>
         </div>
+        {% if not study.live_link_mode and (results > 0 or ai_source_count > 0) %}
+        <div class="small mb-3">
+          <a href="{{ url_for('recapture', id=study.id) }}"><i class="fa-solid fa-camera-rotate me-1"></i>Recapture
+            pages that could not be captured automatically (with the browser extension)</a>
+        </div>
+        {% endif %}
 
         {% set has_any_data = (results > 0 or results_ai > 0 or results_chatbot > 0 or results_serp > 0 or ai_source_count > 0 or results_image > 0) %}
         {% set has_scrapeable_data = (results > 0 or ai_source_count > 0 or results_image > 0) %}

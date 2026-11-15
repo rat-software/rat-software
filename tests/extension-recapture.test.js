@@ -1,0 +1,49 @@
+/**
+ * Recapture of failed pages (rat-extension/lib/recapture.js, recapture-panel.js):
+ * check pages are recognised (then the panel waits for the researcher, it never solves them),
+ * and the result ZIP has the format RAT's import expects.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const EXT = path.join(__dirname, '..', 'rat-extension');
+const lib = fs.readFileSync(path.join(EXT, 'lib', 'recapture.js'), 'utf8');
+const panel = fs.readFileSync(path.join(EXT, 'recapture-panel.js'), 'utf8');
+// eslint-disable-next-line no-new-func
+const { recaptureDetectBlock } = new Function(`${lib}\nreturn { recaptureDetectBlock };`)();
+
+describe('recaptureDetectBlock', () => {
+  test('check pages', () => {
+    expect(recaptureDetectBlock({ html: '<title>Just a moment...</title><script>window._cf_chl_opt={}</script>', textLength: 60 })).toBe('cloudflare');
+    expect(recaptureDetectBlock({ html: '<div id="px-captcha"></div>', textLength: 20 })).toBe('perimeterx');
+    expect(recaptureDetectBlock({ html: '<h1>Verify you are human</h1>', textLength: 40 })).toBe('check page');
+  });
+  test('normal pages, also with a captcha script on a long page', () => {
+    expect(recaptureDetectBlock({ html: '<p>Kaffee</p>', textLength: 5000 })).toBeNull();
+    expect(recaptureDetectBlock({ html: '<script src="recaptcha/api.js"></script>' + '<p>x</p>'.repeat(10), textLength: 6000 })).toBeNull();
+    expect(recaptureDetectBlock({ html: '', textLength: 0 })).toBeNull();
+  });
+});
+
+describe('recapture panel', () => {
+  test('waits for the researcher at a check page and never solves it', () => {
+    expect(panel).toMatch(/while \(check\.blocked && !captureAnyway\)/);
+    expect(panel).toMatch(/waitForUser\(/);
+    expect(lib).not.toMatch(/Input\.dispatch(Mouse|Key)Event/);      // no clicks or typing on the page
+  });
+  test('result ZIP matches the RAT import', () => {
+    expect(panel).toMatch(/format: 'rat-recapture-result'/);
+    expect(panel).toMatch(/items\/\$\{entry\.folder\}\/source\.html/);
+    expect(panel).toMatch(/items\/\$\{entry\.folder\}\/screenshot\.jpg/);
+    expect(panel).toMatch(/study_id: task\.study_id/);
+    expect(panel).toMatch(/task file from RAT|rat-recapture-tasks/);
+  });
+  test('the service worker loads the capture part and answers the panel', () => {
+    const bg = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8');
+    expect(bg).toMatch(/importScripts\([^)]*'lib\/recapture\.js'/);
+    expect(bg).toMatch(/case "RECAPTURE_CAPTURE": return await recaptureCapture\(p\.tabId\)/);
+    const html = fs.readFileSync(path.join(EXT, 'sidepanel.html'), 'utf8');
+    expect(html).toMatch(/<script src="recapture-panel\.js"><\/script>/);
+    expect(html).toMatch(/id="recaptureView"/);
+  });
+});

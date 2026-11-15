@@ -5,7 +5,7 @@
  * (keepalive, watchdog, crash recovery, captcha back-off, webhooks, recurring studies).
  */
 
-importScripts('lib/proxy.js', 'lib/human.js', 'lib/redirects.js');
+importScripts('lib/proxy.js', 'lib/human.js', 'lib/redirects.js', 'lib/recapture.js');
 
 // --- 1. CONFIGURATION & STATE ---
 const DB_NAME = "RAT_Database";
@@ -297,6 +297,8 @@ async function handleMessage(msg) {
     if (!db) await initDB();
     const p = msg.payload || {};
     switch (msg.action) {
+        case "RECAPTURE_INSPECT": return await recaptureInspect(p.tabId);
+        case "RECAPTURE_CAPTURE": return await recaptureCapture(p.tabId);
         case "GET_SESSIONS":
         case "REFRESH_SESSIONS": broadcastSessionList(); break;
         case "CREATE_SESSION": return await createNewSession(p);
