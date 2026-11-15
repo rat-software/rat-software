@@ -13,6 +13,10 @@ from datetime import datetime
 import hashlib
 import json
 
+# Advisory lock namespace for claiming classification work (second key: classifier id).
+CLAIM_LOCK_NAMESPACE = 72418
+
+
 class DB:
     """
     Database class to handle various database operations.
@@ -211,17 +215,20 @@ class DB:
                 num_ai = sum(1 for t in llm_tasks if t.get('target_type', 'all') in ('all', 'ai_overview') and t.get('active', True))
                 num_chatbot = sum(1 for t in llm_tasks if t.get('target_type', 'all') in ('all', 'chatbot') and t.get('active', True))
                 
-                filter_r = f"AND (SELECT COUNT(*) FROM classifier_indicator ci WHERE ci.classifier = {classifier_id} AND ci.result = r.id) < {num_organic}" if num_organic > 0 else "AND FALSE"
-                filter_ras = f"AND (SELECT COUNT(*) FROM classifier_indicator ci WHERE ci.classifier = {classifier_id} AND ci.result_ai_source = ras.id) < {num_source}" if num_source > 0 else "AND FALSE"
-                filter_rai = f"AND (SELECT COUNT(*) FROM classifier_indicator ci WHERE ci.classifier = {classifier_id} AND ci.result_ai = rai.id) < {num_ai}" if num_ai > 0 else "AND FALSE"
-                filter_rcb = f"AND (SELECT COUNT(*) FROM classifier_indicator ci WHERE ci.classifier = {classifier_id} AND ci.result_chatbot = rcb.id) < {num_chatbot}" if num_chatbot > 0 else "AND FALSE"
+                filter_r = f"AND (SELECT COUNT(*) FROM classifier_indicator ci WHERE ci.classifier = {classifier_id} AND ci.result = r.id AND NOT (ci.value IN ('error', 'error_api', 'error_timeout', 'error_invalid_json', 'error_empty') AND COALESCE(ci.retry_count, 0) < {self.max_counter})) < {num_organic}" if num_organic > 0 else "AND FALSE"
+                filter_ras = f"AND (SELECT COUNT(*) FROM classifier_indicator ci WHERE ci.classifier = {classifier_id} AND ci.result_ai_source = ras.id AND NOT (ci.value IN ('error', 'error_api', 'error_timeout', 'error_invalid_json', 'error_empty') AND COALESCE(ci.retry_count, 0) < {self.max_counter})) < {num_source}" if num_source > 0 else "AND FALSE"
+                filter_rai = f"AND (SELECT COUNT(*) FROM classifier_indicator ci WHERE ci.classifier = {classifier_id} AND ci.result_ai = rai.id AND NOT (ci.value IN ('error', 'error_api', 'error_timeout', 'error_invalid_json', 'error_empty') AND COALESCE(ci.retry_count, 0) < {self.max_counter})) < {num_ai}" if num_ai > 0 else "AND FALSE"
+                filter_rcb = f"AND (SELECT COUNT(*) FROM classifier_indicator ci WHERE ci.classifier = {classifier_id} AND ci.result_chatbot = rcb.id AND NOT (ci.value IN ('error', 'error_api', 'error_timeout', 'error_invalid_json', 'error_empty') AND COALESCE(ci.retry_count, 0) < {self.max_counter})) < {num_chatbot}" if num_chatbot > 0 else "AND FALSE"
                 
                 check_organic = "AND TRUE"
                 check_source = "AND TRUE"
                 check_ai = "AND TRUE"
                 check_chatbot = "AND TRUE"
             else:
-                filter_r = filter_ras = filter_rai = filter_rcb = f"AND (cr.id IS NULL OR (cr.value IN ('error', 'skipped_timeout', 'classifier_error') AND COALESCE(cr.retry_count, 0) < {self.max_counter}))"
+                # 'source_failed': the page could not be captured when the classifier last looked; the
+                # queries below only return captured sources (progress 1), so it has been captured since
+                # (e.g. recaptured with the browser extension) and is classified now.
+                filter_r = filter_ras = filter_rai = filter_rcb = f"AND (cr.id IS NULL OR cr.value = 'source_failed' OR (cr.value IN ('error', 'skipped_timeout', 'classifier_error') AND COALESCE(cr.retry_count, 0) < {self.max_counter}))"
                 
                 check_organic = "AND EXISTS (SELECT 1 FROM allowed_types WHERE type_name = 'organic')"
                 check_source  = "AND EXISTS (SELECT 1 FROM allowed_types WHERE type_name = 'ai sources')"
@@ -298,6 +305,9 @@ class DB:
                     LIMIT 10
                 """
             
+            # Serialize claiming per classifier (all processes and servers): without it, two
+            # processes could both find no result row and both insert one (duplicates).
+            cur.execute("SELECT pg_advisory_xact_lock(%s, %s)", (CLAIM_LOCK_NAMESPACE, int(classifier_id)))
             cur.execute(query, (
                 classifier_id, 
                 classifier_id, study_id, 
@@ -320,7 +330,9 @@ class DB:
                     locked = False
                     if row:
                         if row['value'] != 'in process':
-                            cur.execute("UPDATE classifier_result SET value = 'in process', created_at = %s, job_server = %s, retry_count = COALESCE(retry_count, 0) + 1 WHERE id = %s RETURNING id", (datetime.now(), self.job_server, row['id']))
+                            # a former 'source_failed' starts with a fresh attempt count
+                            attempts = "1" if row['value'] == 'source_failed' else "COALESCE(retry_count, 0) + 1"
+                            cur.execute(f"UPDATE classifier_result SET value = 'in process', created_at = %s, job_server = %s, retry_count = {attempts} WHERE id = %s RETURNING id", (datetime.now(), self.job_server, row['id']))
                             if cur.fetchone(): locked = True
                     else:
                         cur.execute(f"INSERT INTO classifier_result (classifier, value, {fk_column}, created_at, job_server, study, retry_count) VALUES (%s, 'in process', %s, %s, %s, %s, 1) RETURNING id", (classifier_id, real_id, datetime.now(), self.job_server, study_id))
@@ -379,12 +391,13 @@ class DB:
             with self.connect_to_db() as conn:
                 cur = conn.cursor()
                 
-                query = f"UPDATE classifier_result SET value=%s, created_at=%s WHERE {fk_column} = %s AND classifier = %s RETURNING id"
-                cur.execute(query, (value, created_at, real_id, classifier_id))
+                version = getattr(self, 'score_version', None)
+                query = f"UPDATE classifier_result SET value=%s, created_at=%s, version=%s WHERE {fk_column} = %s AND classifier = %s RETURNING id"
+                cur.execute(query, (value, created_at, version, real_id, classifier_id))
                 
                 if not cur.fetchone():
-                    insert_query = f"INSERT INTO classifier_result (classifier, value, {fk_column}, created_at, job_server, study) VALUES (%s, %s, %s, %s, %s, (SELECT study FROM {fk_column} WHERE id = %s))"
-                    cur.execute(insert_query, (classifier_id, value, real_id, created_at, getattr(self, 'job_server', 'unknown_server'), real_id))
+                    insert_query = f"INSERT INTO classifier_result (classifier, value, {fk_column}, created_at, job_server, study, version) VALUES (%s, %s, %s, %s, %s, (SELECT study FROM {fk_column} WHERE id = %s), %s)"
+                    cur.execute(insert_query, (classifier_id, value, real_id, created_at, getattr(self, 'job_server', 'unknown_server'), real_id, version))
                     
                 conn.commit()
         except Exception as e:
@@ -407,11 +420,12 @@ class DB:
             cur.execute("DELETE FROM classifier_result WHERE value = 'in process' AND result = %s", (result,))
             conn.commit()
 
-    def reset(self, job_server):
+    def reset(self, job_server, stopping=False):
         """
-        Reset any unfinished classifiers in the database.
-        Cleans up deadlocks and crashed jobs globally if they are stuck 'in process' for too long,
-        or explicitly resets local jobs for the current server.
+        Reset unfinished classifications: items stuck 'in process' for more than 30 minutes
+        (any server). With ``stopping=True`` (the controller of this server is being stopped)
+        also every item of this server, however recent. The hourly reset job must not do that:
+        it would reset items this server is classifying right now, so they ran twice.
         """
         from datetime import datetime, timedelta
         
@@ -426,21 +440,21 @@ class DB:
                     SET value = 'classifier_failed_permanently', created_at = NOW()
                     WHERE value = 'in process' 
                       AND COALESCE(retry_count, 0) >= %s
-                      AND (created_at < %s OR job_server = %s)
-                """, (self.max_counter, cutoff_time, job_server))
+                      AND (created_at < %s OR (%s AND job_server = %s))
+                """, (self.max_counter, cutoff_time, stopping, job_server))
                 
                 cur.execute("""
                     UPDATE classifier_result 
                     SET value = 'error', created_at = NOW()
                     WHERE value = 'in process' 
                       AND COALESCE(retry_count, 0) < %s
-                      AND (created_at < %s OR job_server = %s)
-                """, (self.max_counter, cutoff_time, job_server))
+                      AND (created_at < %s OR (%s AND job_server = %s))
+                """, (self.max_counter, cutoff_time, stopping, job_server))
                 
                 cur.execute("""
                     DELETE FROM classifier_indicator 
-                    WHERE value = 'in process' AND (created_at < %s OR job_server = %s)
-                """, (cutoff_time, job_server))
+                    WHERE value = 'in process' AND (created_at < %s OR (%s AND job_server = %s))
+                """, (cutoff_time, stopping, job_server))
                 
                 cur.execute("""
                     UPDATE classifier_result 
@@ -755,20 +769,21 @@ class DB:
                     cur = conn.cursor()
                     
                     cur.execute(f"""
-                        UPDATE classifier_indicator 
-                        SET value = 'in process', job_server = %s, created_at = NOW() 
-                        WHERE classifier = %s AND {fk_column} = %s AND indicator = %s 
-                        AND value IN ('error', 'error_api', 'error_timeout', 'error_invalid_json', 'error_empty') 
+                        UPDATE classifier_indicator
+                        SET value = 'in process', job_server = %s, created_at = NOW(), retry_count = COALESCE(retry_count, 0) + 1
+                        WHERE classifier = %s AND {fk_column} = %s AND indicator = %s
+                        AND value IN ('error', 'error_api', 'error_timeout', 'error_invalid_json', 'error_empty')
+                        AND COALESCE(retry_count, 0) < %s
                         RETURNING id
-                    """, (job_server, classifier_id, real_id, indicator))
+                    """, (job_server, classifier_id, real_id, indicator, self.max_counter))
                     
                     if cur.fetchone():
                         conn.commit()
                         return True
                     
                     cur.execute(f"""
-                        INSERT INTO classifier_indicator (indicator, value, classifier, {fk_column}, created_at, job_server, study)
-                        SELECT %s, 'in process', %s, %s, NOW(), %s, (SELECT study FROM {fk_column} WHERE id = %s)
+                        INSERT INTO classifier_indicator (indicator, value, classifier, {fk_column}, created_at, job_server, study, retry_count)
+                        SELECT %s, 'in process', %s, %s, NOW(), %s, (SELECT study FROM {fk_column} WHERE id = %s), 1
                         WHERE NOT EXISTS (
                             SELECT 1 FROM classifier_indicator 
                             WHERE classifier = %s AND {fk_column} = %s AND indicator = %s

@@ -32,6 +32,11 @@ sys.path.append(currentdir + "/../")
 from geo_indicators import *
 from classifier import *
 
+
+# Version of the scoring rules, stored with every result (classifier_result.version).
+# 2 (2026-11): nofollow indicator counts links with several rel values and robots meta tags.
+SCORE_VERSION = '2'
+
 class GeoScore(Classifier):
     """Handles Generative Engine Optimization (GEO) scoring logic"""
     

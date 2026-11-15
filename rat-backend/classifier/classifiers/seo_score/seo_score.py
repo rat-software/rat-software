@@ -62,6 +62,13 @@ from seo_indicators import *
 
 from classifier import *
 
+
+# Version of the scoring rules, stored with every result (classifier_result.version).
+# 2 (2026-11): unreachable robots.txt no longer counts as present; nofollow links with several
+#              rel values and robots meta tags are counted; content and structured-data tool
+#              bonuses apply (they were never set in version 1).
+SCORE_VERSION = '2'
+
 class SeoScore(Classifier):
     """Handles SEO scoring logic"""
     def __init__(self, classifier_id: int = None, db=None, job_server: str = None):
@@ -205,7 +212,10 @@ class SeoScore(Classifier):
                 'tools_seo': plugins['tools seo'],
                 'tools_caching': plugins['tools caching'],
                 'tools_social': plugins['tools social'],
-                'tools_ads': plugins['tools ads']
+                'tools_ads': plugins['tools ads'],
+                # used by the score but never set before (version 1): the bonuses never applied
+                'tools_content': plugins.get('tools content', []),
+                'tools_micro': plugins.get('tools micro', []),
             })
 
             # Technical indicators
@@ -320,9 +330,12 @@ class SeoScore(Classifier):
             score += 20
         else:
             score -= 20
-        if indicators.get('robots_txt', False):
+        # robots_txt: 1 found, 0 not found, -1 could not be checked (network error). Version 1
+        # counted -1 as found (+20); an unknown result now neither adds nor subtracts.
+        robots = indicators.get('robots_txt', 0)
+        if robots == 1:
             score += 20
-        else:
+        elif robots == 0:
             score -= 20
         if indicators.get('sitemap', False):
             score += 20

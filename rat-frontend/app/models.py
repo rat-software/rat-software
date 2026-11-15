@@ -219,6 +219,8 @@ class ClassifierResult(db.Model):
     value = db.Column('value', db.String)
     job_server = db.Column('job_server', db.String)
     created_at = db.Column(db.DateTime)
+    # version of the scoring rules the value was computed with (classifier module SCORE_VERSION)
+    version = db.Column(db.String(20), nullable=True)
     retry_count = db.Column(db.Integer, default=0, nullable=True) 
     classifier = db.relationship("Classifier", back_populates="results")
     
@@ -245,6 +247,7 @@ class ClassifierIndicator(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     indicator = db.Column('indicator', db.String)
     value = db.Column('value', db.String)
+    retry_count = db.Column(db.Integer, default=0)   # attempts of an LLM task (failed ones are retried)
     job_server = db.Column('job_server', db.String)
     created_at = db.Column(db.DateTime)
     result_id = db.Column('result', db.Integer, db.ForeignKey('result.id', ondelete='CASCADE'), index=True)

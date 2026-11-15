@@ -596,7 +596,7 @@ class StudyReport:
                 END AS source_type,
                 COALESCE(cr.result, cr.result_ai, cr.result_chatbot, cr.result_ai_source, cr.result_image) AS source_id,
                 COALESCE(r.url, ras.url, ri.source_url),
-                cr.value, cr.created_at
+                cr.value, COALESCE(cr.version, '1'), cr.created_at
             FROM classifier_result cr
             JOIN rows ON rows.id = cr.id
             JOIN classifier c ON cr.classifier = c.id
@@ -606,7 +606,7 @@ class StudyReport:
             ORDER BY c.display_name, source_type, source_id, cr.id
         """
         labels = ['Classifier Result ID', 'Classifier', 'Result ID', 'Result AI', 'Result Chatbot', 'Result AI Source',
-                  'Result Image', 'Source Type', 'Source ID', 'URL', 'Value', 'Timestamp']
+                  'Result Image', 'Source Type', 'Source ID', 'URL', 'Value', 'Score Version', 'Timestamp']
         df = pd.DataFrame.from_records(self._rows(sql), columns=labels).drop_duplicates()
         if df.empty:
             return df

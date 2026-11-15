@@ -98,3 +98,59 @@ def schema_check(fix):
             conn.execute(text(sql))
             click.echo(f"added column {t.name}.{c.name}")
     click.echo("Done. Next: flask --app app db upgrade")
+
+
+@app.cli.command("reclassify")
+@click.argument("study_id", type=int)
+@click.option("--classifier", "classifier_name", default=None,
+              help="Only this classifier (name, e.g. seo_score); default: all classifiers of the study.")
+@click.option("--older-than", "older_than", default=None,
+              help="Only results computed with an older score version than this (e.g. 2); NULL counts as 1.")
+@click.option("--yes", is_flag=True, help="Do not ask for confirmation.")
+def reclassify_command(study_id, classifier_name, older_than, yes):
+    """
+    Remove classifier results (and their indicators) of a study so the classifiers compute them
+    again, e.g. with corrected scoring rules (SEO / GEO score version 2):
+
+        flask --app app reclassify 12 --classifier seo_score --older-than 2
+    """
+    from .models import Classifier, ClassifierIndicator, ClassifierResult, Study
+    if db.session.get(Study, study_id) is None:
+        raise click.ClickException(f"Study {study_id} not found.")
+    from .views.analysis_func import classifier_rows_of_study
+    # rows with their own study column and rows that only point to a result of the study
+    results = db.session.query(ClassifierResult).filter(
+        ClassifierResult.id.in_(classifier_rows_of_study(ClassifierResult, study_id)))
+    indicators = db.session.query(ClassifierIndicator).filter(
+        ClassifierIndicator.id.in_(classifier_rows_of_study(ClassifierIndicator, study_id)))
+    if classifier_name:
+        clf = db.session.query(Classifier).filter(Classifier.name == classifier_name).first()
+        if clf is None:
+            raise click.ClickException(f"Classifier '{classifier_name}' not found.")
+        results = results.filter(ClassifierResult.classifier_id == clf.id)
+        indicators = indicators.filter(ClassifierIndicator.classifier_id == clf.id)
+    if older_than:
+        old = results.filter(db.func.coalesce(ClassifierResult.version, '1') < str(older_than))
+        targets = [(r.classifier_id, r.result_id, r.result_ai_id, r.result_chatbot_id, r.result_ai_source_id,
+                    r.result_image_id) for r in old]
+        results = old
+    count = results.count()
+    if count == 0:
+        click.echo("Nothing to recompute.")
+        return
+    if not yes:
+        click.confirm(f"Remove {count} classifier result(s) of study {study_id} so they are computed again?", abort=True)
+    if older_than:
+        for clf_id, r, rai, rc, ras, ri in targets:
+            ind = db.session.query(ClassifierIndicator).filter(ClassifierIndicator.classifier_id == clf_id)
+            for column, value in ((ClassifierIndicator.result_id, r), (ClassifierIndicator.result_ai_id, rai),
+                                  (ClassifierIndicator.result_chatbot_id, rc),
+                                  (ClassifierIndicator.result_ai_source_id, ras),
+                                  (ClassifierIndicator.result_image_id, ri)):
+                if value is not None:
+                    ind.filter(column == value).delete(synchronize_session=False)
+    else:
+        indicators.delete(synchronize_session=False)
+    results.delete(synchronize_session=False)
+    db.session.commit()
+    click.echo(f"Removed {count} classifier result(s); the classifiers will compute them again.")

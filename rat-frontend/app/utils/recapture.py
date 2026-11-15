@@ -19,7 +19,7 @@ from datetime import datetime
 from sqlalchemy import text
 
 from .. import db
-from ..models import Result, ResultAiSource, ResultSource, Source
+from ..models import ClassifierIndicator, ClassifierResult, Result, ResultAiSource, ResultSource, Source
 
 TASK_FORMAT = 'rat-recapture-tasks'
 RESULT_FORMAT = 'rat-recapture-result'
@@ -112,7 +112,7 @@ def import_recapture(study, file_obj, upload):
 
     open_keys = {i['key'] for i in recapture_items(study.id)}
     names = set(z.namelist())
-    stats = {'imported': 0, 'partial': 0, 'skipped': 0, 'reasons': {}}
+    stats = {'imported': 0, 'partial': 0, 'skipped': 0, 'reclassified': 0, 'reasons': {}}
 
     def skip(reason):
         stats['skipped'] += 1
@@ -138,7 +138,7 @@ def import_recapture(study, file_obj, upload):
         file_name = upload(stored, f'recapture_{key.replace(":", "_")}_{datetime.utcnow():%Y%m%d%H%M%S}.zip')
         if not file_name:
             raise RecaptureError('The files could not be stored (storage service not reachable). Nothing more was imported.')
-        _attach(key, item, file_name, has_screenshot=bool(shot))
+        stats['reclassified'] += _attach(key, item, file_name, has_screenshot=bool(shot))
         db.session.commit()
         open_keys.discard(key)
         stats['imported'] += 1
@@ -166,7 +166,12 @@ def _storage_zip(html, screenshot):
 
 
 def _attach(key, item, file_name, has_screenshot):
-    """Point the result / AI source to a source holding the new capture."""
+    """
+    Point the result / AI source to a source holding the new capture. Classifier results of
+    every result and AI source that uses this source are removed, so the classifiers compute
+    them from the new capture (a 'source_failed' entry or a score from the HTML-only capture
+    would stay otherwise). Returns the number of removed classifier results.
+    """
     kind, item_id = KEY_RE.match(key).groups()
     now = datetime.utcnow()
     captured = str(item.get('captured_at') or now.isoformat())[:40]
@@ -217,3 +222,17 @@ def _attach(key, item, file_name, has_screenshot):
         source = fill(current, ai_source.url)
         ai_source.source_id = source.id
         ai_source.progress = 1
+    return _drop_classifications(source.id)
+
+
+def _drop_classifications(source_id):
+    result_ids = [r for (r,) in db.session.query(ResultSource.result_id).filter(ResultSource.source_id == source_id)]
+    ai_ids = [a for (a,) in db.session.query(ResultAiSource.id).filter(ResultAiSource.source_id == source_id)]
+    removed = 0
+    for model in (ClassifierResult, ClassifierIndicator):
+        q = db.session.query(model).filter(db.or_(model.result_id.in_(result_ids or [-1]),
+                                                   model.result_ai_source_id.in_(ai_ids or [-1])))
+        n = q.delete(synchronize_session=False)
+        if model is ClassifierResult:
+            removed = n
+    return removed

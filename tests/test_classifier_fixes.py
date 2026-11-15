@@ -1,0 +1,170 @@
+"""
+Classifier fixes (rat-backend/classifier):
+- pages captured later (recaptured) are classified: 'source_failed' is reopened once the source exists
+- failed LLM tasks are retried (up to max_counter attempts) instead of counting as done
+- the hourly reset leaves running items alone; stopping a controller gives back its items
+- claiming is serialized per classifier (no duplicate results)
+- SEO / GEO score version 2: unreachable robots.txt is neutral, nofollow is found reliably,
+  content and structured-data tool bonuses apply
+"""
+import ast
+import importlib.util
+import json
+import os
+import sys
+import unittest
+from unittest.mock import MagicMock, patch
+
+from lxml import html
+
+_BACKEND = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'rat-backend')
+_CLF = os.path.join(_BACKEND, 'classifier')
+if _BACKEND not in sys.path:
+    sys.path.insert(0, _BACKEND)
+
+_spec = importlib.util.spec_from_file_location('classifier_lib_db_fixes', os.path.join(_CLF, 'libs', 'lib_db.py'))
+_lib_db = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_lib_db)
+DB = _lib_db.DB
+
+
+def _fake_conn(fetchone=None, fetchall=None):
+    cur = MagicMock()
+    cur.fetchone.return_value = fetchone
+    cur.fetchall.return_value = fetchall or []
+    conn = MagicMock()
+    conn.cursor.return_value = cur
+    conn.__enter__.return_value = conn
+    conn.__exit__.return_value = False
+    return conn, cur
+
+
+def _sql(cur):
+    return [c.args[0] for c in cur.execute.call_args_list]
+
+
+class TestGetResults(unittest.TestCase):
+    def _run(self, classifier_name):
+        db = DB({}, 'srv', 48, 3)
+        conn, cur = _fake_conn(fetchone={'name': classifier_name}, fetchall=[])
+        with patch.object(db, 'connect_to_db', return_value=conn), \
+             patch.object(db, 'get_study_llm_config', return_value=json.dumps([{'active': True, 'target_type': 'all'}])):
+            db.get_results(5, 7)
+        return _sql(cur), cur
+
+    def test_rule_based_reopens_source_failed_and_claims_under_a_lock(self):
+        sql, cur = self._run('seo_score')
+        main = [s for s in sql if 'combined_results' in s][0]
+        self.assertIn("cr.value = 'source_failed'", main)
+        lock = [c for c in cur.execute.call_args_list if 'pg_advisory_xact_lock' in c.args[0]]
+        self.assertEqual(lock[0].args[1], (_lib_db.CLAIM_LOCK_NAMESPACE, 5))
+        self.assertLess(sql.index(lock[0].args[0]), sql.index(main))
+
+    def test_llm_counts_failed_tasks_with_attempts_left_as_open(self):
+        sql, _ = self._run('universal_llm')
+        main = [s for s in sql if 'combined_results' in s][0]
+        self.assertIn("ci.value IN ('error', 'error_api', 'error_timeout', 'error_invalid_json', 'error_empty')", main)
+        self.assertIn('COALESCE(ci.retry_count, 0) < 3', main)
+
+
+class TestLlmRetries(unittest.TestCase):
+    def test_lock_retries_a_failed_task_only_while_attempts_are_left(self):
+        db = DB({}, 'srv', 48, 3)
+        conn, cur = _fake_conn(fetchone=(1,))
+        with patch.object(db, 'connect_to_db', return_value=conn):
+            self.assertTrue(db.lock_llm_indicator('LLM_Bias', 5, 'result:9', 'srv'))
+        sql, params = cur.execute.call_args_list[0].args
+        self.assertIn('retry_count = COALESCE(retry_count, 0) + 1', sql)
+        self.assertIn('COALESCE(retry_count, 0) < %s', sql)
+        self.assertEqual(params[-1], 3)
+
+    def test_plugin_skips_only_finished_tasks(self):
+        source = open(os.path.join(_CLF, 'classifiers', 'universal_llm', 'universal_llm.py'), encoding='utf-8').read()
+        self.assertIn("AND NOT (value IN ('error', 'error_api', 'error_timeout', 'error_invalid_json', 'error_empty')", source)
+
+
+class TestReset(unittest.TestCase):
+    def _reset(self, stopping):
+        db = DB({}, 'srv', 48, 3)
+        conn, cur = _fake_conn()
+        with patch.object(db, 'connect_to_db', return_value=conn):
+            db.reset('srv', stopping=stopping) if stopping else db.reset('srv')
+        return cur
+
+    def test_hourly_reset_only_touches_stale_items(self):
+        cur = self._reset(False)
+        for c in cur.execute.call_args_list[:3]:
+            sql, params = c.args
+            self.assertIn('(created_at < %s OR (%s AND job_server = %s))', sql)
+            self.assertIn(False, params)
+
+    def test_stop_gives_back_all_items_of_this_server(self):
+        cur = self._reset(True)
+        self.assertIn(True, cur.execute.call_args_list[0].args[1])
+
+
+class TestScoreVersion(unittest.TestCase):
+    def test_versions_and_runner(self):
+        for name in ('seo_score', 'geo_score'):
+            tree = ast.parse(open(os.path.join(_CLF, 'classifiers', name, f'{name}.py'), encoding='utf-8').read())
+            consts = {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body
+                      if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'SCORE_VERSION'}
+            self.assertEqual(consts, {'SCORE_VERSION': '2'})
+        runner = open(os.path.join(_CLF, 'classifier_runner.py'), encoding='utf-8').read()
+        self.assertIn("db.score_version = str(getattr(module, 'SCORE_VERSION', '1'))", runner)
+
+    def test_version_is_stored_with_the_result(self):
+        db = DB({}, 'srv', 48, 3)
+        db.score_version = '2'
+        conn, cur = _fake_conn(fetchone=(1,))
+        with patch.object(db, 'connect_to_db', return_value=conn):
+            db.update_classification_result('probably_optimized', 'result:4', 5)
+        sql, params = cur.execute.call_args_list[0].args
+        self.assertIn('version=%s', sql)
+        self.assertIn('2', params)
+
+
+class TestSeoRules(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        seo_dir = os.path.join(_CLF, 'classifiers', 'seo_score')
+        sys.path.insert(0, seo_dir)
+        sys.modules.setdefault('indicators', type(sys)('indicators'))
+        from seo_score import SeoScore
+        cls.scorer = SeoScore()
+        source = open(os.path.join(seo_dir, 'libs', 'indicators.py'), encoding='utf-8').read()
+        node = next(n for n in ast.parse(source).body if getattr(n, 'name', '') == 'identify_nofollow')
+        ns = {'html': html}
+        exec(ast.get_source_segment(source, node), ns)
+        cls.nofollow = staticmethod(ns['identify_nofollow'])
+
+    def test_unreachable_robots_txt_is_neutral(self):
+        score = self.scorer._calculate_technical_score
+        self.assertEqual(score({'https': True, 'robots_txt': 1}), 40)
+        self.assertEqual(score({'https': True, 'robots_txt': -1}), 20)    # version 1: 40
+        self.assertEqual(score({'https': True, 'robots_txt': 0}), 0)
+
+    def test_nofollow(self):
+        page = """<html><head><meta name="Robots" content="noindex, NOFOLLOW"></head><body>
+            <a rel="nofollow" href="a">a</a><a rel="nofollow noopener" href="b">b</a>
+            <a rel="noopener" href="c">c</a><a rel="ugc NoFollow" href="d">d</a></body></html>"""
+        self.assertEqual(self.nofollow(page), 4)                          # version 1: 1
+
+    def test_content_and_micro_tools_are_set(self):
+        seo_dir = os.path.join(_CLF, 'classifiers', 'seo_score')
+        source = open(os.path.join(seo_dir, 'seo_score.py'), encoding='utf-8').read()
+        self.assertIn("'tools_content': plugins.get('tools content', [])", source)
+        self.assertIn("'tools_micro': plugins.get('tools micro', [])", source)
+        config = json.load(open(os.path.join(seo_dir, 'config', 'evaluation.ini'), encoding='utf-8'))
+        self.assertEqual(config['text-match']['tools micro'], {'source': '/lists/micro.csv'})
+        self.assertTrue(os.path.isfile(os.path.join(seo_dir, 'lists', 'micro.csv')))
+
+    def test_geo_nofollow_is_fixed_too(self):
+        for name in ('geo_indicators.py', 'indicators.py'):
+            source = open(os.path.join(_CLF, 'classifiers', 'geo_score', 'libs', name), encoding='utf-8').read()
+            self.assertIn('//meta[translate(@name', source)
+            self.assertNotIn("xpath_robot = '/meta", source)
+
+
+if __name__ == '__main__':
+    unittest.main()

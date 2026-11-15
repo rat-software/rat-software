@@ -61,6 +61,8 @@ def recapture_import(id):
     message = f"{stats['imported']} page(s) imported"
     if stats['partial']:
         message += f" ({stats['partial']} without screenshot)"
+    if stats['reclassified']:
+        message += f"; {stats['reclassified']} earlier classifier result(s) of these pages are recomputed"
     if stats['skipped']:
         details = '; '.join(f'{n}× {reason}' for reason, n in stats['reasons'].items())
         message += f", {stats['skipped']} skipped: {details}"

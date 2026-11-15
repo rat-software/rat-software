@@ -67,6 +67,8 @@ class ClassifierRunner:
                 class_name = helper.to_camel_case(c['name'])
                 classifier_class = getattr(module, class_name)
                 classifier = classifier_class(classifier_id=c['id'], db=db, job_server=job_server)
+                # version of the scoring rules, stored with every result (module constant SCORE_VERSION)
+                db.score_version = str(getattr(module, 'SCORE_VERSION', '1'))
                 
                 t1 = time.time()
                 results = db.get_results(c['id'], c['study'])

@@ -73,7 +73,12 @@ class UniversalLlm(Classifier):
         # Pre-Load: Fetch existing indicators to avoid redundant API calls (RAM-Check)
         with self.db.connect_to_db() as conn:
             cur = conn.cursor()
-            cur.execute("SELECT result, result_ai, result_chatbot, result_ai_source, indicator FROM classifier_indicator WHERE classifier = %s", (self.classifier_id,))
+            # tasks that failed with a retryable error (and have attempts left) are not done
+            cur.execute("""SELECT result, result_ai, result_chatbot, result_ai_source, indicator FROM classifier_indicator
+                           WHERE classifier = %s
+                             AND NOT (value IN ('error', 'error_api', 'error_timeout', 'error_invalid_json', 'error_empty')
+                                      AND COALESCE(retry_count, 0) < %s)""",
+                        (self.classifier_id, self.db.max_counter))
             existing_indicators = set()
             for row in cur.fetchall():
                 r, rai, rc, ras, ind = row

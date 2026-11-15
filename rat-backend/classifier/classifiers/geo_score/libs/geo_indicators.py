@@ -343,18 +343,25 @@ def identify_canonical(source):
     return len(tree.xpath(xpath))
 
 def identify_nofollow(source):
+    """
+    Number of nofollow hints in the source code: links whose rel contains "nofollow"
+    (also rel="nofollow noopener"), plus 1 for a robots meta tag with "nofollow".
+    (Before: only rel="nofollow" exactly, and the meta tag was looked for at the top level
+    of the document only, so it was never found.)
+
+    Args:
+        source (str): The source code of the webpage.
+
+    Returns:
+        int: The number of nofollow hints.
+    """
     tree = html.fromstring(source)
-    xpath_code = '//a[@rel="nofollow"]'
-    hyperlink_counter = len(tree.xpath(xpath_code))
-
-    xpath_robot = '/meta[@name="robots"]/@content'
-    hyperlinks_robot = tree.xpath(xpath_robot)
-
-    for hyperlink in hyperlinks_robot:
-        if hyperlink == 'nofollow':
-            hyperlink_counter += 1
-
-    return hyperlink_counter
+    links = tree.xpath('//a[contains(concat(" ", normalize-space(translate(@rel, "NOFLW", "noflw")), " "), " nofollow ")]')
+    count = len(links)
+    for content in tree.xpath('//meta[translate(@name, "ROBTS", "robts")="robots"]/@content'):
+        if 'nofollow' in str(content).lower():
+            count += 1
+    return count
 
 def identify_h1(source):
     tree = html.fromstring(source)

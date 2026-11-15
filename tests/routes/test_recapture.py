@@ -179,3 +179,54 @@ class TestImport:
         buf.seek(0)
         page = self._post(auth_client, study_id, buf).data
         assert b'0 page(s) imported' in page and stored == {}
+
+
+def test_import_recomputes_classifications_of_the_recaptured_pages(app, auth_client, study_id, failed_pages, stored):
+    from app.models import Classifier, ClassifierResult, ClassifierIndicator
+    r1, r2, r3, _ = failed_pages['results']
+    with app.app_context():
+        clf = Classifier(name='seo_score_test', display_name='SEO')
+        db.session.add(clf); db.session.flush()
+        db.session.add_all([ClassifierResult(classifier_id=clf.id, result_id=r1, value='source_failed'),
+                            ClassifierResult(classifier_id=clf.id, result_id=r2, value='source_failed'),
+                            ClassifierResult(classifier_id=clf.id, result_id=r3, value='probably_optimized'),
+                            ClassifierIndicator(classifier_id=clf.id, result_id=r1, indicator='x', value='1')])
+        db.session.commit()
+        clf_id = clf.id
+    buf = _result_zip(study_id, [(f'result:{r1}', 'captured', {'source.html': '<html>a</html>', 'screenshot.jpg': b'j'})])
+    page = auth_client.post(f'/study/{study_id}/recapture/import', data={'recapture_file': (buf, 'r.zip')},
+                            content_type='multipart/form-data', follow_redirects=True).data
+    assert b'2 earlier classifier result(s) of these pages are recomputed' in page
+    with app.app_context():
+        left = {(c.result_id, c.value) for c in db.session.query(ClassifierResult).filter_by(classifier_id=clf_id)}
+        assert left == {(r3, 'probably_optimized')}                      # r1 and r2 share the recaptured source
+        assert db.session.query(ClassifierIndicator).filter_by(classifier_id=clf_id).count() == 0
+        db.session.query(ClassifierResult).filter_by(classifier_id=clf_id).delete()
+        db.session.delete(db.session.get(Classifier, clf_id))
+        db.session.commit()
+
+
+def test_reclassify_command_removes_only_older_versions(app, study_id, failed_pages):
+    from app.models import Classifier, ClassifierResult, ClassifierIndicator
+    r1, r2, r3, _ = failed_pages['results']
+    with app.app_context():
+        clf = Classifier(name='seo_score_cli', display_name='SEO')
+        db.session.add(clf); db.session.flush()
+        db.session.add_all([
+            ClassifierResult(classifier_id=clf.id, result_id=r1, value='a'),                       # NULL = version 1
+            ClassifierResult(classifier_id=clf.id, result_id=r2, value='b', version='1', study_id=study_id),
+            ClassifierResult(classifier_id=clf.id, result_id=r3, value='c', version='2'),
+            ClassifierIndicator(classifier_id=clf.id, result_id=r1, indicator='i', value='1'),
+            ClassifierIndicator(classifier_id=clf.id, result_id=r3, indicator='i', value='1')])
+        db.session.commit()
+        clf_id = clf.id
+    out = app.test_cli_runner().invoke(args=['reclassify', str(study_id), '--classifier', 'seo_score_cli',
+                                             '--older-than', '2', '--yes'])
+    assert 'Removed 2 classifier result(s)' in out.output, out.output
+    with app.app_context():
+        assert [c.result_id for c in db.session.query(ClassifierResult).filter_by(classifier_id=clf_id)] == [r3]
+        assert [i.result_id for i in db.session.query(ClassifierIndicator).filter_by(classifier_id=clf_id)] == [r3]
+        db.session.query(ClassifierIndicator).filter_by(classifier_id=clf_id).delete()
+        db.session.query(ClassifierResult).filter_by(classifier_id=clf_id).delete()
+        db.session.delete(db.session.get(Classifier, clf_id))
+        db.session.commit()

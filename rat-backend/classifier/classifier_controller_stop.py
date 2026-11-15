@@ -73,7 +73,7 @@ class ClassifierController:
             
         # Wait for 60 seconds before resetting the database
         time.sleep(60)
-        db.reset(job_server)  # Call the reset method on the database object
+        db.reset(job_server, stopping=True)  # the classifiers of this server are stopped: give back all its items
 
 if __name__ == "__main__":
     # Initialize the ClassifierController object

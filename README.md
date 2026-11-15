@@ -243,6 +243,18 @@ Create a systemd service file at `/etc/systemd/system/rat-frontend.service` usin
 sudo systemctl enable --now rat-frontend.service
 ```
 
+#### Recomputing classifier results
+
+Every classifier result stores the version of the scoring rules it was computed with (export column
+"Score Version"; empty = 1). SEO and GEO score version 2 corrected rule errors (unreachable robots.txt
+counted as present, nofollow mostly not found, two tool bonuses never applied). Existing results are
+not changed automatically; to compute a study again with the current rules:
+```bash
+flask --app app reclassify <study id> --classifier seo_score --older-than 2
+```
+The classifiers then compute the removed results again. Without `--classifier` / `--older-than` all
+classifier results of the study are recomputed.
+
 #### Background exports (`rat-export-worker`)
 
 Study reports are built in the background by `rat-frontend/export_worker.py`, so that large

@@ -284,7 +284,7 @@ class TestClassifierControllerStop(unittest.TestCase):
         with patch('classifier_controller_stop.time.sleep',
                    side_effect=lambda _: call_order.append('sleep')), \
              patch('classifier_controller_stop.psutil.process_iter', return_value=[]):
-            db_mock.reset.side_effect = lambda *a: call_order.append('reset')
+            db_mock.reset.side_effect = lambda *a, **k: call_order.append('reset')
             StopController().stop([[], db_mock, 'server1'])
 
         self.assertEqual(call_order, ['sleep', 'reset'])
@@ -296,7 +296,8 @@ class TestClassifierControllerStop(unittest.TestCase):
     def test_db_reset_called_with_job_server(self):
         db_mock = MagicMock()
         _run_stop(db=db_mock, job_server='my_server')
-        db_mock.reset.assert_called_once_with('my_server')
+        # stopping: also this server's recent items go back (the hourly reset leaves running ones alone)
+        db_mock.reset.assert_called_once_with('my_server', stopping=True)
 
     def test_db_reset_called_even_with_no_processes(self):
         db_mock, _ = _run_stop(procs=[])
