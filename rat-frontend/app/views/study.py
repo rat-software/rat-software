@@ -14,7 +14,7 @@ from ..forms import StudyForm, ConfirmationForm, StudySettingsForm, UploadResult
 from ..models import (Study, Query, Answer,
                       Result, Classifier, RangeStudy, 
                       ResultAi, ResultAiSource, ResultAiSegment, ResultSource, ResultChatbot, Serp, ClassifierResult, ClassifierIndicator, ResultImage, AnalyticsEvent)
-from flask import Blueprint, render_template, flash, redirect, url_for, request, Response, send_file, jsonify, current_app, abort
+from flask import Blueprint, render_template, flash, redirect, url_for, request, Response, send_file, jsonify, current_app, abort, session
 from markupsafe import Markup
 from sqlalchemy.orm import raiseload, joinedload
 from sqlalchemy import or_, and_, text, func
@@ -538,6 +538,10 @@ def upload_study_results(id):
                     columns = df.columns.tolist()
                     confirm_form = ConfirmUploadForm()
                     confirm_form.filename.data = filename
+                    # only this file may be imported (and deleted) by the confirmation
+                    pending = dict(session.get('pending_uploads', {}))
+                    pending[str(study.id)] = filename
+                    session['pending_uploads'] = pending
                     return render_template('studies/preview_import.html', study=study, preview_rows=preview_rows, columns=columns, row_count=row_count, confirm_form=confirm_form)
                 else:
                     flash('CSV could not be read.', 'danger')
@@ -552,9 +556,15 @@ def confirm_study_upload(id):
     study = Study.query.get_or_404(id)
     form = ConfirmUploadForm()
     if form.validate_on_submit():
-        filename = form.filename.data
-        file_path = os.path.join(UPLOAD_FOLDER, filename)
-        if os.path.exists(file_path):
+        # The file name comes back from the browser: accept only the file uploaded for this
+        # study in this session (before, any path could be given and the file was deleted).
+        pending = dict(session.get('pending_uploads', {}))
+        filename = pending.pop(str(study.id), None)
+        session['pending_uploads'] = pending
+        if not filename or filename != form.filename.data or os.path.basename(filename) != filename:
+            filename = None
+        file_path = os.path.join(UPLOAD_FOLDER, filename) if filename else None
+        if file_path and os.path.isfile(file_path):
             success, message = process_upload_file(id, file_path)
             try: os.remove(file_path)
             except: pass

@@ -738,7 +738,7 @@
 						<div class="mb-2 text-dark">{{ c.description }}</div>
 						{% if c.description_url %}
 						<div>
-						  <a href="{{ c.description_url }}" target="_blank" class="text-primary fw-bold text-decoration-underline small">
+						  <a href="{{ c.description_url | safe_href }}" target="_blank" class="text-primary fw-bold text-decoration-underline small">
 							<i class="fa-solid fa-book-open me-1"></i> Read Knowledge Base
 						  </a>
 						</div>
@@ -778,7 +778,7 @@
                   
                   {% if llm_clf.description_url %}
                   <div>
-                    <a href="{{ llm_clf.description_url }}" 
+                    <a href="{{ llm_clf.description_url | safe_href }}" 
                        target="_blank" 
                        class="text-primary fw-bold text-decoration-underline small">
                       <i class="fa-solid fa-book-open me-1"></i> Read Knowledge Base documentation

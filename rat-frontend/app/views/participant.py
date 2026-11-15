@@ -8,12 +8,14 @@ landing panels, concurrent signup pipelines, and session recovery routes.
 
 from .. import app, db
 from ..utils.access import study_access_required, can_access_study
+from ..utils.participant_session import participant_required, remember_participant, check_code
 from flask_security import login_required
 from app.models import (Study, Participant, Answer, Result, Question, ResultAi, 
                         ResultChatbot, ResultSource, Serp, RangeStudy, ResultType, AnalyticsEvent, Query,
-                        ResultAiSource, ResultImage)
+                        ResultAiSource, ResultImage, ParticipantLoginFailure)
 from ..forms import JoinForm, ParticipantLogInForm, ConfirmationForm
 from flask import render_template, flash, redirect, url_for, request, send_file, abort
+from markupsafe import escape
 from datetime import datetime
 from flask_login import logout_user
 import random
@@ -119,6 +121,7 @@ def participants(id):
 
 
 @app.route('/participant/<id>', methods=["GET", "POST"])
+@participant_required(arg='id')
 def participant(id):
     """
     Renders the task gateway cockpit or resume panel for an active participant.
@@ -315,7 +318,8 @@ def new_participant(study_id):
     # Note: user_id is left blank because participants are anonymous, but we link the study_id!
     db.session.add(AnalyticsEvent(event_type='participant_joined', study_id=study.id))
     db.session.commit()
-    
+
+    remember_participant(participant)
     return redirect(url_for('participant', id=participant.id))
 
 @app.route('/study/<study_id>/participant/returning', methods=["GET", "POST"])
@@ -334,20 +338,22 @@ def returning_participant(study_id):
     form = ParticipantLogInForm()
 
     if form.is_submitted():
-        participant = Participant.query.filter(Participant.name == form.username.data).first()
+        study = db.get_or_404(Study, study_id)
+        participant = Participant.query.filter(Participant.name == (form.username.data or '').strip()).first()
+        result = check_code(participant, form.password.data)
 
-        if participant and int(participant.password) == int(form.password.data):
-            study = Study.query.get(study_id)
+        if result == 'ok':
             if study not in participant.studies:
                 participant.studies.append(study)
                 db.session.commit()
-
-            flash('Welcome back, '+ participant.name, 'success')
+            remember_participant(participant)
+            flash('Welcome back, ' + escape(participant.name), 'success')
             return redirect(url_for('assessments', participant_id=participant.id, study_id=study.id))
-        elif participant:
-            flash('Code is incorrect', 'danger')
+        elif result == 'locked':
+            flash('Too many wrong codes. Please wait 15 minutes and try again.', 'danger')
         else:
-            flash('Username does not exist.', 'danger')
+            # same message for unknown names and wrong codes: names cannot be probed
+            flash('User name or code is incorrect.', 'danger')
 
     return render_template('participants/returning.html', form=form)
 
@@ -366,13 +372,20 @@ def resume(id, code):
         Response: Redirect routing leading safely back onto matching cockpit setups.
     """
     logout_user()
-    participant = Participant.query.get(id)
-    if participant and int(participant.password) == int(code):
+    try:
+        participant = db.session.get(Participant, int(id))
+    except (TypeError, ValueError):
+        participant = None
+    result = check_code(participant, code)
+    if result == 'ok':
+        remember_participant(participant)
         flash('Welcome back!', 'success')
-        return redirect(url_for('participant', id=id))
+        return redirect(url_for('participant', id=participant.id))
+    if result == 'locked':
+        flash('Too many wrong codes. Please wait 15 minutes and try again.', 'danger')
     else:
-        flash('Code invalid.', 'danger')
-        return redirect(url_for('security.login'))
+        flash('This link is not valid.', 'danger')
+    return redirect(url_for('security.login'))
 
 
 @app.route('/participant/<id>/delete', methods=["POST"])
@@ -398,6 +411,7 @@ def delete_participant(id):
 
     if participant:
         Answer.query.filter_by(participant_id=id).delete()
+        ParticipantLoginFailure.query.filter_by(participant_id=participant.id).delete()
         db.session.delete(participant)
         db.session.commit()
         flash('Participant deleted', 'success')

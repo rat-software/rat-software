@@ -13,13 +13,35 @@ app.config['STORAGE_FOLDER'] = os.getenv('STORAGE_FOLDER', 'your_storage_folder'
 app.config['SESSION_COOKIE_NAME'] = 'rat_storage_session'
 app.config['SESSION_COOKIE_PATH'] = '/storage'
 
+PLACEHOLDER_KEYS = {'', 'your_api_key_here'}
+
+
+def _authorized():
+    """The request carries the configured API key (never true while no real key is configured)."""
+    key = app.config.get('API_KEY') or ''
+    return key not in PLACEHOLDER_KEYS and request.headers.get('X-API-Key') == key
+
+
+@app.after_request
+def isolate_archived_pages(response):
+    """
+    Archived pages are third-party HTML served from RAT's own address (/storage/view/...).
+    The sandbox makes the browser treat them as a separate, script-less origin, so a stored
+    page cannot run JavaScript with access to RAT (cookies, forms, the researcher's session).
+    """
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    if response.mimetype in ('text/html', 'image/svg+xml', 'application/xhtml+xml'):
+        response.headers['Content-Security-Policy'] = 'sandbox'
+    return response
+
+
 @app.route('/')
 def index():
     return "RAT Storage Service is running!", 200
 
 @app.route('/upload', methods=['POST'])
 def upload():
-    if request.headers.get('X-API-Key') != app.config['API_KEY']:
+    if not _authorized():
         return {"error": "Unauthorized"}, 401
     
     if 'file' not in request.files:
@@ -40,7 +62,7 @@ def delete_files():
     Body: {"filenames": ["a.zip", "b.zip", ...]} (max. 1000 per request).
     Only plain file names inside STORAGE_FOLDER are accepted.
     """
-    if request.headers.get('X-API-Key') != app.config['API_KEY']:
+    if not _authorized():
         return {"error": "Unauthorized"}, 401
 
     names = (request.get_json(silent=True) or {}).get('filenames')
@@ -67,7 +89,7 @@ def download(filename):
     The stored file as it is (e.g. for the study archive built by the frontend's export worker).
     Server-to-server only: requires the API key header.
     """
-    if request.headers.get('X-API-Key') != app.config['API_KEY']:
+    if not _authorized():
         return {"error": "Unauthorized"}, 401
     folder = os.path.realpath(app.config['STORAGE_FOLDER'])
     safe = secure_filename(filename)
@@ -85,6 +107,8 @@ def view(filename, file_type):
     if not ticket:
         return "Missing ticket", 401
 
+    if (app.config.get('API_KEY') or '') in PLACEHOLDER_KEYS:
+        return "Storage service is not configured (API_UPLOAD_KEY)", 503
     serializer = URLSafeSerializer(app.config['API_KEY'])
     
     try:

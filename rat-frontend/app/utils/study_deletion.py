@@ -108,6 +108,7 @@ def delete_study_rows(conn, study_id):
     if exclusive_participants:
         pp = {"pids": list(exclusive_participants)}
         conn.execute(_sql("DELETE FROM answer WHERE participant IN :pids", "pids"), pp)
+        conn.execute(_sql("DELETE FROM participant_login_failure WHERE participant IN :pids", "pids"), pp)
     stats["participant_links"] = run("DELETE FROM participant_study WHERE study = :sid")
     stats["participants"] = conn.execute(_sql("DELETE FROM participant WHERE id IN :pids", "pids"),
                                          {"pids": list(exclusive_participants)}).rowcount if exclusive_participants else 0

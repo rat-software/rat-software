@@ -10,6 +10,7 @@ from app.forms import ExtendedRegisterForm, ExtendedSendConfirmationForm, Extend
 from flask_wtf.csrf import CSRFProtect
 
 import markdown
+import nh3
 from markupsafe import Markup
 
 db = SQLAlchemy(metadata=MetaData(naming_convention={
@@ -25,13 +26,46 @@ mail = Mail()
 app = Flask(__name__)
 
 
+# HTML allowed in researcher-written texts shown to participants (welcome text, task,
+# completion text): formatting, links, images and tables, nothing that runs code.
+MARKDOWN_TAGS = {
+    'p', 'br', 'hr', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'sub', 'sup', 'small', 'mark', 'span', 'div',
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'pre', 'code', 'ul', 'ol', 'li', 'dl', 'dt', 'dd',
+    'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'caption', 'figure', 'figcaption',
+}
+MARKDOWN_ATTRIBUTES = {
+    '*': {'class', 'title', 'align'},
+    'a': {'href', 'target'},
+    'img': {'src', 'alt', 'width', 'height'},
+    'th': {'colspan', 'rowspan'}, 'td': {'colspan', 'rowspan'},
+}
+
+
 @app.template_filter('markdown')
 def render_markdown(text):
+    """Markdown (and simple HTML) -> sanitized HTML: scripts, event handlers and javascript: links are removed."""
     if not text:
         return ""
-    return Markup(markdown.markdown(text))
+    html_out = markdown.markdown(str(text), extensions=['tables'])
+    return Markup(nh3.clean(html_out, tags=MARKDOWN_TAGS, attributes=MARKDOWN_ATTRIBUTES,
+                            url_schemes={'http', 'https', 'mailto'}, link_rel='noopener noreferrer'))
+
+
+@app.template_filter('safe_href')
+def safe_href(url):
+    """A collected URL for href/src: only http(s) links; anything else (e.g. javascript:) becomes '#'."""
+    value = str(url or '').strip()
+    return value if value.lower().startswith(('http://', 'https://')) else '#'
 
 app.config.from_object(Config)
+
+# Sessions, CSRF tokens and password-reset links are signed with these values. A missing value
+# used to fall back to a fixed string from the public source code, so anyone could forge them.
+_WEAK_SECRETS = {'', 'fallback-key-for-dev-only', 'fallback-salt', 'your_secret_key', 'changeme'}
+for _name in ('SECRET_KEY', 'SECURITY_PASSWORD_SALT'):
+    if (app.config.get(_name) or '') in _WEAK_SECRETS:
+        raise RuntimeError(f"{_name} is not set. Put a long random value into rat-frontend/.env, e.g. "
+                           f"python -c \"import secrets; print(secrets.token_urlsafe(48))\"")
 csrf = CSRFProtect(app)
 
 db.init_app(app)

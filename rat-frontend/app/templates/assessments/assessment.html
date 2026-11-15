@@ -269,7 +269,7 @@
                 <span class="fw-bold me-2 flex-shrink-0">URL:</span>
                 <div class="text-truncate">
                     {% set display_url = task_item.normalized_url if task_type == 'result' else task_item.url %}
-                    <a href="{{ display_url }}" target="_blank" class="hover-underline" title="{{ display_url }}">
+                    <a href="{{ display_url | safe_href }}" target="_blank" class="hover-underline" title="{{ display_url }}">
                         {{ display_url }}
                     </a>
                 </div>
@@ -322,7 +322,7 @@
                 </p>
                 <div>
                     {% set fallback_url = task_item.normalized_url if task_type == 'result' else task_item.url %}
-                    <a href="{{ fallback_url }}" target="_blank" class="btn btn-primary px-4">
+                    <a href="{{ fallback_url | safe_href }}" target="_blank" class="btn btn-primary px-4">
                         <i class="fa-solid fa-external-link-alt me-2"></i> Open Website
                     </a>
                 </div>
@@ -447,10 +447,10 @@
         
         {% if show_urls %}
         <div class="d-flex flex-wrap gap-2 pt-2 border-top">
-            <a href="{{ task_item.source_url }}" target="_blank" class="btn btn-sm btn-outline-secondary fw-bold">
+            <a href="{{ task_item.source_url | safe_href }}" target="_blank" class="btn btn-sm btn-outline-secondary fw-bold">
               <i class="fa-solid fa-external-link-alt me-1"></i> View Source Website
             </a>
-            <a href="{{ task_item.image_url }}" target="_blank" class="btn btn-sm btn-outline-primary fw-bold">
+            <a href="{{ task_item.image_url | safe_href }}" target="_blank" class="btn btn-sm btn-outline-primary fw-bold">
               <i class="fa-solid fa-image me-1"></i> Direct Image Link
             </a>
         </div>

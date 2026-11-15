@@ -130,7 +130,14 @@ class TestParticipantsList:
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestAssessmentFlow:
+    """Participant pages need the participant's own session (join, login or resume link)."""
+
+    def _login(self, client, participant_id):
+        r = client.get(f'/resume/{participant_id}/4242', follow_redirects=False)
+        assert r.status_code == 302 and f'/participant/{participant_id}' in r.location
+
     def test_no_answers_shows_assessment_page(self, client, study_id, participant_id):
+        self._login(client, participant_id)
         r = client.get(
             f'/study/{study_id}/assessments/{participant_id}',
             follow_redirects=False,
@@ -138,6 +145,7 @@ class TestAssessmentFlow:
         assert r.status_code == 200
 
     def test_nonexistent_study_returns_404(self, client, participant_id):
+        self._login(client, participant_id)
         r = client.get(f'/study/99999/assessments/{participant_id}')
         assert r.status_code == 404
 
@@ -146,6 +154,7 @@ class TestAssessmentFlow:
         assert r.status_code == 404
 
     def test_participant_detail_page_accessible(self, client, participant_id):
+        self._login(client, participant_id)
         r = client.get(f'/participant/{participant_id}')
         assert r.status_code == 200
 

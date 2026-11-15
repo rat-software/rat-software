@@ -11,6 +11,7 @@ from app.views.question import questions
 
 from .. import app, db, csrf
 from ..utils.access import study_access_required, study_id_of_serp
+from ..utils.participant_session import participant_required
 from flask_security import login_required
 from ..models import Study, Participant, Answer, Question, Result, ResultAi, ResultChatbot, ResultSource, Serp, RangeStudy, Query, ResultType, ResultAiSource, ResultImage
 from flask import render_template, flash, redirect, url_for, request
@@ -61,6 +62,7 @@ def inject_storage_urls():
     return dict(get_storage_url=get_signed_storage_url)
 
 @app.route('/study/<study_id>/assessments/<participant_id>', methods=["GET", "POST"])
+@participant_required()
 def assessments(study_id, participant_id):
     """
     Renders the central progress status panel and completion dashboard for a participant.
@@ -142,6 +144,7 @@ def assessments(study_id, participant_id):
 # --- MAIN TASK LOOP (ROUTING) ---
 # ==========================================================
 @app.route('/assessment/<participant_id>/<study_id>', methods=["GET", "POST"])
+@participant_required()
 def assessment(participant_id, study_id):
     logout_user()
     participant = Participant.query.get_or_404(participant_id)
@@ -851,6 +854,7 @@ def serp_image(id):
     return redirect(get_signed_storage_url(serp.file_path, file_type='screenshot'))
 
 @app.route('/study/<study_id>/survey/<survey_type>/<participant_id>', methods=['GET', 'POST'])
+@participant_required()
 def dynamic_survey(study_id, survey_type, participant_id):
     logout_user()
     study = Study.query.get_or_404(study_id)

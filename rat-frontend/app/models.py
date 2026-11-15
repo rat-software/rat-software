@@ -802,3 +802,19 @@ class ExportJob(db.Model):
 
     study = db.relationship('Study', backref=db.backref('export_jobs', lazy='dynamic', passive_deletes=True))
     user = db.relationship('User')
+
+
+class ParticipantLoginFailure(db.Model):
+    """
+    A wrong participant code (name + 4-digit code login or resume link). Used to lock a user name
+    after too many wrong codes and to slow down guessing from one IP address.
+    Rows older than a day are removed on the next failure.
+    """
+    __tablename__ = 'participant_login_failure'
+    __table_args__ = {'extend_existing': True}
+
+    id = db.Column(db.Integer, primary_key=True)
+    participant_id = db.Column('participant', db.Integer, db.ForeignKey('participant.id', ondelete='CASCADE'),
+                               nullable=True, index=True)
+    ip = db.Column(db.String(64), index=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False, index=True)

@@ -12,7 +12,7 @@ class Config(object):
     """
 
     # --- Core Application Security ---
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'fallback-key-for-dev-only')
+    SECRET_KEY = os.environ.get('SECRET_KEY')                 # required, see app/__init__.py
 
     # --- Database Configuration ---
     SQLALCHEMY_DATABASE_URI = os.environ.get('SQLALCHEMY_DATABASE_URI')
@@ -48,7 +48,7 @@ class Config(object):
     MAIL_PASSWORD = os.environ.get('MAIL_PASSWORD', '')
     
     # --- Flask-Security-Too Configuration ---
-    SECURITY_PASSWORD_SALT = os.environ.get('SECURITY_PASSWORD_SALT', 'fallback-salt')
+    SECURITY_PASSWORD_SALT = os.environ.get('SECURITY_PASSWORD_SALT')   # required
     SECURITY_EMAIL_SENDER = os.environ.get('SECURITY_EMAIL_SENDER', 'noreply@yourdomain.com')
 
     # Security Features
