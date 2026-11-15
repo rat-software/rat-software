@@ -1,0 +1,15 @@
+[Unit]
+Description=RAT background report exports (export_worker.py)
+After=network.target postgresql.service
+
+[Service]
+User=your_username
+Group=www-data
+WorkingDirectory=/path/to/rat-software/rat-frontend
+Environment="PATH=/path/to/rat-software/rat-frontend/venv/bin"
+ExecStart=/path/to/rat-software/rat-frontend/venv/bin/python export_worker.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

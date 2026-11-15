@@ -1,13 +1,15 @@
 from .. import app, db
-from ..utils.access import study_access_required
+from ..utils.access import study_access_required, can_access_study
 from app.models import (Study, Answer, Question, Result, Participant, ClassifierResult,
                         ClassifierIndicator, participant_study, ResultAi, ResultChatbot, ResultAiSource, Serp,
-                        ResultImage, AnalyticsEvent)
+                        ResultImage, AnalyticsEvent, ExportJob)
 from .analysis_func import (get_result_stats, get_evaluation_stats, get_classifier_stats,
                            get_top_main_domains, get_answer_stats, convert_answer_stats_to_df,
                            classifier_rows_of_study)
 from ..forms import ExportForm
-from flask import request, render_template, send_file
+from flask import request, render_template, send_file, flash, redirect, url_for, abort
+from markupsafe import Markup, escape
+import os
 from flask_security import login_required, current_user
 import pandas as pd
 from datetime import datetime
@@ -215,18 +217,36 @@ def format_domain_df(domain_data, data_key):
     return df
 
 
-def new_workbook(output):
+def new_workbook(output, tmpdir=None):
     """
     Excel workbook for the report. Collected texts are written as plain text: a scraped title
     starting with "=" is not a formula, and URLs are not turned into hyperlinks (Excel allows
     only 65,530 per sheet, so large sheets got them only partly).
+    With ``tmpdir`` the sheets are buffered on disk there instead of in memory.
     """
-    return xlsxwriter.Workbook(output, {
-        'in_memory': True,
+    options = {
+        'in_memory': tmpdir is None,
         'strings_to_formulas': False,
         'strings_to_urls': False,
         'default_date_format': 'yyyy-mm-dd hh:mm:ss',
-    })
+    }
+    if tmpdir:
+        options['tmpdir'] = tmpdir
+    return xlsxwriter.Workbook(output, options)
+
+
+# Excel: 1,048,576 rows per sheet, one is the header.
+EXCEL_MAX_DATA_ROWS = 1048575
+
+
+def sheet_names(label, n_rows, max_rows=EXCEL_MAX_DATA_ROWS):
+    """Names of the sheets a table is split into: 'Label', 'Label (2)', ... (max. 31 characters)."""
+    parts = max(1, -(-n_rows // max_rows))
+    names = [label]
+    for i in range(2, parts + 1):
+        suffix = f" ({i})"
+        names.append(label[:31 - len(suffix)] + suffix)
+    return names
 
 
 def _cell(value):
@@ -246,15 +266,84 @@ def _cell(value):
     return str(value)
 
 
-def write_sheet(workbook, name, df, header_format):
+def write_sheet(workbook, name, df, header_format, max_rows=EXCEL_MAX_DATA_ROWS):
     """
     Write a DataFrame row by row. pandas' DataFrame.to_excel formats every cell on its own
     and took about twice as long for the large classifier sheets.
+    Tables longer than one Excel sheet continue on 'Name (2)', 'Name (3)', ...
+    (rows beyond the limit used to be dropped without notice). Returns the sheet names.
     """
-    sheet = workbook.add_worksheet(name)
-    sheet.write_row(0, 0, [str(c) for c in df.columns], header_format)
-    for i, row in enumerate(df.itertuples(index=False, name=None), start=1):
-        sheet.write_row(i, 0, [_cell(v) for v in row])
+    names = sheet_names(name, len(df), max_rows)
+    header = [str(c) for c in df.columns]
+    rows = df.itertuples(index=False, name=None)
+    for part, sheet_name in enumerate(names):
+        sheet = workbook.add_worksheet(sheet_name)
+        sheet.write_row(0, 0, header, header_format)
+        for i in range(1, min(max_rows, len(df) - part * max_rows) + 1):
+            sheet.write_row(i, 0, [_cell(v) for v in next(rows)])
+    return names
+
+
+# Raw data sheets are also written as CSV (no row limit, easy to read in R / Python).
+ANALYSIS_SHEETS = {'study_metadata', 'result_stats', 'evaluation_stats', 'evaluation_breakdown', 'answer_stats',
+                   'classifier_stats', 'top_domains_standard', 'top_domains_ai'}
+
+README_TEXT = """RAT report export
+
+{name}.xlsx   all selected sheets (analysis and raw data). Tables longer than one
+              Excel sheet (1,048,576 rows) continue on "<sheet> (2)", "<sheet> (3)", ...
+csv/          every raw-data table as CSV (UTF-8, comma separated): no row limit,
+              suitable for R, Python or SPSS.
+
+Study: {study_id}  {study_name}
+Created: {created}
+"""
+
+
+def build_export_zip(study, sheet_keys, path, progress=None):
+    """
+    Build the export ZIP for ``study`` at ``path`` (Excel with the selected sheets + CSV of the
+    raw-data tables + README). ``progress(text)`` is called before every sheet.
+    Returns the list of written sheet names.
+    """
+    import zipfile
+    import io as _io
+    import os
+    import tempfile
+
+    report = StudyReport(study)
+    available = report.available()
+    keys = [(key, label) for key, label in SHEETS if key in sheet_keys and available.get(key, False)]
+    safe_name = re.sub(r'[^a-zA-Z0-9_\-]', '_', study.name or '')[:60]
+    base = f"study_{study.id}_{safe_name}_report_{datetime.now().strftime('%Y-%m-%d')}"
+    folder = os.path.dirname(path)
+    written = []
+    with tempfile.TemporaryDirectory(dir=folder) as tmp:
+        xlsx_path = os.path.join(tmp, 'report.xlsx')
+        workbook = new_workbook(xlsx_path, tmpdir=tmp)
+        header_format = workbook.add_format({'bold': True, 'border': 1, 'align': 'center', 'valign': 'top'})
+        with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED, allowZip64=True) as z:
+            for n, (key, label) in enumerate(keys, start=1):
+                if progress:
+                    progress(f"{label} ({n}/{len(keys)})")
+                t = time.perf_counter()
+                df = report.sheet(key)
+                if df.empty:
+                    continue
+                written += write_sheet(workbook, label, df, header_format)
+                if key not in ANALYSIS_SHEETS:
+                    with z.open(f"csv/{label}.csv", 'w', force_zip64=True) as raw:
+                        with _io.TextIOWrapper(raw, encoding='utf-8-sig', newline='') as f:
+                            df.to_csv(f, index=False)
+                app.logger.info("Export study %s: %s, %d rows, %.1f s", study.id, label, len(df), time.perf_counter() - t)
+                del df
+            if progress:
+                progress("Writing Excel file")
+            workbook.close()
+            z.write(xlsx_path, arcname=f"{base}.xlsx")
+            z.writestr("README.txt", README_TEXT.format(name=base, study_id=study.id, study_name=study.name or '',
+                                                        created=datetime.now().strftime('%Y-%m-%d %H:%M')))
+    return written
 
 
 class StudyReport:
@@ -631,46 +720,109 @@ class StudyReport:
         return builders[key]()
 
 
+def _user_may_see_job(job):
+    return job is not None and can_access_study(job.study)
+
+
 @app.route('/<id>/export', methods=['GET', 'POST'])
 @login_required
 @study_access_required()
 def export(id):
     """
-    Export page (GET: which sheets have data) and Excel download of the selected sheets (POST).
+    Export page: which sheets have data, and the study's exports (GET).
+    POST queues an export of the selected sheets; export_worker.py builds it in the background
+    and the page (and an e-mail) offer the download when it is done.
     Without a selection (e.g. an older form), all sheets with data are exported.
     """
     form = ExportForm()
     study = db.session.query(Study).filter(Study.id == id).first_or_404()
-    report = StudyReport(study)
-    available_data = report.available()
 
     if request.method == 'POST':
-        selected = set(request.form.getlist('sheets')) or {key for key, _ in SHEETS}
-        output = BytesIO()
-        workbook = new_workbook(output)
-        header_format = workbook.add_format({'bold': True, 'border': 1, 'align': 'center', 'valign': 'top'})
-        started = time.perf_counter()
-        for key, label in SHEETS:
-            if key not in selected or not available_data.get(key, False):
-                continue
-            t = time.perf_counter()
-            df = report.sheet(key)
-            if not df.empty:
-                write_sheet(workbook, label, df, header_format)
-            app.logger.info("Export study %s: %s, %d rows, %.1f s", id, label, len(df), time.perf_counter() - t)
-        workbook.close()
-        output.seek(0)
-        app.logger.info("Export study %s finished in %.1f s", id, time.perf_counter() - started)
+        selected = [key for key, _ in SHEETS if key in set(request.form.getlist('sheets'))] or [key for key, _ in SHEETS]
+        pending = ExportJob.query.filter(ExportJob.study_id == study.id, ExportJob.user_id == current_user.id,
+                                         ExportJob.status.in_(['queued', 'running'])).first()
+        if pending:
+            flash('An export of this study is already being prepared. It will appear below when it is ready.', 'info')
+        else:
+            db.session.add(ExportJob(study_id=study.id, user_id=current_user.id, sheets=json.dumps(selected),
+                                     status='queued', created_at=datetime.utcnow()))
+            db.session.add(AnalyticsEvent(event_type='study_export', user_id=current_user.id, study_id=study.id))
+            db.session.commit()
+            flash('The export has started. You will receive an e-mail when it is ready; '
+                  'the download will also appear below.', 'success')
+        return redirect(url_for('export', id=study.id))
 
-        safe_study_name = re.sub(r'[^a-zA-Z0-9_\-]', '_', study.name)
-        filename = f"study_{id}_{safe_study_name}_full_report_{datetime.now().strftime('%Y-%m-%d')}.xlsx"
-
-        db.session.add(AnalyticsEvent(event_type='study_export', user_id=current_user.id, study_id=study.id))
-        db.session.commit()
-        return send_file(output, download_name=filename, as_attachment=True)
-
+    jobs = study.export_jobs.order_by(ExportJob.created_at.desc()).limit(20).all()
     return render_template('exports/assessment_export.html',
                            form=form,
                            id=id,
-                           available_data=available_data,
-                           sheets=SHEETS)
+                           available_data=StudyReport(study).available(),
+                           sheets=SHEETS,
+                           jobs=jobs,
+                           now=datetime.utcnow())
+
+
+@app.route('/export/<int:job_id>/download')
+@login_required
+def export_download(job_id):
+    job = db.session.get(ExportJob, job_id)
+    if not _user_may_see_job(job):
+        abort(404)
+    path = os.path.join(app.config['EXPORT_FOLDER'], job.file_name or '')
+    if job.status != 'done' or not job.file_name or not os.path.isfile(path):
+        flash('This export is no longer available. Please start a new one.', 'warning')
+        return redirect(url_for('export', id=job.study_id))
+    return send_file(path, as_attachment=True, download_name=job.file_name)
+
+
+@app.route('/export/<int:job_id>/delete', methods=['POST'])
+@login_required
+def export_delete(job_id):
+    job = db.session.get(ExportJob, job_id)
+    if not _user_may_see_job(job):
+        abort(404)
+    study_id = job.study_id
+    if job.status == 'running':
+        flash('This export is running right now and cannot be deleted.', 'warning')
+    else:
+        if job.file_name:
+            try:
+                os.remove(os.path.join(app.config['EXPORT_FOLDER'], job.file_name))
+            except OSError:
+                pass
+        db.session.delete(job)
+        db.session.commit()
+        flash('Export deleted.', 'success')
+    return redirect(url_for('export', id=study_id))
+
+
+def notify_finished_exports():
+    """
+    Before each page of a logged-in researcher: one notice per export of theirs that finished
+    since the last page view (the e-mail is sent by export_worker.py).
+    """
+    if not getattr(current_user, 'is_authenticated', False) or request.endpoint in (None, 'static'):
+        return
+    if request.method != 'GET' or request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        return
+    try:
+        jobs = ExportJob.query.filter(ExportJob.user_id == current_user.id, ExportJob.notified.is_(False),
+                                      ExportJob.status.in_(['done', 'failed'])).all()
+    except Exception:
+        db.session.rollback()        # e.g. table not migrated yet: never break the page
+        return
+    for job in jobs:
+        name = escape(job.study.name if job.study else f"#{job.study_id}")
+        link = url_for('export', id=job.study_id)
+        if job.status == 'done':
+            flash(Markup(f'The export of study <strong>{name}</strong> is ready: '
+                         f'<a href="{link}" class="alert-link">download it on the export page</a>.'), 'success')
+        else:
+            flash(Markup(f'The export of study <strong>{name}</strong> failed. '
+                         f'<a href="{link}" class="alert-link">Details on the export page</a>.'), 'danger')
+        job.notified = True
+    if jobs:
+        db.session.commit()
+
+
+app.before_request(notify_finished_exports)

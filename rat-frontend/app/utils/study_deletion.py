@@ -152,6 +152,7 @@ def delete_study_rows(conn, study_id):
 
     # --- keep usage statistics, drop the study reference ---
     run("UPDATE analytics_event SET study = NULL WHERE study = :sid")
+    run("DELETE FROM export_job WHERE study = :sid")   # their files are removed by export_worker.py
     stats["study"] = run("DELETE FROM study WHERE id = :sid")
     return stats, sorted(f for f in files if f)
 

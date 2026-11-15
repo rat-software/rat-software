@@ -243,6 +243,35 @@ Create a systemd service file at `/etc/systemd/system/rat-frontend.service` usin
 sudo systemctl enable --now rat-frontend.service
 ```
 
+#### Background exports (`rat-export-worker`)
+
+Study reports are built in the background by `rat-frontend/export_worker.py`, so that large
+studies do not run into web-request timeouts. The export page queues the export; the worker
+writes a ZIP (Excel file with the selected sheets + every raw-data table as CSV), sends the
+researcher an e-mail with a link and deletes the file after `EXPORT_RETENTION_DAYS`.
+Without the worker, exports stay "Waiting".
+
+Run it on the frontend server, as the same user as the web app:
+```bash
+# edit User, WorkingDirectory and paths, then:
+sudo cp rat-frontend/rat-export-worker.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now rat-export-worker.service
+journalctl -u rat-export-worker -f      # watch it
+```
+
+Optional settings in `rat-frontend/.env`:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `EXPORT_FOLDER` | `rat-frontend/exports` | where the export files are kept (must be writable by the web app and the worker) |
+| `EXPORT_RETENTION_DAYS` | `7` | days until an export is deleted |
+| `EXPORT_MIN_FREE_MB` | `1024` | an export does not start with less free disk space |
+| `RAT_BASE_URL` | `https://` + `SERVER_NAME` | public address of RAT for the link in the e-mail |
+
+The e-mail uses the normal mail settings (`MAIL_SERVER`, ...). For a one-off run, e.g. for
+testing: `python export_worker.py --once`.
+
 ---
 
 ### 🌐 3c. Nginx Reverse Proxy & SSL Setup

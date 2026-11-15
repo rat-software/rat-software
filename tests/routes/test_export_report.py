@@ -8,6 +8,7 @@ import zipfile
 
 import pandas as pd
 import pytest
+from app import db
 
 from app.views.export import (SHEETS, classifier_rows_sql, classifier_stats_to_df, classifier_value_columns,
                               fill_serp_queries, indicator_value_columns, expected_llm_keys,
@@ -113,15 +114,27 @@ class TestExportRoute:
         assert r.status_code == 200
         assert b'name="sheets"' in r.data
 
-    def test_download_contains_only_selected_sheets(self, auth_client, study_id):
-        r = auth_client.post(f'/{study_id}/export', data={'sheets': ['study_metadata', 'result_stats']})
-        assert r.status_code == 200
-        assert _sheet_names(r.data) == ['Study Overview', 'Result Stats']
+    def test_export_contains_only_selected_sheets(self, app, auth_client, study_id, tmp_path):
+        from app.models import ExportJob
+        import export_worker
+        app.config['EXPORT_FOLDER'] = str(tmp_path)
+        auth_client.post(f'/{study_id}/export', data={'sheets': ['study_metadata', 'result_stats']})
+        export_worker.work(once=True)
+        with app.app_context():
+            job = ExportJob.query.filter_by(study_id=study_id).one()
+            with zipfile.ZipFile(tmp_path / job.file_name) as z:
+                xlsx = z.read(next(n for n in z.namelist() if n.endswith('.xlsx')))
+            db.session.delete(job)
+            db.session.commit()
+        assert _sheet_names(xlsx) == ['Study Overview', 'Result Stats']
 
-    def test_without_selection_everything_with_data_is_exported(self, auth_client, study_id):
-        r = auth_client.post(f'/{study_id}/export', data={})
-        assert r.status_code == 200
-        names = _sheet_names(r.data)
-        assert names[0] == 'Study Overview' and 'Result Stats' in names
-        order = [label for _, label in SHEETS]
-        assert names == sorted(names, key=order.index)
+    def test_without_selection_every_sheet_is_requested(self, app, auth_client, study_id):
+        from app.models import ExportJob
+        import json
+        auth_client.post(f'/{study_id}/export', data={})
+        with app.app_context():
+            job = ExportJob.query.filter_by(study_id=study_id).one()
+            sheets = json.loads(job.sheets)
+            db.session.delete(job)
+            db.session.commit()
+        assert sheets == [key for key, _ in SHEETS]

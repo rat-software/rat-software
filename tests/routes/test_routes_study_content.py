@@ -188,17 +188,20 @@ class TestExportRoutes:
         r = auth_client.get('/99999/export')
         assert r.status_code == 404
 
-    def test_export_post_returns_excel_file(self, auth_client, study_id, question_id):
-        # question_id stellt sicher, dass mindestens ein Sheet ins Workbook geschrieben wird
+    def test_export_post_queues_a_background_export(self, app, auth_client, study_id, question_id, tmp_path):
+        # The download is built by export_worker.py (see test_export_jobs.py); the page only queues it.
+        from app.models import ExportJob
+        import export_worker
+        app.config['EXPORT_FOLDER'] = str(tmp_path)
         r = auth_client.post(f'/{study_id}/export', data={})
-        assert r.status_code == 200
-        ct = r.content_type
-        assert any(x in ct for x in ('spreadsheet', 'excel', 'octet-stream'))
-
-    def test_export_post_filename_contains_study_id(self, auth_client, study_id, question_id):
-        r = auth_client.post(f'/{study_id}/export', data={})
-        cd = r.headers.get('Content-Disposition', '')
-        assert str(study_id) in cd
+        assert r.status_code == 302
+        export_worker.work(once=True)
+        with app.app_context():
+            job = ExportJob.query.filter_by(study_id=study_id).one()
+            assert job.status == 'done'
+            assert f'study{study_id}_' in job.file_name
+            db.session.delete(job)
+            db.session.commit()
 
 
 # ─────────────────────────────────────────────────────────────────────────────

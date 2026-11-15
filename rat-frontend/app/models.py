@@ -773,3 +773,31 @@ class AnalyticsEvent(db.Model):
 
     user = db.relationship('User', backref=db.backref('analytics_events', lazy='dynamic'))
     study = db.relationship('Study', backref=db.backref('analytics_events', lazy='dynamic'))
+
+class ExportJob(db.Model):
+    """
+    A report export that runs in the background (export_worker.py) and is offered for
+    download when it is done. Files are deleted when the job expires (EXPORT_RETENTION_DAYS).
+    status: queued -> running -> done | failed
+    """
+    __tablename__ = 'export_job'
+    __table_args__ = {'extend_existing': True}
+
+    id = db.Column(db.Integer, primary_key=True)
+    study_id = db.Column('study', db.Integer, db.ForeignKey('study.id', ondelete='CASCADE'), index=True, nullable=False)
+    user_id = db.Column('user', db.Integer, db.ForeignKey('user.id', ondelete='SET NULL'), nullable=True)
+    sheets = db.Column(db.Text)                       # JSON list of sheet keys
+    status = db.Column(db.String(20), nullable=False, default='queued', index=True)
+    progress = db.Column(db.String(200))              # e.g. "Classifier Indicators (12/19)"
+    file_name = db.Column(db.String(255))             # inside EXPORT_FOLDER
+    file_size = db.Column(db.BigInteger)
+    error = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    started_at = db.Column(db.DateTime)
+    heartbeat_at = db.Column(db.DateTime)             # updated while running; old = worker died
+    finished_at = db.Column(db.DateTime)
+    expires_at = db.Column(db.DateTime)
+    notified = db.Column(db.Boolean, default=False, nullable=False)   # in-app notice shown
+
+    study = db.relationship('Study', backref=db.backref('export_jobs', lazy='dynamic', passive_deletes=True))
+    user = db.relationship('User')

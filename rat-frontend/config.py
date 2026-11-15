@@ -27,6 +27,14 @@ class Config(object):
     APPLICATION_ROOT = '/'
     PREFERRED_URL_SCHEME = 'https'
 
+    # --- Background report exports (export_worker.py) ---
+    EXPORT_FOLDER = os.environ.get('EXPORT_FOLDER') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'exports')
+    EXPORT_RETENTION_DAYS = int(os.environ.get('EXPORT_RETENTION_DAYS', 7))
+    EXPORT_MIN_FREE_MB = int(os.environ.get('EXPORT_MIN_FREE_MB', 1024))
+    # Public address of RAT for the link in the "export ready" mail, e.g. https://rat-software.org
+    RAT_BASE_URL = os.environ.get('RAT_BASE_URL') or (
+        f"https://{os.environ['SERVER_NAME']}" if os.environ.get('SERVER_NAME') else '')
+
     # --- reCAPTCHA Configuration ---
     RECAPTCHA_PUBLIC_KEY = os.environ.get('RECAPTCHA_PUBLIC_KEY', '')
     RECAPTCHA_PRIVATE_KEY = os.environ.get('RECAPTCHA_PRIVATE_KEY', '')

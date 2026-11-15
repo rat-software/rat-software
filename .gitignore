@@ -15,6 +15,7 @@ rat-backend/config/config_sources.ini
 rat-frontend/.env
 rat-storage/.env
 rat-backend/.env
+rat-frontend/exports/
 rat-backend/query_sampler/google-ads.yaml
 .claude
 extension_downloads.csv

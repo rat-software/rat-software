@@ -43,15 +43,74 @@
             <input type="hidden" name="sheets" value="study_metadata">
           </div>
 
+          <p class="text-muted small">The report is prepared in the background: an Excel file with the selected
+            sheets plus every raw-data table as CSV, in one ZIP file. You will receive an e-mail when it is
+            ready, and it will be listed below for download.</p>
           <div class="d-grid">
             <button type="submit" class="btn btn-primary">
-              <i class="fa-solid fa-download me-2"></i>Download Report
+              <i class="fa-solid fa-file-export me-2"></i>Start Export
             </button>
           </div>
         </form>
 
       </div>
     </div>
+
+    {% if jobs %}
+    <div class="card mt-4">
+      <h2 class="card-header crd-header">Exports of this study</h2>
+      <ul class="list-group list-group-flush">
+        {% for job in jobs %}
+        <li class="list-group-item">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <div>
+                {{ job.created_at.strftime('%Y-%m-%d %H:%M') }} UTC
+                {% if job.user %}<span class="text-muted small">by {{ job.user.email }}</span>{% endif %}
+              </div>
+              <div class="small">
+                {% if job.status == 'queued' %}
+                  <span class="badge bg-secondary">Waiting</span>
+                  {% if (now - job.created_at).total_seconds() > 120 %}
+                  <span class="text-muted">The export service has not picked it up yet. If this persists, please contact the administrators.</span>
+                  {% endif %}
+                {% elif job.status == 'running' %}
+                  <span class="badge bg-primary"><i class="fas fa-spinner fa-pulse me-1"></i>Running</span>
+                  <span class="text-muted">{{ job.progress or '' }}</span>
+                {% elif job.status == 'done' %}
+                  <span class="badge bg-success">Ready</span>
+                  <span class="text-muted">{{ '%.1f' % ((job.file_size or 0) / 1048576) }} MB,
+                    available until {{ job.expires_at.strftime('%Y-%m-%d') }}</span>
+                {% else %}
+                  <span class="badge bg-danger">Failed</span>
+                  <span class="text-muted">{{ job.error }}</span>
+                {% endif %}
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              {% if job.status == 'done' %}
+              <a class="btn btn-sm btn-primary" href="{{ url_for('export_download', job_id=job.id) }}">
+                <i class="fa-solid fa-download me-1"></i>Download
+              </a>
+              {% endif %}
+              {% if job.status != 'running' %}
+              <form method="POST" action="{{ url_for('export_delete', job_id=job.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Delete">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </form>
+              {% endif %}
+            </div>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% if jobs | selectattr('status', 'in', ['queued', 'running']) | list %}
+    <script>setTimeout(function () { window.location.reload(); }, 15000);</script>
+    {% endif %}
+    {% endif %}
   </div>
 </div>
 {% endblock %}
