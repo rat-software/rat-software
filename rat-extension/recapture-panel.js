@@ -2,20 +2,32 @@
  * @file recapture-panel.js
  * Side panel part of "Recapture failed pages" (see lib/recapture.js and RAT's
  * app/utils/recapture.py): loads a task file from RAT, opens the pages one after another,
- * waits for the researcher when a page shows a check, and builds the result ZIP:
+ * waits for the researcher when a page shows a check, and saves the result as ZIP files:
  *   manifest.json                           format "rat-recapture-result", one entry per page
  *   items/<result_123>/source.html           the page's HTML
  *   items/<result_123>/screenshot.jpg        screenshot of the whole page
+ *
+ * Memory: captures are only kept until the current file reaches the size limit (default 150 MB);
+ * then that file is saved automatically into Downloads/RAT-Recapture/study<id>/ (no dialog) and the
+ * memory is freed. Every file is complete on its own; RAT imports several of them in one upload.
+ * Pages in saved files are remembered (chrome.storage.local), so a run that was interrupted
+ * (panel closed, browser crash) continues with the remaining pages when the same task file is loaded.
  */
 (function () {
     const $ = (id) => document.getElementById(id);
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
     const LOAD_TIMEOUT_MS = 45000;
+    const DEFAULT_PART_MB = 150;
 
     let task = null;          // loaded task file
-    let manifestItems = [];   // results so far
+    let progressKey = null;   // chrome.storage.local key of this task file
+    let saved = new Set();    // keys of pages that are in saved files (also skipped / failed ones)
+    let filesSaved = 0;       // files saved for this task file
+    let partItems = [];       // manifest entries of the file being built
+    let partBytes = 0;        // approximate size of the captures in memory
     let zip = null;
     let running = false;
+    let saving = null;        // promise of a running save
     let stopRequested = false;
     let tabId = null;
     let decide = null;        // resolves the wait for the researcher: 'continue' | 'capture' | 'skip'
@@ -27,6 +39,11 @@
     }
     function status(text) { $('recaptureStatus').textContent = text; }
     function folderOf(key) { return String(key).replace(/[^A-Za-z0-9_-]/g, '_'); }
+    function partLimitBytes() {
+        const mb = Number($('recapturePartMb').value) || DEFAULT_PART_MB;
+        return Math.min(500, Math.max(5, mb)) * 1024 * 1024;
+    }
+    function unsavedCaptures() { return partItems.filter(i => i.status === 'captured').length; }
 
     function bg(action, payload) {
         return new Promise((resolve, reject) => {
@@ -97,6 +114,7 @@
             }
             zip.file(`items/${entry.folder}/source.html`, cap.html);
             zip.file(`items/${entry.folder}/screenshot.jpg`, cap.screenshot, { base64: true });
+            partBytes += (cap.html || '').length + Math.ceil((cap.screenshot || '').length * 0.75);
             entry.files = ['source.html', 'screenshot.jpg'];
             entry.status = 'captured';
             if (cap.blocked) entry.note += `saved although it looked like a check page (${cap.blocked}); `;
@@ -107,63 +125,127 @@
         return entry;
     }
 
-    async function run() {
-        running = true; stopRequested = false;
-        $('recaptureStartBtn').disabled = true; $('recaptureStopBtn').disabled = false;
-        $('recaptureDownloadBtn').disabled = true;
-        const done = new Set(manifestItems.map(i => i.key));
-        const items = task.items.filter(i => !done.has(i.key));
-        for (let i = 0; i < items.length && !stopRequested; i++) {
-            const entry = await processItem(items[i], task.items.indexOf(items[i]), task.items.length);
-            manifestItems.push(entry);
-            log(`${entry.status.padEnd(8)} ${entry.key}  ${entry.note || ''}`);
-            $('recaptureDownloadBtn').disabled = false;
-        }
-        running = false;
-        $('recaptureStopBtn').disabled = true;
-        $('recaptureStartBtn').disabled = manifestItems.length >= task.items.length;
-        $('recaptureStartBtn').textContent = 'Continue';
-        const captured = manifestItems.filter(i => i.status === 'captured').length;
-        status(stopRequested ? `Stopped. ${captured} page(s) captured so far.`
-            : `Done: ${captured} of ${task.items.length} page(s) captured. Download the result ZIP and upload it in RAT.`);
+    /** Wait until a download has been written completely (or failed). */
+    function downloadFinished(id) {
+        return new Promise((resolve, reject) => {
+            function check(delta) {
+                if (delta.id !== id || !delta.state) return;
+                if (delta.state.current === 'complete') { chrome.downloads.onChanged.removeListener(check); resolve(); }
+                if (delta.state.current === 'interrupted') {
+                    chrome.downloads.onChanged.removeListener(check);
+                    reject(new Error('the file could not be saved (' + ((delta.error && delta.error.current) || 'interrupted') + ')'));
+                }
+            }
+            chrome.downloads.onChanged.addListener(check);
+            chrome.downloads.search({ id }, (items) => {   // finished before the listener was added
+                const d = items && items[0];
+                if (d && d.state === 'complete') { chrome.downloads.onChanged.removeListener(check); resolve(); }
+            });
+        });
     }
 
-    async function download() {
-        zip.file('manifest.json', JSON.stringify({
-            format: 'rat-recapture-result',
-            version: 1,
-            study_id: task.study_id,
-            part: task.part,
-            extension_version: chrome.runtime.getManifest().version,
-            browser: navigator.userAgent,
-            created_at: new Date().toISOString(),
-            items: manifestItems,
-        }, null, 1));
-        const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 3 } });
-        const url = URL.createObjectURL(blob);
-        const name = `rat_recapture_result_study${task.study_id}_part${task.part || 1}.zip`;
-        chrome.downloads.download({ url, filename: name, saveAs: true }, () => setTimeout(() => URL.revokeObjectURL(url), 60000));
+    /** Save the pages collected so far as one ZIP file and free the memory. */
+    function savePart() {
+        if (saving) return saving;
+        if (!partItems.length) return Promise.resolve(null);
+        saving = (async () => {
+            const items = partItems, partZip = zip, number = filesSaved + 1;
+            partZip.file('manifest.json', JSON.stringify({
+                format: 'rat-recapture-result',
+                version: 1,
+                study_id: task.study_id,
+                part: task.part,
+                file_number: number,
+                extension_version: chrome.runtime.getManifest().version,
+                browser: navigator.userAgent,
+                created_at: new Date().toISOString(),
+                items,
+            }, null, 1));
+            status(`Saving file ${number} (${items.length} page(s))...`);
+            const blob = await partZip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 3 } });
+            const url = URL.createObjectURL(blob);
+            const name = `RAT-Recapture/study${task.study_id}/study${task.study_id}_part${task.part || 1}_file${String(number).padStart(2, '0')}.zip`;
+            try {
+                const id = await chrome.downloads.download({ url, filename: name, saveAs: false, conflictAction: 'uniquify' });
+                await downloadFinished(id);
+            } finally {
+                URL.revokeObjectURL(url);
+            }
+            // only now the pages count as done: an interrupted save keeps them for the next run
+            items.forEach(i => saved.add(i.key));
+            filesSaved = number;
+            await storeProgress();
+            if (partZip === zip) { zip = new JSZip(); partItems = []; partBytes = 0; }
+            log(`saved    Downloads/${name}  (${items.filter(i => i.status === 'captured').length} page(s) captured, ` +
+                `${(blob.size / 1048576).toFixed(1)} MB)`);
+            updateButtons();
+            return name;
+        })().finally(() => { saving = null; });
+        return saving;
+    }
+
+    async function storeProgress() {
+        if (!progressKey) return;
+        await chrome.storage.local.set({ [progressKey]: { saved: [...saved], files: filesSaved, updated: Date.now() } });
+    }
+
+    function updateButtons() {
+        const remaining = task ? task.items.filter(i => !saved.has(i.key) && !partItems.some(p => p.key === i.key)).length : 0;
+        $('recaptureStartBtn').disabled = running || !task || remaining === 0;
+        $('recaptureStopBtn').disabled = !running;
+        $('recaptureDownloadBtn').disabled = !partItems.length;
+        $('recaptureResetBtn').style.display = task && (saved.size || filesSaved) && !running ? 'block' : 'none';
+    }
+
+    async function run() {
+        running = true; stopRequested = false;
+        updateButtons();
+        const items = task.items.filter(i => !saved.has(i.key) && !partItems.some(p => p.key === i.key));
+        try {
+            for (let i = 0; i < items.length && !stopRequested; i++) {
+                const entry = await processItem(items[i], task.items.indexOf(items[i]), task.items.length);
+                partItems.push(entry);
+                log(`${entry.status.padEnd(8)} ${entry.key}  ${entry.note || ''}`);
+                if (partBytes >= partLimitBytes()) await savePart();
+                updateButtons();
+            }
+            await savePart();      // the rest, also when stopped
+        } catch (e) {
+            log(`error    saving failed: ${e.message}. The pages stay in memory; click "Save captured pages now".`);
+        }
+        running = false;
+        $('recaptureStartBtn').textContent = 'Continue';
+        updateButtons();
+        const done = task.items.filter(i => saved.has(i.key)).length;
+        status(stopRequested
+            ? `Stopped. ${done} of ${task.items.length} page(s) are in saved files.`
+            : `Done: ${filesSaved} file(s) in Downloads/RAT-Recapture/study${task.study_id}/. ` +
+              `Upload them in RAT (several files can be selected at once).`);
     }
 
     function loadTask(file) {
         const reader = new FileReader();
-        reader.onload = () => {
+        reader.onload = async () => {
             try {
                 const data = JSON.parse(reader.result);
                 if (data.format !== 'rat-recapture-tasks' || !Array.isArray(data.items)) throw new Error('not a RAT task file');
-                task = data; manifestItems = []; zip = new JSZip();
+                task = data; partItems = []; partBytes = 0; zip = new JSZip();
+                progressKey = `ratRecapture:${data.study_id}:${data.part || 1}:${data.created_at || ''}`;
+                const stored = (await chrome.storage.local.get(progressKey))[progressKey] || {};
+                saved = new Set((stored.saved || []).filter(k => data.items.some(i => i.key === k)));
+                filesSaved = stored.files || 0;
                 $('recaptureLog').textContent = '';
-                $('recaptureInfo').textContent = `Study ${data.study_id} "${data.study_name || ''}": ${data.items.length} page(s)` +
+                let info = `Study ${data.study_id} "${data.study_name || ''}": ${data.items.length} page(s)` +
                     (data.parts > 1 ? ` (part ${data.part} of ${data.parts})` : '') + '.';
-                $('recaptureStartBtn').disabled = data.items.length === 0;
-                $('recaptureStartBtn').textContent = 'Start';
-                $('recaptureDownloadBtn').disabled = true;
+                if (saved.size) info += ` ${saved.size} of them are already in saved files from an earlier run; Continue captures the rest.`;
+                $('recaptureInfo').textContent = info;
+                $('recaptureStartBtn').textContent = saved.size ? 'Continue' : 'Start';
                 status('');
             } catch (e) {
                 task = null;
                 $('recaptureInfo').textContent = 'This file cannot be used: ' + e.message;
-                $('recaptureStartBtn').disabled = true;
             }
+            updateButtons();
         };
         reader.readAsText(file);
     }
@@ -176,7 +258,7 @@
         });
         $('recaptureFile').addEventListener('change', (e) => {
             if (running) return alert('Please stop the running recapture first.');
-            if (manifestItems.some(i => i.status === 'captured') && !confirm('Discard the captures that were not downloaded yet?')) return;
+            if (unsavedCaptures() && !confirm('Discard the captured pages that were not saved yet?')) return;
             if (e.target.files[0]) loadTask(e.target.files[0]);
         });
         $('recaptureStartBtn').addEventListener('click', () => { if (task && !running) run(); });
@@ -184,6 +266,18 @@
         $('recaptureContinueBtn').addEventListener('click', () => decide && decide('continue'));
         $('recaptureCaptureAnywayBtn').addEventListener('click', () => decide && decide('capture'));
         $('recaptureSkipBtn').addEventListener('click', () => decide && decide('skip'));
-        $('recaptureDownloadBtn').addEventListener('click', () => download().catch(e => alert('ZIP could not be created: ' + e.message)));
+        $('recaptureDownloadBtn').addEventListener('click', () => savePart().catch(e => alert('The file could not be saved: ' + e.message)));
+        $('recaptureResetBtn').addEventListener('click', async () => {
+            if (!task || running) return;
+            if (!confirm('Forget which pages were already saved for this task file and start from the first page?')) return;
+            saved = new Set(); filesSaved = 0;
+            await chrome.storage.local.remove(progressKey);
+            $('recaptureInfo').textContent = `Study ${task.study_id}: ${task.items.length} page(s).`;
+            $('recaptureStartBtn').textContent = 'Start';
+            updateButtons();
+        });
+        window.addEventListener('beforeunload', (e) => {
+            if (unsavedCaptures()) { e.preventDefault(); e.returnValue = ''; }
+        });
     });
 })();

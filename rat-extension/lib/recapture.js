@@ -50,9 +50,12 @@ async function recaptureInspect(tabId) {
     return { url: page.url, title: page.title, blocked: recaptureDetectBlock(page) };
 }
 
+const RECAPTURE_MAX_WIDTH = 1920;     // wider pages are scaled down (not cut)
+const RECAPTURE_MAX_HEIGHT = 20000;   // CSS px; longer pages are cut
+
 /**
- * Screenshot of the whole page (JPEG, base64) and its HTML. Very long pages are cut at
- * 20,000 px height (and 4,000 px width) to keep the files manageable.
+ * Screenshot of the whole page (JPEG, base64) and its HTML. Pages wider than 1,920 px are scaled
+ * down, pages longer than 20,000 px are cut, to keep the files and the memory manageable.
  */
 async function recaptureCapture(tabId) {
     const page = await recapturePage(tabId);
@@ -60,13 +63,15 @@ async function recaptureCapture(tabId) {
     const screenshot = await withCdp(tabId, async () => {
         const metrics = await cdpSend(tabId, 'Page.getLayoutMetrics');
         const size = metrics.cssContentSize || metrics.contentSize;
+        const width = Math.max(1, Math.ceil(Math.min(size.width, 4000)));
         const clip = {
-            x: 0, y: 0, scale: 1,
-            width: Math.max(1, Math.ceil(Math.min(size.width, 4000))),
-            height: Math.max(1, Math.ceil(Math.min(size.height, 20000))),
+            x: 0, y: 0,
+            scale: Math.min(1, RECAPTURE_MAX_WIDTH / width),
+            width,
+            height: Math.max(1, Math.ceil(Math.min(size.height, RECAPTURE_MAX_HEIGHT))),
         };
         const res = await cdpSend(tabId, 'Page.captureScreenshot',
-            { format: 'jpeg', quality: 80, captureBeyondViewport: true, fromSurface: true, clip });
+            { format: 'jpeg', quality: 75, captureBeyondViewport: true, fromSurface: true, clip });
         if (!res || !res.data) throw new Error('No image data received');
         return res.data;
     });

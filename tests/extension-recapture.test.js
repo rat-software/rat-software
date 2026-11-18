@@ -37,6 +37,21 @@ describe('recapture panel', () => {
     expect(panel).toMatch(/items\/\$\{entry\.folder\}\/screenshot\.jpg/);
     expect(panel).toMatch(/study_id: task\.study_id/);
     expect(panel).toMatch(/task file from RAT|rat-recapture-tasks/);
+    expect(panel).toMatch(/file_number: number/);
+  });
+  test('result files are saved by size, without dialog, and remembered for a later run', () => {
+    expect(panel).toMatch(/partBytes >= partLimitBytes\(\)\) await savePart\(\)/);
+    expect(panel).toMatch(/saveAs: false/);
+    expect(panel).toMatch(/RAT-Recapture\/study\$\{task\.study_id\}\//);
+    expect(panel).toMatch(/chrome\.storage\.local\.set/);
+    // pages only count as done after the file was written completely
+    expect(panel.indexOf("await downloadFinished(id)")).toBeLessThan(panel.indexOf("items.forEach(i => saved.add(i.key))"));
+    const html = fs.readFileSync(path.join(EXT, 'sidepanel.html'), 'utf8');
+    expect(html).toMatch(/id="recapturePartMb" value="150"/);
+  });
+  test('wide pages are scaled down, long pages cut', () => {
+    expect(lib).toMatch(/scale: Math\.min\(1, RECAPTURE_MAX_WIDTH \/ width\)/);
+    expect(lib).toMatch(/RECAPTURE_MAX_HEIGHT = 20000/);
   });
   test('the service worker loads the capture part and answers the panel', () => {
     const bg = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8');

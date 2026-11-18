@@ -126,8 +126,15 @@ captured again in your own browser:
    one after another; screenshot and HTML are saved. When a page shows a check, the extension
    **waits for you** to complete it and click *Continue* (or *Skip page*). It never tries to solve
    or get around a check itself.
-3. Download the result ZIP and upload it on the same page in RAT. The pages are marked as captured
-   with the extension (export column "Capture Method").
+3. The results are saved automatically as ZIP files in `Downloads/RAT-Recapture/study<id>/`: whenever
+   the captured pages reach the file size set in the panel (default 150 MB), one file is written and the
+   memory is freed. Upload **all files at once** on the same page in RAT (select them together in the file
+   dialog); the order does not matter, and pages that are already imported are skipped. The pages are
+   marked as captured with the extension (export column "Capture Method").
+4. If the run is interrupted (panel closed, browser crash), load the same task file again: pages that
+   are already in saved files are not captured again.
+
+Screenshots of pages wider than 1,920 px are scaled down; pages longer than 20,000 px are cut.
 
 Use a separate browser profile without personal logins: pages are captured as your browser shows
 them (language, cookies, region).

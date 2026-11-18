@@ -54,6 +54,9 @@ def failed_pages(app, study_id):
         db.session.commit()
 
 
+JPEG = bytes([0xFF, 0xD8, 0xFF])
+
+
 def _result_zip(study_id, entries, extra=None):
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, 'w') as z:
@@ -180,6 +183,44 @@ class TestImport:
         page = self._post(auth_client, study_id, buf).data
         assert b'0 page(s) imported' in page and stored == {}
 
+    def _post_many(self, client, study_id, files):
+        return client.post(f'/study/{study_id}/recapture/import', data={'recapture_file': files},
+                           content_type='multipart/form-data', follow_redirects=True)
+
+    def test_several_files_in_one_upload(self, app, auth_client, study_id, failed_pages, stored):
+        r1, r2, r3, r4 = failed_pages['results']
+        file1 = _result_zip(study_id, [(f'result:{r1}', 'captured', {'source.html': '<html>a</html>',
+                                                                       'screenshot.jpg': JPEG})])
+        file2 = _result_zip(study_id, [(f'result:{r4}', 'captured', {'source.html': '<html>d</html>',
+                                                                       'screenshot.jpg': JPEG}),
+                                       (f"ai_source:{failed_pages['ai_source']}", 'skipped', {})])
+        again = _result_zip(study_id, [(f'result:{r1}', 'captured', {'source.html': '<html>a</html>',
+                                                                       'screenshot.jpg': JPEG})])  # uploaded twice
+        page = self._post_many(auth_client, study_id, [(file2, 'study_file02.zip'), (file1, 'study_file01.zip'),
+                                                       (again, 'study_file01 (1).zip')]).get_data(as_text=True)
+        assert '3 file(s): 2 page(s) imported' in page
+        assert '2 skipped' in page and 'already captured' in page
+        assert len(stored) == 2
+
+    def test_html_only_page_can_be_completed_by_a_later_file(self, app, auth_client, study_id, failed_pages, stored):
+        from app.models import ResultSource, Source
+        r4 = failed_pages['results'][3]
+        html_only = _result_zip(study_id, [(f'result:{r4}', 'captured', {'source.html': '<html>d</html>'})])
+        full = _result_zip(study_id, [(f'result:{r4}', 'captured', {'source.html': '<html>d</html>', 'screenshot.jpg': JPEG})])
+        page = self._post_many(auth_client, study_id, [(html_only, 'a.zip'), (full, 'b.zip')]).get_data(as_text=True)
+        assert '2 file(s): 2 page(s) imported (1 without screenshot)' in page
+        with app.app_context():
+            link = ResultSource.query.filter_by(result_id=r4).first()
+            assert db.session.get(Source, link.source_id).capture_status == 'complete'
+
+    def test_a_bad_file_does_not_stop_the_others(self, app, auth_client, study_id, failed_pages, stored):
+        r1 = failed_pages['results'][0]
+        good = _result_zip(study_id, [(f'result:{r1}', 'captured', {'source.html': '<html>a</html>'})])
+        other = _result_zip(study_id + 1000, [(f'result:{r1}', 'captured', {'source.html': '<html>a</html>'})])
+        page = self._post_many(auth_client, study_id, [(good, 'a.zip'), (other, 'b.zip')]).get_data(as_text=True)
+        assert '1 file(s): 1 page(s) imported' in page
+        assert 'Not imported: b.zip: This file belongs to study' in page
+
 
 def test_import_recomputes_classifications_of_the_recaptured_pages(app, auth_client, study_id, failed_pages, stored):
     from app.models import Classifier, ClassifierResult, ClassifierIndicator
@@ -193,7 +234,7 @@ def test_import_recomputes_classifications_of_the_recaptured_pages(app, auth_cli
                             ClassifierIndicator(classifier_id=clf.id, result_id=r1, indicator='x', value='1')])
         db.session.commit()
         clf_id = clf.id
-    buf = _result_zip(study_id, [(f'result:{r1}', 'captured', {'source.html': '<html>a</html>', 'screenshot.jpg': b'j'})])
+    buf = _result_zip(study_id, [(f'result:{r1}', 'captured', {'source.html': '<html>a</html>', 'screenshot.jpg': JPEG})])
     page = auth_client.post(f'/study/{study_id}/recapture/import', data={'recapture_file': (buf, 'r.zip')},
                             content_type='multipart/form-data', follow_redirects=True).data
     assert b'2 earlier classifier result(s) of these pages are recomputed' in page
