@@ -93,6 +93,12 @@ The frontend now writes a log file like the backend: `rat-frontend/logs/rat-fron
 (errors, sent e-mails with recipient and subject). The directory must be writable by the user of the web
 app and of the export worker; `RAT_LOG_DIR` puts it elsewhere.
 
+Super admins see the logs in the frontend: Dashboard → "Analytics & Export" → "Open logs" (`/admin/logs`),
+filtered by day, level, component, server, time and text, with download of the day files. It reads the
+frontend's log directory and `rat-backend/logs` of the same checkout. If the backend writes its logs on
+another server, they are not visible there; if they are in another directory on this server, list all
+directories in `RAT_LOG_VIEW_DIRS` (comma-separated).
+
 Bring the database to the current schema and compare it with the models:
 
 ```bash

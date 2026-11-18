@@ -28,6 +28,10 @@ SECURITY_EMAIL_SENDER=admin@yourdomain.com
 # Local tests only: send no e-mails, write them (with links) to rat-frontend/logs instead
 MAIL_SIMULATE=False
 
+# Log page for super admins (/admin/logs): directories with RAT log files, comma-separated.
+# Default: rat-frontend/logs and rat-backend/logs of this checkout.
+# RAT_LOG_VIEW_DIRS=/var/log/rat,/opt/rat-software/rat-backend/logs
+
 # Storage
 STORAGE_BASE_URL=https://storage.yourdomain.com
 API_UPLOAD_KEY=your_api_key

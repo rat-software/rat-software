@@ -1,0 +1,197 @@
+{% extends "master.html" %}
+
+{% block title %}Logs{% endblock %}
+{% block head %}{{ super() }}
+<style>
+  .log-table td { vertical-align: top; font-size: .85rem; }
+  .log-table .msg { font-family: SFMono-Regular, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  .log-table details pre { font-size: .78rem; margin: .4rem 0 0; white-space: pre-wrap; word-break: break-word; }
+  .log-row-ERROR, .log-row-CRITICAL { background: rgba(220, 53, 69, .06); }
+  .log-row-WARNING { background: rgba(255, 193, 7, .08); }
+  .facet a { text-decoration: none; }
+  .lvl { display: inline-block; padding: .15em .5em; border-radius: .25rem; font-size: .75em; font-weight: 600; line-height: 1.4; }
+  .lvl-DEBUG { background: #e9ecef; color: #495057; }
+  .lvl-INFO { background: #cfe2ff; color: #084298; }
+  .lvl-WARNING { background: #fff3cd; color: #664d03; }
+  .lvl-ERROR { background: #f8d7da; color: #842029; }
+  .lvl-CRITICAL { background: #842029; color: #fff; }
+</style>
+{% endblock %}
+
+{% macro level_badge(level) -%}
+  <span class="lvl lvl-{{ level }}">{{ level }}</span>
+{%- endmacro %}
+
+{% macro file_size(n) -%}
+  {%- if n < 1024 %}{{ n }} B{% elif n < 1048576 %}{{ (n / 1024)|round(1) }} KB{% else %}{{ (n / 1048576)|round(1) }} MB{% endif -%}
+{%- endmacro %}
+
+{% block content %}
+<h1 class="sr-only">RAT</h1>
+<div class="row">
+  <div class="col-12">
+    <div class="pb-3">
+      <a class="text-dark" href="{{ url_for('dashboard') }}"><i class="fa-solid fa-angle-left me-2"></i> Back to Dashboard</a>
+    </div>
+
+    <div class="card mb-3">
+      <h2 class="card-header crd-header">Logs</h2>
+      <div class="card-body">
+        {% if not dates %}
+          <p class="mb-1">No log files found.</p>
+          <p class="text-muted small mb-0">Looked in: {{ log_dirs|join(', ') if log_dirs else 'no existing directory' }}.
+            Set <code>RAT_LOG_VIEW_DIRS</code> (comma-separated) if the logs are elsewhere.</p>
+        {% else %}
+        <form method="GET" action="{{ url_for('admin_logs') }}" id="logFilter">
+          <div class="row g-2 align-items-end">
+            <div class="col-6 col-md-2">
+              <label class="form-label small mb-1" for="date">Day</label>
+              <select class="form-select form-select-sm" name="date" id="date">
+                {% for d in dates %}<option value="{{ d }}" {{ 'selected' if d == date }}>{{ d }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small mb-1" for="level">Level (at least)</label>
+              <select class="form-select form-select-sm" name="level" id="level">
+                <option value="">all</option>
+                {% for l in levels %}<option value="{{ l }}" {{ 'selected' if l == filters.level }}>{{ l }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small mb-1" for="q">Text</label>
+              <input class="form-control form-control-sm" type="search" name="q" id="q" value="{{ request.args.get('q', '') }}"
+                     placeholder="e.g. timeout, study 12, https://…">
+            </div>
+            <div class="col-6 col-md-1">
+              <label class="form-label small mb-1" for="from">From</label>
+              <input class="form-control form-control-sm" type="time" name="from" id="from" value="{{ filters.time_from }}">
+            </div>
+            <div class="col-6 col-md-1">
+              <label class="form-label small mb-1" for="to">To</label>
+              <input class="form-control form-control-sm" type="time" name="to" id="to" value="{{ filters.time_to }}">
+            </div>
+            <div class="col-6 col-md-1">
+              <label class="form-label small mb-1" for="limit">Show</label>
+              <select class="form-select form-select-sm" name="limit" id="limit">
+                {% for n in limits %}<option value="{{ n }}" {{ 'selected' if n == filters.limit }}>{{ n }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="col-6 col-md-2 d-flex gap-2">
+              <button type="submit" class="btn btn-sm btn-primary flex-fill"><i class="fa-solid fa-filter me-1"></i> Filter</button>
+              <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin_logs', date=date) }}" title="Reset filters">Reset</a>
+            </div>
+          </div>
+
+          <div class="row g-2 mt-1 small">
+            <div class="col-12 col-md-4">
+              <div class="text-muted mb-1">Log files</div>
+              {% for p in prefixes %}
+                <div class="form-check form-check-inline">
+                  <input class="form-check-input" type="checkbox" name="source" value="{{ p }}" id="src-{{ p }}"
+                         {{ 'checked' if not sources or p in sources }}>
+                  <label class="form-check-label" for="src-{{ p }}">{{ p }}</label>
+                </div>
+              {% endfor %}
+            </div>
+            <div class="col-12 col-md-5">
+              <div class="text-muted mb-1">Components</div>
+              {% for c, n in day.counts.component.most_common() %}
+                <div class="form-check form-check-inline">
+                  <input class="form-check-input" type="checkbox" name="component" value="{{ c }}" id="cmp-{{ loop.index }}"
+                         {{ 'checked' if c in filters.components }}>
+                  <label class="form-check-label" for="cmp-{{ loop.index }}">{{ c }} <span class="text-muted">({{ n }})</span></label>
+                </div>
+              {% endfor %}
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="text-muted mb-1" for="server">Server</label>
+              <select class="form-select form-select-sm" name="server" id="server">
+                <option value="">all</option>
+                {% for s, n in day.counts.server.most_common() %}
+                  <option value="{{ s }}" {{ 'selected' if s == filters.server }}>{{ s }} ({{ n }})</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if day %}
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-2 small facet">
+      <span><strong>{{ day.matched }}</strong> of {{ day.total }} entries match{% if day.matched > filters.limit %}, newest {{ filters.limit }} shown{% endif %}</span>
+      {% for l in levels if day.counts.level[l] %}
+        <a href="{{ with_level(l) }}" title="Show {{ l }} and above">
+          {{ level_badge(l) }} {{ day.counts.level[l] }}</a>
+      {% endfor %}
+      <span class="ms-auto">
+        {% for f in day.files %}
+          <a class="me-2" href="{{ url_for('admin_log_file', name=f.name) }}"><i class="fa-solid fa-download me-1"></i>{{ f.name }}
+            <span class="text-muted">({{ file_size(f.size) }})</span></a>
+        {% endfor %}
+      </span>
+      {% if date == today %}
+        <div class="form-check form-switch mb-0">
+          <input class="form-check-input" type="checkbox" id="autoRefresh">
+          <label class="form-check-label" for="autoRefresh">Refresh every 30 s</label>
+        </div>
+      {% endif %}
+    </div>
+    {% if day.truncated %}
+      <div class="alert alert-warning py-2 small">Very large file(s), only the last 100 MB are shown: {{ day.truncated|join(', ') }}.
+        Download the file for everything.</div>
+    {% endif %}
+
+    <div class="card">
+      <div class="table-responsive">
+        <table class="table table-sm mb-0 log-table">
+          <thead class="table-light">
+            <tr><th style="width: 6.5rem">Time</th><th style="width: 6rem">Level</th><th style="width: 9rem">Component</th>
+                <th style="width: 8rem">Server</th><th>Message</th></tr>
+          </thead>
+          <tbody>
+            {% for e in day.entries %}
+              <tr class="log-row-{{ e.level }}">
+                <td class="text-nowrap" title="{{ e.time }} | {{ e.source }} | pid {{ e.pid }}">{{ e.time[11:] }}</td>
+                <td>{{ level_badge(e.level) }}</td>
+                <td class="text-nowrap">{{ e.component }}</td>
+                <td class="text-nowrap text-muted">{{ e.server }}</td>
+                <td class="msg">{{ e.message }}
+                  {%- if e.details -%}
+                  <details><summary class="small text-muted">{{ e.details|length }} more line(s)</summary>
+                    <pre>{{ e.details|join('\n') }}</pre></details>
+                  {%- endif %}</td>
+              </tr>
+            {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-4">No entries match the filters.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="text-muted small mt-2">Sources: {{ log_dirs|join(', ') }}. Backend logs of other servers are not shown here.</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    var box = document.getElementById('autoRefresh');
+    if (!box) return;
+    var key = 'ratLogsAutoRefresh', timer = null;
+    try { box.checked = localStorage.getItem(key) === '1'; } catch (e) {}
+    function apply() {
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (box.checked) timer = setTimeout(function () { window.location.reload(); }, 30000);
+    }
+    box.addEventListener('change', function () {
+      try { localStorage.setItem(key, box.checked ? '1' : '0'); } catch (e) {}
+      apply();
+    });
+    apply();
+  })();
+</script>
+{% endblock %}
