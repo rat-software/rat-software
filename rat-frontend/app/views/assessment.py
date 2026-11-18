@@ -13,6 +13,7 @@ from .. import app, db, csrf
 from ..utils.access import study_access_required, study_id_of_serp
 from ..utils.participant_session import participant_required
 from ..utils import assignment
+from ..utils.i18n import set_language, tr
 from flask_security import login_required
 from ..models import Study, Participant, Answer, Question, Result, ResultAi, ResultChatbot, ResultSource, Serp, RangeStudy, Query, ResultType, ResultAiSource, ResultImage
 from flask import render_template, flash, redirect, url_for, request
@@ -71,7 +72,8 @@ def assessments(study_id, participant_id):
     logout_user()
     study = Study.query.get_or_404(study_id)
     participant = Participant.query.get_or_404(participant_id)
-    
+    set_language(study)
+
     # same numbers as on the researcher's participant list (app/utils/assignment.py summary)
     n = assignment.summary(study, assignment.participant_progress(study, participant), assignment.assessable_totals(study))
     answers_all = max(n['all'], 1)
@@ -107,8 +109,21 @@ def assessment(participant_id, study_id):
     participant = Participant.query.get_or_404(participant_id)
     study = Study.query.get_or_404(study_id)
     db.session.expire_all()
+    set_language(study)
     if study.status == 4:                       # archived: no more answers (see "Archive study")
         return render_template('participants/ended.html', study=study)
+
+    # --- CONSENT: before anything else, if the study asks for it ---
+    if study.consent_text and participant.consent_at is None:
+        if request.method == 'POST' and request.form.get('consent') == 'yes':
+            participant.consent_at = datetime.now()
+            db.session.commit()
+            return redirect(url_for('assessment', participant_id=participant.id, study_id=study.id))
+        if request.method == 'POST' and request.form.get('consent') == 'no':
+            return render_template('surveys/consent.html', study=study, participant=participant, declined=True,
+                                   form=FlaskForm())
+        return render_template('surveys/consent.html', study=study, participant=participant, declined=False,
+                               form=FlaskForm())
 
     # --- ONBOARDING & PRE-SURVEY INTERCEPTION ---
     total_answers = Answer.query.filter_by(participant_id=participant.id, study_id=study.id).count()
@@ -299,13 +314,14 @@ def assessment(participant_id, study_id):
         in_query = [v for v in progress.values() if v['query'] == active_query_id]
         done_in_query = sum(1 for v in in_query if v['done'])
         current_q = min(max(len({v['query'] for v in progress.values()}), 1), max(n['all'], 1))
-        query_info_text = (f"Search query {current_q} of {max(n['all'], 1)} · "
-                           f"result {min(done_in_query + 1, len(in_query))} of {len(in_query)}")
+        query_info_text = tr('Search query {current} of {total} · result {item} of {items}', current=current_q,
+                             total=max(n['all'], 1), item=min(done_in_query + 1, len(in_query)), items=len(in_query))
         closed_tasks_count, all_tasks_count = n['closed'], max(n['all'], 1)
         share = (n['closed'] + (done_in_query / len(in_query) if in_query else 0)) / all_tasks_count
     else:
         closed_tasks_count, all_tasks_count = n['closed'] + n['skipped'], max(n['all'], 1)
-        query_info_text = f"Result {min(closed_tasks_count + 1, all_tasks_count)} of {all_tasks_count}"
+        query_info_text = tr('Result {current} of {total}', current=min(closed_tasks_count + 1, all_tasks_count),
+                             total=all_tasks_count)
         share = closed_tasks_count / all_tasks_count
     pct = max(0, min(100, round(100 * share)))
 
@@ -320,7 +336,7 @@ def assessment(participant_id, study_id):
             validation_ok, errors = True, {}
             for answer in answers_for_item:
                 if answer.question.questiontype.display not in ['short_text', 'long_text'] and not submitted_values.get(answer.question_id):
-                    validation_ok = False; errors[answer.question_id] = "Please answer this question."
+                    validation_ok = False; errors[answer.question_id] = tr("Please answer this question.")
             if validation_ok:
                 rt_map = {'result': 1, 'result_ai': 2, 'result_chatbot': 4, 'serp': 5, 'result_ai_source': 6, 'result_image': 7}
                 for answer in answers_to_update:
@@ -346,6 +362,7 @@ def dynamic_survey(study_id, survey_type, participant_id):
     logout_user()
     study = Study.query.get_or_404(study_id)
     participant = Participant.query.get_or_404(participant_id)
+    set_language(study)
     if study.status == 4:
         return render_template('participants/ended.html', study=study)
     json_data = study.pre_survey_json if survey_type == 'pre' else study.post_survey_json
@@ -489,6 +506,8 @@ def pretest_steps(study):
     assessable result type (an item that can be assessed now, otherwise any item of that type).
     """
     steps = []
+    if study.consent_text:
+        steps.append(('consent', 'Consent', None))
     if study.show_description_after_join:
         steps.append(('welcome', 'Welcome', None))
     if _survey_used(study.pre_survey_json):
@@ -526,6 +545,9 @@ def pretest(study_id, step):
         'missing': [PRETEST_TYPE_LABELS[t.key][1] for t in assignment.allowed_types(study)
                     if not any(s[0] == 'assessment' and s[2][0] is t for s in steps)],
     }
+    if kind == 'consent':
+        return render_template('surveys/consent.html', study=study, participant=None, declined=False,
+                               form=FlaskForm(), is_preview=True, pretest=nav)
     if kind == 'welcome':
         return render_template('surveys/welcome.html', study=study, participant=None, next_url=nav['next_url'] or '#',
                                is_preview=True, pretest=nav)

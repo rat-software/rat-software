@@ -319,6 +319,7 @@ class Participant(db.Model):
     # excluded by the researcher (quality checks): answers are kept but marked and not counted
     excluded = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     exclusion_reason = db.Column(db.String(255))
+    consent_at = db.Column(db.DateTime)                # agreed to the study's consent text
 
 
 class Query(db.Model):
@@ -603,6 +604,9 @@ class Study(db.Model):
     ratings_per_item = db.Column(db.Integer)           # stop assigning an item after this many ratings
     # e-mail to the researchers when collection / classification is done (app/utils/study_notifications.py)
     collection_notified_at = db.Column(db.DateTime)
+    # language of the participant pages: en / de (app/utils/i18n.py)
+    participant_language = db.Column(db.String(5), nullable=False, default='en', server_default='en')
+    consent_text = db.Column(db.Text)                  # participants must agree to it before answering
     classification_notified_at = db.Column(db.DateTime)
     pre_survey_json = db.Column(db.Text, nullable=True)
     post_survey_json = db.Column(db.Text, nullable=True)    

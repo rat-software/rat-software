@@ -406,8 +406,13 @@ def process_upload_file(study_id, filepath):
                         images_added += 1
 
         db.session.commit()
-        if zip_ref: zip_ref.close()
-        return True, f"Import complete: {results_added} organic, {ai_added} AI, {ai_sources_added} AI sources, {segments_added} AI segments, {images_added} images imported."
+        hint = None
+        if zip_ref:
+            from ..utils.extension import outdated_hint, version_of_upload
+            hint = outdated_hint(version_of_upload(zip_ref))
+            zip_ref.close()
+        message = f"Import complete: {results_added} organic, {ai_added} AI, {ai_sources_added} AI sources, {segments_added} AI segments, {images_added} images imported."
+        return True, message + (' ' + hint if hint else '')
     except Exception as e:
         db.session.rollback()
         if zip_ref: zip_ref.close()
@@ -921,6 +926,10 @@ def update_study_settings(id):
                 url_warning = 'The completion link was not saved: it must start with https:// (copy it from the panel).'
             else:
                 study.panel_completion_url = url or None
+        if 'consent_text' in request.form:
+            study.consent_text = request.form.get('consent_text', '').strip() or None
+        if request.form.get('participant_language') in ('en', 'de'):
+            study.participant_language = request.form['participant_language']
         if 'ratings_per_item' in request.form:
             try:
                 n = int(request.form.get('ratings_per_item', '').strip() or 0)

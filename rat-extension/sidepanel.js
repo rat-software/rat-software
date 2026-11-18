@@ -569,6 +569,9 @@ async function performExportDataAsZip(sessionId) {
             base: `RAT_Export_${safeName}`,
             limitBytes: partLimitBytes(),
             startPart: (zip, number) => {
+                // lets RAT tell the researcher when results come from an outdated extension
+                zip.file("export_manifest.json", JSON.stringify({ format: "rat-extension-export", part: number,
+                    extension_version: chrome.runtime.getManifest().version, created_at: new Date().toISOString() }));
                 if (number === 1 && logs && logs.length) {
                     zip.file("activity_log.txt", logs.map(l => `[${l.ts}] [${l.level || 'INFO'}] ${l.msg}`).join("\n"), RAT_ZIP_TEXT);
                 }

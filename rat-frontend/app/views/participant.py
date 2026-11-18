@@ -9,6 +9,7 @@ landing panels, concurrent signup pipelines, and session recovery routes.
 from .. import app, db
 from ..utils import assignment
 from ..utils.panels import panel_identity
+from ..utils.i18n import set_language, tr
 from ..utils.access import study_access_required, can_access_study
 from ..utils.participant_session import participant_required, remember_participant, check_code
 from flask_security import login_required
@@ -99,6 +100,8 @@ def participant(id):
     """
     logout_user()
     participant = Participant.query.get_or_404(id)
+    if participant.studies:
+        set_language(participant.studies[-1])
     base = request.url_root
     form = ConfirmationForm()
     
@@ -143,6 +146,7 @@ def new_participant(study_id):
     """
     logout_user()
     study = Study.query.get_or_404(study_id)
+    set_language(study)
     if study.status == 4:
         return render_template('participants/ended.html', study=study)
 
@@ -160,6 +164,7 @@ def new_participant(study_id):
         return redirect(url_for('assessment', participant_id=participant.id, study_id=study.id))
 
     form = JoinForm()
+    form.new.label.text, form.returning.label.text = tr('Start the study'), tr('I have taken part before')
     if not form.is_submitted() or not form.new.data:
         if form.is_submitted() and form.returning.data:
             return redirect(url_for('returning_participant', study_id=study_id))
@@ -197,6 +202,8 @@ def returning_participant(study_id):
     """
     logout_user()
     form = ParticipantLogInForm()
+    set_language(db.session.get(Study, study_id))
+    form.username.label.text, form.password.label.text, form.submit.label.text = tr('Username'), tr('Code'), tr('Log in')
 
     if form.is_submitted():
         study = db.get_or_404(Study, study_id)
@@ -211,13 +218,13 @@ def returning_participant(study_id):
                 participant.studies.append(study)
                 db.session.commit()
             remember_participant(participant)
-            flash('Welcome back, ' + escape(participant.name), 'success')
+            flash(tr('Welcome back, ') + escape(participant.name), 'success')
             return redirect(url_for('assessments', participant_id=participant.id, study_id=study.id))
         elif result == 'locked':
-            flash('Too many wrong codes. Please wait 15 minutes and try again.', 'danger')
+            flash(tr('Too many wrong codes. Please wait 15 minutes and try again.'), 'danger')
         else:
             # same message for unknown names and wrong codes: names cannot be probed
-            flash('User name or code is incorrect.', 'danger')
+            flash(tr('User name or code is incorrect.'), 'danger')
 
     return render_template('participants/returning.html', form=form)
 
@@ -243,12 +250,12 @@ def resume(id, code):
     result = check_code(participant, code)
     if result == 'ok':
         remember_participant(participant)
-        flash('Welcome back!', 'success')
+        flash(tr('Welcome back!'), 'success')
         return redirect(url_for('participant', id=participant.id))
     if result == 'locked':
-        flash('Too many wrong codes. Please wait 15 minutes and try again.', 'danger')
+        flash(tr('Too many wrong codes. Please wait 15 minutes and try again.'), 'danger')
     else:
-        flash('This link is not valid.', 'danger')
+        flash(tr('This link is not valid.'), 'danger')
     return redirect(url_for('security.login'))
 
 
@@ -273,13 +280,17 @@ def delete_participant(id):
     if participant and not all(can_access_study(s) for s in participant.studies):
         abort(403)
 
+    back = request.form.get('study_id')
     if participant:
+        name = participant.name
         Answer.query.filter_by(participant_id=id).delete()
         ParticipantLoginFailure.query.filter_by(participant_id=participant.id).delete()
+        participant.studies.clear()
         db.session.delete(participant)
         db.session.commit()
-        flash('Participant deleted', 'success')
+        flash(f'{name} and all of their answers and survey answers were deleted.', 'success')
     else:
         flash('Participant not found', 'danger')
-        
+    if back and str(back).isdigit():
+        return redirect(url_for('participants', id=int(back)))
     return redirect(url_for('dashboard'))

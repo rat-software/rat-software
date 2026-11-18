@@ -1,0 +1,75 @@
+{% extends "master.html" %}
+
+{% block title %}System status{% endblock %}
+
+{% block content %}
+<h1 class="sr-only">RAT</h1>
+<div class="row">
+  <div class="col-12">
+    <div class="pb-3">
+      <a class="text-dark" href="{{ url_for('dashboard') }}"><i class="fa-solid fa-angle-left me-2"></i> Back to Dashboard</a>
+    </div>
+
+    <div class="card mb-3">
+      <h2 class="card-header crd-header">Servers</h2>
+      <div class="card-body">
+        {% if servers is none %}
+          <p class="mb-0 text-muted">The central log in the database is not set up yet (migration 0010).</p>
+        {% elif not servers %}
+          <p class="mb-0 text-muted">No server wrote into the central log in the last 7 days.</p>
+        {% else %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Server</th><th>Part</th><th>Last log line</th><th class="text-center">Warnings (24 h)</th><th class="text-center">Errors (24 h)</th><th></th></tr></thead>
+            <tbody>
+              {% for s in servers %}
+              <tr>
+                <td class="fw-bold">{{ s.server }}</td>
+                <td class="text-muted small">{{ s.source }}</td>
+                <td>{% if s.minutes < 1 %}just now{% elif s.minutes < 120 %}{{ s.minutes }} min ago{% else %}{{ (s.minutes / 60) | round | int }} h ago{% endif %}
+                  {% if s.quiet %}<span class="badge bg-warning text-dark ms-1" title="Nothing logged for more than {{ quiet_minutes }} minutes: idle, or not running">quiet</span>{% endif %}</td>
+                <td class="text-center">{{ s.warnings or '–' }}</td>
+                <td class="text-center {{ 'text-danger fw-bold' if s.errors }}">{{ s.errors or '–' }}</td>
+                <td><a class="small" href="{{ url_for('admin_logs', store='db', server=s.server, level='WARNING') }}">show problems</a></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="small text-muted mt-2 mb-0">"Quiet" can be normal (nothing to do); if a backend server is quiet while work is waiting below, check that its services are running.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="card h-100">
+          <h2 class="card-header crd-header">Waiting work</h2>
+          <div class="card-body">
+            <table class="table table-sm mb-0">
+              {% for label, n in queues %}
+              <tr><td>{{ label }}</td><td class="text-end fw-bold">{{ n if n is not none else '?' }}</td></tr>
+              {% endfor %}
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="card h-100">
+          <h2 class="card-header crd-header">Disk space and e-mail</h2>
+          <div class="card-body">
+            {% for d in disks %}
+              <div class="mb-2"><strong>{{ d.label }}</strong> <span class="text-muted small">{{ d.path }}</span><br>
+                {{ d.free_gb }} GB free ({{ d.used_pct }} % used){% if d.low %} <span class="badge bg-danger">low</span>{% endif %}</div>
+            {% else %}
+              <p class="text-muted small">No local folders configured.</p>
+            {% endfor %}
+            <hr>
+            <div><strong>E-mail:</strong> {{ mail }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

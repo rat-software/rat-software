@@ -737,7 +737,7 @@ class StudyReport:
             rows.append({
                 'Participant ID': p.id, 'Participant Name': p.name, 'Panel': p.external_source or '',
                 'Panel ID': p.external_id or '', 'Link Parameters': p.url_params or '',
-                'Joined': p.created_at, 'Unit': n['unit'], 'Finished': n['closed'], 'Skipped': n['skipped'],
+                'Joined': p.created_at, 'Consent Given': p.consent_at, 'Unit': n['unit'], 'Finished': n['closed'], 'Skipped': n['skipped'],
                 'Open': n['open'], 'Seconds per Result (median)': q.get('seconds_per_item'),
                 'Same Answer Share (max)': q.get('same_answer_share'), 'Quality Hints': ', '.join(q.get('flags', [])),
                 'Excluded': 1 if p.excluded else 0, 'Exclusion Reason': p.exclusion_reason or '',

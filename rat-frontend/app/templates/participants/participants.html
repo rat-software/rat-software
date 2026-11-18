@@ -92,6 +92,12 @@
                     {% endif %}
                   </form>
                   <a href="{{url_for('participant', id=p[0].id)}}" class="btn btn-sm btn-outline-primary">View</a>
+                  <form method="POST" action="{{ url_for('delete_participant', id=p[0].id) }}" class="d-inline"
+                        onsubmit="return confirm('Delete {{ p[0].name }} with all answers and survey answers permanently? Use this for a deletion request. This cannot be undone.');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="study_id" value="{{ study.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete this participant and all their answers (e.g. on request)"><i class="fa-solid fa-trash-can"></i></button>
+                  </form>
                 </td>
               </tr>
               {% endfor %}

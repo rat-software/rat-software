@@ -99,6 +99,8 @@ def _empty_stats():
 def _add_stats(stats, one):
     for k in ('imported', 'partial', 'skipped', 'reclassified'):
         stats[k] += int(one.get(k) or 0)
+    if one.get('extension_version'):
+        stats['extension_version'] = one['extension_version']
     for reason, n in (one.get('reasons') or {}).items():
         stats['reasons'][str(reason)[:200]] = stats['reasons'].get(str(reason)[:200], 0) + int(n)
 
@@ -117,4 +119,6 @@ def _flash_summary(stats, failed, n_files):
         message += f", {stats['skipped']} skipped: {details}"
     if failed:
         message += '. Not imported: ' + ' '.join(failed)
-    flash(escape(message) + '.', 'success' if stats['imported'] and not failed else 'warning')
+    from ..utils.extension import outdated_hint
+    hint = outdated_hint(stats.get('extension_version'))
+    flash(escape(message) + '.' + (' ' + escape(hint) if hint else ''), 'success' if stats['imported'] and not failed else 'warning')

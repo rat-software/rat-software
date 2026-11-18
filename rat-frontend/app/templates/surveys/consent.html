@@ -1,0 +1,30 @@
+{% extends "master.html" %}
+
+{% block title %}{{ _t('Consent') }}{% endblock %}
+
+{% block content %}
+<h1 class="sr-only">RAT</h1>
+{% if pretest %}{% include "assessments/_pretest_bar.html" %}{% endif %}
+<div class="row mt-4 mb-5">
+  <div class="col-lg-8 offset-lg-2">
+    <div class="card shadow-sm">
+      <div class="card-header"><h4 class="mb-0 fw-bold">{{ _t('Consent to take part') }}</h4></div>
+      <div class="card-body">
+        {% if declined %}
+          <p class="mb-2">{{ _t('You have decided not to take part. Nothing has been recorded.') }}</p>
+          <p class="small text-muted mb-0">{{ _t('You can close this page. If you change your mind, open the invitation link again.') }}</p>
+        {% else %}
+          <div class="mb-4" style="font-size: 1.05rem; line-height: 1.6;">{{ study.consent_text | markdown }}</div>
+          <form method="POST" {% if pretest %}action="{{ pretest.next_url or pretest.exit_url }}" onsubmit="event.preventDefault(); window.location.href = this.action;"{% endif %}>
+            {{ form.hidden_tag() }}
+            <div class="d-flex flex-wrap gap-2 justify-content-end">
+              <button type="submit" name="consent" value="no" class="btn btn-outline-secondary">{{ _t('I do not agree') }}</button>
+              <button type="submit" name="consent" value="yes" class="btn btn-primary fw-bold">{{ _t('I agree and want to take part') }}</button>
+            </div>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

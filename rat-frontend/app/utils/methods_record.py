@@ -109,6 +109,9 @@ def methods_markdown(study):
             panels = Counter(p.external_source for p in participants if p.external_source)
             _, median_time = participant_quality(study)
             out += ['## Participants', '', f'- Joined: {len(participants)}; gave at least one assessment: {len(active)}']
+            if study.consent_text:
+                out.append(f'- Consent: participants agreed to a consent text before taking part '
+                           f'({sum(1 for p in participants if p.consent_at)} agreed).')
             if panels:
                 out.append('- Recruited via: ' + ', '.join(f'{src} ({n})' for src, n in panels.items()))
             if excluded:
@@ -172,6 +175,7 @@ DESCRIPTIONS = {
     'Status Code': '0 = assigned, not answered; 1 = answered; 2 = skipped.', 'Timestamp': 'Time of the answer.',
     'Participant ID': 'Id of the participant in RAT.', 'Panel': 'Panel the participant came from.',
     'Link Parameters': 'All parameters of the invitation link (JSON).', 'Joined': 'Time the participant joined.',
+    'Consent Given': 'Time the participant agreed to the consent text (empty: no consent step or not agreed).',
     'Unit': 'What the counts refer to: search queries or results.', 'Finished': 'Finished queries or results.',
     'Skipped': 'Skipped results.', 'Open': 'Still to do.',
     'Seconds per Result (median)': 'Median seconds between two finished results.',

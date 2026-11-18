@@ -467,6 +467,16 @@
                         <div class="form-text mt-1"><i class="fa-brands fa-markdown me-1"></i> Supports Markdown.</div>
                       </div>
 
+                      <div class="mb-4">
+                        <label for="consent_text" class="form-label mb-1 fw-bold text-dark">
+                          Consent text (optional)
+                          <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="If filled in, participants see this text first and must agree before they answer anything; the time of their consent is in the export. Typical content: purpose of the study, what is stored, voluntariness, withdrawal, contact."></i>
+                        </label>
+                        <textarea class="form-control font-monospace text-dark" id="consent_text" name="consent_text" rows="4"
+                                  placeholder="Purpose of the study, which data are stored and for how long, participation is voluntary, how to withdraw, contact ...">{{ study.consent_text or '' }}</textarea>
+                        <div class="form-text mt-1"><i class="fa-brands fa-markdown me-1"></i> Supports Markdown. Empty = no consent step.</div>
+                      </div>
+
                       <hr class="text-secondary my-4">
 
                       {{ settings_form.pre_survey_json(id="pre_survey_hidden", class="d-none") }}
@@ -640,6 +650,17 @@
                             </label>
                             {{ settings_form.max_results_per_participant(class="form-control form-control-sm border-secondary w-50") }}
                           </div>
+                      </div>
+
+                      <div class="mb-3">
+                        <label for="participant_language" class="form-label fw-bold text-dark mb-1">
+                          Language of the participant pages
+                          <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="Buttons, hints and messages participants see (join page, progress, assessment page). Your own texts (questions, welcome text, surveys) are shown as you write them."></i>
+                        </label>
+                        <select class="form-select form-select-sm border-secondary w-50" id="participant_language" name="participant_language">
+                          <option value="en" {{ 'selected' if (study.participant_language or 'en') == 'en' }}>English</option>
+                          <option value="de" {{ 'selected' if study.participant_language == 'de' }}>Deutsch</option>
+                        </select>
                       </div>
 
                       <div class="mb-3">

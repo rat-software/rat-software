@@ -10,22 +10,21 @@
   <div class="col-lg-8 offset-lg-2">
     <div class="card shadow-sm border-0">
       <div class="card-body p-4">
-        <h5 class="fw-bold text-dark mb-3 border-bottom pb-2">Your login details</h5>
+        <h5 class="fw-bold text-dark mb-3 border-bottom pb-2">{{ _t('Your login details') }}</h5>
         <div class="alert alert-info small mb-2">
-          <i class="fa-solid fa-circle-info me-1"></i> Please note your name and code (or save them below):
-          you need them to continue later.
+          <i class="fa-solid fa-circle-info me-1"></i> {{ _t('Please note your name and code (or save them below): you need them to continue later.') }}
         </div>
 
         <div class="py-2 fs-5">
           <table class="table table-sm table-borderless">
             <tr>
               <td width="5%" class="text-muted"><i class="fas fa-user"></i></td>
-              <td width="20%" class="text-muted fw-bold">Name</td>
+              <td width="20%" class="text-muted fw-bold">{{ _t('Name') }}</td>
               <td class="text-dark">{{ participant.name }}</td>
             </tr>
             <tr>
               <td class="text-muted"><i class="fas fa-key"></i></td>
-              <td class="text-muted fw-bold">Login Code</td>
+              <td class="text-muted fw-bold">{{ _t('Login Code') }}</td>
               <td class="text-dark font-monospace fw-bold">{{ participant.password }}</td>
             </tr>
           </table>
@@ -33,8 +32,8 @@
 
         <form method="post" class="mt-3 text-end">
           {{ form.hidden_tag() }}
-          <button type="submit" name="download" value="1" class="btn btn-outline-primary fw-bold" data-bs-toggle="tooltip" data-bs-placement="left" title="Download a text file with your credentials so you don't lose them.">
-            <i class="fa-solid fa-download me-1"></i> Save Details
+          <button type="submit" name="download" value="1" class="btn btn-outline-primary fw-bold" data-bs-toggle="tooltip" data-bs-placement="left" title="{{ _t("Download a text file with your credentials so you don't lose them.") }}">
+            <i class="fa-solid fa-download me-1"></i> {{ _t('Save Details') }}
           </button>
         </form>
       </div>
@@ -46,7 +45,7 @@
   <div class="col-lg-8 offset-lg-2">
     <div class="card shadow-sm border-0">
       <div class="card-body p-4">
-        <h5 class="fw-bold text-dark mb-3 border-bottom pb-2">Assigned Studies</h5>
+        <h5 class="fw-bold text-dark mb-3 border-bottom pb-2">{{ _t('Assigned Studies') }}</h5>
 
         <div class="py-2">
           {% for i in info %}
@@ -66,18 +65,18 @@
             {% if i[2] > 0 %}
             <div class="col-4 col-md-3 text-end">
               <a href="{{ url_for('assessment', participant_id=participant.id, study_id=i[0])}}" class="btn btn-primary fw-bold">
-                Start <i class="fa-solid fa-arrow-right ms-1"></i>
+                {{ _t('Start') }} <i class="fa-solid fa-arrow-right ms-1"></i>
               </a>
             </div>
             {% else %}
             <div class="col-4 col-md-3 text-end text-success fw-bold">
-                <i class="fa-solid fa-check me-1"></i> Done
+                <i class="fa-solid fa-check me-1"></i> {{ _t('Done') }}
             </div>
             {% endif %}
             
             {% else %}
             <div class="col-12 col-md-9 text-muted">
-              Currently, there are no results to evaluate. Please come back later.
+              {{ _t('Currently, there are no results to evaluate. Please come back later.') }}
             </div>
             {% endif %}
           </div>

@@ -88,3 +88,13 @@ def admin_log_db_day(date):
     sources = request.args.getlist('source')
     return Response(stream_with_context(lv.db_day_text(date, sources)), mimetype='text/plain',
                     headers={'Content-Disposition': f'attachment; filename=rat-all-servers_{date}.log'})
+
+
+@app.route('/admin/status')
+@login_required
+@super_admin_required
+def admin_status():
+    """System status: servers (central log), waiting work, disk space, e-mail (app/utils/system_status.py)."""
+    from ..utils import system_status as st
+    return render_template('admin/status.html', servers=st.servers(), queues=st.queues(), disks=st.disks(),
+                           mail=st.mail_state(), quiet_minutes=st.QUIET_MINUTES)

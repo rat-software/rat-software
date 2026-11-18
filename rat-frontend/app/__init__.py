@@ -79,6 +79,8 @@ migrate.init_app(app, db)
 mail.init_app(app)
 
 from app.utils import rat_log as _rat_log  # noqa: E402
+from app.utils import i18n as _i18n  # noqa: E402
+_i18n.init_app(app)
 _rat_log.setup(app)
 
 from app.models import User, Role

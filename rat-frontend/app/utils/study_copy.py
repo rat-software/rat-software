@@ -14,7 +14,8 @@ DESIGN_COLUMNS = [
     'limit_per_participant', 'max_results_per_participant', 'skippable', 'assess_failed', 'completion_text',
     'assessable_result_types_text', 'group_by_query', 'global_duplicate_filtering', 'limit_by_query',
     'max_queries_per_participant', 'llm_classifiers_json', 'participant_description',
-    'show_description_after_join', 'ratings_per_item', 'pre_survey_json', 'post_survey_json',
+    'show_description_after_join', 'ratings_per_item', 'pre_survey_json', 'post_survey_json', 'participant_language',
+    'consent_text',
 ]
 
 

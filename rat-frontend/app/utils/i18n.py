@@ -1,0 +1,140 @@
+"""
+Language of the pages participants see (join, login, start page, welcome, surveys, assessment,
+progress and end pages): English (default) or German, chosen per study
+(study.participant_language). Texts researchers write themselves (questions, welcome text,
+surveys) are shown as written.
+
+Templates write fixed texts as {{ _t("English text") }}; a text without translation stays English.
+To add a language: add a dictionary to CATALOGS and the choice to LANGUAGES.
+"""
+from flask import g, has_request_context
+
+LANGUAGES = {'en': 'English', 'de': 'Deutsch'}
+
+GERMAN = {
+    # join, login, start page, end of study
+    'Welcome! In this study you rate search results.': 'Willkommen! In dieser Studie bewerten Sie Suchergebnisse.',
+    'If you start now, you get a name and a 4-digit code. Please note both: you need them to continue later on another day or device. If you have taken part before, log in with your name and code.':
+        'Wenn Sie jetzt beginnen, erhalten Sie einen Namen und einen 4-stelligen Code. Bitte notieren Sie sich beides: '
+        'Sie brauchen es, um später an einem anderen Tag oder Gerät weiterzumachen. Wenn Sie schon teilgenommen haben, '
+        'melden Sie sich mit Name und Code an.',
+    'Start the study': 'Studie starten',
+    'I have taken part before': 'Ich habe schon teilgenommen',
+    'Log In': 'Anmelden',
+    'Log in': 'Anmelden',
+    'Username': 'Name',
+    'Code': 'Code',
+    'Welcome back!': 'Willkommen zurück!',
+    'Welcome back, ': 'Willkommen zurück, ',
+    'Too many wrong codes. Please wait 15 minutes and try again.':
+        'Zu viele falsche Codes. Bitte warten Sie 15 Minuten und versuchen Sie es dann erneut.',
+    'User name or code is incorrect.': 'Name oder Code ist nicht richtig.',
+    'This link is not valid.': 'Dieser Link ist nicht gültig.',
+    'Your login details': 'Ihre Zugangsdaten',
+    'Please note your name and code (or save them below): you need them to continue later.':
+        'Bitte notieren Sie sich Name und Code (oder speichern Sie sie unten): Sie brauchen beides, um später weiterzumachen.',
+    'Name': 'Name',
+    'Login Code': 'Code',
+    'Save Details': 'Zugangsdaten speichern',
+    "Download a text file with your credentials so you don't lose them.":
+        'Eine Textdatei mit Ihren Zugangsdaten herunterladen, damit sie nicht verloren gehen.',
+    'Assigned Studies': 'Ihre Studien',
+    'Start': 'Starten',
+    'Done': 'Fertig',
+    'Currently, there are no results to evaluate. Please come back later.':
+        'Im Moment gibt es nichts zu bewerten. Bitte schauen Sie später wieder vorbei.',
+    'This study has ended. Thank you for your interest!': 'Diese Studie ist beendet. Vielen Dank für Ihr Interesse!',
+    'New answers can no longer be given. If you have questions, please contact the researchers who invited you.':
+        'Es können keine Antworten mehr gegeben werden. Bei Fragen wenden Sie sich bitte an die Forschenden, die Sie eingeladen haben.',
+    # consent
+    'Consent': 'Einwilligung',
+    'Consent to take part': 'Einwilligung zur Teilnahme',
+    'I agree and want to take part': 'Ich stimme zu und möchte teilnehmen',
+    'I do not agree': 'Ich stimme nicht zu',
+    'You have decided not to take part. Nothing has been recorded.':
+        'Sie haben sich gegen eine Teilnahme entschieden. Es wurde nichts gespeichert.',
+    'You can close this page. If you change your mind, open the invitation link again.':
+        'Sie können diese Seite schließen. Wenn Sie es sich anders überlegen, öffnen Sie den Einladungslink erneut.',
+    # welcome and surveys
+    'Welcome to the Study': 'Willkommen zur Studie',
+    'Continue': 'Weiter',
+    'Submit Answers': 'Antworten absenden',
+    'This field is required.': 'Bitte beantworten Sie diese Frage.',
+    'Required': 'Pflichtfrage',
+    # assessment page
+    '(optional)': '(freiwillig)',
+    'Submit': 'Absenden',
+    'Save your answers and proceed to the next search result.': 'Antworten speichern und zum nächsten Ergebnis.',
+    'Skip This Result': 'Dieses Ergebnis überspringen',
+    'Skip this result if the page is broken or you cannot evaluate it.':
+        'Überspringen Sie das Ergebnis, wenn die Seite nicht funktioniert oder Sie es nicht bewerten können.',
+    'This page could not be saved. Please open it with the link.':
+        'Diese Seite konnte nicht gespeichert werden. Bitte öffnen Sie sie über den Link.',
+    'Open with the link': 'Über den Link öffnen',
+    'Open Website': 'Website öffnen',
+    'View Source Website': 'Quellseite öffnen',
+    'Direct Image Link': 'Direkter Link zum Bild',
+    'AI Generated Answer': 'KI-generierte Antwort',
+    'Sources': 'Quellen',
+    'Source URL missing': 'Quell-URL fehlt',
+    'Chatbot Generated Answer': 'Antwort des Chatbots',
+    'Search results page': 'Suchergebnisseite',
+    'Click image to enlarge': 'Zum Vergrößern auf das Bild klicken',
+    'Click image to enlarge (Original Size)': 'Zum Vergrößern auf das Bild klicken (Originalgröße)',
+    'This search results page cannot be shown. Please skip it, or assess it from the information you have.':
+        'Diese Suchergebnisseite kann nicht angezeigt werden. Bitte überspringen Sie sie oder bewerten Sie sie '
+        'anhand der vorhandenen Informationen.',
+    'Image Search Result': 'Bildergebnis',
+    'This image cannot be shown. Please open it with the link, or skip it.':
+        'Dieses Bild kann nicht angezeigt werden. Bitte öffnen Sie es über den Link oder überspringen Sie es.',
+    'Source Domain:': 'Quelle:',
+    'Unknown Domain': 'Unbekannte Quelle',
+    'PDF Document Preview': 'Vorschau des PDF-Dokuments',
+    'No screenshot could be taken of this page. Shown is the stored page text; layout and images may be missing. You can also open the website itself.':
+        'Von dieser Seite gibt es kein Bildschirmfoto. Angezeigt wird der gespeicherte Text der Seite; Layout und '
+        'Bilder können fehlen. Sie können auch die Website selbst öffnen.',
+    'The content could not be visualized directly. Please assess the website by visiting the link below.':
+        'Der Inhalt kann hier nicht angezeigt werden. Bitte bewerten Sie die Website über den Link unten.',
+    'Move the slider to answer': 'Bewegen Sie den Regler, um zu antworten',
+    'Please answer this question.': 'Bitte beantworten Sie diese Frage.',
+    'Search query {current} of {total} · result {item} of {items}': 'Suchanfrage {current} von {total} · Ergebnis {item} von {items}',
+    'Result {current} of {total}': 'Ergebnis {current} von {total}',
+    # progress and end page
+    'Assessments for:': 'Bewertungen für:',
+    'Welcome,': 'Willkommen,',
+    'Your Progress': 'Ihr Fortschritt',
+    'This shows how many of your assigned tasks you have already completed.': 'So viele Ihrer Aufgaben haben Sie schon erledigt.',
+    'out of': 'von',
+    'assessments completed': 'Bewertungen abgeschlossen',
+    'Assessment Complete!': 'Bewertung abgeschlossen!',
+    'Continue Assessment': 'Bewertung fortsetzen',
+    'Start Assessment': 'Bewertung beginnen',
+    'Click here to load the next search result to evaluate.': 'Hier geht es zum nächsten Ergebnis.',
+    'You will be sent back automatically in': 'Sie werden automatisch weitergeleitet in',
+    'seconds.': 'Sekunden.',
+    'Return to Prolific': 'Zurück zu Prolific',
+    'Return to Mechanical Turk': 'Zurück zu Mechanical Turk',
+    'Finish and return': 'Abschließen und zurück',
+}
+
+CATALOGS = {'de': GERMAN}
+
+
+def current_language():
+    return g.get('rat_language', 'en') if has_request_context() else 'en'
+
+
+def set_language(study):
+    """Use the participant language of this study for the rest of the request."""
+    lang = getattr(study, 'participant_language', None) or 'en'
+    g.rat_language = lang if lang in LANGUAGES else 'en'
+
+
+def tr(text, lang=None, **values):
+    """Translation of an English text (with {placeholders} filled in from values)."""
+    out = CATALOGS.get(lang or current_language(), {}).get(text, text)
+    return out.format(**values) if values else out
+
+
+def init_app(app):
+    app.jinja_env.globals['_t'] = tr

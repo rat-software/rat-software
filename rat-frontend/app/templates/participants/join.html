@@ -19,9 +19,8 @@
       <form method="POST">
         {{ form.hidden_tag() }}
         <div class="card-body">
-          <p class="mb-2">Welcome! In this study you rate search results.</p>
-          <p class="small text-muted">If you start now, you get a name and a 4-digit code. Please note both: you need
-            them to continue later on another day or device. If you have taken part before, log in with your name and code.</p>
+          <p class="mb-2">{{ _t('Welcome! In this study you rate search results.') }}</p>
+          <p class="small text-muted">{{ _t('If you start now, you get a name and a 4-digit code. Please note both: you need them to continue later on another day or device. If you have taken part before, log in with your name and code.') }}</p>
         </div>
         <div class="card-body text-end pt-0">
           <!-- Button for returning users -->

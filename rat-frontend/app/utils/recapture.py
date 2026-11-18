@@ -112,7 +112,8 @@ def import_recapture(study, file_obj, upload):
 
     open_keys = {i['key'] for i in recapture_items(study.id)}
     names = set(z.namelist())
-    stats = {'imported': 0, 'partial': 0, 'skipped': 0, 'reclassified': 0, 'reasons': {}}
+    stats = {'imported': 0, 'partial': 0, 'skipped': 0, 'reclassified': 0, 'reasons': {},
+             'extension_version': manifest.get('extension_version')}
 
     def skip(reason):
         stats['skipped'] += 1

@@ -160,7 +160,7 @@
 
       <div class="card mb-4 shadow-sm assessment-card {% if has_error %}is-invalid{% endif %}"
         data-display-type="{{ display_type }}">
-        <div class="card-header"><b>{{ question.title }}</b>{% if display_type in ['short_text', 'long_text'] %} <span class="text-muted small fw-normal">(optional)</span>{% endif %}</div>
+        <div class="card-header"><b>{{ question.title }}</b>{% if display_type in ['short_text', 'long_text'] %} <span class="text-muted small fw-normal">{{ _t('(optional)') }}</span>{% endif %}</div>
         <div class="card-body">
           {% set old_value = submitted_data.get(field_name) %}
 
@@ -206,7 +206,7 @@
             step="{{ slider_options.get('step', '1') }}" value="{{ old_value or (s_mid|int if s_mid == s_mid|int else s_mid) }}"
             aria-label="{{ question.title }}" data-field="{{ field_name }}">
           <input type="hidden" name="{{ field_name }}" value="{{ old_value or '' }}">
-          <div class="small text-center rat-slider-value {{ '' if old_value else 'text-muted' }}">{{ old_value or 'Move the slider to answer' }}</div>
+          <div class="small text-center rat-slider-value {{ '' if old_value else 'text-muted' }}">{{ old_value or _t('Move the slider to answer') }}</div>
 
           {% endif %}
 
@@ -220,15 +220,15 @@
 
       <div class="mt-4 d-flex align-items-center flex-wrap gap-3">
         <div>
-            <button type="submit" name="submit" class="btn btn-primary btn-lg fw-bold px-4 shadow-sm">Submit</button>
-            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Save your answers and proceed to the next search result."></i>
+            <button type="submit" name="submit" class="btn btn-primary btn-lg fw-bold px-4 shadow-sm">{{ _t('Submit') }}</button>
+            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ _t('Save your answers and proceed to the next search result.') }}"></i>
         </div>
 
         {% if study.skippable %}
         <div>
             <button type="submit" name="skip" class="btn btn-outline-secondary btn-lg" formnovalidate 
-                {% if pretest %}onclick="event.preventDefault(); window.location.href = this.dataset.next;" data-next="{{ pretest.next_url or pretest.exit_url }}"{% elif is_preview %}onclick="event.preventDefault(); alert('Pretest: this result would now be skipped.');"{% endif %}>Skip This Result</button>
-            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Skip this result if the page is broken or you cannot evaluate it."></i>
+                {% if pretest %}onclick="event.preventDefault(); window.location.href = this.dataset.next;" data-next="{{ pretest.next_url or pretest.exit_url }}"{% elif is_preview %}onclick="event.preventDefault(); alert('Pretest: this result would now be skipped.');"{% endif %}>{{ _t('Skip This Result') }}</button>
+            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ _t('Skip this result if the page is broken or you cannot evaluate it.') }}"></i>
         </div>
         {% endif %}
       </div>
@@ -284,7 +284,7 @@
                     </a>
                 </div>
                 {% if is_failed and not show_urls %}
-                <span class="badge bg-warning text-dark ms-3" data-bs-toggle="tooltip" title="This page could not be saved. Please open it with the link."><i class="fa-solid fa-triangle-exclamation"></i> Open with the link</span>
+                <span class="badge bg-warning text-dark ms-3" data-bs-toggle="tooltip" title="{{ _t('This page could not be saved. Please open it with the link.') }}"><i class="fa-solid fa-triangle-exclamation"></i> {{ _t('Open with the link') }}</span>
                 {% endif %}
             </div>
         </div>
@@ -301,13 +301,12 @@
                            height="100%" />
                 </div>
                 <div class="text-center text-muted small mt-2">
-                    <i class="fa-solid fa-file-pdf"></i> PDF Document Preview
+                    <i class="fa-solid fa-file-pdf"></i> {{ _t('PDF Document Preview') }}
                 </div>
             {% elif source.capture_status == 'partial' %}
                 {# Only the HTML could be captured (no screenshot): show the stored page without scripts #}
                 <div class="alert alert-info small mb-2">
-                    <i class="fa-solid fa-circle-info me-1"></i> No screenshot could be taken of this page. Shown is the
-                    stored page text; layout and images may be missing. You can also open the website itself.
+                    <i class="fa-solid fa-circle-info me-1"></i> {{ _t('No screenshot could be taken of this page. Shown is the stored page text; layout and images may be missing. You can also open the website itself.') }}
                 </div>
                 <div class="card shadow-sm" style="height: 850px;">
                     <iframe src="{{ get_storage_url(source.file_path, 'html') }}" sandbox title="Stored page"
@@ -325,7 +324,7 @@
                     onerror="retryImage(this)">
                 </div>
                 <div class="text-center text-muted small mt-2">
-                    <i class="fa-solid fa-magnifying-glass-plus"></i> Click image to enlarge (Original Size)
+                    <i class="fa-solid fa-magnifying-glass-plus"></i> {{ _t('Click image to enlarge (Original Size)') }}
                 </div>
             {% endif %}
 
@@ -338,12 +337,12 @@
                     {{ task_item.title if task_item.title else "No Content Available" }}
                 </h4>
                 <p class="text-muted mb-4">
-                    The content could not be visualized directly. Please assess the website by visiting the link below.
+                    {{ _t('The content could not be visualized directly. Please assess the website by visiting the link below.') }}
                 </p>
                 <div>
                     {% set fallback_url = task_item.normalized_url if task_type == 'result' else task_item.url %}
                     <a href="{{ fallback_url | safe_href }}" target="_blank" class="btn btn-primary px-4">
-                        <i class="fa-solid fa-external-link-alt me-2"></i> Open Website
+                        <i class="fa-solid fa-external-link-alt me-2"></i> {{ _t('Open Website') }}
                     </a>
                 </div>
             </div>
@@ -352,7 +351,7 @@
 	{% elif task_type == 'result_ai' %}
     <div class="card shadow-sm mb-4">
       <div class="card-header">
-        <b>AI Generated Answer</b>
+        <b>{{ _t('AI Generated Answer') }}</b>
       </div>
       <div class="card-body" style="white-space: pre-wrap; word-wrap: break-word;">
         {{ task_item.answer_html | safe if task_item.answer_html else task_item.answer }}
@@ -362,7 +361,7 @@
     {% if study.show_ai_sources and task_item.sources %}
     <div class="card shadow-sm mt-4">
       <div class="card-header">
-        <b>Sources</b>
+        <b>{{ _t('Sources') }}</b>
       </div>
       <div class="card-body">
         <ul class="list-group list-group-flush">
@@ -376,7 +375,7 @@
                   {{ source.url }}
                 </span>
                 {% else %}
-                <span class="text-muted">Source URL missing</span>
+                <span class="text-muted">{{ _t('Source URL missing') }}</span>
                 {% endif %}
               </div>
             </div>
@@ -390,7 +389,7 @@
 	{% elif task_type == 'result_chatbot' %}
     <div class="card shadow-sm">
       <div class="card-header">
-        <b>Chatbot Generated Answer</b>
+        <b>{{ _t('Chatbot Generated Answer') }}</b>
       </div>
       <div class="card-body" style="white-space: pre-wrap; word-wrap: break-word;">
         {{ task_item.answer_html | safe if task_item.answer_html else task_item.answer }}
@@ -400,7 +399,7 @@
     {% elif task_type == 'serp' %}
     <div class="card shadow-sm">
       <div class="card-header">
-        <b>Search results page</b>
+        <b>{{ _t('Search results page') }}</b>
       </div>
       <div class="card-body bg-light p-0">
         {% if task_item.file_path %}
@@ -414,9 +413,9 @@
               alt="SERP Screenshot"
               onerror="retryImage(this)">
         </div>
-        <div class="text-center text-muted small mt-2 mb-3"><i class="fa-solid fa-magnifying-glass-plus"></i> Click image to enlarge</div>
+        <div class="text-center text-muted small mt-2 mb-3"><i class="fa-solid fa-magnifying-glass-plus"></i> {{ _t('Click image to enlarge') }}</div>
         {% else %}
-        <div class="alert alert-warning m-3">This search results page cannot be shown. Please skip it, or assess it from the information you have.</div>
+        <div class="alert alert-warning m-3">{{ _t('This search results page cannot be shown. Please skip it, or assess it from the information you have.') }}</div>
         {% endif %}
       </div>
     </div>
@@ -424,7 +423,7 @@
     {% elif task_type == 'result_image' %}
     <div class="card shadow-sm border-secondary">
       <div class="card-header bg-white">
-        <h6 class="mb-0 fw-bold"><i class="fa-regular fa-image text-secondary me-2"></i> Image Search Result</h6>
+        <h6 class="mb-0 fw-bold"><i class="fa-regular fa-image text-secondary me-2"></i> {{ _t('Image Search Result') }}</h6>
       </div>
       <div class="card-body bg-light p-0">
         
@@ -442,25 +441,25 @@
               onerror="retryImage(this)">
         </div>
         <div class="text-center text-muted small mt-2 mb-3">
-            <i class="fa-solid fa-magnifying-glass-plus me-1"></i> Click image to enlarge
+            <i class="fa-solid fa-magnifying-glass-plus me-1"></i> {{ _t('Click image to enlarge') }}
         </div>
         {% else %}
         <div class="alert alert-warning m-4 shadow-sm border-warning">
-            <i class="fa-solid fa-triangle-exclamation me-2"></i> This image cannot be shown. Please open it with the link, or skip it.
+            <i class="fa-solid fa-triangle-exclamation me-2"></i> {{ _t('This image cannot be shown. Please open it with the link, or skip it.') }}
         </div>
         {% endif %}
       </div>
       <div class="card-footer bg-white p-4">
         <h5 class="mb-2 fw-bold text-dark">{{ task_item.title }}</h5>
         <div class="text-muted small mb-3">
-            Source Domain: 
+            {{ _t('Source Domain:') }} 
             <span class="badge bg-light text-dark border">
                 {% if task_item.source_name %}
                     {{ task_item.source_name }}
                 {% elif task_item.source_url %}
                     {{ task_item.source_url.split('/')[2] if '//' in task_item.source_url else task_item.source_url.split('/')[0] }}
                 {% else %}
-                    Unknown Domain
+                    {{ _t('Unknown Domain') }}
                 {% endif %}
             </span>
         </div>
@@ -468,10 +467,10 @@
         {% if show_urls %}
         <div class="d-flex flex-wrap gap-2 pt-2 border-top">
             <a href="{{ task_item.source_url | safe_href }}" target="_blank" class="btn btn-sm btn-outline-secondary fw-bold">
-              <i class="fa-solid fa-external-link-alt me-1"></i> View Source Website
+              <i class="fa-solid fa-external-link-alt me-1"></i> {{ _t('View Source Website') }}
             </a>
             <a href="{{ task_item.image_url | safe_href }}" target="_blank" class="btn btn-sm btn-outline-primary fw-bold">
-              <i class="fa-solid fa-image me-1"></i> Direct Image Link
+              <i class="fa-solid fa-image me-1"></i> {{ _t('Direct Image Link') }}
             </a>
         </div>
         {% endif %}
@@ -586,7 +585,7 @@
         if (!questionIsValid) {
           allValid = false;
           const errorDiv = card.querySelector('.js-error-message');
-          if (errorDiv) errorDiv.textContent = 'This field is required.';
+          if (errorDiv) errorDiv.textContent = {{ _t('This field is required.') | tojson }};
           card.classList.add('is-invalid');
         }
       });
