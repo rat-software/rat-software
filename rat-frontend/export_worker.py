@@ -3,6 +3,8 @@ Background worker for report exports.
 
 The export page queues an ``export_job``; this process builds the ZIP (Excel + CSV) in
 EXPORT_FOLDER, mails the researcher a link and deletes exports after EXPORT_RETENTION_DAYS.
+Every NOTIFY_SECONDS it also mails researchers whose data collection or classification has finished
+(app/utils/study_notifications.py).
 Run it next to the web app on the frontend server (see README, "Background exports"):
 
     python export_worker.py           # runs until stopped (systemd: rat-export-worker.service)
@@ -25,6 +27,7 @@ from app import app, db, mail  # noqa: E402
 from app.models import ExportJob, Study  # noqa: E402
 
 POLL_SECONDS = 10
+NOTIFY_SECONDS = 300
 HEARTBEAT_STALE = timedelta(minutes=15)   # a running job without a sign of life for this long was interrupted
 ORPHAN_MIN_AGE = timedelta(hours=1)       # files in EXPORT_FOLDER without a job (e.g. study deleted)
 
@@ -171,7 +174,7 @@ def clean_up():
 
 
 def work(once=False):
-    last_cleanup = None
+    last_cleanup = last_notify = None
     while True:
         with app.app_context():
             try:
@@ -179,6 +182,12 @@ def work(once=False):
                     recover_interrupted_jobs()
                     clean_up()
                     last_cleanup = time.monotonic()
+                if last_notify is None or time.monotonic() - last_notify > NOTIFY_SECONDS:
+                    from app.utils.study_notifications import check_studies
+                    last_notify = time.monotonic()
+                    sent = check_studies()
+                    if sent:
+                        log.info("Sent %d notification mail(s) about finished studies", sent)
                 job = claim_next_job()
                 if job is not None:
                     run_job(job)

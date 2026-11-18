@@ -297,6 +297,9 @@ README_TEXT = """RAT report export
               Excel sheet (1,048,576 rows) continue on "<sheet> (2)", "<sheet> (3)", ...
 csv/          every raw-data table as CSV (UTF-8, comma separated): no row limit,
               suitable for R, Python or SPSS.
+methods.md    methods record: data collection, assessment design, participants,
+              agreement, classifiers and LLM prompts - to copy from for a paper.
+codebook.csv  meaning of every column of every sheet.
 archive/      (if selected) screenshots and source code of the captured pages:
               serps/<search engine>/<query>_p<page>_<id>/, sources/<source id>_<domain>/,
               images/<id>/. archive/index.csv lists which folder belongs to which
@@ -325,6 +328,7 @@ def build_export_zip(study, sheet_keys, path, progress=None, include_archive=Fal
     base = f"study_{study.id}_{safe_name}_report_{datetime.now().strftime('%Y-%m-%d')}"
     folder = os.path.dirname(path)
     written = []
+    columns_by_sheet = {}
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         xlsx_path = os.path.join(tmp, 'report.xlsx')
         workbook = new_workbook(xlsx_path, tmpdir=tmp)
@@ -338,6 +342,7 @@ def build_export_zip(study, sheet_keys, path, progress=None, include_archive=Fal
                 if df.empty:
                     continue
                 written += write_sheet(workbook, label, df, header_format)
+                columns_by_sheet[label] = [str(c) for c in df.columns]
                 if key not in ANALYSIS_SHEETS:
                     with z.open(f"csv/{label}.csv", 'w', force_zip64=True) as raw:
                         with _io.TextIOWrapper(raw, encoding='utf-8-sig', newline='') as f:
@@ -353,6 +358,10 @@ def build_export_zip(study, sheet_keys, path, progress=None, include_archive=Fal
                 written_files, missing = write_archive(z, study.id, progress=progress)
                 app.logger.info("Export study %s: archive with %d page files (%d missing in storage)",
                                 study.id, written_files, missing)
+            from ..utils.methods_record import codebook_rows, methods_markdown
+            z.writestr("methods.md", methods_markdown(study))
+            codebook = pd.DataFrame(codebook_rows(columns_by_sheet), columns=['Sheet', 'Column', 'Meaning'])
+            z.writestr("codebook.csv", chr(0xFEFF) + codebook.to_csv(index=False))
             z.writestr("README.txt", README_TEXT.format(name=base, study_id=study.id, study_name=study.name or '',
                                                         created=datetime.now().strftime('%Y-%m-%d %H:%M')))
     return written

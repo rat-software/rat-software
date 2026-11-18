@@ -61,7 +61,11 @@ def make_study(app):
                     db.session.query(ResultSource).filter(ResultSource.result_id.in_(ids or [-1])).delete(synchronize_session=False)
                 else:
                     db.session.query(Answer).filter_by(study_id=sid).delete()
-            for model in (Result, Serp, ResultAi, Question, Query):
+            from app.models import Option, RangeStudy, StudyURLFilter
+            q_ids = [q.id for q in db.session.query(Question).filter_by(study_id=sid)]
+            db.session.query(Option).filter(Option.question_id.in_(q_ids or [-1])).delete(synchronize_session=False)
+            db.session.query(RangeStudy).filter_by(study=sid).delete()
+            for model in (Result, Serp, ResultAi, Question, Query, StudyURLFilter):
                 db.session.query(model).filter_by(study_id=sid).delete()
             p_ids = [p.id for p in db.session.query(Participant).filter(Participant.name.like(f'asg{sid}-%'))]
             for pid in p_ids:

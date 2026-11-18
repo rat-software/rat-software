@@ -49,3 +49,125 @@ def collection_progress(study_id):
             'percent': round(100 * finished / total) if total else 0,
             'serp_total': int(serp_total or 0), 'serp_finished': int(serp_done or 0),
             'pages_total': pages_total, 'pages_finished': pages_done}
+
+
+def study_counts(study):
+    """Number of items per type and of pages that failed for good (study page, classification progress)."""
+    from ..models import ResultAi, ResultChatbot, Serp
+
+    def count(model, *conditions):
+        return db.session.query(func.count(model.id)).filter(model.study_id == study.id, *conditions).scalar() or 0
+
+    def failed_for_good(progress, counter):
+        return and_(progress == -1, counter >= MAX_ATTEMPTS)
+
+    return {
+        'organic': count(Result),
+        'ai': count(ResultAi),
+        'chatbot': count(ResultChatbot),
+        'serp_files': count(Serp, Serp.file_path.isnot(None)),
+        'ai_source': count(ResultAiSource),
+        'image': count(ResultImage),
+        'failed_organic': db.session.query(func.count(func.distinct(Result.id))).join(
+            ResultSource, ResultSource.result_id == Result.id).filter(
+            Result.study_id == study.id, failed_for_good(ResultSource.progress, ResultSource.counter)).scalar() or 0,
+        'failed_ai_source': count(ResultAiSource, failed_for_good(ResultAiSource.progress, ResultAiSource.counter)),
+        'failed_image': count(ResultImage, failed_for_good(ResultImage.progress, ResultImage.counter)),
+    }
+
+
+def classification_progress(study, n=None):
+    """
+    {'expected', 'finished', 'percent'} of the classifier runs of a study, None without classifiers.
+    One run per classifier (or active LLM task) and item of its result types; items whose page failed
+    for good count as done, results with an error count once the backend stopped retrying them.
+    """
+    import json
+    from flask import current_app
+    from sqlalchemy import text
+    from ..models import ClassifierIndicator, ClassifierResult, ResultAi, ResultChatbot
+
+    if not study.classifier:
+        return None
+    n = n or study_counts(study)
+    expected = finished = 0
+    for clf in study.classifier:
+        if clf.name == 'universal_llm':
+            active_indicators = []
+            try:
+                tasks = json.loads(study.llm_classifiers_json) if study.llm_classifiers_json else []
+            except ValueError:
+                tasks = []
+                current_app.logger.warning('Study %s: LLM tasks are not valid JSON; progress not counted', study.id)
+            for task in tasks:
+                if not task.get('active', True):
+                    continue
+                if task.get('display_name'):
+                    active_indicators.append(f"LLM_{task['display_name']}")
+                tt = task.get('target_type', 'all') or 'all'
+                if tt in ('all', 'organic'):
+                    expected += n['organic']
+                    finished += n['failed_organic']
+                if tt in ('all', 'ai_source'):
+                    expected += n['ai_source']
+                    finished += n['failed_ai_source']
+                if tt in ('all', 'ai_overview'):
+                    expected += n['ai']
+                if tt in ('all', 'chatbot'):
+                    expected += n['chatbot']
+                # images are not part of 'all': the LLM worker does not fetch result_image rows
+                if tt == 'image':
+                    expected += n['image']
+                    finished += n['failed_image']
+            if active_indicators:
+                for model_class, fk_col in [
+                    (Result, ClassifierIndicator.result_id),
+                    (ResultAiSource, ClassifierIndicator.result_ai_source_id),
+                    (ResultAi, ClassifierIndicator.result_ai_id),
+                    (ResultChatbot, ClassifierIndicator.result_chatbot_id),
+                    (ResultImage, ClassifierIndicator.result_image_id)
+                ]:
+                    finished += db.session.query(func.count(ClassifierIndicator.id)) \
+                        .join(model_class, fk_col == model_class.id) \
+                        .filter(model_class.study_id == study.id,
+                                ClassifierIndicator.classifier_id == clf.id,
+                                ClassifierIndicator.indicator.in_(active_indicators)).scalar() or 0
+        else:
+            allowed_types = [row[0] for row in db.session.execute(text("""
+                SELECT LOWER(rt.name) FROM classifier_resulttype crt
+                JOIN resulttype rt ON crt.resulttype = rt.id
+                WHERE crt.classifier = :cid
+            """), {'cid': clf.id}).fetchall()]
+            if any('organic' in t or t == 'result' for t in allowed_types):
+                expected += n['organic']
+                finished += n['failed_organic']
+            if any('source' in t or t == 'result_ai_source' for t in allowed_types):
+                expected += n['ai_source']
+                finished += n['failed_ai_source']
+            if any('overview' in t or t in ['result_ai', 'ai'] for t in allowed_types):
+                expected += n['ai']
+            if any('chatbot' in t or t in ['result_chatbot', 'chatbot'] for t in allowed_types):
+                expected += n['chatbot']
+            if any('image' in t or t in ['result_image', 'image'] for t in allowed_types):
+                expected += n['image']
+                finished += n['failed_image']
+            for model_class, fk_col in [
+                (Result, ClassifierResult.result_id),
+                (ResultAiSource, ClassifierResult.result_ai_source_id),
+                (ResultAi, ClassifierResult.result_ai_id),
+                (ResultChatbot, ClassifierResult.result_chatbot_id),
+                (ResultImage, ClassifierResult.result_image_id)
+            ]:
+                finished += db.session.query(func.count(ClassifierResult.id)) \
+                    .join(model_class, fk_col == model_class.id) \
+                    .filter(
+                        model_class.study_id == study.id,
+                        ClassifierResult.classifier_id == clf.id,
+                        or_(
+                            ClassifierResult.value.notin_(['in process', 'source_failed', 'error', 'classifier_error', 'skipped_timeout']),
+                            # permanent failure: the backend stops retrying after 3 attempts
+                            and_(ClassifierResult.value.in_(['error', 'classifier_error', 'skipped_timeout']),
+                                 func.coalesce(ClassifierResult.retry_count, 0) >= 3)
+                        )).scalar() or 0
+    percent = min(100, round(100 * finished / expected)) if expected else 0
+    return {'expected': expected, 'finished': finished, 'percent': percent}

@@ -11,7 +11,7 @@ from .. import app, db
 from ..utils.net import server_side_url
 from ..utils.access import study_access_required, get_study_or_403, can_access_study, is_super_admin
 from ..forms import StudyForm, ConfirmationForm, StudySettingsForm, UploadResultsForm, ConfirmUploadForm
-from ..models import (Study, Query, Answer,
+from ..models import (Study, Query, Answer, User,
                       Result, Classifier, RangeStudy, 
                       ResultAi, ResultAiSource, ResultAiSegment, ResultSource, ResultChatbot, Serp, ClassifierResult, ClassifierIndicator, ResultImage, AnalyticsEvent)
 from flask import Blueprint, render_template, flash, redirect, url_for, request, Response, send_file, jsonify, current_app, abort, session
@@ -681,118 +681,16 @@ def study_progress(id):
     study = Study.query.get_or_404(id)
     status, progress_percent = check_and_update_status(study)
 
-    def count(model, *conditions):
-        return db.session.query(func.count(model.id)).filter(model.study_id == study.id, *conditions).scalar() or 0
-
-    def failed_for_good(progress, counter):
-        return and_(progress == -1, counter >= 3)
-
-    n = {
-        'organic': count(Result),
-        'ai': count(ResultAi),
-        'chatbot': count(ResultChatbot),
-        'serp_files': count(Serp, Serp.file_path.isnot(None)),
-        'ai_source': count(ResultAiSource),
-        'image': count(ResultImage),
-        'failed_organic': db.session.query(func.count(func.distinct(Result.id))).join(
-            ResultSource, ResultSource.result_id == Result.id).filter(
-            Result.study_id == study.id, failed_for_good(ResultSource.progress, ResultSource.counter)).scalar() or 0,
-        'failed_ai_source': count(ResultAiSource, failed_for_good(ResultAiSource.progress, ResultAiSource.counter)),
-        'failed_image': count(ResultImage, failed_for_good(ResultImage.progress, ResultImage.counter)),
-    }
-
+    from ..utils.collection import classification_progress, study_counts
+    n = study_counts(study)
     has_classifiers = bool(study.classifier)
-    clf_progress_percent = 0
-    if has_classifiers:
-        expected_clf_runs = 0
-        finished_clf_runs = 0
-        for clf in study.classifier:
-            if clf.name == 'universal_llm':
-                # one run per active task and item of its target type; items whose page failed for good
-                # count as done (the LLM cannot read them)
-                active_indicators = []
-                try:
-                    tasks = json.loads(study.llm_classifiers_json) if study.llm_classifiers_json else []
-                except ValueError:
-                    tasks = []
-                    current_app.logger.warning('Study %s: LLM tasks are not valid JSON; progress not counted', study.id)
-                for task in tasks:
-                    if not task.get('active', True):
-                        continue
-                    if task.get('display_name'):
-                        active_indicators.append(f"LLM_{task['display_name']}")
-                    tt = task.get('target_type', 'all') or 'all'
-                    if tt in ('all', 'organic'):
-                        expected_clf_runs += n['organic']
-                        finished_clf_runs += n['failed_organic']
-                    if tt in ('all', 'ai_source'):
-                        expected_clf_runs += n['ai_source']
-                        finished_clf_runs += n['failed_ai_source']
-                    if tt in ('all', 'ai_overview'):
-                        expected_clf_runs += n['ai']
-                    if tt in ('all', 'chatbot'):
-                        expected_clf_runs += n['chatbot']
-                    # images are not part of 'all': the LLM worker does not fetch result_image rows
-                    if tt == 'image':
-                        expected_clf_runs += n['image']
-                        finished_clf_runs += n['failed_image']
-                if active_indicators:
-                    for model_class, fk_col in [
-                        (Result, ClassifierIndicator.result_id),
-                        (ResultAiSource, ClassifierIndicator.result_ai_source_id),
-                        (ResultAi, ClassifierIndicator.result_ai_id),
-                        (ResultChatbot, ClassifierIndicator.result_chatbot_id),
-                        (ResultImage, ClassifierIndicator.result_image_id)
-                    ]:
-                        finished_clf_runs += db.session.query(func.count(ClassifierIndicator.id)) \
-                            .join(model_class, fk_col == model_class.id) \
-                            .filter(model_class.study_id == study.id,
-                                    ClassifierIndicator.classifier_id == clf.id,
-                                    ClassifierIndicator.indicator.in_(active_indicators)).scalar() or 0
-            else:
-                allowed_types = [row[0] for row in db.session.execute(text("""
-                    SELECT LOWER(rt.name) FROM classifier_resulttype crt
-                    JOIN resulttype rt ON crt.resulttype = rt.id
-                    WHERE crt.classifier = :cid
-                """), {'cid': clf.id}).fetchall()]
-                if any('organic' in t or t == 'result' for t in allowed_types):
-                    expected_clf_runs += n['organic']
-                    finished_clf_runs += n['failed_organic']
-                if any('source' in t or t == 'result_ai_source' for t in allowed_types):
-                    expected_clf_runs += n['ai_source']
-                    finished_clf_runs += n['failed_ai_source']
-                if any('overview' in t or t in ['result_ai', 'ai'] for t in allowed_types):
-                    expected_clf_runs += n['ai']
-                if any('chatbot' in t or t in ['result_chatbot', 'chatbot'] for t in allowed_types):
-                    expected_clf_runs += n['chatbot']
-                if any('image' in t or t in ['result_image', 'image'] for t in allowed_types):
-                    expected_clf_runs += n['image']
-                    finished_clf_runs += n['failed_image']
-                for model_class, fk_col in [
-                    (Result, ClassifierResult.result_id),
-                    (ResultAiSource, ClassifierResult.result_ai_source_id),
-                    (ResultAi, ClassifierResult.result_ai_id),
-                    (ResultChatbot, ClassifierResult.result_chatbot_id),
-                    (ResultImage, ClassifierResult.result_image_id)
-                ]:
-                    finished_clf_runs += db.session.query(func.count(ClassifierResult.id)) \
-                        .join(model_class, fk_col == model_class.id) \
-                        .filter(
-                            model_class.study_id == study.id,
-                            ClassifierResult.classifier_id == clf.id,
-                            or_(
-                                ClassifierResult.value.notin_(['in process', 'source_failed', 'error', 'classifier_error', 'skipped_timeout']),
-                                # permanent failure: the backend stops retrying after 3 attempts
-                                and_(ClassifierResult.value.in_(['error', 'classifier_error', 'skipped_timeout']),
-                                     func.coalesce(ClassifierResult.retry_count, 0) >= 3)
-                            )).scalar() or 0
-
-        if expected_clf_runs > 0:
-            clf_progress_percent = min(100, round((finished_clf_runs / expected_clf_runs) * 100))
-        elif progress_percent < 100:
-            clf_progress_percent = 0
-        else:
-            clf_progress_percent = 100
+    clf = classification_progress(study, n)
+    if clf is None:
+        clf_progress_percent = 0
+    elif clf['expected'] > 0:
+        clf_progress_percent = clf['percent']
+    else:
+        clf_progress_percent = 0 if progress_percent < 100 else 100
 
     return jsonify({
         'status': status,
@@ -1241,6 +1139,22 @@ def close_study(id):
     flash('Study archived. Participants can no longer open it; you can still view and export everything, '
           'and reopen it on this page.', 'success')
     return redirect(url_for("study", id=id))
+
+
+@app.route('/study/<id>/copy', methods=['POST'])
+@login_required
+@study_access_required()
+def copy_study_view(id):
+    """New study with the same design (app/utils/study_copy.py), owned by the current user."""
+    from ..utils.study_copy import copy_study
+    study = Study.query.get_or_404(id)
+    name = (request.form.get('name') or '').strip()[:200] or f'Copy of {study.name}'
+    new = copy_study(study, db.session.get(User, current_user.id), name,
+                     with_queries=request.form.get('with_queries') == '1')
+    flash(f'"{new.name}" was created with the design of "{study.name}" (settings, texts, surveys, questions'
+          f'{", search queries" if request.form.get("with_queries") == "1" else ""}). '
+          'It has no results, participants or answers yet.', 'success')
+    return redirect(url_for('study', id=new.id))
 
 
 @app.route('/study/<id>/reopen', methods=['POST'])

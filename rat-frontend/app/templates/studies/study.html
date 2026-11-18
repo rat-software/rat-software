@@ -101,6 +101,7 @@
           </button>
           <ul class="dropdown-menu dropdown-menu-end shadow">
             <li><a class="dropdown-item py-2" href="{{ url_for('edit_study', id=study.id) }}"><i class="fa-solid fa-pen me-2"></i> Edit Details</a></li>
+            <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#copyStudyModal"><i class="fa-regular fa-copy me-2"></i> Copy Study Design</a></li>
             <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item text-danger py-2" href="{{ url_for('delete_study', id=study.id) }}"><i class="fa-solid fa-trash-can me-2"></i> Delete Study</a></li>
           </ul>
@@ -1015,6 +1016,34 @@
       </div>
     </div>
 
+  </div>
+</div>
+
+<div class="modal fade" id="copyStudyModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content border-0 shadow" method="POST" action="{{ url_for('copy_study_view', id=study.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold"><i class="fa-regular fa-copy me-2"></i> Copy Study Design</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small mb-2">Creates a new study with the same settings, texts, surveys, questions and answer options,
+          result types, filters, classifiers and LLM tasks, for a follow-up study or a course.
+          Results, participants and answers are not copied.</p>
+        <label class="form-label small fw-bold" for="copy-name">Name of the new study</label>
+        <input type="text" class="form-control form-control-sm mb-3" id="copy-name" name="name" value="Copy of {{ study.name }}" maxlength="200">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="with_queries" value="1" id="copy-queries">
+          <label class="form-check-label small" for="copy-queries">Also copy the {{ total_queries or study.queries | length }} search queries
+            (to collect results again with the same queries)</label>
+        </div>
+      </div>
+      <div class="modal-footer border-0">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary fw-bold">Create copy</button>
+      </div>
+    </form>
   </div>
 </div>
 

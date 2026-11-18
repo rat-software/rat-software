@@ -601,6 +601,9 @@ class Study(db.Model):
     show_description_after_join = db.Column(db.Boolean, default=False, nullable=False)
     panel_completion_url = db.Column(db.Text)          # participants are sent here at the end (e.g. Prolific)
     ratings_per_item = db.Column(db.Integer)           # stop assigning an item after this many ratings
+    # e-mail to the researchers when collection / classification is done (app/utils/study_notifications.py)
+    collection_notified_at = db.Column(db.DateTime)
+    classification_notified_at = db.Column(db.DateTime)
     pre_survey_json = db.Column(db.Text, nullable=True)
     post_survey_json = db.Column(db.Text, nullable=True)    
     

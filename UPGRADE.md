@@ -12,7 +12,7 @@ without the new settings.
 
 | Area | Change | What you have to do |
 |---|---|---|
-| Database | 6 new migrations (0006–0011): export jobs, login lock, capture method of a source, score version, central log, participant quality and panels | `flask db upgrade` (step 4) |
+| Database | 7 new migrations (0006–0012): export jobs, login lock, capture method of a source, score version, central log, participant quality and panels, completion e-mails | `flask db upgrade` (step 4) |
 | Studies | new: panel links (Prolific) with completion link, quality hints and exclusion of participants, target number of ratings per result, agreement (Krippendorff's alpha) on the analysis page and in the export | nothing; see "New for researchers" below |
 | All servers | every frontend and backend process also writes its log lines into the database (table `log_entry`) | restart all processes after the migration; check with `check-setup` (step 8) |
 | Frontend | `SECRET_KEY` and `SECURITY_PASSWORD_SALT` are required, placeholders are refused | check `.env` (step 0) |
@@ -182,6 +182,13 @@ sudo systemctl enable --now rat-export-worker.service
 - **Agreement:** the analysis page and the export (sheet "Agreement") show Krippendorff's alpha per question
   and, for LLM tasks with the same categories as a question, the agreement of the LLM with the participants.
 - **Archived studies** no longer accept participants; "Reopen study" undoes the archiving.
+- **Copy Study Design** (study page, Actions): a new study with the same settings, texts, surveys,
+  questions, filters, classifiers and LLM tasks (optionally the search queries), without data.
+- **Export:** every export ZIP also contains `methods.md` (methods record: collection, design,
+  participants, agreement, classifiers and full LLM prompts) and `codebook.csv` (meaning of every column).
+- **E-mail when finished:** the export worker mails the researchers of a study when its data collection
+  or its classification is finished (once per completion; needs the mail settings). Studies that exist
+  at the update count as already notified.
 
 ## Step 8: check the installation
 
