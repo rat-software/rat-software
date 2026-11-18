@@ -205,7 +205,7 @@ class SeoScore(Classifier):
                 indicators['keyword_optimization_score'] = keyword_score
                 indicators['keyword_optimization_reasons'] = keyword_reasons
 
-            # Original indicators from seo_rule_based.py
+            # Original indicators of the former rule-based SEO classifier
             plugins = identify_plugins(code)
             indicators.update({
                 'tools_analytics': plugins['tools analytics'],

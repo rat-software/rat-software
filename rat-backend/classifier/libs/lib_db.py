@@ -574,27 +574,6 @@ class DB:
             conn.commit()
             return cur.fetchall()
 
-    def deleteClassifierDuplicates(self):
-        """
-        Delete duplicate classifier results.
-
-        Returns:
-            None
-        """
-        with self.connect_to_db() as conn:
-            cur = conn.cursor(cursor_factory=DictCursor)
-            cur.execute("""
-                DELETE FROM classifier_result 
-                WHERE id IN (
-                    SELECT id FROM (
-                        SELECT id, ROW_NUMBER() OVER (PARTITION BY result, classifier_result.classifier ORDER BY id) AS row_num 
-                        FROM classifier_result
-                    ) t WHERE t.row_num > 1
-                );
-            """)
-            conn.commit()
-
-
     def flag_dead_sources(self, classifier_id, study_id, job_server):
         try:
             with self.connect_to_db() as conn:

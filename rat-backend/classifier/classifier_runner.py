@@ -24,6 +24,41 @@ import json
 from libs.lib_helper import Helper
 from libs.lib_db import DB
 
+_UNAVAILABLE_REPORTED = set()
+
+
+def load_classifier_class(name, helper):
+    """
+    (module, class) of a plugin (classifiers/<name>/<name>.py, class <CamelCase name>), or None.
+    Classifiers that are registered in the database but have no runnable class in this version
+    (removed plugins such as seo_rule_based, or plugins written for the old main() interface)
+    are skipped with one warning instead of failing on every run.
+    """
+    class_name = str(helper.to_camel_case(name))
+    import traceback
+    try:
+        module = importlib.import_module(f"classifiers.{name}.{name}")
+    except ModuleNotFoundError as e:
+        if e.name and not f"classifiers.{name}".startswith(e.name):
+            # a package the plugin needs is missing: a real error, reported on every run
+            rat_log.error("Classifier '%s' cannot be imported: %s", name, traceback.format_exc())
+            return None
+        module, reason = None, "no plugin folder classifiers/%s" % name
+    except Exception:
+        rat_log.error("Classifier '%s' cannot be imported: %s", name, traceback.format_exc())
+        return None
+    if module is not None:
+        cls = getattr(module, class_name, None)
+        if cls is not None:
+            return module, cls
+        reason = "no class %s in classifiers/%s/%s.py" % (class_name, name, name)
+    if name not in _UNAVAILABLE_REPORTED:
+        _UNAVAILABLE_REPORTED.add(name)
+        rat_log.warning("Classifier '%s' is registered in the database but cannot run in this version (%s); "
+                        "skipped. Set classifier.display = false or remove it from the study.", name, reason)
+    return None
+
+
 class ClassifierRunner:
     """
     A class used to load and run classifiers.
@@ -52,6 +87,11 @@ class ClassifierRunner:
             import traceback  # Zwingt Python, die Fehlergründe preiszugeben!
             rat_log.info("%s", "\n" + "="*40)
             rat_log.info(f"Starte Verarbeitung für Studie {c['study']} (Classifier: {c['name']})")
+
+            loaded = load_classifier_class(c['name'], helper)
+            if loaded is None:
+                continue
+            module, classifier_class = loaded
             
             t0 = time.time()
             try:
@@ -61,11 +101,6 @@ class ClassifierRunner:
                 rat_log.error(f"❌ Fehler in flag_dead_sources: {e}")
                 
             try:
-                # === JETZT IST AUCH DER IMPORT IM TRY-BLOCK ===
-                module = importlib.import_module(f"classifiers.{c['name']}.{c['name']}")
-                
-                class_name = helper.to_camel_case(c['name'])
-                classifier_class = getattr(module, class_name)
                 classifier = classifier_class(classifier_id=c['id'], db=db, job_server=job_server)
                 # version of the scoring rules, stored with every result (module constant SCORE_VERSION)
                 db.score_version = str(getattr(module, 'SCORE_VERSION', '1'))

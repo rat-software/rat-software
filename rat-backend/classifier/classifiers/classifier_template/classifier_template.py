@@ -1,149 +1,98 @@
 """
-The `main` function orchestrates the classification process for a classifier by checking for
-duplicates, classifying results, and updating the database with classification information.
+Template for a new RAT classifier. Copy this folder, rename folder and file to the name of your
+classifier (e.g. my_analyzer/my_analyzer.py) and rename the class to the CamelCase form of that
+name (MyAnalyzer). See rat-backend/classifier/README.md, section 3.
 
-:param classifier_id: The `classifier_id` is a unique identifier for a specific classifier.
-:param db: The `db` parameter refers to a Database connection object.
-:param helper: The `helper` parameter provides additional functionality to decode data.
-:param job_server: Identifier for the current server instance.
-:param study_id: The ID of the current study.
+How RAT runs it (classifier_runner.py):
+1. db.get_results() picks up to 10 open results of a study and marks them 'in process'
+   (claimed under a database lock, so several classifier processes never get the same result).
+2. The runner creates  ClassName(classifier_id=..., db=..., job_server=...)  and calls
+   classify_results(results, helper) of the base class (classifiers/classifier.py), which for
+   every result
+     - calls get_indicators(result, helper) and stores every indicator,
+     - stores 'excluded' if the indicators say {'excluded': True, 'reason': ...},
+     - otherwise calls process_result(result, indicators) and stores its return value as the
+       classification result ('error' if an exception is raised).
+   You only implement get_indicators and process_result.
 
-Available data for the classifiers: 
-url = data["url"] 
-main = data["main"] 
-position = data["position"] 
-searchengine = data["searchengine"] 
-searchengine_title = data["title"] 
-searchengine_description = data["description"] 
-ip = data["ip"] 
-code = helper.decode_code(data["file_path"])
-picture = helper.decode_picture(data["file_path"])
-content_type = data["content_type"] 
-error_code = data["error_code"] 
-status_code = data["status_code"] 
-final_url = data["final_url"] 
-query = data["query"]
+Data of one result (dict):
+    id            composite id, e.g. 'result:123' (use it for self.insert_indicator)
+    fk_column     result type: result (organic), result_ai_source, result_ai, result_chatbot
+    url, main     page URL and main URL of the website
+    query         search query
+    position      rank in the search engine
+    title, description   snippet from the search engine
+    file_path     stored capture: helper.decode_code(file_path) -> HTML,
+                  helper.decode_picture(file_path) -> screenshot (JPEG/PNG bytes)
+    status_code, error_code, content_type, final_url, ip
+    answer        text of AI overviews / chatbot answers (result_ai, result_chatbot)
+
+Optional: a module constant SCORE_VERSION = '1' is stored with every result
+(classifier_result.version); raise it when you change the rules.
+
+Test your logic without a database: python classifier_template.py (see the end of this file).
 """
+import inspect
+import os
+import sys
 
-def main(classifier_id, db, helper, job_server, study_id):
+currentdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))
+sys.path.append(os.path.abspath(os.path.join(currentdir, '../..', 'libs')))
+sys.path.append(currentdir + "/../")
+
+from classifier import Classifier  # noqa: E402
+
+SCORE_VERSION = '1'
+
+
+def analyze(text, url, main, query):
     """
-    Main function responsible for classifying results using a specified classifier.
+    Your rules, without any database code: indicators and the classification of one page.
+    Example: is the page about the search query?
     """
-    
-    def check_for_duplicates(check_dup, source_id):
-        """
-        Check for duplicate classification results and update the database accordingly.
-        """
-        # Check if the list of duplicates is too large to handle in bulk
-        if len(check_dup) > 1000:
-            # Retrieve potential duplicate sources from the database
-            result_sources = db.duplicate_classification_result(source_id)
-            insert_classification = False
+    words = text.lower().split()
+    query = (query or '').lower()
+    indicators = {
+        'query_mentions': words.count(query) if query else 0,
+        'query_in_url': int(bool(query) and query in (url or '').lower()),
+        'query_in_main_url': int(bool(query) and query in (main or '').lower()),
+    }
+    if indicators['query_mentions'] > 5 and (indicators['query_in_url'] or indicators['query_in_main_url']):
+        classification = 'about the query'
+    else:
+        classification = 'not about the query'
+    return classification, indicators
 
-            for result_source in result_sources:
-                rs = result_source[0]
-                classifier_result = db.get_classifier_result(rs)
 
-                if classifier_result:
-                    if not insert_classification:
-                        # Mark the classification for insertion
-                        insert_classification = classifier_result[0][0]
-                        result_indicators = db.get_indicators(rs)
+class ClassifierTemplate(Classifier):
+    """Rename to the CamelCase form of your folder name (my_analyzer -> MyAnalyzer)."""
 
-                    # Insert classification result if not already present
-                    # Note: For duplicate bulk inserts, we don't need strict atomic locking 
-                    # since they are just copies of an already processed result.
-                    if not db.check_classification_result(classifier_id, rs):
-                        db.insert_classification_result(classifier_id, insert_classification, rs, job_server)
+    def get_indicators(self, result, helper):
+        # Text of the page (HTML without scripts and styles) or of the AI answer. The base class
+        # handles failed captures, HTTP errors and empty pages; such results are stored as 'excluded'.
+        text, reason = self.extract_clean_text(result, helper)
+        if reason:
+            return {'excluded': True, 'reason': reason}
+        classification, indicators = analyze(text, result.get('url'), result.get('main'), result.get('query'))
+        self._classification = classification
+        return indicators          # every key/value is stored as a classifier indicator
 
-                    # Insert indicators if they don't exist
-                    for ri in result_indicators:
-                        indicator, value = ri[1], ri[2]
-                        if not db.check_indicator_result(classifier_id, rs, indicator, value) and indicator and value:
-                            db.insert_indicator(indicator, value, classifier_id, rs, job_server)
+    def process_result(self, result, indicators=None):
+        # Return the classification result (a short string or number as text).
+        return self._classification
 
-            return False
-        else:
-            return True
 
-    def classify_results(results):
-        """
-        Classify results obtained from the database using a specific classifier.
-        Uses atomic database constraints to prevent race conditions across multiple servers.
-        """
-        def write_indicators_to_db(indicators, result_id):
-            """
-            Write indicators to the database for a specific result.
-            """
-            for key, ind in indicators.items():
-                indicator = key
-                # Convert indicators to string format for database insertion
-                if isinstance(ind, (list, dict)):
-                    insert_result = ", ".join(ind) if isinstance(ind, list) else ", ".join([str(v) for v in ind.values()])
-                else:
-                    insert_result = str(ind)
+# Local test without RAT: python classifier_template.py
+if __name__ == "__main__":
+    def read_file_content(name):
+        with open(os.path.join(currentdir, name), encoding='utf-8', errors='ignore') as f:
+            return f.read()
 
-                # Insert indicator into the database
-                db.insert_indicator(indicator, insert_result, classifier_id, result_id, job_server)
-
-        for result in results:
-            data = {k: v for k, v in result.items()}
-            result_id = data['id']
-            source_id = data.get("source")
-
-            # ---------------------------------------------------------
-            # ATOMIC CONCURRENCY CHECK (Crucial for Multi-Server Setups!)
-            # ---------------------------------------------------------
-            # Try to insert "in process" directly into the DB.
-            # If it returns False, another instance just claimed it or it's already processed.
-            if not db.insert_classification_result(classifier_id, "in process", result_id, job_server):
-                print(f"Result {result_id} already locked or processed by another instance. Skipping.")
-                continue # Safely skip to the next document
-
-            # ---------------------------------------------------------
-            # IF WE REACH HERE, THIS SERVER OWNS THE JOB!
-            # ---------------------------------------------------------
-
-            # Check for duplicates before proceeding with heavy processing
-            check_dup = db.check_source_duplicates(source_id)
-            if check_for_duplicates(check_dup, source_id):
-                classification_result = ''
-                indicators = {}
-
-                try:
-                    # =========================================================
-                    # Start your custom code here
-                    # =========================================================
-                    
-                    # Load the code/picture securely
-                    # code = helper.decode_code(data.get("file_path"))
-                    # picture = helper.decode_picture(data.get("file_path"))
-
-                    # classification_result = custom_classify(result, helper)
-                    # indicators = calculate_indicators(result, helper)
-
-                    # Example fallback result if nothing is implemented yet:
-                    # classification_result = 'processed' 
-
-                    # =========================================================
-                    # End of your custom code
-                    # =========================================================
-
-                    # Write calculated indicators to the database
-                    write_indicators_to_db(indicators, result_id)
-                    
-                    # Update the classification result in the database 
-                    # (Order: Value, Result_ID, Classifier_ID)
-                    db.update_classification_result(classification_result, result_id, classifier_id)
-
-                except Exception as e:
-                    print(f"Critical error executing custom classifier logic for result {result_id}: {str(e)}")
-                    # Failsafe: Prevent the job from being stuck as "in process" forever
-                    db.update_classification_result('classifier_error', result_id, classifier_id)
-
-    # Retrieve results to be classified from the database using the classifier ID and study ID
-    results = db.get_results(classifier_id, study_id)
-    print(f"Found {len(results)} pending results for classifier {classifier_id}")
-    
-    # Process and classify the retrieved results
-    classify_results(results)
+    from bs4 import BeautifulSoup
+    examples = [
+        ("https://searchstudies.org/research/rat/", "https://searchstudies.org/", "rat", "example_for_classifier_01.html"),
+        ("https://www.haw-hamburg.de", "https://www.haw-hamburg.de", "rat", "example_for_classifier_02.html"),
+    ]
+    for url, main, query, page in examples:
+        text = BeautifulSoup(read_file_content(page), "html.parser").get_text(" ", strip=True)
+        print(url, *analyze(text, url, main, query))

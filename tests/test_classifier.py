@@ -121,14 +121,14 @@ class TestLoadClassifierImport(unittest.TestCase):
         classifiers = [
             _make_classifier('seo_score',        cid=1),
             _make_classifier('readability_score', cid=2),
-            _make_classifier('seo_rule_based',    cid=3),
+            _make_classifier('geo_score',         cid=3),
         ]
         ClassifierRunner().load_classifier(classifiers, MagicMock(), MagicMock(), 'srv')
         self.assertEqual(mock_import.call_count, 3)
         imported = [c[0][0] for c in mock_import.call_args_list]
         self.assertIn('classifiers.seo_score.seo_score',               imported)
         self.assertIn('classifiers.readability_score.readability_score', imported)
-        self.assertIn('classifiers.seo_rule_based.seo_rule_based',      imported)
+        self.assertIn('classifiers.geo_score.geo_score',               imported)
 
 
 def _real_helper():
@@ -258,12 +258,63 @@ class TestLoadClassifierMainCall(unittest.TestCase):
         classifiers = [
             _make_classifier('seo_score',        cid=1),
             _make_classifier('readability_score', cid=2),
-            _make_classifier('seo_rule_based',    cid=3),
+            _make_classifier('geo_score',         cid=3),
         ]
         ClassifierRunner().load_classifier(classifiers, db, helper, 'srv')
 
         ids_in_order = [c[0][0] for c in db.get_results.call_args_list]
         self.assertEqual(ids_in_order, [1, 2, 3])
+
+
+
+class TestUnavailableClassifiers(unittest.TestCase):
+    """Classifiers registered in the database without a runnable plugin are skipped; the others still run."""
+
+    def setUp(self):
+        import classifier_runner
+        classifier_runner._UNAVAILABLE_REPORTED.clear()
+
+    def _run(self, side_effect):
+        import types
+        db, helper = MagicMock(), _real_helper()
+        good = types.SimpleNamespace(SeoScore=MagicMock(), SCORE_VERSION='2')
+
+        def importer(path):
+            return good if path == 'classifiers.seo_score.seo_score' else side_effect(path)
+        with patch('classifier_runner.rat_log') as log,              patch('classifier_runner.importlib.import_module', side_effect=importer):
+            ClassifierRunner().load_classifier(
+                [_make_classifier('old_plugin', cid=1), _make_classifier('seo_score', cid=2)], db, helper, 'srv')
+        return db, log
+
+    def test_missing_plugin_folder_is_skipped_with_one_warning(self):
+        def missing(path):
+            raise ModuleNotFoundError(f"No module named '{path}'", name='classifiers.old_plugin')
+        db, log = self._run(missing)
+        self.assertEqual([c[0][0] for c in db.get_results.call_args_list], [2])
+        self.assertEqual(db.flag_dead_sources.call_args_list[0][0][0], 2)    # nothing written for the old one
+        self.assertIn('cannot run in this version', log.warning.call_args[0][0])
+        _, log2 = self._run(missing)                                          # reported once per process
+        log2.warning.assert_not_called()
+
+    def test_plugin_with_old_main_interface_is_skipped(self):
+        import types
+        db, log = self._run(lambda path: types.SimpleNamespace(main=lambda *a: None))
+        self.assertEqual([c[0][0] for c in db.get_results.call_args_list], [2])
+        self.assertIn('no class OldPlugin', log.warning.call_args[0][2])
+
+    def test_broken_plugin_is_logged_as_error_and_the_others_run(self):
+        def broken(path):
+            raise SyntaxError('invalid syntax')
+        db, log = self._run(broken)
+        self.assertEqual([c[0][0] for c in db.get_results.call_args_list], [2])
+        self.assertIn('cannot be imported', log.error.call_args[0][0])
+
+    def test_missing_dependency_of_a_plugin_is_an_error(self):
+        def dependency(path):
+            raise ModuleNotFoundError("No module named 'textstat'", name='textstat')
+        db, log = self._run(dependency)
+        self.assertIn('cannot be imported', log.error.call_args[0][0])
+        log.warning.assert_not_called()
 
 
 if __name__ == '__main__':

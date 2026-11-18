@@ -166,5 +166,31 @@ class TestSeoRules(unittest.TestCase):
             self.assertNotIn("xpath_robot = '/meta", source)
 
 
+
+class TestClassifierTemplate(unittest.TestCase):
+    """The template follows the interface the runner uses (class with get_indicators / process_result)."""
+
+    def test_template_runs_through_the_base_class(self):
+        sys.path.insert(0, os.path.join(_CLF, 'classifiers'))
+        spec = importlib.util.spec_from_file_location(
+            'classifier_template_mod', os.path.join(_CLF, 'classifiers', 'classifier_template', 'classifier_template.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        self.assertTrue(hasattr(mod, 'ClassifierTemplate'))          # Helper.to_camel_case('classifier_template')
+        db = MagicMock()
+        clf = mod.ClassifierTemplate(classifier_id=5, db=db, job_server='srv')
+        helper = MagicMock()
+        helper.decode_code.return_value = '<html><body>' + 'rat ' * 8 + '</body></html>'
+        result = {'id': 'result:1', 'fk_column': 'result', 'url': 'https://e.org/rat', 'main': 'https://e.org',
+                  'query': 'rat', 'status_code': 200, 'error_code': None, 'file_path': 'x.zip'}
+        clf.classify_results([result], helper)
+        db.update_classification_result.assert_called_once_with('about the query', 'result:1', 5)
+        stored = {c.args[0]: c.args[1] for c in db.insert_indicator.call_args_list}
+        self.assertEqual(stored['query_mentions'], '8')
+
+    def test_dangerous_duplicate_delete_is_gone(self):
+        self.assertFalse(hasattr(DB, 'deleteClassifierDuplicates'))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -55,125 +55,89 @@ The Classifier interacts with several key tables to perform its duties:
 RAT uses dynamic importing to execute your code. The easiest way to build a new classifier is to use the provided template files.
 
 ### 3.1. The Template Folder (Your Starting Point)
-Before writing any code from scratch, look inside the `classifiers/classifier_template/` folder. It contains everything you need to get started:
-*   **`classifier_template.py`**: The base boilerplate script.
-*   **`example_classify_result_function.py`**: A working example showing how to check if a website is about RAT or not.
+Start from `classifiers/classifier_template/`:
+*   **`classifier_template.py`**: a complete, runnable classifier with comments on every step.
+*   **`example_for_classifier_01.html` / `_02.html`**: two pages for testing your rules without a database.
 
 ### 3.2. Architecture & Folder Structure
-For RAT to recognize your classifier, the folder name and the main Python file must have the exact same name[cite: 13, 14]. 
+RAT imports `classifiers/<name>/<name>.py` and creates the class with the CamelCase form of the name.
+Folder, file and class name must match.
 
 To create a new tool called `my_analyzer`:
-1. Create a new folder in `/classifiers/` named `my_analyzer/`.
-2. Copy `classifier_template.py` into this new folder.
-3. Rename the copied file to `my_analyzer.py`.
+1. Copy the folder `classifiers/classifier_template/` to `classifiers/my_analyzer/`.
+2. Rename `classifier_template.py` to `my_analyzer.py`.
+3. Rename the class `ClassifierTemplate` to `MyAnalyzer`.
 
-Your structure should look like this:
 ```text
-rat-backend/
+rat-backend/classifier/
 └── classifiers/
     └── my_analyzer/
-        └── my_analyzer.py 
+        └── my_analyzer.py      # class MyAnalyzer(Classifier)
 ```
 
-### 3.3. The Input Data & Decoding
-When your classifier picks up a job, it pulls pending results from the database. Each result is passed as a dictionary containing everything the scraper found (`url`, `query`, `status_code`, etc.).
+### 3.3. How RAT Runs a Classifier
+1. `db.get_results()` picks up to 10 open results of a study and marks them `in process`. This happens
+   under a database lock, so several classifier processes or servers never get the same result.
+2. The runner creates `MyAnalyzer(classifier_id=..., db=..., job_server=...)` and calls
+   `classify_results(results, helper)` of the base class (`classifiers/classifier.py`). For every result it
+   * calls your **`get_indicators(result, helper)`** and stores each returned key/value as an indicator
+     (`classifier_indicator`),
+   * stores `excluded` (with the reason) if the indicators contain `{'excluded': True, 'reason': ...}`,
+   * otherwise calls your **`process_result(result, indicators)`** and stores its return value as the
+     classification result (`classifier_result`); an exception stores `error`.
 
-**⚠️ Decoding Required:** The `code` (HTML) and `picture` (Screenshot) are encoded in the database. You must decode them using the provided `helper` object:
+You only write these two methods. Locking, retries, failed captures (`source_failed`) and resets are
+handled by RAT.
+
+### 3.4. The Input Data
+Each result is a dictionary, e.g. `url`, `main`, `query`, `position`, `title`, `description`,
+`status_code`, `error_code`, `file_path`, `fk_column` (result type: `result`, `result_ai_source`,
+`result_ai`, `result_chatbot`) and `answer` (text of AI overviews and chatbot answers).
+Use `result["id"]` (e.g. `result:123`) when you store extra indicators with `self.insert_indicator(...)`.
+
+The captured page is stored in the storage service; decode it with the `helper`:
 ```python
-html_source = helper.decode_code(data["code"]) # Returns readable HTML string
-screenshot = helper.decode_picture(data["bin"]) # Returns binary image data
+html_source = helper.decode_code(result["file_path"])      # HTML as text
+screenshot = helper.decode_picture(result["file_path"])    # image bytes
 ```
+For text-based rules, `self.extract_clean_text(result, helper)` returns the visible text of a page or an
+AI answer, or a reason why there is none (failed capture, HTTP error, empty page).
 
-### 3.4. Writing the Core Logic
-A RAT classifier outputs two distinct types of data to the database: Indicators (`classifier_indicator`) and a Final Result (`classifier_result`).
-
-Here is an example of core analysis logic separated from database operations:
+### 3.5. Writing the Core Logic
 ```python
-def analyze_page(data, helper):
-    url = data["url"]
-    query = data["query"].lower()
-    html_code = helper.decode_code(data["code"])
-    
-    if data["status_code"] != 200 or not html_code:
-        return "error", {}
+class MyAnalyzer(Classifier):
 
-    html_lower = html_code.lower()
-    query_mentions = html_lower.count(query)
-    
-    indicators = {
-        "Query Mentions": query_mentions,
-        "URL Length": len(url)
-    }
-    
-    final_result = "Highly Relevant" if query_mentions > 5 else "Not Relevant"
-        
-    return final_result, indicators
+    def get_indicators(self, result, helper):
+        text, reason = self.extract_clean_text(result, helper)
+        if reason:
+            return {'excluded': True, 'reason': reason}
+        query = (result.get('query') or '').lower()
+        return {'query_mentions': text.lower().split().count(query)}
+
+    def process_result(self, result, indicators=None):
+        return 'relevant' if indicators['query_mentions'] > 5 else 'not relevant'
 ```
+Keep the rules in a plain function (see `analyze()` in the template); you can then test them with
+`python my_analyzer.py` on the example pages, without RAT and without a database.
 
-### 3.5. Local Testing (Sandbox Mode)
-Before hooking your classifier up to the PostgreSQL database and the `main()` orchestrator, test your logic locally using the built-in sandbox. The template provides an `if __name__ == "__main__":` block to run the file directly from your terminal with mock data.
+If you change the rules later, set a module constant `SCORE_VERSION = '2'`: every result stores the
+version it was computed with (export column "Score Version").
 
-```python
-# Example usage for local testing
-if __name__ == "__main__":
-    data_examples = [
-        {
-            "url": "https://searchstudies.org/research/rat/",
-            "main": "https://searchstudies.org/",
-            "query": "rat",
-            "code": read_file_content("example_for_classifier_01.html") # Local mock HTML provided in the template
-        }
-    ]
+### 3.6. Database Registration
+Add your classifier to the `classifier` table and link the result types it handles:
+```sql
+INSERT INTO classifier (id, name, display_name, display, description)
+VALUES (10, 'my_analyzer', 'My Analyzer: short description for researchers', true, 'Longer description');
 
-    for data in data_examples:
-        # Run your custom function against the mock data
-        result, indicators = analyze_page(data, mock_helper) 
-        print(f"Result: {result}")
-        print(f"Indicators: {indicators}")
+INSERT INTO classifier_resulttype (classifier, resulttype)
+SELECT 10, id FROM resulttype WHERE lower(name) IN ('organic');
 ```
+*   **`name`**: exactly the folder and file name (`my_analyzer`).
+*   **`display_name`**: the name researchers see when they choose classifiers for a study.
+*   **`display`**: `false` hides the classifier in the frontend.
 
-### 3.6. The Orchestrator: The `main()` Function
-RAT expects your script to have a `main(classifier_id, db, helper, job_server, study_id)` function[cite: 14, 15]. This acts as the bridge between your logic and the PostgreSQL database to handle locking, duplicate checking, and saving.
-
-```python
-def main(classifier_id, db, helper, job_server, study_id):
-    # Fetch pending results from the database
-    results = db.get_results(classifier_id, study_id)
-    
-    # Lock the results immediately to prevent race conditions
-    for result in results:
-        result_id = result['id']
-        if not db.check_classification_result(classifier_id, result_id):
-            db.insert_classification_result(classifier_id, "in process", result_id, job_server)
-
-    # Process each result
-    for result in results:
-        result_id = result["id"]
-        
-        # Verify it wasn't processed by another instance in the meantime
-        if db.check_classification_result_not_in_process(classifier_id, result_id):
-            continue 
-
-        try:
-            # Run your custom logic
-            final_result, indicators = analyze_page(result, helper)
-            
-            # Save Indicators to the database
-            for indicator_name, value in indicators.items():
-                db.insert_indicator(indicator_name, str(value), classifier_id, result_id, job_server)
-            
-            # Save Final Classification Result
-            db.update_classification_result(str(final_result), result_id, classifier_id)
-
-        except Exception as e:
-            print(f"Error classifying result {result_id}: {e}")
-            db.update_classification_result("classifier_error", result_id, classifier_id)
-```
-
-### 3.7. Database Registration
-Once your code is ready, log into your PostgreSQL database and add an entry to the `classifier` table[cite: 11, 13].
-*   **`name`**: Must be the exact name of your folder and Python file (e.g., `my_analyzer`).
-*   **`display_name`**: The friendly name that users will see in the frontend Web Interface.
+A classifier that is registered but has no runnable plugin (e.g. the former `seo_rule_based`) is skipped
+with one warning in the backend log.
 
 ---
 
