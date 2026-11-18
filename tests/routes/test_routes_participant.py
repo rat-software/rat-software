@@ -16,6 +16,7 @@ from app import db
 # Join-Flow (öffentlich, kein Login nötig)
 # ─────────────────────────────────────────────────────────────────────────────
 
+@pytest.mark.usefixtures("open_studies")
 class TestJoinFlow:
     def test_join_page_accessible(self, client, study_id):
         r = client.get(f'/join/{study_id}')

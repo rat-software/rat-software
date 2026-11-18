@@ -12,7 +12,7 @@ without the new settings.
 
 | Area | Change | What you have to do |
 |---|---|---|
-| Database | 9 new migrations (0006–0014): export jobs, login lock, capture method of a source, score version, central log, participant quality and panels, completion e-mails, participant language and consent, own participant texts | `flask db upgrade` (step 4) |
+| Database | 10 new migrations (0006–0015): export jobs, login lock, capture method of a source, score version, central log, participant quality and panels, completion e-mails, participant language and consent, own participant texts, title for participants | `flask db upgrade` (step 4) |
 | Studies | new: panel links (Prolific) with completion link, quality hints and exclusion of participants, target number of ratings per result, agreement (Krippendorff's alpha) on the analysis page and in the export | nothing; see "New for researchers" below |
 | All servers | every frontend and backend process also writes its log lines into the database (table `log_entry`) | restart all processes after the migration; check with `check-setup` (step 8) |
 | Frontend | `SECRET_KEY` and `SECURITY_PASSWORD_SALT` are required, placeholders are refused | check `.env` (step 0) |
@@ -198,6 +198,20 @@ sudo systemctl enable --now rat-export-worker.service
   (deletion requests).
 - **System status** for super admins (dashboard, next to the logs): which servers wrote into the central log
   recently, waiting work, free disk space, e-mail settings.
+- **Joining only when ready:** the invitation link takes participants only once the study has questions, a
+  result type to assess and results that can be shown (without Live Link: the pages are saved). Before, a
+  neutral "not open yet" page is shown and nobody is registered.
+- **Consent first:** with a consent text, participants agree before a name and code are created; declining
+  stores nothing.
+- **Testing your own link:** researchers who open their invitation link while signed in see a hint (pretest
+  or private window) instead of being signed out silently.
+- **Title for participants:** optional, next to the participant language; otherwise the study name is shown.
+- **Questions:** each question type starts with fitting answers (e.g. a 5-point scale instead of
+  "False/True"); a question needs a text and at least two answers. Unsaved study settings can be saved when
+  leaving the study page ("Save and continue").
+- **End page:** a standard thank-you if no completion text is set; progress names the unit (search queries
+  or results). Login with name and code ignores capitals and spaces (phones).
+- **Account e-mails:** subjects start with "RAT:", HTML and plain text say the same.
 - **Outdated extension:** when uploaded results come from an older extension than the one RAT offers, the
   import message says so.
 

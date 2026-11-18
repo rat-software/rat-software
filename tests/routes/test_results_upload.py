@@ -65,7 +65,7 @@ def test_several_files_in_one_request(app, auth_client, study_id, uploads, fake_
     batch = os.listdir(uploads)[0]
     assert sorted(os.listdir(uploads / batch)) == ['01_RAT_Export_s_part01.zip', '02_RAT_Export_s_part02.zip', '03_bad_part03.zip']
     page = auth_client.get(r.headers['Location']).get_data(as_text=True)
-    assert 'records in 3 uploaded files' in page and 'Found <strong>2</strong>' in page
+    assert 'In 3 uploaded files' in page and '<strong>2</strong> organic results' in page
     assert 'bad_part03.zip: rat_results.csv not found' in page
     auth_client.post(f'/study/{study_id}/confirm_upload', data={'filename': batch})
     assert fake_import == ['01_RAT_Export_s_part01.zip', '02_RAT_Export_s_part02.zip', '03_bad_part03.zip']

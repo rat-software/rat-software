@@ -19,6 +19,7 @@
           <div class="mb-3">
             {{ form.q_type.label(class_="form-label") }}
             {{ form.q_type(class_="form-select") }}
+            <div class="form-text" id="qtype-help"></div>
           </div>
 
           <!-- Text input for the question text -->
@@ -31,12 +32,15 @@
           <div class="mb-3">
             {{ form.position.label(class_="form-label") }}
             {{ form.position(class_="form-control", value=q_pos) }}
+            <div class="form-text">Order of the questions on the assessment page (1 = first).</div>
           </div>
 
           <!-- Options section (hidden by default) -->
-          <div id="options-wrapper" class="visually-hidden">
+          <div id="options-wrapper" class="d-none">
             <div class="mb-3 mt-4">
-              {{ form.options.label }} (Labels and Values can be adjusted individually)
+              <strong>{{ form.options.label.text }}</strong>
+              <div class="form-text">Label = what participants see. Value = what is stored and exported (use numbers
+                for scales so you can calculate averages and agreement).</div>
             </div>
             <div id="options">
               <!-- Loop through options and render form fields -->
@@ -45,22 +49,22 @@
               <div class="row">
                 <div class="mb-3 col-3">
                   {{ options.form.value.label(class_="form-label") }}
-                  {{ options.form.value(class_="form-control",value=0) }}
+                  {{ options.form.value(class_="form-control") }}
                 </div>
                 <div class="mb-3 col-9">
                   {{ options.form.label.label(class_="form-label") }}
-                  {{ options.form.label(class_="form-control", value="False") }}
+                  {{ options.form.label(class_="form-control") }}
                 </div>
               </div>
               {% else %}
               <div class="row">
                 <div class="mb-3 col-3">
                   {{ options.form.value.label(class_="form-label") }}
-                  {{ options.form.value(class_="form-control",value=1) }}
+                  {{ options.form.value(class_="form-control") }}
                 </div>
                 <div class="mb-3 col-9">
                   {{ options.form.label.label(class_="form-label") }}
-                  {{ options.form.label(class_="form-control", value="True") }}
+                  {{ options.form.label(class_="form-control") }}
                 </div>
               </div>
               {% endif %}
@@ -70,16 +74,16 @@
             <!-- Buttons to add or remove options -->
             <div class="mb-3 col">
               <a class="btn btn-outline-success btn-sm me-1" onclick="addOptions()">
-                <i class="fas fa-plus"></i> More Options
+                <i class="fas fa-plus"></i> More options
               </a>
               <a class="btn btn-outline-danger btn-sm" onclick="removeOptions()">
-                <i class="fas fa-minus"></i> Less Options
+                <i class="fas fa-minus"></i> Fewer options
               </a>
             </div>
           </div>
 
           <!-- Range section (hidden by default) -->
-          <div id="range-wrapper" class="visually-hidden">
+          <div id="range-wrapper" class="d-none">
             <div class="mb-3 mt-4">
               {{ form.ranges.label }}
             </div>

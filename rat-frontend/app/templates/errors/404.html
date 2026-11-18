@@ -11,6 +11,9 @@
   <div class="col">
     <!-- Display a message indicating that the page was not found (404 error) -->
     <p class="lead mt-3">404 - Page not found.</p>
+    <p>This page does not exist (any more). Perhaps the link is incomplete or the study was deleted.</p>
+    {% if current_user.is_authenticated %}<a class="btn btn-primary btn-sm" href="{{ url_for('dashboard') }}">Go to the dashboard</a>
+    {% else %}<p class="small text-muted">If you are taking part in a study, open the invitation link again.</p>{% endif %}
   </div>
 </div>
 {% endblock %}

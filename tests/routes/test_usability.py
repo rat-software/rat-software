@@ -99,7 +99,7 @@ def test_archive_needs_post_and_can_be_undone(app, auth_client, study):
     assert 'Study reopened' in ' '.join(_flashes(auth_client))
 
 
-def test_join_page_shows_the_study_and_explains_the_code(app, client, study):
+def test_join_page_shows_the_study_and_explains_the_code(app, client, study, open_studies):
     sid = study(name='Search and health')
     raw = client.get(f'/join/{sid}').get_data(as_text=True)
     page = text(raw)

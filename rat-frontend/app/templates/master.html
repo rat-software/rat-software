@@ -1,6 +1,6 @@
 {% from "macros.html" import nav_link, nav_link_id, question_, question_display with context %}
 <!doctype html>
-<html>
+<html lang="{{ rat_page_language() }}">
 
 <head>
   {% block head %}
@@ -70,11 +70,20 @@
     {% else %}
     <nav class="navbar fixed-top navbar-expand-lg navbar-dark bg-dark">
       <div class="container">
+        {% if rat_participant_page() %}
+        {# participants: no link that leads out of the study #}
+        <span class="navbar-brand d-flex align-items-center">
+          <img src="{{ url_for('static', filename='img/rat_icon_weiss.png') }}" height="80px"
+              class="d-inline-block" alt="">
+          <span class="ms-2">Result Assessment Tool</span>
+        </span>
+        {% else %}
         <a class="navbar-brand d-flex align-items-center" href="{{ url_for('main') }}">
           <img src="{{ url_for('static', filename='img/rat_icon_weiss.png') }}" height="80px"
-              class="d-inline-block" alt="RAT Logo"> 
+              class="d-inline-block" alt="">
           <span class="ms-2">Result Assessment Tool</span>
         </a>
+        {% endif %}
         {% if current_user.is_authenticated %}
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav"
           aria-expanded="false" aria-label="Toggle nav">
@@ -87,7 +96,6 @@
             {{ nav_link('new_qs_study_wizard', 'New Query Sampler Study', 'fa-regular fa-square-plus') }}
           </ul>
           <ul class="navbar-nav ms-auto">
-            {{ nav_link('security.login', 'Home', 'fa-solid fa-house') }}
 
 
             
@@ -200,30 +208,36 @@
 
     </main>
 
-    <div class="container-fluid text-small bg-primary mt-auto">
-      <footer class="d-flex flex-wrap justify-content-between align-items-center py-3">
-        <p class="col-md-8 d-flex align-items-center text-white justify-content-start mb-3 mb-md-0 me-md-auto">
-          <span>Copyright © 2026 Result Assessment Tool</span>
-          <span class="px-4"><a href="https://searchstudies.org/" class="text-white" target="_blank">Developed by Search
-              Studies</a> (HAW Hamburg)</span>
-          <span><a href="https://gepris.dfg.de/gepris/projekt/557366357" class="text-white"
-              target="_blank">Funded by the German Research Foundation (DFG)</a></span>
-      
-          <span class="px-2"><a href="{{ url_for('roadmap') }}" class="text-white" target="_blank">Roadmap</a></span>
-
-          <span class="px-1"><a href="https://rat-software.org/" class="text-white" target="_blank">About</a></span>
-
-          <span class="px-2"><a href="https://rat-software.org/contact/" class="text-white" target="_blank">Contact</a></span>
-
-          <span class="px-1"><a href="https://github.com/rat-software" class="text-white"
-              target="_blank">GitHub</a></span>
-
-        </p>
-
-        <ul class="nav col-md-4 justify-content-end">
-          <li class="nav-item"><a href="https://rat-software.org/privacy/" class="nav-link px-2 text-white" target="_blank">Privacy</a></li>
-          <li class="nav-item"><a href="https://rat-software.org/imprint/" class="nav-link px-2 text-white" target="_blank">Legal</a></li>
-        </ul>
+    <div class="container-fluid text-small bg-primary mt-auto rat-footer">
+      <footer class="container py-3">
+        {% if rat_participant_page() %}
+        {# participants: only what they may need, nothing that leads away from the study #}
+        <div class="d-flex flex-wrap justify-content-center gap-3 text-white small">
+          <span>Result Assessment Tool</span>
+          <a href="https://rat-software.org/privacy/" class="text-white" target="_blank" rel="noopener">{{ _t('Privacy') }}</a>
+          <a href="https://rat-software.org/imprint/" class="text-white" target="_blank" rel="noopener">{{ _t('Legal notice') }}</a>
+        </div>
+        {% else %}
+        <div class="row gy-2 align-items-center">
+          <div class="col-12 col-lg-8 text-white text-center text-lg-start">
+            <span class="d-block d-sm-inline">Copyright © 2026 Result Assessment Tool</span>
+            <span class="d-none d-sm-inline px-1">·</span>
+            <span class="d-block d-sm-inline"><a href="https://searchstudies.org/" class="text-white" target="_blank">Developed by Search Studies</a> (HAW Hamburg)</span>
+            <span class="d-none d-sm-inline px-1">·</span>
+            <span class="d-block d-sm-inline"><a href="https://gepris.dfg.de/gepris/projekt/557366357" class="text-white" target="_blank">Funded by the German Research Foundation (DFG)</a></span>
+          </div>
+          <div class="col-12 col-lg-4">
+            <ul class="nav justify-content-center justify-content-lg-end">
+              <li class="nav-item"><a href="{{ url_for('roadmap') }}" class="nav-link px-1 px-sm-2 text-white" target="_blank">Roadmap</a></li>
+              <li class="nav-item"><a href="https://rat-software.org/" class="nav-link px-1 px-sm-2 text-white" target="_blank">About</a></li>
+              <li class="nav-item"><a href="https://rat-software.org/contact/" class="nav-link px-1 px-sm-2 text-white" target="_blank">Contact</a></li>
+              <li class="nav-item"><a href="https://github.com/rat-software" class="nav-link px-1 px-sm-2 text-white" target="_blank">GitHub</a></li>
+              <li class="nav-item"><a href="https://rat-software.org/privacy/" class="nav-link px-1 px-sm-2 text-white" target="_blank">Privacy</a></li>
+              <li class="nav-item"><a href="https://rat-software.org/imprint/" class="nav-link px-1 px-sm-2 text-white" target="_blank">Legal</a></li>
+            </ul>
+          </div>
+        </div>
+        {% endif %}
       </footer>
     </div>
     
@@ -233,8 +247,16 @@
       crossorigin="anonymous"></script>
     <script type="text/javascript">
       // Initialize tooltips
+      // Help icons: also reachable with the keyboard and by tapping on phones (focus), named for screen readers
       const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]')
-      const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl))
+      const tooltipList = [...tooltipTriggerList].map(el => {
+        if (el.tagName === 'I' || el.tagName === 'SPAN') {
+          if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+          if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
+          if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label', el.getAttribute('title') || el.getAttribute('data-bs-original-title') || 'Help');
+        }
+        return new bootstrap.Tooltip(el, { trigger: 'hover focus' });
+      })
 
       // Functions for handling loading state
       function loading() {
@@ -390,26 +412,42 @@
 
         // FORM NEW QUESTIONS
         // Dynamically show options based on selected question type
-        $("#q_type").change(function () {
-          let id = $('#q_type').val();
-          console.log(id);
-          let texts = ["short_text", "long_text"];
-          let ranges = ["scale_number"];
-          let options = ["true_false", "likert_scale", "multiple_choice"];
-          if (options.includes(id)) {
-            $("#range-wrapper").addClass("visually-hidden");
-            $("#options-wrapper").removeClass("visually-hidden");
-            console.log($('#options-wrapper'));
-          } else if (texts.includes(id)) {
-            $("#range-wrapper").addClass("visually-hidden");
-            $("#options-wrapper").addClass("visually-hidden");
-          } else if (ranges.includes(id)) {
-            $("#range-wrapper").removeClass("visually-hidden");
-            $("#options-wrapper").addClass("visually-hidden");
-          } else {
-            console.log("none");
-          };
-        });
+        // explanation and starting answers per question type; answers the researcher typed are kept
+        const RAT_QTYPES = {
+          short_text: {help: 'Participants type a short answer (one line). Optional for participants.'},
+          long_text: {help: 'Participants type a longer answer (several lines). Optional for participants.'},
+          true_false: {help: 'Participants pick exactly one answer, e.g. yes / no or relevant / not relevant.',
+                       options: [['1', 'Yes'], ['0', 'No']]},
+          likert_scale: {help: 'Participants pick one point on a scale shown side by side, e.g. from "not at all" to "very". Use numbers as values.',
+                         options: [['1', 'Not at all'], ['2', 'Slightly'], ['3', 'Moderately'], ['4', 'Very'], ['5', 'Extremely']]},
+          multiple_choice: {help: 'Participants can tick several answers. Each ticked answer is stored.',
+                            options: [['1', 'Option 1'], ['2', 'Option 2'], ['3', 'Option 3']]},
+          scale_number: {help: 'Participants move a slider between a start and an end value. They must move it before submitting.'},
+        };
+        function ratOptionsTouched() {
+          return $("#options input").toArray().some(i => i.value !== (i.dataset.auto || ''));
+        }
+        function ratSetOptions(list) {
+          $("#options").empty();
+          list.forEach(([v, l], i) => {
+            const ov = 'options-' + i + '-value', ol = 'options-' + i + '-label';
+            $("#options").append('<div class="row"><div class="mb-3 col-3"><label class="form-label" for="' + ov + '">Value</label>'
+              + '<input class="form-control" id="' + ov + '" name="' + ov + '" type="text"></div><div class="mb-3 col-9">'
+              + '<label class="form-label" for="' + ol + '">Label</label><input class="form-control" id="' + ol + '" name="' + ol + '" type="text"></div></div>');
+            $('#' + ov).val(v).attr('data-auto', v);
+            $('#' + ol).val(l).attr('data-auto', l);
+          });
+        }
+        function ratApplyQType() {
+          const id = $('#q_type').val();
+          const t = RAT_QTYPES[id] || {};
+          $('#qtype-help').text(t.help || '');
+          $("#options-wrapper").toggleClass("d-none", !t.options);
+          $("#range-wrapper").toggleClass("d-none", id !== "scale_number");
+          if (t.options && !ratOptionsTouched()) ratSetOptions(t.options);
+        }
+        $("#q_type").change(ratApplyQType);
+        if ($('#q_type').length && $('#options').length) ratApplyQType();
 
         $("#scale_number").change(function () {
           let id = $("#scale_number").val();

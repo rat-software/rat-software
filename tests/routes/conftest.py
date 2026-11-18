@@ -228,3 +228,10 @@ def query_id(app, study_id):
         if q:
             db.session.delete(q)
             db.session.commit()
+
+
+@pytest.fixture
+def open_studies(monkeypatch):
+    """Join pages accept every study (in production only studies with questions and result types to assess)."""
+    from app.utils import assignment
+    monkeypatch.setattr(assignment, 'open_for_participants', lambda study: study.status != 4)

@@ -7,6 +7,7 @@ protocols, and intermediate user intercept views like forced password reset rule
 It also includes Super Admin analytics endpoints for tracking application usage.
 """
 
+from markupsafe import escape
 from .. import app, db, mail
 from app.models import User, Role, Qs_Study, Study, AnalyticsEvent
 from ..forms import ContactForm
@@ -385,10 +386,11 @@ def contact():
                 subject=f"RAT Form Submission from {form.name.data}",
                 sender=current_app.config['SECURITY_EMAIL_SENDER'],
                 recipients=["contact@rat-software.org"],
+                reply_to=form.email.data,
                 body=f"Name: {form.name.data}\nEmail: {form.email.data}\n\nMessage:\n{form.message.data}",
-                html=f"<strong>Name:</strong> {form.name.data}<br>" \
-                     f"<strong>Email:</strong> {form.email.data}<br><br>" \
-                     f"<strong>Message:</strong><br>{form.message.data}"
+                html=f"<strong>Name:</strong> {escape(form.name.data)}<br>" \
+                     f"<strong>Email:</strong> {escape(form.email.data)}<br><br>" \
+                     f"<strong>Message:</strong><br>{escape(form.message.data)}"
             )
             mail.send(msg)
             flash("Thank you, we have received your message and will get back to you soon.", 'success')
@@ -413,8 +415,9 @@ def submit_feedback():
             subject=f"RAT User Feedback from {current_user.email}",
             sender=current_app.config['SECURITY_EMAIL_SENDER'],
             recipients=["contact@rat-software.org"],
+            reply_to=current_user.email,
             body=f"User: {current_user.email}\n\nFeedback:\n{message_body}",
-            html=f"<strong>User:</strong> {current_user.email}<br><br><strong>Feedback:</strong><br>{message_body.replace(chr(10), '<br>')}"
+            html=f"<strong>User:</strong> {current_user.email}<br><br><strong>Feedback:</strong><br>{str(escape(message_body)).replace(chr(10), '<br>')}"
         )
         mail.send(msg)
         return jsonify({'success': True, 'message': 'Thank you! Your feedback has been sent.'})

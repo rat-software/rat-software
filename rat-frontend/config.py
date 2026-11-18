@@ -60,6 +60,12 @@ class Config(object):
     # old salt(s) while changing SECURITY_PASSWORD_SALT, comma-separated (app/utils/password_salt.py)
     SECURITY_PASSWORD_SALT_PREVIOUS = os.environ.get('SECURITY_PASSWORD_SALT_PREVIOUS', '')
     SECURITY_EMAIL_SENDER = os.environ.get('SECURITY_EMAIL_SENDER', 'noreply@yourdomain.com')
+    # subjects of the account e-mails (texts: app/templates/security/email/*.html and *.txt)
+    SECURITY_EMAIL_SUBJECT_REGISTER = 'RAT: please confirm your e-mail address'
+    SECURITY_EMAIL_SUBJECT_CONFIRM = 'RAT: please confirm your e-mail address'
+    SECURITY_EMAIL_SUBJECT_PASSWORD_RESET = 'RAT: reset your password'
+    SECURITY_EMAIL_SUBJECT_PASSWORD_NOTICE = 'RAT: your password was reset'
+    SECURITY_EMAIL_SUBJECT_PASSWORD_CHANGE_NOTICE = 'RAT: your password was changed'
 
     # Security Features
     SECURITY_REGISTERABLE = True

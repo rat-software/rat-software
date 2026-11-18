@@ -189,7 +189,7 @@ def test_query_with_results_is_not_deleted(app, auth_client, owned_study):
 
 # --- participants ----------------------------------------------------------------------------------
 
-def test_joining_participants_get_their_own_names(app, client, owned_study):
+def test_joining_participants_get_their_own_names(app, client, owned_study, open_studies):
     sid = owned_study()
     ids = []
     for _ in range(3):

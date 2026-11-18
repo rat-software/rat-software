@@ -142,6 +142,9 @@ def new_qs_study_wizard():
         Qs_Language_Code.query.order_by(Qs_Language_Code.name).all()
     ]
 
+    if not form.is_submitted():
+        _preselect_from_browser(form)
+
     if form.validate_on_submit():
         # 1. Gather keywords
         seed_keywords_text = form.seed_keywords.data
@@ -510,3 +513,24 @@ def delete_qs_study(id):
     return render_template('query_sampler/delete_qs_study_confirm.html',
                            study=study,
                            title="Confirm Deletion", form=form)
+
+
+# Starting choice for country and language: the browser's language (e.g. de-DE -> Germany, German),
+# otherwise United States / English - instead of the first entries of the lists (Afghanistan, Arabic).
+_LANG_NAMES = {'de': 'German', 'en': 'English', 'fr': 'French', 'es': 'Spanish', 'it': 'Italian', 'nl': 'Dutch',
+               'pl': 'Polish', 'pt': 'Portuguese', 'sv': 'Swedish', 'da': 'Danish', 'fi': 'Finnish', 'cs': 'Czech'}
+_COUNTRY_NAMES = {'DE': 'Germany', 'AT': 'Austria', 'CH': 'Switzerland', 'US': 'United States', 'GB': 'United Kingdom',
+                  'FR': 'France', 'ES': 'Spain', 'IT': 'Italy', 'NL': 'Netherlands', 'PL': 'Poland', 'PT': 'Portugal',
+                  'SE': 'Sweden', 'DK': 'Denmark', 'FI': 'Finland', 'CZ': 'Czechia', 'BE': 'Belgium'}
+_LANG_COUNTRY = {'de': 'DE', 'en': 'US', 'fr': 'FR', 'es': 'ES', 'it': 'IT', 'nl': 'NL', 'pl': 'PL', 'pt': 'PT',
+                 'sv': 'SE', 'da': 'DK', 'fi': 'FI', 'cs': 'CZ'}
+
+
+def _preselect_from_browser(form):
+    best = (request.accept_languages.best or 'en-US').replace('_', '-')
+    lang, _, region = best.partition('-')
+    lang = lang.lower() if lang.lower() in _LANG_NAMES else 'en'
+    country = _COUNTRY_NAMES.get(region.upper()) or _COUNTRY_NAMES[_LANG_COUNTRY[lang]]
+    by_name = lambda choices, name: next((v for v, label in choices if label == name), None)
+    form.geotargets.data = by_name(form.geotargets.choices, country)
+    form.languages.data = by_name(form.languages.choices, _LANG_NAMES[lang])

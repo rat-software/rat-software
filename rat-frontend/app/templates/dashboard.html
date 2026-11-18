@@ -55,6 +55,18 @@
   <div class="col-8 offset-2">
     <div class="card border-0 shadow-sm">
       <div class="card-body">
+        {% if not rat_studies %}
+        <h2 class="h5 fw-bold mb-2">Welcome to RAT</h2>
+        <p class="small mb-2">RAT helps you study search results in three steps:</p>
+        <ol class="small mb-3 ps-3">
+          <li><strong>Collect</strong> search results with the RAT browser extension (below), for your own search queries.
+            Need queries first? The <a href="{{ url_for('new_qs_study_wizard') }}">Query Sampler</a> suggests them from a few seed keywords.</li>
+          <li><strong>Create a RAT study</strong> and upload the extension's results file.</li>
+          <li><strong>Analyse</strong> the results with automatic classifiers, let participants rate them, or both - then export the data.</li>
+        </ol>
+        <a href="{{ url_for('new_study') }}" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i> Create your first study</a>
+        <hr>
+        {% endif %}
         <div class="py-2">
           <table class="table table-sm table-borderless mb-0">
             <tr>

@@ -49,6 +49,16 @@ def allowed_types(study):
     return [t for t in ITEM_TYPES if t.names & names]
 
 
+def open_for_participants(study):
+    """
+    New participants may join: not archived, with questions and at least one item that can be assessed
+    under the current settings (e.g. not while the pages of a non-live study are still being saved).
+    """
+    if study.status == 4 or not study.questions or not allowed_types(study):
+        return False
+    return assessable_totals(study)[0] > 0
+
+
 def item_type_of(answer):
     """(ItemType, item id) of an answer, or (None, None)."""
     for t in ITEM_TYPES:

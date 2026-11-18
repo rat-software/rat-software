@@ -7,34 +7,34 @@
 <!-- Hidden heading for screen readers to identify the page -->
 <h1 class="sr-only">RAT</h1>
 
-<!-- Container for the login form centered on the page -->
 <div class="row">
   <div class="col-lg-4 offset-lg-4">
-    <!-- Card element to contain the login form -->
+    {% if researcher %}
+    <div class="alert alert-warning mt-4 small" role="alert">
+      <strong><i class="fa-solid fa-circle-info me-1"></i> You are signed in as a researcher.</strong>
+      Logging in as a participant here signs you out of RAT.
+    </div>
+    {% endif %}
     <div class="card shadow-sm mt-4">
-      <!-- Card header with the title "Log In" -->
-      <h6 class="card-header">{{ _t('Log In') }}</h6>
-
-      <!-- Form for user login -->
+      <h6 class="card-header">{% if study %}{{ study.participant_title or study.name }} · {% endif %}{{ _t('Log In') }}</h6>
       <form method="POST">
         {{ form.hidden_tag() }}
         <div class="card-body">
-          <!-- Username input field -->
+          <p class="small text-muted">{{ _t('Enter the name (for example user12) and the 4-digit code you got when you started the study.') }}</p>
           <div class="mb-3">
             {{ form.username.label(class_="form-label") }}
-            {{ form.username(class_="form-control") }}
+            {{ form.username(class_="form-control", autocapitalize="none", autocomplete="off", autocorrect="off", spellcheck="false") }}
           </div>
-
-          <!-- Password input field -->
           <div class="mb-3">
             {{ form.password.label(class_="form-label") }}
-            {{ form.password(class_="form-control") }}
+            {{ form.password(class_="form-control", inputmode="numeric", autocomplete="off") }}
           </div>
-
-          <!-- Submit button aligned to the end of the form -->
           <div class="mb-3 text-end">
             {{ form.submit(class_="btn btn-primary") }}
           </div>
+          {% if study %}
+          <p class="small text-muted mb-0">{{ _t('Lost your code? Start again with the invitation link; your earlier answers stay saved.') }}</p>
+          {% endif %}
         </div>
       </form>
     </div>

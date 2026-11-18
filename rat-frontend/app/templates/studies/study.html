@@ -114,7 +114,7 @@
     {% set has_data_top = (results or 0) > 0 or (results_ai or 0) > 0 or (results_chatbot or 0) > 0 or (results_serp or 0) > 0
                           or (ai_source_count or 0) > 0 or (results_image or 0) > 0 %}
     {% set steps = [
-        ('Collect search results', has_data_top, 'with the browser extension (upload below) or the scraper'),
+        ('Collect search results', has_data_top, 'with the RAT browser extension, then upload the file below'),
         ('Choose the workflow scenario', mode != 'unselected', 'in "Study Configuration" below'),
     ] %}
     {% if mode in ('human', 'hybrid') %}
@@ -144,6 +144,21 @@
           {% endfor %}
         </ol>
       </div>
+    </div>
+    {% endif %}
+
+    {% if mode in ('human', 'hybrid') and study.participants %}
+    <div class="card mb-4 shadow-sm border-success" id="study-running">
+      <div class="card-body py-3 d-flex flex-wrap align-items-center gap-2">
+        <div class="me-auto"><i class="fa-solid fa-users me-2 text-success"></i>
+          <strong>{{ study.participants | length }} participant(s)</strong> have joined this study.
+          {% if study.status == 4 %}<span class="badge bg-secondary ms-1">archived</span>{% endif %}</div>
+        <a class="btn btn-sm btn-outline-success" href="{{ url_for('participants', id=study.id) }}"><i class="fa-solid fa-user-check me-1"></i> Participants and progress</a>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('analysis', id=study.id) }}"><i class="fa-solid fa-chart-pie me-1"></i> Analysis</a>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('export', id=study.id) }}"><i class="fa-solid fa-file-export me-1"></i> Export</a>
+      </div>
+      <div class="card-footer small text-muted bg-white">Participants have already answered: changes to questions, result types or
+        limits apply only to answers given from now on. Note such changes in your methods section.</div>
     </div>
     {% endif %}
 
@@ -332,6 +347,7 @@
     <h5 class="mt-5 mb-3 text-secondary fw-bold" id="study-design-anchor"><i class="fa-solid fa-sliders me-2"></i> Configuration & Design</h5>
     
     <form id="study-settings-form" action="{{ url_for('update_study_settings', id=study.id) }}" method="POST">
+      <input type="hidden" name="next" id="settings-next" value="">
       {{ settings_form.hidden_tag() }}
 
       <div class="card mb-4 border-primary shadow-sm bg-white">
@@ -341,7 +357,7 @@
         <div class="card-body p-4">
           <p class="text-secondary small mb-3">Select a workflow scenario to adapt the workspace. The interface below will adjust automatically.</p>
           
-        <select id="study-mode-selector" name="study_mode" class="form-select form-select-lg border-primary text-dark fw-bold mb-3">
+        <select id="study-mode-selector" name="study_mode" aria-label="Workflow scenario" class="form-select form-select-lg border-primary text-dark fw-bold mb-3">
           <option value="unselected" {% if not study.study_mode or study.study_mode == 'unselected' %}selected{% endif %} disabled>👉 Choose a workflow scenario...</option>
           <option value="algorithmic" {% if study.study_mode == 'algorithmic' %}selected{% endif %}>Automatic Classification of Results</option>
           <option value="human" {% if study.study_mode == 'human' %}selected{% endif %}>Human Assessment Studies</option>
@@ -404,7 +420,7 @@
                     </div>
                   </div>
                   <div class="form-check form-switch ms-3" style="transform: scale(1.3); transform-origin: right center;">
-                    {{ settings_form.live_link_mode(class="form-check-input", id="live_link_mode_checkbox", style="cursor: pointer;") }}
+                    {{ settings_form.live_link_mode(class="form-check-input", id="live_link_mode_checkbox", style="cursor: pointer;", **{"aria-label": "Live Link mode"}) }}
                   </div>
                 </div>
               </div>
@@ -416,7 +432,7 @@
                       Task Description Instructions
                       <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="This text is shown prominently at the top of the participant interface screen during the assessment."></i>
                   </label>
-                  <textarea name="task_description" class="form-control font-monospace text-dark" rows="5" placeholder="e.g. Please evaluate the results for the query [QUERY].">{{ study.task or '' }}</textarea>
+                  <textarea name="task_description" id="task_description" class="form-control font-monospace text-dark" rows="5" placeholder="e.g. Please evaluate the results for the query [QUERY].">{{ study.task or '' }}</textarea>
                   <div class="form-text mt-1"><i class="fa-brands fa-markdown me-1"></i> Supports Markdown formatting.</div>
                 </div>
               </div>
@@ -463,7 +479,7 @@
 
                       <div class="ps-3 border-start border-3 border-primary mb-4" id="introduction_text_container" style="display: none;">
                         <label class="form-label mb-1 small fw-bold text-dark">Introduction Welcome Text</label>
-                        {{ settings_form.participant_description(class="form-control font-monospace text-dark", rows="4", placeholder="Welcome to the study! In this scenario, you are evaluating...") }}
+                        {{ settings_form.participant_description(class="form-control font-monospace text-dark", rows="4", placeholder="Example: Welcome! You will rate search results about ... It takes about 15 minutes.") }}
                         <div class="form-text mt-1"><i class="fa-brands fa-markdown me-1"></i> Supports Markdown.</div>
                       </div>
 
@@ -524,7 +540,7 @@
                             Completion Text (Fulfillment / Goodbye Thank-You Message)
                             <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="This page is rendered when all assessments and validation surveys complete successfully. Use this to pass reward codes or something similar."></i>
                         </label>
-                        {{ settings_form.completion_text(class="form-control font-monospace text-dark", rows="4", placeholder="Thank you for participating in our research! Your entries are recorded.") }}
+                        {{ settings_form.completion_text(class="form-control font-monospace text-dark", rows="4", placeholder="Example: Thank you for taking part! (Empty: participants see a short standard thank-you.)") }}
                         <div class="form-text mt-1"><i class="fa-brands fa-markdown me-1"></i> Supports Markdown.</div>
                       </div>
 					
@@ -653,6 +669,10 @@
                       </div>
 
                       <div class="mb-3">
+                        <label for="participant_title" class="form-label fw-bold text-dark mb-1">Title participants see (optional)</label>
+                        <input type="text" class="form-control form-control-sm border-secondary mb-1" name="participant_title" id="participant_title"
+                               maxlength="255" value="{{ study.participant_title or '' }}" placeholder="{{ study.name }}">
+                        <div class="form-text mb-3">Empty: participants see the study name. Use this if the name is internal (e.g. "Pilot group B").</div>
                         <label for="participant_language" class="form-label fw-bold text-dark mb-1">
                           Language of the participant pages
                           <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="Buttons, hints and messages participants see (join page, progress, assessment page). Your own texts (questions, welcome text, surveys) are shown as you write them."></i>
@@ -837,7 +857,7 @@
 
                 <div class="form-check form-switch m-0">
                     <input class="form-check-input border-secondary shadow-sm" type="checkbox" id="advanced_classifiers_toggle" style="cursor: pointer; transform: scale(1.15);">
-                    <label class="form-check-label small text-dark fw-bold ms-1" for="advanced_classifiers_toggle" style="cursor: pointer;">Enable Advanced Options (Custom LLM Integration Settings)</label>
+                    <label class="form-check-label small text-dark fw-bold ms-1" for="advanced_classifiers_toggle" style="cursor: pointer;">Use a language model (LLM) with your own prompts</label>
                 </div>
                 {% if study.llm_classifiers_json and study.llm_classifiers_json.strip() not in ('', '[]') %}
                 <span class="badge rounded-pill bg-warning text-dark" id="adv-llm-active" data-bs-toggle="tooltip"
@@ -1037,8 +1057,8 @@
                     Export Data
                     <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Download raw data as Excel files for external analysis in SPSS, R, or Excel."></i>
                 </h6>
-                <p class="card-text text-secondary mb-4 small">Download all collected datasets and human answers as spreadsheets.</p>
-                <a href="{{ url_for('export', id=study.id) }}" class="btn btn-outline-primary btn-sm w-100 fw-bold">Download Excel</a>
+                <p class="card-text text-secondary mb-4 small">All collected results and answers as Excel and CSV files in one ZIP, prepared in the background.</p>
+                <a href="{{ url_for('export', id=study.id) }}" class="btn btn-outline-primary btn-sm w-100 fw-bold">Export data …</a>
               </div>
             </div>
           </div>
@@ -1286,7 +1306,7 @@
         <div class="modal-footer">
             <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
             <button type="button" class="btn btn-primary fw-bold" onclick="saveSurveyBuilder()">
-                <i class="fa-solid fa-floppy-disk me-1"></i> Update Survey (Save later)
+                <i class="fa-solid fa-check me-1"></i> Apply (then save the study)
             </button>
         </div>
     </div>
@@ -1422,7 +1442,7 @@
           showHuman: false, showClassifiers: true, showLaunch: false, forceLive: false
       },
       'human': {
-          desc: "Study to collect answers from human participants to collected assesable items (e. g. Information Retrieval studies). Manage questionnaires, workload capacity ceilings, baseline metrics, and distribution links. Supports either automated page caching or lightweight Live Link mode.<br/><br/><strong>Example Studies:</strong><br/><br/><i class='fa-solid fa-book-open text-primary me-1'></i> <strong>Schultheiß, S., Niemann, K., & Lewandowski, D. (2026). Bias or Balance? Analyzing Stance in Google and Bing Results for the 2024 EU Parliament Election.</strong> <a href='https://dl.acm.org/doi/10.1145/3786304.3788849' target='_blank' class='text-decoration-underline'>https://dl.acm.org/doi/10.1145/3786304.3788849</a><br/><br/><i class='fa-solid fa-book-open text-primary me-1'></i><strong>Lewandowski, D. (2015). Evaluating the retrieval effectiveness of web search engines using a representative query sample.</strong> <a href='https://asistdl.onlinelibrary.wiley.com/doi/10.1002/asi.23304' target='_blank' class='text-decoration-underline'>https://asistdl.onlinelibrary.wiley.com/doi/10.1002/asi.23304</a>",
+          desc: "People (your participants) rate the collected search results with your questions, e.g. relevance or credibility. You set the questions, how much each person rates and the texts they see, then invite them with a link. Pages can be shown as saved screenshots or opened live (Live Link mode).<br/><br/><strong>Example Studies:</strong><br/><br/><i class='fa-solid fa-book-open text-primary me-1'></i> <strong>Schultheiß, S., Niemann, K., & Lewandowski, D. (2026). Bias or Balance? Analyzing Stance in Google and Bing Results for the 2024 EU Parliament Election.</strong> <a href='https://dl.acm.org/doi/10.1145/3786304.3788849' target='_blank' class='text-decoration-underline'>https://dl.acm.org/doi/10.1145/3786304.3788849</a><br/><br/><i class='fa-solid fa-book-open text-primary me-1'></i><strong>Lewandowski, D. (2015). Evaluating the retrieval effectiveness of web search engines using a representative query sample.</strong> <a href='https://asistdl.onlinelibrary.wiley.com/doi/10.1002/asi.23304' target='_blank' class='text-decoration-underline'>https://asistdl.onlinelibrary.wiley.com/doi/10.1002/asi.23304</a>",
           showHuman: true, showClassifiers: false, showLaunch: true, forceLive: null
       },
       'hybrid': {
@@ -1430,6 +1450,66 @@
           showHuman: true, showClassifiers: true, showLaunch: true, forceLive: false
       }
   };
+
+  // --- small helpers: notice, "save before leaving" dialog, unsaved bar hidden behind dialogs ---
+  function ratNotice(text) {
+    const box = document.createElement('div');
+    box.className = 'alert alert-info alert-dismissible fade show position-fixed shadow';
+    box.style.cssText = 'top: 100px; right: 20px; max-width: 420px; z-index: 10000;';
+    box.setAttribute('role', 'status');
+    box.innerHTML = '<span></span><button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>';
+    box.querySelector('span').textContent = text;
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 12000);
+  }
+  function ratLeaveDialog(href) {
+    let m = document.getElementById('ratLeaveModal');
+    if (!m) {
+      m = document.createElement('div');
+      m.className = 'modal fade'; m.id = 'ratLeaveModal'; m.tabIndex = -1;
+      m.innerHTML = `<div class="modal-dialog"><div class="modal-content border-0 shadow">
+        <div class="modal-header"><h6 class="modal-title fw-bold">Save your changes first?</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+        <div class="modal-body small">You have changed study settings that are not saved yet. If you leave this page now, these changes are lost.</div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Stay here</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" id="ratLeaveDiscard">Leave without saving</button>
+          <button type="button" class="btn btn-primary btn-sm fw-bold" id="ratLeaveSave">Save and continue</button>
+        </div></div></div>`;
+      document.body.appendChild(m);
+    }
+    const modal = bootstrap.Modal.getOrCreateInstance(m);
+    m.querySelector('#ratLeaveDiscard').onclick = () => { window.ratSaving = true; window.location.href = href; };
+    m.querySelector('#ratLeaveSave').onclick = () => {
+      document.getElementById('settings-next').value = href;
+      window.ratSaving = true;
+      document.getElementById('study-settings-form').submit();
+    };
+    modal.show();
+  }
+  // labels without "for": connect them to the next field, so screen readers name the field
+  document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('label:not([for])').forEach(label => {
+      if (label.querySelector('input, select, textarea')) return;
+      let el = label.nextElementSibling;
+      while (el && !el.matches('input, select, textarea') && !el.querySelector('input:not([type=hidden]), select, textarea')) el = el.nextElementSibling;
+      const field = el && (el.matches('input, select, textarea') ? el : el.querySelector('input:not([type=hidden]), select, textarea'));
+      if (field && field.id && !document.querySelector('label[for="' + field.id + '"]')) label.htmlFor = field.id;
+    });
+  });
+  // the unsaved-changes bar must not cover the fields of an open dialog
+  document.addEventListener('show.bs.modal', () => document.body.classList.add('rat-modal-open'));
+  document.addEventListener('hidden.bs.modal', () => {
+    if (!document.querySelector('.modal.show')) document.body.classList.remove('rat-modal-open');
+  });
+  // after saving, come back to the same place on the page
+  window.addEventListener('load', () => {
+    try {
+      const y = sessionStorage.getItem('rat_scroll_' + studyId);
+      if (y !== null) { sessionStorage.removeItem('rat_scroll_' + studyId); window.scrollTo(0, parseInt(y, 10) || 0); }
+    } catch (e) {}
+    window.ratModeInitDone = true;
+  });
 
   document.addEventListener('DOMContentLoaded', function () {
 
@@ -1606,6 +1686,9 @@
         const liveCard = document.getElementById('live-mode-banner-card');
         
         if (selectedMode !== 'human' && liveToggle) {
+            if (liveToggle.checked && window.ratModeInitDone) {
+                ratNotice('Live Link mode was switched off: automated classifiers need the saved pages. Switch back to "Human Assessment" to use Live Link again.');
+            }
             liveToggle.checked = false;
             liveToggle.disabled = true;
             if (liveCard) liveCard.style.display = 'none'; // Versteckt die Karte in allen nicht-Human Modi komplett
@@ -1761,7 +1844,19 @@
 
     if (settingsForm) {
         // warn before leaving the page with unsaved settings (questions, filters, upload ... leave the page)
-        settingsForm.addEventListener('submit', () => { window.ratSaving = true; });
+        settingsForm.addEventListener('submit', () => {
+            window.ratSaving = true;
+            try { sessionStorage.setItem('rat_scroll_' + studyId, String(window.scrollY)); } catch (e) {}
+        });
+        // links that leave the page (add a question, edit surveys ...): offer to save first
+        document.addEventListener('click', (e) => {
+            const a = e.target.closest('a[href]');
+            if (!a || !isDirty || window.ratSaving || a.target === '_blank' || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            const href = a.getAttribute('href');
+            if (!href || href.startsWith('#') || href.startsWith('javascript:') || a.hasAttribute('data-bs-toggle')) return;
+            e.preventDefault();
+            ratLeaveDialog(href);
+        });
         window.addEventListener('beforeunload', (e) => {
             if (isDirty && !window.ratSaving) { e.preventDefault(); e.returnValue = ''; }
         });
@@ -2324,12 +2419,17 @@
       const max_context = parseInt(document.getElementById('llm_max_context').value) || 3000;
       const max_tokens = parseInt(document.getElementById('llm_max_tokens').value) || 250;
       
-      if (!display_name || !base_url || !model || !prompt) {
-          const missing = [[display_name, 'Display Name'], [base_url, 'API Base URL'], [model, 'Model Identifier'], [prompt, 'Analysis Prompt']]
-              .filter(f => !f[0]).map(f => f[1]);
-          alert('Please fill in: ' + missing.join(', ') + '.');
-          return;
-      }
+      // mark missing fields at the field itself (and jump to the first one)
+      const required = [['llm_display_name', display_name], ['llm_base_url', base_url], ['llm_model', model], ['llm_prompt', prompt]];
+      required.forEach(([fid, val]) => {
+          const el = document.getElementById(fid);
+          el.classList.toggle('is-invalid', !val);
+          let fb = el.parentElement.querySelector('.rat-required-fb');
+          if (!val && !fb) { fb = document.createElement('div'); fb.className = 'invalid-feedback rat-required-fb'; fb.textContent = 'Please fill in this field.'; el.after(fb); }
+          if (!val) el.addEventListener('input', () => el.classList.remove('is-invalid'), { once: true });
+      });
+      const firstMissing = required.find(([, val]) => !val);
+      if (firstMissing) { document.getElementById(firstMissing[0]).focus(); return; }
       
       let tasks = getLlmTasks();
       
@@ -2473,40 +2573,40 @@ function addNewSurveyQuestion(data = null) {
     
     card.innerHTML = `
         <div class="card-header bg-white d-flex justify-content-between align-items-center">
-            <span class="fw-bold text-dark"><i class="fa-solid fa-grip-lines text-muted me-2" style="cursor: grab;"></i>Survey Node</span>
+            <span class="fw-bold text-dark"><i class="fa-solid fa-grip-lines text-muted me-2" style="cursor: grab;"></i>Question</span>
             <button type="button" class="btn btn-sm btn-outline-danger border-0" onclick="this.closest('.card').remove()"><i class="fa-solid fa-trash"></i></button>
         </div>
         <div class="card-body p-3">
             <div class="row g-2">
                 <div class="col-md-8">
-                    <label class="form-label small fw-bold">Title / Prompt</label>
+                    <label class="form-label small fw-bold">Question text</label>
                     <input type="text" class="form-control form-control-sm q-title" value="${title.replace(/"/g, '&quot;')}">
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label small fw-bold">Logic Type</label>
+                    <label class="form-label small fw-bold">Type</label>
                     <select class="form-select form-select-sm q-type" onchange="toggleOptionsArea(this)">
                         <option value="short_text" ${type === 'short_text' ? 'selected' : ''}>Short Text</option>
                         <option value="long_text" ${type === 'long_text' ? 'selected' : ''}>Long Text</option>
                         <option value="single_choice" ${type === 'single_choice' ? 'selected' : ''}>Single Choice</option>
                         <option value="multiple_choice" ${type === 'multiple_choice' ? 'selected' : ''}>Multiple Choice</option>
-                        <option value="likert_scale" ${type === 'likert_scale' ? 'selected' : ''}>Likert Scale</option>
-                        <option value="scale_number" ${type === 'scale_number' ? 'selected' : ''}>Slider</option>
-                        <option value="heading" ${type === 'heading' ? 'selected' : ''}>Heading</option>
+                        <option value="likert_scale" ${type === 'likert_scale' ? 'selected' : ''}>Rating Scale (Likert)</option>
+                        <option value="scale_number" ${type === 'scale_number' ? 'selected' : ''}>Sliding Scale</option>
+                        <option value="heading" ${type === 'heading' ? 'selected' : ''}>Heading (text only, no answer)</option>
                     </select>
                 </div>
             </div>
 
             <div class="mt-2 orientation-area" style="display: ${type === 'likert_scale' ? 'block' : 'none'};">
-                <label class="form-label small fw-bold">Likert Alignment</label>
+                <label class="form-label small fw-bold">Layout</label>
                 <select class="form-select form-select-sm q-orientation w-50">
-                    <option value="horizontal" ${orientation === 'horizontal' ? 'selected' : ''}>Horizontal Table</option>
-                    <option value="vertical" ${orientation === 'vertical' ? 'selected' : ''}>Vertical List</option>
+                    <option value="horizontal" ${orientation === 'horizontal' ? 'selected' : ''}>Side by side</option>
+                    <option value="vertical" ${orientation === 'vertical' ? 'selected' : ''}>One below the other</option>
                 </select>
             </div>
 
         <div class="mt-2 form-check form-switch mandatory-area" style="display: ${type === 'heading' ? 'none' : 'block'};">
             <input class="form-check-input q-mandatory" type="checkbox" id="mand_${qId}" ${mandatory ? 'checked' : ''}>
-            <label class="form-check-label small" for="mand_${qId}">Mandatory</label>
+            <label class="form-check-label small" for="mand_${qId}">Required</label>
         </div>
             
             <div class="options-area mt-3 p-2 bg-light border rounded" style="display: ${['single_choice', 'multiple_choice', 'likert_scale'].includes(type) ? 'block' : 'none'};">
@@ -2530,7 +2630,7 @@ function addNewSurveyQuestion(data = null) {
     if (data && data.options && ['single_choice', 'multiple_choice', 'likert_scale'].includes(type)) {
         data.options.forEach(opt => addOptionToCard(card.querySelector('.add-option-btn'), opt.value, opt.label));
     } else if (['single_choice', 'multiple_choice', 'likert_scale'].includes(type) && !data) {
-        addOptionToCard(card.querySelector('.add-option-btn'), '1', 'Option 1'); 
+        ratSurveyPreset(card, type);
     }
 }
 
@@ -2544,12 +2644,31 @@ function toggleOptionsArea(selectElement) {
     
     if (['single_choice', 'multiple_choice', 'likert_scale'].includes(type)) {
         optionsArea.style.display = 'block';
-        if(optionsArea.querySelectorAll('.option-row').length === 0) addOptionToCard(optionsArea.querySelector('.add-option-btn'), '1', 'Option 1');
+        ratSurveyPreset(card, type);
     } else optionsArea.style.display = 'none';
 
     if (type === 'likert_scale' && orientationArea) orientationArea.style.display = 'block'; else if (orientationArea) orientationArea.style.display = 'none';
     if (type === 'scale_number' && sliderArea) sliderArea.style.display = 'block'; else if (sliderArea) sliderArea.style.display = 'none';
     if (mandatoryArea) mandatoryArea.style.display = type === 'heading' ? 'none' : 'block';
+}
+
+// starting answers per type; replaced only while the answers are still the untouched starting ones
+const RAT_SURVEY_PRESETS = {
+    single_choice: [['1', 'Yes'], ['0', 'No']],
+    multiple_choice: [['1', 'Option 1'], ['2', 'Option 2'], ['3', 'Option 3']],
+    likert_scale: [['1', 'Strongly disagree'], ['2', 'Disagree'], ['3', 'Neither agree nor disagree'], ['4', 'Agree'], ['5', 'Strongly agree']],
+};
+function ratSurveyPreset(card, type) {
+    const area = card.querySelector('.options-area');
+    const rows = [...area.querySelectorAll('.option-row')];
+    const untouched = rows.every(r => r.dataset.preset === '1' && r.querySelector('.opt-value').value === r.dataset.v && r.querySelector('.opt-label').value === r.dataset.l);
+    if (!untouched || !RAT_SURVEY_PRESETS[type]) return;
+    rows.forEach(r => r.remove());
+    RAT_SURVEY_PRESETS[type].forEach(([v, l]) => {
+        addOptionToCard(area.querySelector('.add-option-btn'), v, l);
+        const row = [...area.querySelectorAll('.option-row')].pop();
+        row.dataset.preset = '1'; row.dataset.v = v; row.dataset.l = l;
+    });
 }
 
 function addOptionToCard(buttonElement, optValue = '', optLabel = '') {

@@ -99,12 +99,27 @@ def new_question(id):
 
         if form.q_type.data in ["true_false", "likert_scale", "multiple_choice"]:
             for data in form.options.data:
+                if not (data.get("label") or "").strip() and not (data.get("value") or "").strip():
+                    continue                                   # empty row
                 o = Option()
                 o.value = data["value"]
                 o.label = data["label"]
                 o.position = i
                 options.append(o)
                 i += 1
+
+        problems = []
+        if not (form.text.data or '').strip():
+            problems.append('Please enter the question.')
+        if form.q_type.data in ["true_false", "likert_scale", "multiple_choice"]:
+            if len(options) < 2:
+                problems.append('Please give at least two answer options.')
+            if any(not (o.label or '').strip() or not (o.value or '').strip() for o in options):
+                problems.append('Every answer option needs a label and a value.')
+        if problems:
+            for text in problems:
+                flash(text, 'danger')
+            return render_template("questions/new_question.html", form=form, q_pos=form.position.data or q_pos)
 
         # Get the question type from the database
         type = QuestionType.query.filter_by(display=form.q_type.data).first()

@@ -10,10 +10,21 @@
 <!-- Container for the user selection options -->
 <div class="row">
   <div class="col-lg-4 offset-lg-4">
+    {% if researcher %}
+    <div class="alert alert-warning mt-4 small" role="alert">
+      <strong><i class="fa-solid fa-circle-info me-1"></i> You are signed in as a researcher.</strong>
+      Starting the study here signs you out of RAT. To try your study, use the pretest (nothing is saved)
+      or open this link in a private browser window.
+      <div class="mt-2 d-flex flex-wrap gap-2">
+        <a class="btn btn-sm btn-primary" href="{{ url_for('pretest', study_id=study.id) }}">Open the pretest</a>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('study', id=study.id) }}">Back to the study</a>
+      </div>
+    </div>
+    {% endif %}
     <!-- Card for user type selection -->
     <div class="card shadow-sm mt-4">
       <!-- Header of the card asking if the user is new or returning -->
-      <h6 class="card-header">{{ study.name }}</h6>
+      <h6 class="card-header">{{ study.participant_title or study.name }}</h6>
 
       <!-- Form for selecting user type -->
       <form method="POST">

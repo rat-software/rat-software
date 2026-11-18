@@ -109,7 +109,7 @@ def run_job(job):
 def send_mail(job):
     """Tell the researcher that the export is ready (or failed). Mail problems never fail the job."""
     user = job.user
-    if not user or not user.email or not app.config.get('MAIL_SERVER'):
+    if not user or not user.email or not (app.config.get('MAIL_SERVER') or app.config.get('MAIL_SIMULATE')):
         return
     study_name = job.study.name if job.study else f'#{job.study_id}'
     base = app.config.get('RAT_BASE_URL', '').rstrip('/')

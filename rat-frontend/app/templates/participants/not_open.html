@@ -1,0 +1,24 @@
+{% extends "master.html" %}
+
+{% block title %}{{ _t('This study is not open yet.') }}{% endblock %}
+
+{% block content %}
+<h1 class="sr-only">RAT</h1>
+<div class="row">
+  <div class="col-lg-6 offset-lg-3">
+    <div class="card shadow-sm mt-4">
+      <h6 class="card-header">{{ study.participant_title or study.name }}</h6>
+      <div class="card-body">
+        <p class="mb-2"><i class="fa-solid fa-hourglass-half me-2"></i>{{ _t('This study is not open yet.') }}</p>
+        <p class="small text-muted mb-0">{{ _t('The researchers are still preparing it. Please try again later or contact the researchers who invited you.') }}</p>
+        {% if current_user.is_authenticated %}
+        <div class="alert alert-warning small mt-3 mb-0">For researchers: participants can join once the study has at least one
+          question, at least one result type to assess (saved on the study page) and results that can be shown -
+          without Live Link mode, RAT must first save the result pages (see the progress on the study page).
+          <a href="{{ url_for('study', id=study.id) }}">Open the study</a></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

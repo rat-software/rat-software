@@ -93,7 +93,7 @@ class RangeOptions(FlaskForm):
 class QuestionForm(FlaskForm):
     q_type = SelectField("Question type")
     text = StringField("Question")
-    position = IntegerField("Question number")
+    position = IntegerField("Position")
     options = FieldList(FormField(AnswerOptions), min_entries=2, label="Answer Options")
     ranges = FieldList(FormField(RangeOptions), min_entries=1, label="Range Options")
     submit = SubmitField("Create question")

@@ -1,0 +1,10 @@
+Hello,
+
+thank you for registering with RAT (Result Assessment Tool). Please confirm your e-mail address:
+
+{{ confirmation_link }}
+
+If you did not register, you can ignore this e-mail.
+
+Best regards,
+The RAT team

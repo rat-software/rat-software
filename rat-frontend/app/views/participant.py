@@ -20,7 +20,7 @@ from ..forms import JoinForm, ParticipantLogInForm, ConfirmationForm
 from flask import render_template, flash, redirect, url_for, request, send_file, abort
 from markupsafe import escape
 from datetime import datetime
-from flask_login import logout_user
+from flask_login import logout_user, current_user
 import random
 from io import BytesIO
 import sqlalchemy
@@ -108,11 +108,11 @@ def participant(id):
     info = []
     for study in participant.studies:
         if not study.questions:
-            info.append([study.id, 0, 0, 0, 0, study.name])
+            info.append([study.id, 0, 0, 0, 0, study.participant_title or study.name])
             continue
         n = assignment.summary(study, assignment.participant_progress(study, participant),
                                assignment.assessable_totals(study))
-        info.append([study.id, n['all'], n['open'], n['closed'], n['skipped'], study.name])
+        info.append([study.id, n["all"], n["open"], n["closed"], n["skipped"], study.participant_title or study.name])
 
     if request.method == 'POST':
         if 'download' in request.form:
@@ -144,11 +144,19 @@ def new_participant(study_id):
     Returns:
         Response: A redirect instruction to the personal cockpit screen, or the access view.
     """
-    logout_user()
     study = Study.query.get_or_404(study_id)
     set_language(study)
     if study.status == 4:
         return render_template('participants/ended.html', study=study)
+    # Not ready yet (no questions or nothing to assess): nobody is registered, nothing is stored
+    if not assignment.open_for_participants(study):
+        return render_template('participants/not_open.html', study=study)
+
+    form = JoinForm()
+    form.new.label.text, form.returning.label.text = tr('Start the study'), tr('I have taken part before')
+    consent = request.form.get('consent') if request.method == 'POST' else None
+    if consent == 'no':
+        return render_template('surveys/consent.html', study=study, participant=None, declined=True, form=form)
 
     # Link from an online panel (?PROLIFIC_PID=... etc.): no choice page, the same panel id continues
     # as the same participant, straight into the study (app/utils/panels.py)
@@ -159,20 +167,33 @@ def new_participant(study_id):
                                                 Participant.studies.any(Study.id == study.id))
                        .order_by(Participant.id).first())
         if participant is None:
-            participant = _create_participant(study, external_id=external_id, external_source=source, url_params=params)
+            # consent first: a participant is only stored after agreeing
+            if study.consent_text and consent != 'yes':
+                return render_template('surveys/consent.html', study=study, participant=None, declined=False, form=form)
+            participant = _create_participant(study, external_id=external_id, external_source=source, url_params=params,
+                                              consent_at=datetime.now() if study.consent_text else None)
+        logout_user()
         remember_participant(participant)
         return redirect(url_for('assessment', participant_id=participant.id, study_id=study.id))
 
-    form = JoinForm()
-    form.new.label.text, form.returning.label.text = tr('Start the study'), tr('I have taken part before')
-    if not form.is_submitted() or not form.new.data:
-        if form.is_submitted() and form.returning.data:
-            return redirect(url_for('returning_participant', study_id=study_id))
-        return render_template('participants/join.html', form=form, study=study)
+    if consent == 'yes' and study.consent_text:
+        starting = True
+    else:
+        if not form.is_submitted() or not form.new.data:
+            if form.is_submitted() and form.returning.data:
+                return redirect(url_for('returning_participant', study_id=study_id))
+            # a signed-in researcher opening their own link: starting here signs them out, so say so first
+            return render_template('participants/join.html', form=form, study=study,
+                                   researcher=current_user.is_authenticated)
+        if study.consent_text:
+            return render_template('surveys/consent.html', study=study, participant=None, declined=False, form=form)
+        starting = True
 
-    participant = _create_participant(study)
-    remember_participant(participant)
-    return redirect(url_for('participant', id=participant.id))
+    if starting:
+        participant = _create_participant(study, consent_at=datetime.now() if study.consent_text else None)
+        logout_user()
+        remember_participant(participant)
+        return redirect(url_for('participant', id=participant.id))
 
 
 def _create_participant(study, **fields):
@@ -200,20 +221,22 @@ def returning_participant(study_id):
     Returns:
         Response: Forwarding routing rules to ongoing assessment loops or retry panels.
     """
-    logout_user()
     form = ParticipantLogInForm()
-    set_language(db.session.get(Study, study_id))
+    study_obj = db.session.get(Study, study_id)
+    set_language(study_obj)
     form.username.label.text, form.password.label.text, form.submit.label.text = tr('Username'), tr('Code'), tr('Log in')
 
     if form.is_submitted():
         study = db.get_or_404(Study, study_id)
         # Older data can have two participants with the same name (see join): take the one whose code fits.
-        candidates = Participant.query.filter(Participant.name == (form.username.data or '').strip()).order_by(Participant.id).all()
+        name = ''.join((form.username.data or '').split()).lower()      # phones capitalise and add spaces
+        candidates = Participant.query.filter(func.lower(Participant.name) == name).order_by(Participant.id).all()
         code = str(form.password.data or '').strip()
         participant = next((p for p in candidates if str(p.password) == code), candidates[0] if candidates else None)
         result = check_code(participant, form.password.data)
 
         if result == 'ok':
+            logout_user()
             if study not in participant.studies:
                 participant.studies.append(study)
                 db.session.commit()
@@ -226,7 +249,8 @@ def returning_participant(study_id):
             # same message for unknown names and wrong codes: names cannot be probed
             flash(tr('User name or code is incorrect.'), 'danger')
 
-    return render_template('participants/returning.html', form=form)
+    return render_template('participants/returning.html', form=form, study=study_obj,
+                           researcher=current_user.is_authenticated)
 
 
 @app.route('/participant/<id>/<code>/resume')

@@ -17,7 +17,10 @@
 
                     <div class="alert alert-info">
                         <i class="fa-solid fa-circle-info me-2"></i>
-                        Found <strong>{{ row_count }}</strong> records in {{ 'the uploaded file' if files|length == 1 else files|length ~ ' uploaded files' }}.
+                        {% if summary %}In {{ 'the uploaded file' if files|length == 1 else files|length ~ ' uploaded files' }}:
+                        {% for n, label in summary %}<strong>{{ n }}</strong> {{ label }}{{ ', ' if not loop.last else '.' }}{% endfor %}
+                        {% else %}Found <strong>{{ row_count }}</strong> rows in {{ 'the uploaded file' if files|length == 1 else files|length ~ ' uploaded files' }}.{% endif %}
+                        <div class="small mt-1">Results that are already in the study are not imported twice.</div>
                     </div>
                     {% if files|length > 1 %}
                     <details class="mb-3 small"><summary>{{ files|length }} files</summary>
@@ -29,7 +32,7 @@
                     <div class="alert alert-warning small">Not readable, will not be imported: {{ unreadable|join('; ') }}</div>
                     {% endif %}
 
-                    <h5 class="mt-4">Sample Data (Mix of Result Types)</h5>
+                    <h5 class="mt-4">Examples from the file</h5>
                     <div class="table-responsive mb-4" style="max-height: 400px; border: 1px solid #dee2e6;">
                         <table class="table table-sm table-striped table-hover mb-0">
                             <thead class="table-light" style="position: sticky; top: 0;">

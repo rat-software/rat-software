@@ -160,14 +160,14 @@
 
       <div class="card mb-4 shadow-sm assessment-card {% if has_error %}is-invalid{% endif %}"
         data-display-type="{{ display_type }}">
-        <div class="card-header"><b>{{ question.title }}</b>{% if display_type in ['short_text', 'long_text'] %} <span class="text-muted small fw-normal">{{ _t('(optional)') }}</span>{% endif %}</div>
-        <div class="card-body">
+        <div class="card-header" id="qtitle-{{ question.id }}"><b>{{ question.title }}</b>{% if display_type in ['short_text', 'long_text'] %} <span class="text-muted small fw-normal">{{ _t('(optional)') }}</span>{% endif %}</div>
+        <div class="card-body" role="{{ 'radiogroup' if display_type in ['true_false', 'likert_scale'] else 'group' }}" aria-labelledby="qtitle-{{ question.id }}">
           {% set old_value = submitted_data.get(field_name) %}
 
           {% if display_type == 'short_text' %}
-          <input type="text" name="{{ field_name }}" class="form-control" value="{{ old_value or '' }}">
+          <input type="text" name="{{ field_name }}" class="form-control" value="{{ old_value or '' }}" aria-labelledby="qtitle-{{ question.id }}">
           {% elif display_type == 'long_text' %}
-          <textarea name="{{ field_name }}" class="form-control" rows="3">{{ old_value or '' }}</textarea>
+          <textarea name="{{ field_name }}" class="form-control" rows="3" aria-labelledby="qtitle-{{ question.id }}">{{ old_value or '' }}</textarea>
           {% elif display_type in ['true_false', 'likert_scale'] %}
           {% for option in question.options|sort(attribute='position') %}
           <div class="form-check">
@@ -180,9 +180,9 @@
           {% set old_values_list = submitted_data.getlist(field_name) if submitted_data.getlist is defined else [] %}
           {% for option in question.options|sort(attribute='position') %}
           <div class="form-check">
-            <input class="form-check-input" type="checkbox" name="{{ field_name }}" value="{{ option.value }}" {% if
-              option.value in old_values_list %}checked{% endif %}>
-            <label class="form-check-label">{{ option.label }}</label>
+            <input class="form-check-input" type="checkbox" name="{{ field_name }}" value="{{ option.value }}"
+              id="q{{question.id}}-opt{{option.id}}" {% if option.value in old_values_list %}checked{% endif %}>
+            <label class="form-check-label" for="q{{question.id}}-opt{{option.id}}">{{ option.label }}</label>
           </div>
           {% endfor %}
 
@@ -283,7 +283,7 @@
                         {{ display_url }}
                     </a>
                 </div>
-                {% if is_failed and not show_urls %}
+                {% if is_failed and not show_urls and not study.live_link_mode %}
                 <span class="badge bg-warning text-dark ms-3" data-bs-toggle="tooltip" title="{{ _t('This page could not be saved. Please open it with the link.') }}"><i class="fa-solid fa-triangle-exclamation"></i> {{ _t('Open with the link') }}</span>
                 {% endif %}
             </div>
@@ -331,13 +331,20 @@
         {% else %}
             <div class="card shadow-sm p-5 text-center bg-white">
                 <div class="mb-3 text-secondary">
-                    <i class="fa-regular fa-image fa-3x"></i>
+                    <i class="{{ 'fa-solid fa-arrow-up-right-from-square' if study.live_link_mode else 'fa-regular fa-image' }} fa-3x"></i>
                 </div>
                 <h4 class="h5 mb-3 text-dark">
-                    {{ task_item.title if task_item.title else "No Content Available" }}
+                    {{ task_item.title if task_item.title else _t('No Content Available') }}
                 </h4>
+                {% if task_type == 'result' and task_item.description %}
+                <p class="text-dark mb-3 small">{{ task_item.description }}</p>
+                {% endif %}
                 <p class="text-muted mb-4">
+                    {% if study.live_link_mode %}
+                    {{ _t('Open the page in a new tab, look at it, then come back to this tab and answer the questions.') }}
+                    {% else %}
                     {{ _t('The content could not be visualized directly. Please assess the website by visiting the link below.') }}
+                    {% endif %}
                 </p>
                 <div>
                     {% set fallback_url = task_item.normalized_url if task_type == 'result' else task_item.url %}

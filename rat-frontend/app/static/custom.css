@@ -308,3 +308,9 @@ button:hover .hover-text {
 .rat-slider-untouched::-webkit-slider-thumb { background: #adb5bd; }
 .rat-slider-untouched::-moz-range-thumb { background: #adb5bd; }
 .rat-slider-untouched { opacity: .75; }
+
+/* keyboard focus stays visible (the rules above remove the default shadow) */
+.navbar-toggler:focus-visible, .accordion-button:focus-visible { box-shadow: 0 0 0 .2rem rgba(51, 82, 109, .5); }
+
+/* study page: the unsaved-changes bar stays behind open dialogs */
+body.rat-modal-open .floating-save-warning { display: none !important; }

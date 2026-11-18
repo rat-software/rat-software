@@ -47,6 +47,7 @@ def pages(study_id, pid):
             f'/study/{study_id}/survey/pre/{pid}']
 
 
+@pytest.mark.usefixtures("open_studies")
 class TestSession:
     def test_without_login_participant_pages_send_to_the_code_login(self, client, study_id, two_participants):
         for url in pages(study_id, two_participants[0]):

@@ -124,6 +124,20 @@ GERMAN = {
     'Return to Prolific': 'Zurück zu Prolific',
     'Return to Mechanical Turk': 'Zurück zu Mechanical Turk',
     'Finish and return': 'Abschließen und zurück',
+    # added with the UX review (2026-11-18)
+    'This study is not open yet.': 'Diese Studie ist noch nicht geöffnet.',
+    'The researchers are still preparing it. Please try again later or contact the researchers who invited you.': 'Die Forschenden bereiten sie noch vor. Bitte versuchen Sie es später noch einmal oder wenden Sie sich an die Forschenden, die Sie eingeladen haben.',
+    'Enter the name (for example user12) and the 4-digit code you got when you started the study.': 'Geben Sie den Namen (zum Beispiel user12) und den 4-stelligen Code ein, die Sie beim Start der Studie erhalten haben.',
+    'Lost your code? Start again with the invitation link; your earlier answers stay saved.': 'Code verloren? Starten Sie neu über den Einladungslink; Ihre bisherigen Antworten bleiben gespeichert.',
+    'Thank you for taking part!': 'Vielen Dank für Ihre Teilnahme!',
+    'There is nothing to assess at the moment. Please come back later.': 'Im Moment gibt es nichts zu bewerten. Bitte schauen Sie später noch einmal vorbei.',
+    'search queries completed': 'Suchanfragen abgeschlossen',
+    'results completed': 'Ergebnisse abgeschlossen',
+    'Your answers have been saved. You can close this page now.': 'Ihre Antworten wurden gespeichert. Sie können diese Seite jetzt schließen.',
+    'Privacy': 'Datenschutz',
+    'Legal notice': 'Impressum',
+    'No Content Available': 'Kein Inhalt verfügbar',
+    'Open the page in a new tab, look at it, then come back to this tab and answer the questions.': 'Öffnen Sie die Seite in einem neuen Tab, sehen Sie sie sich an und kehren Sie dann zu diesem Tab zurück, um die Fragen zu beantworten.',
 }
 
 SOURCE_TEXTS = list(GERMAN)      # all texts that can be translated, in the order of the editor
@@ -176,6 +190,13 @@ def tr(text, lang=None, **values):
     return out
 
 
+def participant_page():
+    """True on pages participants see (they set the study's language, see set_language)."""
+    return has_request_context() and 'rat_language' in g
+
+
 def init_app(app):
     app.jinja_env.globals['_t'] = tr
+    app.jinja_env.globals['rat_participant_page'] = participant_page
+    app.jinja_env.globals['rat_page_language'] = current_language
     app.jinja_env.globals['PARTICIPANT_LANGUAGES'] = LANGUAGES

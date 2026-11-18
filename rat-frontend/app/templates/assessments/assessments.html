@@ -15,17 +15,15 @@
 
 <div class="row justify-content-center mt-5">
   <div class="col-12 text-center mb-4">
-    <h3 class="fw-bold text-dark">{{ _t('Assessments for:') }} {{ study.name }}</h3>
+    <h3 class="fw-bold text-dark">{{ study.participant_title or study.name }}</h3>
+    {% if finished %}
+    <p class="lead text-secondary">{{ _t('Thank you for taking part!') }}</p>
+    {% else %}
     <p class="lead text-secondary">
-      {{ _t('Welcome,') }} 
-      <strong>
-        {% if participant %}
-          {{ participant.name }}
-        {% else %}
-          Pretest User
-        {% endif %}
-      </strong>!
+      {{ _t('Welcome,') }}
+      <strong>{% if participant %}{{ participant.name }}{% else %}Pretest User{% endif %}</strong>!
     </p>
+    {% endif %}
   </div>
   
   <div class="col-md-6 col-lg-5">
@@ -38,7 +36,9 @@
       </div>
       <div class="card-body p-4">
         <div class="text-center lead mb-3 text-dark">
-            <strong>{{ answers_closed }}</strong> {{ _t('out of') }} <strong>{{ answers_all }}</strong> {{ _t('assessments completed') }}
+            {% if nothing_to_do %}{{ _t('There is nothing to assess at the moment. Please come back later.') }}{% else %}
+            <strong>{{ answers_closed }}</strong> {{ _t('out of') }} <strong>{{ answers_all }}</strong>
+            {{ _t('search queries completed') if unit == 'queries' else _t('results completed') }}{% endif %}
         </div>
         <div class="progress shadow-sm" style="height: 35px; border-radius: 8px;">
           <div class="progress-bar bg-success" role="progressbar" style="width: {{pct}}%; font-size: 1rem;"
@@ -52,12 +52,11 @@
       <div class="card-footer text-center bg-light p-4">
         <h4 class="text-success mb-3 fw-bold"><i class="fas fa-check-circle me-2"></i>{{ _t('Assessment Complete!') }}</h4>
         
-		{% if study.completion_text %}
         <hr class="my-4">
         <div class="text-start text-dark" style="font-size: 1.1rem; line-height: 1.6;">
-            {{ study.completion_text | markdown }}
+          {% if study.completion_text %}{{ study.completion_text | markdown }}
+          {% else %}<p class="mb-0">{{ _t('Your answers have been saved. You can close this page now.') }}</p>{% endif %}
         </div>
-        {% endif %}
 
         {% if panel_url %}
         <hr class="my-4">
@@ -68,7 +67,7 @@
         {% endif %}
         
       </div>
-      {% else %}
+      {% elif not nothing_to_do %}
       <div class="card-footer bg-white border-top-0 text-center p-4">
         <a href="{{ url_for('assessment', participant_id=participant.id if participant else 0, study_id=study.id) }}"
            class="btn btn-primary btn-lg fw-bold shadow-sm w-100" 

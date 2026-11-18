@@ -1,0 +1,10 @@
+Hello,
+
+someone (hopefully you) asked to reset the password of your RAT account. Set a new password here:
+
+{{ reset_link }}
+
+If you did not ask for this, you can ignore this e-mail; your password stays the same.
+
+Best regards,
+The RAT team

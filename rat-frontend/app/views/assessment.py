@@ -95,7 +95,8 @@ def assessments(study_id, participant_id):
                            participant=participant,
                            answers_all=answers_all,
                            answers_closed=answers_closed,
-                           pct=pct, finished=finished,
+                           pct=pct, finished=finished and answers_closed > 0,
+                           nothing_to_do=finished and answers_closed == 0, unit=n['unit'],
                            panel_url=study.panel_completion_url if finished else None,
                            panel_label=completion_label(study))
 
@@ -485,7 +486,7 @@ def preview_completed(study_id):
                            answers_all=1, 
                            answers_closed=1, 
                            pct=100,
-                           is_preview=True)
+                           is_preview=True, finished=True)
 
 # ==========================================================
 # --- PRETEST: the whole participant flow as a preview ---
@@ -567,4 +568,4 @@ def pretest(study_id, step):
                                pct=round(100 * (n - 1) / n_types), show_urls=study.show_urls, study=study,
                                errors={}, submitted_data={}, is_preview=True, pretest=nav)
     return render_template('assessments/assessments.html', study=study, participant=None, answers_all=1,
-                           answers_closed=1, pct=100, is_preview=True, pretest=nav)
+                           answers_closed=1, pct=100, is_preview=True, finished=True, pretest=nav)

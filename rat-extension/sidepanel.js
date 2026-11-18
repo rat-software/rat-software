@@ -1651,7 +1651,7 @@ function showView(id) { document.querySelectorAll('.view').forEach(e => e.style.
 function renderList(sessions) {
     updateStorageInfo();
     const div = document.getElementById('sessionList');
-    div.innerHTML = sessions.length ? "" : "<div style='color:#999;text-align:center;padding:10px'>No studies found.</div>";
+    div.innerHTML = sessions.length ? "" : "<div style='color:#666;text-align:center;padding:10px;line-height:1.5'>No study sessions yet.<br><small>Click <b>+ New Study Session</b>, enter your search queries and choose the search engines. When it is finished, export the results and upload the file to your study in RAT.</small></div>";
     sessions.forEach(s => {
         const el = document.createElement('div');
         el.className = "session-card" + (s.status === "RUNNING" ? " session-running" : (s.status === "PAUSED_CAPTCHA" ? " session-paused-captcha" : (s.status === "QUEUED" ? " session-queued" : "")));

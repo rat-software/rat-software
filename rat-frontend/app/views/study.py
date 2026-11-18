@@ -411,7 +411,10 @@ def process_upload_file(study_id, filepath):
             from ..utils.extension import outdated_hint, version_of_upload
             hint = outdated_hint(version_of_upload(zip_ref))
             zip_ref.close()
-        message = f"Import complete: {results_added} organic, {ai_added} AI, {ai_sources_added} AI sources, {segments_added} AI segments, {images_added} images imported."
+        parts = [(results_added, 'organic results'), (ai_added, 'AI Overviews'), (ai_sources_added, 'AI sources'),
+                 (segments_added, 'AI segments'), (images_added, 'images')]
+        added = ', '.join(f'{n} {label}' for n, label in parts if n)
+        message = f"Import complete: {added} imported." if added else "Import complete: nothing new (these results were already in the study)."
         return True, message + (' ' + hint if hint else '')
     except Exception as e:
         db.session.rollback()
@@ -592,11 +595,30 @@ def preview_study_upload(id, batch):
     else:
         preview_rows = df.head(10).to_dict(orient='records')
 
+    # plain summary for the preview: search queries and results per type
+    summary = []
+    if 'query' in df.columns:
+        summary.append((int(df['query'].nunique()), 'search queries'))
+    if 'type' in df.columns:
+        t = df['type'].astype(str).str.lower()
+        for label, mask in [('organic results', t == 'organic'),
+                            ('AI Overviews', t.str.contains('ai') & t.str.contains('overview')),
+                            ('AI sources', t.str.contains('ai') & t.str.contains('source')),
+                            ('AI segments', t.str.contains('ai') & t.str.contains('segment')),
+                            ('images', t == 'image')]:
+            if int(mask.sum()):
+                summary.append((int(mask.sum()), label))
+    for row in preview_rows:                               # 1.0 -> 1
+        for k, v in list(row.items()):
+            if isinstance(v, float):
+                row[k] = '' if v != v else (int(v) if v.is_integer() else v)
+
     confirm_form = ConfirmUploadForm()
     confirm_form.filename.data = batch
     return render_template('studies/preview_import.html', study=study, preview_rows=preview_rows,
                            columns=df.columns.tolist(), row_count=len(df), confirm_form=confirm_form,
-                           files=[(n, _original_name(n)) for n in stored], unreadable=unreadable, batch=batch)
+                           files=[(n, _original_name(n)) for n in stored], unreadable=unreadable, batch=batch,
+                           summary=summary)
 
 
 def _import_summary(results):
@@ -931,6 +953,8 @@ def update_study_settings(id):
         if 'consent_text' in request.form:
             study.consent_text = request.form.get('consent_text', '').strip() or None
         from ..utils.i18n import LANGUAGES, parse_texts
+        if 'participant_title' in request.form:
+            study.participant_title = (request.form.get('participant_title') or '').strip()[:255] or None
         if request.form.get('participant_language') in LANGUAGES:
             study.participant_language = request.form['participant_language']
         if 'participant_texts' in request.form:
@@ -1030,7 +1054,12 @@ def update_study_settings(id):
     else:
         current_app.logger.info('Study %s: settings not saved, invalid input: %s', study.id, form.errors)
         flash(_form_error_text(form), 'danger')
+        return redirect(url_for('study', id=id))
 
+    # "Save and continue": the researcher clicked a link (e.g. add a question) with unsaved settings
+    nxt = request.form.get('next') or ''
+    if nxt.startswith('/') and not nxt.startswith('//') and '\\' not in nxt:
+        return redirect(nxt)
     return redirect(url_for('study', id=id))
 
 @app.route('/study/new', methods=['GET'])
