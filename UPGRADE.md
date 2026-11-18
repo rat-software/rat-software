@@ -86,6 +86,12 @@ In `rat-frontend/.env`:
 - `RAT_BASE_URL=https://<your RAT address>`: link in the export e-mail; default: `https://` + `SERVER_NAME`.
 - Optional: `EXPORT_FOLDER`, `EXPORT_RETENTION_DAYS` (7), `EXPORT_MIN_FREE_MB` (1024).
 - `DEBUG=False` on a server.
+- `MAIL_SIMULATE` must not be `true` on a server (only for local tests: e-mails are then written to the log
+  instead of being sent).
+
+The frontend now writes a log file like the backend: `rat-frontend/logs/rat-frontend_YYYY-MM-DD.log`
+(errors, sent e-mails with recipient and subject). The directory must be writable by the user of the web
+app and of the export worker; `RAT_LOG_DIR` puts it elsewhere.
 
 Bring the database to the current schema and compare it with the models:
 

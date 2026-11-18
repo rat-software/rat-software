@@ -256,7 +256,14 @@ def _check_results(mail_to=None, timeout=10):
         add('warn', 'mail link', 'RAT_BASE_URL and SERVER_NAME are empty: the export e-mail has no link')
 
     # mail
-    if not app.config.get('MAIL_SERVER') or not app.config.get('MAIL_PASSWORD'):
+    if app.config.get('MAIL_SIMULATE'):
+        add('warn', 'mail', 'MAIL_SIMULATE is on: e-mails are not sent but written to the log (local tests only)')
+        if mail_to:
+            from flask_mail import Message
+            from . import mail
+            mail.send(Message('RAT: test e-mail (check-setup)', recipients=[mail_to],
+                              body='This e-mail was sent by  flask --app app check-setup.'))
+    elif not app.config.get('MAIL_SERVER') or not app.config.get('MAIL_PASSWORD'):
         add('warn', 'mail', 'MAIL_SERVER or MAIL_PASSWORD is not set: no export e-mails')
     elif mail_to:
         try:

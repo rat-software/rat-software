@@ -25,6 +25,8 @@ MAIL_PASSWORD=your-resend-api-key
 MAIL_USERNAME=resend
 RESEND_API_KEY=your-resend-api-key
 SECURITY_EMAIL_SENDER=admin@yourdomain.com
+# Local tests only: send no e-mails, write them (with links) to rat-frontend/logs instead
+MAIL_SIMULATE=False
 
 # Storage
 STORAGE_BASE_URL=https://storage.yourdomain.com

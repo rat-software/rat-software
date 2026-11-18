@@ -46,6 +46,11 @@ class Config(object):
     MAIL_USE_SSL = os.environ.get('MAIL_USE_SSL', 'True').lower() == 'true'
     MAIL_USERNAME = os.environ.get('MAIL_USERNAME', 'resend')
     MAIL_PASSWORD = os.environ.get('MAIL_PASSWORD', '')
+    # Local tests without a mail server: send nothing, write every e-mail (with links) to the log
+    # (rat-frontend/logs, see app/utils/rat_log.py)
+    MAIL_SIMULATE = os.environ.get('MAIL_SIMULATE', 'False').lower() == 'true'
+    if MAIL_SIMULATE:
+        MAIL_SUPPRESS_SEND = True
     
     # --- Flask-Security-Too Configuration ---
     SECURITY_PASSWORD_SALT = os.environ.get('SECURITY_PASSWORD_SALT')   # required

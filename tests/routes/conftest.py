@@ -53,6 +53,10 @@ def app():
     # Keeping the app context open for the whole session would cause Flask-Login
     # to cache g._login_user in the shared app context, leaking auth state
     # between tests that use auth_client and tests that use plain client.
+    # Flask-Mail reads MAIL_SUPPRESS_SEND when the app is created (from rat-frontend/.env), so the
+    # setting above alone does not stop real e-mails: switch sending off on the extension itself.
+    flask_app.extensions['mail'].suppress = True
+
     with flask_app.app_context():
         db.create_all()
         _seed_db()

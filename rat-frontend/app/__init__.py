@@ -78,6 +78,9 @@ db.init_app(app)
 migrate.init_app(app, db)
 mail.init_app(app)
 
+from app.utils import rat_log as _rat_log  # noqa: E402
+_rat_log.setup(app)
+
 from app.models import User, Role
 user_datastore = SQLAlchemyUserDatastore(db, User, Role)
 

@@ -221,8 +221,12 @@ def _remove_old_logs(directory, prefix, days):
         pass  # another process may be cleaning up at the same time
 
 
-def setup_logging(force=False):
-    """Configure the shared 'rat' logger once per process."""
+def setup_logging(force=False, prefix="rat-backend", log_dir=None):
+    """
+    Configure the shared 'rat' logger once per process.
+    prefix / log_dir: the frontend writes <log_dir>/rat-frontend_YYYY-MM-DD.log with the same format
+    (RAT_LOG_DIR still takes precedence, so both can share one directory on one server).
+    """
     global _configured
     if _configured and not force:
         return logging.getLogger(ROOT_LOGGER_NAME)
@@ -230,6 +234,8 @@ def setup_logging(force=False):
     cfg = _read_config()
     level = _level(_setting(cfg, "log_level", "RAT_LOG_LEVEL", "INFO"), logging.INFO)
     console_level = _level(_setting(cfg, "log_console_level", "RAT_LOG_CONSOLE_LEVEL", "WARNING"), logging.WARNING)
+    if log_dir is not None:
+        cfg = dict(cfg, log_dir=log_dir)
     log_dir = _setting(cfg, "log_dir", "RAT_LOG_DIR", os.path.join(BACKEND_DIR, "logs"))
     if not os.path.isabs(log_dir):
         log_dir = os.path.join(BACKEND_DIR, log_dir)
@@ -250,7 +256,7 @@ def setup_logging(force=False):
                             datefmt="%Y-%m-%d %H:%M:%S")
     context = _ContextFilter(server)
 
-    file_handler = DailyFileHandler(log_dir)
+    file_handler = DailyFileHandler(log_dir, prefix)
     file_handler.setLevel(level)
     file_handler.setFormatter(fmt)
     file_handler.addFilter(context)
@@ -262,7 +268,7 @@ def setup_logging(force=False):
     console.addFilter(context)
     root.addHandler(console)
 
-    _remove_old_logs(log_dir, "rat-backend", retention)
+    _remove_old_logs(log_dir, prefix, retention)
 
     # Uncaught exceptions end up in the log instead of only on the terminal.
     previous_hook = sys.excepthook
