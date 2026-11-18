@@ -572,7 +572,7 @@ def export_statistics():
     df_stats = pd.DataFrame(data)
     df_unique = pd.DataFrame(get_monthly_unique_users(start_date, end_date, super_ids))
 
-    # 3. Newsletter Email List (sorted by registration date, oldest first)
+    # 3. Newsletter Email List (newest registrations first)
     df_subs = pd.DataFrame(build_newsletter_rows(), columns=["Email", "Registered At"])
 
     # 4. Write everything to Excel
