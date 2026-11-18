@@ -12,7 +12,8 @@ without the new settings.
 
 | Area | Change | What you have to do |
 |---|---|---|
-| Database | 4 new migrations (0006–0009): export jobs, login lock, capture method of a source, score version | `flask db upgrade` (step 4) |
+| Database | 5 new migrations (0006–0010): export jobs, login lock, capture method of a source, score version, central log | `flask db upgrade` (step 4) |
+| All servers | every frontend and backend process also writes its log lines into the database (table `log_entry`) | restart all processes after the migration; check with `check-setup` (step 8) |
 | Frontend | `SECRET_KEY` and `SECURITY_PASSWORD_SALT` are required, placeholders are refused | check `.env` (step 0) |
 | Frontend | new package `nh3` (safe Markdown) | `pip install -r requirements.txt` |
 | Frontend | exports are built in the background by `export_worker.py` | new systemd service (step 7) |
@@ -94,10 +95,25 @@ The frontend now writes a log file like the backend: `rat-frontend/logs/rat-fron
 app and of the export worker; `RAT_LOG_DIR` puts it elsewhere.
 
 Super admins see the logs in the frontend: Dashboard → "Analytics & Export" → "Open logs" (`/admin/logs`),
-filtered by day, level, component, server, time and text, with download of the day files. It reads the
-frontend's log directory and `rat-backend/logs` of the same checkout. If the backend writes its logs on
-another server, they are not visible there; if they are in another directory on this server, list all
-directories in `RAT_LOG_VIEW_DIRS` (comma-separated).
+filtered by day, level, component, server, time and text, with download of a whole day.
+
+**Central log in the database.** Every process on every server (frontend, export worker, scraper,
+classifier, query sampler, controllers) writes its log lines into the table `log_entry` of the RAT
+database, in addition to its log file. The log page shows them for all servers together ("Database (all
+servers)"). Nothing has to be set up on the backend servers: they use the connection of
+`config/config_db.ini`, the frontend that of `SQLALCHEMY_DATABASE_URI`.
+
+- Lines are written in the background every 2 seconds; logging never waits for the database.
+- If the database is unreachable, the lines are only in the log file of that server; once it is back, a
+  warning says how many lines are missing there. At most 10,000 lines per process are held back.
+- Rows older than 30 days are removed (`db_log_retention_days` / `RAT_DB_LOG_RETENTION_DAYS`).
+- Only lines from level INFO up (`db_log_level` / `RAT_DB_LOG_LEVEL`); `db_log=false` / `RAT_DB_LOG=false`
+  switches it off for a server.
+- Until the migration has run, the processes notice the missing table and log to their files only.
+
+The log page can also show the log files of the frontend server ("Log files (this server)"): the
+frontend's log directory and `rat-backend/logs` of the same checkout, or the directories in
+`RAT_LOG_VIEW_DIRS` (comma-separated). The files stay the fallback when the database is down.
 
 Bring the database to the current schema and compare it with the models:
 
@@ -168,7 +184,10 @@ sudo systemctl start rat-backend
 ```
 
 `config/config_sources.ini` may contain new optional log settings (`log_level`, `log_console_level`,
-`log_dir`, `log_retention_days`, see `config_sources.ini.tpl`); without them the defaults apply.
+`log_dir`, `log_retention_days`, `db_log`, `db_log_level`, `db_log_retention_days`, see
+`config_sources.ini.tpl`); without them the defaults apply. After the restart every backend server writes
+its log lines into the database as well (needs migration 0010, step 4): `check-setup` lists the servers
+that wrote lines in the last 24 hours.
 
 What behaves differently:
 - The scraper only stops its own browser processes, resets only its own items and records whether a

@@ -140,6 +140,17 @@ Optional settings in `config/config_sources.ini` (environment variables override
 | `log_console_level` | `RAT_LOG_CONSOLE_LEVEL` | `WARNING` | Minimum level also shown in the terminal |
 | `log_dir` | `RAT_LOG_DIR` | `logs` | Log directory (relative to `rat-backend/` or absolute) |
 | `log_retention_days` | `RAT_LOG_RETENTION_DAYS` | `30` | Days to keep old log files (`0` = keep forever) |
+| `db_log` | `RAT_DB_LOG` | `true` | Also write the lines into the table `log_entry` of the RAT database |
+| `db_log_level` | `RAT_DB_LOG_LEVEL` | `INFO` | Minimum level written to the database |
+| `db_log_retention_days` | `RAT_DB_LOG_RETENTION_DAYS` | `30` | Days to keep lines in the database (`0` = keep forever) |
+
+**Central log in the database.** Besides the file, every process writes its lines into the table
+`log_entry` (connection from `config/config_db.ini`), so the log page of the frontend (`/admin/logs`,
+super admins) shows the logs of all backend servers and of the frontend together. Lines are collected in
+memory and written every 2 seconds by a background thread; logging never waits for the database. If the
+database is unreachable, the lines are kept and retried (up to 10,000 per process) and are in the log
+file in any case; a process that ends while the database is down waits at most 5 seconds for it. Without
+the table (migration `0010_log_entry` of the frontend not run yet) a process logs to its file only.
 
 ---
 

@@ -28,6 +28,9 @@ SECURITY_EMAIL_SENDER=admin@yourdomain.com
 # Local tests only: send no e-mails, write them (with links) to rat-frontend/logs instead
 MAIL_SIMULATE=False
 
+# Central log: the frontend and the export worker also write their log lines into the table log_entry
+# (all backend servers do the same); the log page shows them for all servers. false switches it off.
+# RAT_DB_LOG=true
 # Log page for super admins (/admin/logs): directories with RAT log files, comma-separated.
 # Default: rat-frontend/logs and rat-backend/logs of this checkout.
 # RAT_LOG_VIEW_DIRS=/var/log/rat,/opt/rat-software/rat-backend/logs

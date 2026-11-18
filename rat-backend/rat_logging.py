@@ -24,6 +24,14 @@ variables override them:
     log_dir              RAT_LOG_DIR               rat-backend/logs
     log_retention_days   RAT_LOG_RETENTION_DAYS    30
     job_server           RAT_SERVER_NAME           host name
+    db_log               RAT_DB_LOG                true
+    db_log_level         RAT_DB_LOG_LEVEL          INFO
+    db_log_retention_days RAT_DB_LOG_RETENTION_DAYS 30
+
+Central log in the database: besides the file, every process writes its lines into the table
+log_entry (DatabaseLogHandler), so the log page of the frontend shows all servers. The connection
+comes from config/config_db.ini (the frontend passes its own database URI). If the database is
+unreachable, the lines are only in the file; db_log=false switches this off.
 
 Usage:
 
@@ -33,17 +41,21 @@ Usage:
     log.warning("Timeout after %s s: %s", timeout, url)
     log.exception("Unexpected error")      # inside an except block, adds the traceback
 """
+import atexit
 import json
 import logging
 import os
 import re
 import socket
 import sys
+import threading
 import time
-from datetime import datetime
+from collections import deque
+from datetime import datetime, timedelta, timezone
 
 BACKEND_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_FILE = os.path.join(BACKEND_DIR, "config", "config_sources.ini")
+CONFIG_DB_FILE = os.path.join(BACKEND_DIR, "config", "config_db.ini")
 ROOT_LOGGER_NAME = "rat"
 
 _configured = False
@@ -207,6 +219,202 @@ class DailyFileHandler(logging.Handler):
             super().close()
 
 
+# --- Central log in the database ----------------------------------------------
+
+def _utc_naive(timestamp):
+    return datetime.fromtimestamp(timestamp, timezone.utc).replace(tzinfo=None)
+
+
+class DatabaseLogHandler(logging.Handler):
+    """
+    Writes log records into the table log_entry (migration 0010 of the frontend), so that the log
+    page shows the logs of all servers. The log file stays the fallback: this handler never blocks
+    the process that logs and never raises.
+
+    - emit() only puts the record into a bounded in-memory queue; a background thread writes
+      batches every `flush_seconds`.
+    - Database unreachable: the batch is kept and retried every 30 s. When the queue is full the
+      oldest lines are dropped (they are in the log file); a warning with the number of dropped
+      lines is written once the database is back.
+    - Table missing (migration not run yet): database logging switches itself off for this process.
+    - At exit the remaining lines are written (short-lived processes); a process created with fork
+      starts with an empty queue and its own connection.
+    - Rows older than `retention_days` are removed at most once an hour per process.
+
+    connect: callable returning a new DB-API connection (psycopg2), used with %s placeholders.
+    """
+
+    INSERT = ("INSERT INTO log_entry (logged_at, level, component, server, pid, source, message, details) "
+              "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)")
+    MAX_MESSAGE = 20000
+    RETRY_SECONDS = 30
+
+    def __init__(self, connect, source, retention_days=30, flush_seconds=2.0, max_queue=10000, batch_size=500):
+        super().__init__()
+        self.connect = connect
+        self.source = source
+        self.retention_days = retention_days
+        self.flush_seconds = flush_seconds
+        self.max_queue = max_queue
+        self.batch_size = batch_size
+        self.disabled = False
+        self._formatter = logging.Formatter()
+        self._reset()
+        atexit.register(self.flush_at_exit)
+
+    def _reset(self):
+        self._pid = os.getpid()
+        self._queue = deque()
+        self._qlock = threading.Lock()
+        self._wlock = threading.Lock()          # one writer at a time (thread or exit)
+        self._wake = threading.Event()
+        self._thread = None
+        self._conn = None
+        self._dropped = 0
+        self._retry_at = 0.0
+        self._last_cleanup = 0.0
+
+    # -- called by the logging framework ---------------------------------------
+    def emit(self, record):
+        if self.disabled:
+            return
+        try:
+            if os.getpid() != self._pid:        # forked child: do not reuse the parent's queue or socket
+                self._reset()
+            row = self._row(record)
+            with self._qlock:
+                if len(self._queue) >= self.max_queue:
+                    self._queue.popleft()
+                    self._dropped += 1
+                self._queue.append(row)
+            if self._thread is None or not self._thread.is_alive():
+                self._thread = threading.Thread(target=self._run, name="rat-db-log", daemon=True)
+                self._thread.start()
+        except Exception:
+            self.handleError(record)
+
+    def _row(self, record):
+        text = record.getMessage()
+        if record.exc_info:
+            text += "\n" + self._formatter.formatException(record.exc_info)
+        elif record.exc_text:
+            text += "\n" + record.exc_text
+        if record.stack_info:
+            text += "\n" + record.stack_info
+        text = mask_secrets(shorten_driver_errors(text))
+        message, _, details = text.partition("\n")
+        return (_utc_naive(record.created), record.levelname[:10], str(getattr(record, "component", record.name))[:60],
+                str(getattr(record, "server", ""))[:120], record.process, self.source,
+                message[:self.MAX_MESSAGE], details[:self.MAX_MESSAGE * 5] or None)
+
+    # -- writing ---------------------------------------------------------------
+    def _run(self):
+        while not self.disabled:
+            self._wake.wait(self.flush_seconds)
+            self._wake.clear()
+            self.write_pending()
+
+    def write_pending(self, deadline=None):
+        """Writes the queued lines (in batches). Returns True when the queue is empty afterwards."""
+        with self._wlock:
+            while not self.disabled:
+                if time.time() < self._retry_at and deadline is None:
+                    return False
+                with self._qlock:
+                    batch = [self._queue.popleft() for _ in range(min(self.batch_size, len(self._queue)))]
+                    dropped, self._dropped = self._dropped, 0
+                if not batch and not dropped:
+                    return True
+                extra = [(_utc_naive(time.time()), "WARNING", "logging", self._server(batch), os.getpid(), self.source,
+                          f"{dropped} log line(s) were not written to the database (database unreachable or "
+                          f"queue full); they are in the log file of this server.", None)] if dropped else []
+                if not self._write(batch, extra, dropped):
+                    return False
+                if deadline is not None and time.time() > deadline:
+                    return False
+
+    @staticmethod
+    def _server(batch):
+        return batch[0][3] if batch else ""
+
+    def _write(self, batch, extra, dropped):
+        try:
+            if self._conn is None:
+                self._conn = self.connect()
+            cur = self._conn.cursor()
+            cur.executemany(self.INSERT, batch + extra)
+            if self.retention_days > 0 and time.time() - self._last_cleanup > 3600:
+                cur.execute("DELETE FROM log_entry WHERE logged_at < %s",
+                            (_utc_naive(time.time()) - timedelta(days=self.retention_days),))
+                self._last_cleanup = time.time()
+            self._conn.commit()
+            cur.close()
+            return True
+        except Exception as e:
+            self._close()
+            if getattr(e, "pgcode", None) == "42P01" or "log_entry" in str(e) and "does not exist" in str(e):
+                self.disabled = True
+                sys.stderr.write("RAT logging: table log_entry is missing (run 'flask --app app db upgrade' in "
+                                 "rat-frontend); this process logs to its file only.\n")
+                return False
+            with self._qlock:                   # keep the lines for the next attempt, as far as there is room
+                room = self.max_queue - len(self._queue)
+                keep = batch[-room:] if room > 0 else []
+                self._queue.extendleft(reversed(keep))
+                self._dropped += dropped + len(batch) - len(keep)
+            self._retry_at = time.time() + self.RETRY_SECONDS
+            return False
+
+    def _close(self):
+        conn, self._conn = self._conn, None
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    def flush_at_exit(self):
+        if self.disabled or os.getpid() != self._pid:
+            return
+        self._retry_at = 0.0
+        try:
+            self.write_pending(deadline=time.time() + 5)
+        finally:
+            self._close()
+
+    def close(self):
+        self.flush_at_exit()
+        super().close()
+
+
+def _db_connector(dsn=None):
+    """
+    Connection factory for DatabaseLogHandler: from a DSN (the frontend passes its
+    SQLALCHEMY_DATABASE_URI) or from config/config_db.ini of the backend. None if neither is usable.
+    """
+    try:
+        import psycopg2
+    except ImportError:
+        return None
+    if dsn:
+        if not dsn.startswith(("postgresql", "postgres")):
+            return None
+        dsn = re.sub(r"^postgres(ql)?\+\w+://", "postgresql://", dsn)
+        return lambda: psycopg2.connect(dsn, connect_timeout=5, application_name="rat-log")
+    try:
+        with open(CONFIG_DB_FILE, encoding="utf-8") as f:
+            cfg = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if not cfg.get("database") or str(cfg.get("database")).startswith("your_"):
+        return None
+    return lambda: psycopg2.connect(**cfg, connect_timeout=5, application_name="rat-log")
+
+
+def _truthy(value):
+    return str(value).strip().lower() not in ("0", "false", "no", "off", "")
+
+
 def _remove_old_logs(directory, prefix, days):
     if days <= 0:
         return
@@ -221,11 +429,12 @@ def _remove_old_logs(directory, prefix, days):
         pass  # another process may be cleaning up at the same time
 
 
-def setup_logging(force=False, prefix="rat-backend", log_dir=None):
+def setup_logging(force=False, prefix="rat-backend", log_dir=None, db_dsn=None):
     """
     Configure the shared 'rat' logger once per process.
     prefix / log_dir: the frontend writes <log_dir>/rat-frontend_YYYY-MM-DD.log with the same format
     (RAT_LOG_DIR still takes precedence, so both can share one directory on one server).
+    db_dsn: database for the central log (default: config/config_db.ini); prefix is its "source".
     """
     global _configured
     if _configured and not force:
@@ -267,6 +476,20 @@ def setup_logging(force=False, prefix="rat-backend", log_dir=None):
     console.setFormatter(fmt)
     console.addFilter(context)
     root.addHandler(console)
+
+    if _truthy(_setting(cfg, "db_log", "RAT_DB_LOG", "true")):
+        connect = _db_connector(db_dsn)
+        if connect is not None:
+            try:
+                db_retention = int(_setting(cfg, "db_log_retention_days", "RAT_DB_LOG_RETENTION_DAYS", 30))
+            except (TypeError, ValueError):
+                db_retention = 30
+            db_handler = DatabaseLogHandler(connect, prefix, retention_days=db_retention)
+            db_level = _level(_setting(cfg, "db_log_level", "RAT_DB_LOG_LEVEL", "INFO"), logging.INFO)
+            db_handler.setLevel(db_level)
+            root.setLevel(min(root.level, db_level))
+            db_handler.addFilter(context)
+            root.addHandler(db_handler)
 
     _remove_old_logs(log_dir, prefix, retention)
 

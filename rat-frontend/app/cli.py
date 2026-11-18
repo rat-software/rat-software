@@ -10,7 +10,7 @@ migrations were versioned (see README, "Database migrations"). Afterwards
 `flask db upgrade` keeps the schema current.
 """
 import click
-from sqlalchemy import inspect, text
+from sqlalchemy import func, inspect, text
 
 from . import app, db
 from . import models  # noqa: F401  (registers all tables in db.metadata)
@@ -254,6 +254,22 @@ def _check_results(mail_to=None, timeout=10):
         add('ok' if base.startswith('https://') else 'warn', 'mail link', f'RAT_BASE_URL = {base}')
     else:
         add('warn', 'mail link', 'RAT_BASE_URL and SERVER_NAME are empty: the export e-mail has no link')
+
+    # central log in the database: which servers wrote into it in the last 24 hours
+    try:
+        from .models import LogEntry
+        since = datetime.utcnow() - timedelta(hours=24)
+        servers = db.session.query(LogEntry.server, LogEntry.source, func.count()).filter(
+            LogEntry.logged_at >= since).group_by(LogEntry.server, LogEntry.source).all()
+        if servers:
+            add('ok', 'central log', 'lines in the last 24 h: ' + ', '.join(
+                f'{server or "?"} ({source}) {n}' for server, source, n in sorted(servers)))
+        else:
+            add('warn', 'central log', 'no lines in the last 24 h in the table log_entry: the processes do not write '
+                'into the database yet (restart them after the update; RAT_DB_LOG / db_log must not be false)')
+    except Exception as e:
+        db.session.rollback()
+        add('warn', 'central log', f'table log_entry not readable: {str(e).splitlines()[0][:200]}')
 
     # mail
     if app.config.get('MAIL_SIMULATE'):

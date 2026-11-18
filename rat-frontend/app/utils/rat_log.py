@@ -8,6 +8,10 @@ RAT_LOG_DIR (environment) puts it into another directory, e.g. the backend's log
 frontend and backend run on the same server. app.logger and the loggers below 'app' (e.g.
 app.utils.study_deletion) write into it as well, and so does the export worker.
 
+Central log in the database: the same lines also go into the table log_entry of the RAT database
+(rat_logging.DatabaseLogHandler, source "rat-frontend"), next to the lines of all backend servers;
+the log page (/admin/logs) reads them from there. RAT_DB_LOG=false switches this off.
+
 E-mails: every sent e-mail is logged (recipient, subject). With MAIL_SIMULATE=true nothing is sent;
 the complete e-mail (with its links) is written to the log instead - for local tests without a mail server.
 """
@@ -30,8 +34,10 @@ def setup(app):
     except ImportError:
         app.logger.warning('rat-backend/rat_logging.py not found: the frontend writes no log file')
         return None
-    root = rat_logging.setup_logging(prefix='rat-frontend', log_dir=DEFAULT_LOG_DIR)
-    file_handlers = [h for h in root.handlers if isinstance(h, rat_logging.DailyFileHandler)]
+    root = rat_logging.setup_logging(prefix='rat-frontend', log_dir=DEFAULT_LOG_DIR,
+                                     db_dsn=app.config.get('SQLALCHEMY_DATABASE_URI') or '')
+    file_handlers = [h for h in root.handlers
+                     if isinstance(h, (rat_logging.DailyFileHandler, rat_logging.DatabaseLogHandler))]
     for handler in file_handlers:
         if handler not in app.logger.handlers:
             app.logger.addHandler(handler)

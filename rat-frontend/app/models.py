@@ -822,6 +822,25 @@ class ExportJob(db.Model):
     user = db.relationship('User')
 
 
+class LogEntry(db.Model):
+    """
+    One line of the central log of all RAT processes on all servers (rat-backend/rat_logging.py,
+    DatabaseLogHandler; migration 0010). logged_at is UTC. Shown on /admin/logs.
+    """
+    __tablename__ = 'log_entry'
+    __table_args__ = {'extend_existing': True}
+
+    id = db.Column(db.BigInteger().with_variant(db.Integer, 'sqlite'), primary_key=True)
+    logged_at = db.Column(db.DateTime, nullable=False, index=True)
+    level = db.Column(db.String(10), nullable=False)
+    component = db.Column(db.String(60), nullable=False)
+    server = db.Column(db.String(120), nullable=False, default='')
+    pid = db.Column(db.Integer)
+    source = db.Column(db.String(30), nullable=False)          # rat-backend / rat-frontend
+    message = db.Column(db.Text, nullable=False)
+    details = db.Column(db.Text)                               # further lines, e.g. a traceback
+
+
 class ParticipantLoginFailure(db.Model):
     """
     A wrong participant code (name + 4-digit code login or resume link). Used to lock a user name

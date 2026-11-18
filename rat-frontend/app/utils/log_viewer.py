@@ -11,7 +11,10 @@ Log files (rat-backend/rat_logging.py, app/utils/rat_log.py), one per component 
       ...
 
 Directories: RAT_LOG_VIEW_DIRS (comma-separated) or, by default, the frontend's log directory and the
-backend's log directory of this checkout. Backend logs of another server are not visible here.
+backend's log directory of this checkout. Backend logs of another server are not visible in the files.
+
+Database: all processes on all servers also write into the table log_entry (rat_logging.DatabaseLogHandler);
+read_db_day() reads it with the same filters. It is the default view when it has lines.
 Only files named <prefix>_YYYY-MM-DD.log in these directories are ever read.
 """
 import heapq
@@ -19,7 +22,9 @@ import json
 import os
 import re
 from collections import Counter, deque
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import func, or_
 
 from . import rat_log
 
@@ -180,3 +185,112 @@ def read_day(date, sources, filters):
 
 def today():
     return datetime.now().strftime('%Y-%m-%d')
+
+
+# --- Central log in the database (table log_entry, all servers) -------------------------------------
+
+def _utc(local_naive):
+    """Local time of this server (naive) -> UTC (naive), as stored in log_entry.logged_at."""
+    return local_naive.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _local(utc_naive):
+    return utc_naive.replace(tzinfo=timezone.utc).astimezone().replace(tzinfo=None)
+
+
+def db_available():
+    """True if the table log_entry exists (migration 0010) and has at least one line."""
+    from .. import db
+    from ..models import LogEntry
+    try:
+        return db.session.query(LogEntry.id).limit(1).first() is not None
+    except Exception:
+        db.session.rollback()
+        return False
+
+
+def db_dates():
+    """Days (local time of this server) from the oldest line in the database to today, newest first."""
+    from .. import db
+    from ..models import LogEntry
+    oldest, newest = db.session.query(func.min(LogEntry.logged_at), func.max(LogEntry.logged_at)).one()
+    if oldest is None:
+        return []
+    day, last = _local(oldest).date(), max(_local(newest).date(), datetime.now().date())
+    out = []
+    while day <= last:
+        out.append(day.strftime('%Y-%m-%d'))
+        day += timedelta(days=1)
+    return list(reversed(out))
+
+
+def db_sources():
+    from .. import db
+    from ..models import LogEntry
+    return sorted(s for (s,) in db.session.query(LogEntry.source).distinct())
+
+
+def _day_range(date):
+    start = datetime.strptime(date, '%Y-%m-%d')
+    return _utc(start), _utc(start + timedelta(days=1))
+
+
+def _db_entry(row):
+    return {'time': _local(row.logged_at).strftime('%Y-%m-%d %H:%M:%S'), 'level': row.level,
+            'component': row.component, 'server': row.server, 'pid': row.pid if row.pid is not None else '',
+            'message': row.message, 'source': row.source,
+            'details': row.details.split('\n') if row.details else []}
+
+
+def read_db_day(date, sources, filters):
+    """Like read_day(), from the table log_entry (all servers that write into the database)."""
+    from .. import db
+    from ..models import LogEntry
+    start, end = _day_range(date)
+    base = db.session.query(LogEntry).filter(LogEntry.logged_at >= start, LogEntry.logged_at < end)
+    if sources:
+        base = base.filter(LogEntry.source.in_(sources))
+
+    counts = {'level': Counter(), 'component': Counter(), 'server': Counter()}
+    for key, column in (('level', LogEntry.level), ('component', LogEntry.component), ('server', LogEntry.server)):
+        for value, n in base.with_entities(column, func.count()).group_by(column):
+            if value or key != 'server':
+                counts[key][value] += n
+    total = sum(counts['level'].values())
+
+    q = base
+    if filters.level:
+        q = q.filter(LogEntry.level.in_(LEVELS[LEVELS.index(filters.level):]))
+    if filters.components:
+        q = q.filter(LogEntry.component.in_(sorted(filters.components)))
+    if filters.server:
+        q = q.filter(LogEntry.server == filters.server)
+    day = datetime.strptime(date, '%Y-%m-%d')
+    if filters.time_from:
+        h, m = map(int, filters.time_from.split(':'))
+        q = q.filter(LogEntry.logged_at >= _utc(day.replace(hour=h, minute=m)))
+    if filters.time_to:
+        h, m = map(int, filters.time_to.split(':'))
+        q = q.filter(LogEntry.logged_at < _utc(day.replace(hour=h, minute=m) + timedelta(minutes=1)))
+    if filters.text:
+        # "!" escapes the LIKE wildcards, so "%" and "_" in the search text are matched literally
+        pattern = '%' + filters.text.replace('!', '!!').replace('%', '!%').replace('_', '!_') + '%'
+        q = q.filter(or_(LogEntry.message.ilike(pattern, escape='!'), LogEntry.details.ilike(pattern, escape='!')))
+    matched = q.count()
+    rows = q.order_by(LogEntry.logged_at.desc(), LogEntry.id.desc()).limit(filters.limit).all()
+    return {'entries': [_db_entry(r) for r in rows], 'counts': counts, 'files': [], 'truncated': [],
+            'total': total, 'matched': matched}
+
+
+def db_day_text(date, sources):
+    """All lines of one day from the database in the format of the log files (for download)."""
+    from .. import db
+    from ..models import LogEntry
+    start, end = _day_range(date)
+    q = db.session.query(LogEntry).filter(LogEntry.logged_at >= start, LogEntry.logged_at < end)
+    if sources:
+        q = q.filter(LogEntry.source.in_(sources))
+    for r in q.order_by(LogEntry.logged_at, LogEntry.id).yield_per(2000):
+        e = _db_entry(r)
+        line = f"{e['time']} | {e['level']:<8} | {e['component']:<13} | {e['server']} | pid {e['pid']} | {e['message']}\n"
+        yield line + ''.join(d + '\n' for d in e['details'])

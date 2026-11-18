@@ -10,6 +10,8 @@ import tempfile
 
 os.environ.setdefault("RAT_LOG_DIR", tempfile.mkdtemp(prefix="rat-test-logs-"))
 os.environ.setdefault("RAT_LOG_CONSOLE_LEVEL", "CRITICAL")
+# no log lines into a real database (rat-backend/config/config_db.ini may point to one)
+os.environ.setdefault("RAT_DB_LOG", "false")
 
 
 # No test may send real e-mails (rat-frontend/.env may contain a working mail key):

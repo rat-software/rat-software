@@ -17,5 +17,8 @@
     "log_level": "INFO",
     "log_console_level": "WARNING",
     "log_dir": "logs",
-    "log_retention_days": 30
+    "log_retention_days": 30,
+    "db_log": true,
+    "db_log_level": "INFO",
+    "db_log_retention_days": 30
 }
