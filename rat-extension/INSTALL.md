@@ -56,6 +56,9 @@ Chrome identifies an unpacked extension **by its folder**. If you load a new ver
    the new version number.
 5. Open the side panel and check that your studies are still listed.
 
+Version 2.3 stores page results and screenshots in a new, more compact way. The first start after
+the update converts existing studies automatically; with very large studies this can take a minute.
+
 If you loaded the new version from another folder by mistake: remove that copy, update the old
 folder as above, or restore your backup in the new copy (section 3).
 
@@ -67,13 +70,29 @@ In the side panel:
 
 | Button | What it does |
 | --- | --- |
-| **Backup All** | One ZIP with all studies, results, engines and logs of this browser profile. |
-| **Restore** | Loads such a ZIP. **Replaces** everything currently stored in the extension. |
-| Export (per study) | CSV / ZIP of one study, e.g. for upload into RAT. |
+| **Backup All** | All studies with their results, screenshots and HTML, plus scraping templates and logs. Saved in `Downloads/RAT-Backup/RAT_FULL_BACKUP_<date>/`. |
+| **Restore** | Select **all ZIP files of one backup at once**. Studies with the same ID are replaced, other studies stay. Backups of older versions (one ZIP) can be restored too. |
+| Download Results (per study) | CSV, screenshots, HTML and log of one study for upload into RAT. Saved in `Downloads/RAT-Export/<study>_<date>/`. |
 | Export Study Design | Only the study set-up (queries, engines, options), without results, proxies or webhook. |
+
+**Large studies are split into several ZIP files.** Below the backup buttons you set the file size
+(default 250 MB). The extension writes one file, saves it and frees the memory before it starts the
+next one, so even studies with thousands of SERPs with screenshots can be saved. Earlier versions
+built one huge ZIP in memory and could crash at this point.
+
+* A backup consists of all files in its folder (`..._part01.zip`, `..._part02.zip`, ...). Keep them
+  together; to restore, select all of them in one go.
+* Each file of a results download is complete in itself (`rat_results.csv` with the rows of its
+  pages plus their screenshots and HTML). Upload them into RAT one after the other. A page is never
+  split across two files.
 
 Make a **Backup All** before every update, before you remove the extension and regularly during long
 studies. Keep the ZIPs outside the browser (they are normal files in your Downloads folder).
+
+**How much space is used?** Below the list of studies the side panel shows the size of the local
+data. Above 5 GB it suggests clearing up: download the results of finished studies (and make a
+backup), check the files, then delete those studies in the extension. A SERP page with screenshot
+and HTML needs roughly 1 MB; logs are limited to the newest 20,000 lines per study.
 
 ---
 
@@ -196,6 +215,8 @@ Do not publish port 6080 on a public interface: anyone who reaches the viewer co
 | Problem | What to do |
 | --- | --- |
 | "Manifest file is missing or unreadable" | You selected the ZIP or a parent folder. Select the folder that directly contains `manifest.json`. |
+| Backup or download stops with an error | Free disk space in the Downloads folder? Try a smaller file size (e.g. 100 MB) below the backup buttons. Files already saved stay valid. |
+| "Local data" shows several GB | Normal for big studies with screenshots. Download results and a backup of finished studies, then delete those studies (section 3). |
 | Studies are gone after an update | The new version was loaded from another folder (section 2). Load the old folder again, or restore your backup. |
 | The side panel does not open | `chrome://extensions` → check the extension is on and has no errors; reload it. |
 | Errors on `chrome://extensions` | Click *Errors*, copy the text and send it to the RAT team together with the version number. |

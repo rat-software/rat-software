@@ -6,10 +6,10 @@
  */
 
 // --- 0. DB CONSTANTS & STATE ---
-const DB_NAME = "RAT_Database";
-const STORE_SESSIONS = "sessions";
-const STORE_RESULTS = "results";
-const STORE_LOGS = "logs";
+// database layout and helpers: lib/storage.js
+const STORE_SESSIONS = RAT_STORE_SESSIONS;
+const STORE_RESULTS = RAT_STORE_RESULTS;
+const STORE_LOGS = RAT_STORE_LOGS;
 
 let dbLocal;
 let currentConfigs = [];
@@ -217,130 +217,220 @@ async function runProxyTest(p) {
 
 mountPanels();
 
-// --- 1. LOCAL DATABASE HELPERS FOR HEAVY LIFTING ---
+// --- 1. LOCAL DATABASE HELPERS FOR HEAVY LIFTING (schema: lib/storage.js) ---
 async function initLocalDB() {
-    return new Promise((resolve, reject) => {
-        const request = indexedDB.open(DB_NAME, 8);
-        request.onsuccess = () => { dbLocal = request.result; resolve(); };
-        request.onerror = () => reject("DB Error");
-    });
+    if (dbLocal) return;
+    dbLocal = await ratOpenDb();
+    dbLocal.onversionchange = () => { dbLocal.close(); dbLocal = null; };
 }
 
 async function localGetAllSessions() {
-    return new Promise(r => {
-        const tx = dbLocal.transaction(STORE_SESSIONS, "readonly");
-        const req = tx.objectStore(STORE_SESSIONS).getAll();
-        req.onsuccess = () => r(req.result);
-    });
+    return ratRequest(dbLocal.transaction(STORE_SESSIONS, "readonly").objectStore(STORE_SESSIONS).getAll());
 }
 
 async function localGetSession(id) {
-    return new Promise(r => {
-        const tx = dbLocal.transaction(STORE_SESSIONS, "readonly");
-        const req = tx.objectStore(STORE_SESSIONS).get(id);
-        req.onsuccess = () => r(req.result);
-    });
+    return ratRequest(dbLocal.transaction(STORE_SESSIONS, "readonly").objectStore(STORE_SESSIONS).get(id));
 }
 
 async function localGetLogs(id) {
-    return new Promise(r => {
-        const tx = dbLocal.transaction(STORE_LOGS, "readonly");
-        const req = tx.objectStore(STORE_LOGS).getAll();
-        req.onsuccess = () => r(req.result.filter(l => l.sessionId === id));
-    });
+    return ratGetLogs(dbLocal, id, 0);
 }
 
 async function localGetPageContent(sessionId, taskIdx, pageNum) {
-    return new Promise(r => {
-        const tx = dbLocal.transaction(STORE_RESULTS, "readonly");
-        const req = tx.objectStore(STORE_RESULTS).get(`${sessionId}_${taskIdx}_${pageNum}`);
-        req.onsuccess = () => r(req.result);
-    });
+    return ratRequest(dbLocal.transaction(STORE_RESULTS, "readonly").objectStore(STORE_RESULTS)
+        .get(ratPageKey(sessionId, taskIdx, pageNum)));
 }
 
-// --- 2. HEAVY LIFTING FUNCTIONS (IMPORT / EXPORT SESSIONS) ---
-async function performImport(file) {
-    if (!dbLocal) await initLocalDB();
-    
-    const btn = document.getElementById('importBtn');
-    const originalText = btn.innerHTML;
-    btn.innerHTML = "⏳ Importing...!";
+/** Size of one export / backup file in MB (shared by both inputs, remembered in the panel). */
+function partLimitBytes() {
+    let mb = NaN;
+    try { mb = parseInt(localStorage.getItem('rat_part_mb'), 10); } catch (e) { /* default */ }
+    if (!(mb >= 20 && mb <= 2000)) mb = RAT_DEFAULT_PART_MB;
+    return mb * 1024 * 1024;
+}
+
+function setPartMb(value) {
+    const mb = Math.min(2000, Math.max(20, parseInt(value, 10) || RAT_DEFAULT_PART_MB));
+    try { localStorage.setItem('rat_part_mb', String(mb)); } catch (e) { /* not remembered */ }
+    document.querySelectorAll('.part-mb-input').forEach(i => { i.value = mb; });
+}
+
+function busyButton(btn, text) {
+    const original = btn.innerHTML;
+    btn.innerHTML = text;
     btn.disabled = true;
     btn.style.backgroundColor = "#6c757d";
+    return {
+        update: (t) => { btn.innerHTML = t; },
+        done: () => { btn.innerHTML = original; btn.disabled = false; btn.style.backgroundColor = ""; }
+    };
+}
 
+function savedFilesText(files) {
+    const total = files.reduce((n, f) => n + f.bytes, 0);
+    const folder = files.length ? files[0].name.slice(0, files[0].name.lastIndexOf('/')) : '';
+    return `${files.length} file(s), ${ratFormatBytes(total)}, saved in Downloads/${folder}`;
+}
+
+/** Used space of the extension's local database, with a warning above RAT_STORAGE_WARN_BYTES. */
+async function updateStorageInfo() {
+    const el = document.getElementById('storageInfo');
+    if (!el || !navigator.storage || !navigator.storage.estimate) return;
     try {
-        const zip = await JSZip.loadAsync(file); 
-        const metaStr = await zip.file("sessions_metadata.json").async("string");
-        const sessions = JSON.parse(metaStr);
-        
-        const tx = dbLocal.transaction([STORE_SESSIONS, STORE_RESULTS], "readwrite");
-        sessions.forEach(s => tx.objectStore(STORE_SESSIONS).put(s));
-        
-        const resFolder = zip.folder("results");
-        if (resFolder) {
-            const resFiles = resFolder.file(/.*\.json$/);
-            for (const f of resFiles) {
-                const content = JSON.parse(await f.async("string"));
-                const key = f.name.replace("results/", "").replace(".json", "");
-                tx.objectStore(STORE_RESULTS).put(content, key);
-            }
-        }
-        
-        await new Promise(r => tx.oncomplete = r);
-        alert("Import successful!");
-        chrome.runtime.sendMessage({ action: "GET_SESSIONS" }); 
-    } catch(e) {
-        alert("Import Error: " + e.message);
-    } finally {
-        btn.innerHTML = originalText;
-        btn.disabled = false;
-        btn.style.backgroundColor = "";
+        const { usage } = await navigator.storage.estimate();
+        const warn = usage >= RAT_STORAGE_WARN_BYTES;
+        el.className = 'storage-info' + (warn ? ' storage-warn' : '');
+        el.innerHTML = `💾 Local data: <b>${ratFormatBytes(usage || 0)}</b>` + (warn
+            ? `<br>That is a lot. Download the results of finished studies (and a backup), check the files, then delete those studies here.`
+            : '');
+    } catch (e) {
+        el.textContent = '';
     }
 }
 
-async function performFullBackup() {
-    if (!dbLocal) await initLocalDB();
-    
-    const btn = document.getElementById('exportAllBtn');
-    const originalText = btn.innerHTML;
-    btn.innerHTML = "⏳ Backing up...!";
-    btn.disabled = true;
-    btn.style.backgroundColor = "#6c757d";
+// --- 2. HEAVY LIFTING FUNCTIONS (BACKUP / RESTORE) ---
+/**
+ * Restores one or more backup files (all parts of a backup can be selected at once).
+ * Backup format 2 (this version): backup_manifest.json, sessions_metadata.json,
+ *   pages/<key>.json (results), results/<key>.html, results/<key>.jpg; in the first file also
+ *   engines.json (scraping templates) and logs/<study>.json
+ * Format 1 (older versions, one file): sessions_metadata.json (results inside the studies),
+ *   results/<key>.json ({html, screenshot as data URL})
+ */
+async function performImport(files) {
+    await initLocalDB();
+    const ui = busyButton(document.getElementById('importBtn'), "⏳ Restoring...");
+    let restoredPages = 0;
+    const studies = new Set();
+    try {
+        const list = Array.from(files).sort((a, b) => a.name.localeCompare(b.name));
+        for (let n = 0; n < list.length; n++) {
+            ui.update(`⏳ Restoring file ${n + 1}/${list.length}...`);
+            const zip = await JSZip.loadAsync(list[n]);
+            const meta = zip.file("sessions_metadata.json");
+            if (!meta) throw new Error(`${list[n].name} is not a RAT backup (sessions_metadata.json missing)`);
+            const sessions = JSON.parse(await meta.async("string"));
+            const movedPages = [];
+            sessions.forEach(s => { ratSplitSessionPages(s, (key, value) => movedPages.push([key, value])); studies.add(s.id); });
+            const tx = dbLocal.transaction([STORE_SESSIONS, RAT_STORE_PAGES], "readwrite");
+            sessions.forEach(s => tx.objectStore(STORE_SESSIONS).put(s));
+            movedPages.forEach(([key, value]) => tx.objectStore(RAT_STORE_PAGES).put(value, key));
+            await ratTxDone(tx);
 
+            const engines = zip.file("engines.json");
+            if (engines) {
+                const list = JSON.parse(await engines.async("string"));   // read first: a transaction ends at an await
+                const etx = dbLocal.transaction(RAT_STORE_ENGINES, "readwrite");
+                list.forEach(e => etx.objectStore(RAT_STORE_ENGINES).put(e));
+                await ratTxDone(etx);
+            }
+            for (const f of zip.file(/^logs\/.+\.json$/)) {
+                const lines = JSON.parse(await f.async("string"));
+                if (!lines.length) continue;
+                const sid = lines[0].sessionId;
+                const ltx = dbLocal.transaction(STORE_LOGS, "readwrite");
+                const store = ltx.objectStore(STORE_LOGS);
+                const old = store.index("sessionId").openCursor(IDBKeyRange.only(sid));   // no double lines
+                old.onsuccess = () => {
+                    const c = old.result;
+                    if (c) { c.delete(); c.continue(); return; }
+                    lines.forEach(l => store.add({ sessionId: l.sessionId, ts: l.ts, msg: l.msg, level: l.level }));
+                };
+                await ratTxDone(ltx);
+            }
+
+            // group the files of one page: key -> {page, html, jpg, legacy}
+            const byKey = new Map();
+            const entry = key => { if (!byKey.has(key)) byKey.set(key, {}); return byKey.get(key); };
+            zip.forEach((path, f) => {
+                if (f.dir) return;
+                let m = path.match(/^pages\/(.+)\.json$/);
+                if (m) { entry(m[1]).page = f; return; }
+                m = path.match(/^results\/(.+)\.(json|html|jpg)$/);
+                if (m) entry(m[1])[m[2] === 'json' ? 'legacy' : m[2]] = f;
+            });
+            for (const [key, e] of byKey) {
+                let content = null;
+                if (e.legacy) {
+                    content = JSON.parse(await e.legacy.async("string"));
+                    if (typeof content.screenshot === "string" && content.screenshot.startsWith("data:")) {
+                        content.screenshot = ratBase64ToBlob(content.screenshot.slice(content.screenshot.indexOf(",") + 1), "image/jpeg");
+                    }
+                } else if (e.html || e.jpg) {
+                    content = {
+                        html: e.html ? await e.html.async("string") : null,
+                        screenshot: e.jpg ? new Blob([await e.jpg.async("arraybuffer")], { type: "image/jpeg" }) : null
+                    };
+                }
+                const page = e.page ? JSON.parse(await e.page.async("string")) : null;
+                if (!content && !page) continue;
+                const ptx = dbLocal.transaction([STORE_RESULTS, RAT_STORE_PAGES], "readwrite");
+                if (content) ptx.objectStore(STORE_RESULTS).put(content, key);
+                if (page) ptx.objectStore(RAT_STORE_PAGES).put(page, key);
+                await ratTxDone(ptx);
+                restoredPages++;
+            }
+        }
+        alert(`Restore successful: ${studies.size} study/studies, ${restoredPages} stored page(s).`);
+        chrome.runtime.sendMessage({ action: "GET_SESSIONS" });
+    } catch (e) {
+        alert("Restore Error: " + e.message + (studies.size ? "\nFiles before this one were restored." : ""));
+    } finally {
+        ui.done();
+        updateStorageInfo();
+    }
+}
+
+/** Backup of all studies, written as files of about partLimitBytes() each (see RatPartWriter). */
+async function performFullBackup() {
+    await initLocalDB();
+    const ui = busyButton(document.getElementById('exportAllBtn'), "⏳ Backing up...");
     try {
         const sessions = await localGetAllSessions();
-        const zip = new JSZip();
-        zip.file("sessions_metadata.json", JSON.stringify(sessions));
-        const resFolder = zip.folder("results");
-
+        const engines = await ratRequest(dbLocal.transaction(RAT_STORE_ENGINES, "readonly").objectStore(RAT_STORE_ENGINES).getAll());
+        const created = new Date();
+        const name = `RAT_FULL_BACKUP_${ratTimestamp(created)}`;
+        const writer = new RatPartWriter({
+            folder: `RAT-Backup/${name}`,
+            base: name,
+            limitBytes: partLimitBytes(),
+            startPart: (zip, number) => {
+                // every part carries the study records (small), so each part can be restored on its own
+                zip.file("backup_manifest.json", JSON.stringify({
+                    format: "rat-extension-backup", version: 2, part: number,
+                    created_at: created.toISOString(), extension_version: chrome.runtime.getManifest().version
+                }));
+                zip.file("sessions_metadata.json", JSON.stringify(sessions));
+                if (number === 1) zip.file("engines.json", JSON.stringify(engines));
+            },
+            onSaved: (file, bytes, number) => ui.update(`⏳ Backing up... file ${number} saved`)
+        });
+        writer.current();
+        for (const sess of sessions) {
+            const logs = await localGetLogs(sess.id);
+            const text = JSON.stringify(logs);
+            writer.add(`logs/${sess.id}.json`, text, text.length);
+        }
         for (const sess of sessions) {
             for (let tIdx = 0; tIdx < sess.tasks.length; tIdx++) {
-                for (const pg of sess.tasks[tIdx].pages) {
+                for (const pg of sess.tasks[tIdx].pages || []) {
+                    const key = ratPageKey(sess.id, tIdx, pg.pageNumber);
+                    const page = await ratGetPage(dbLocal, key);
                     const data = await localGetPageContent(sess.id, tIdx, pg.pageNumber);
-                    if (data) {
-                        resFolder.file(`${sess.id}_${tIdx}_${pg.pageNumber}.json`, JSON.stringify(data));
-                    }
+                    if (page) writer.add(`pages/${key}.json`, JSON.stringify(page), 0);
+                    if (data && data.html) writer.add(`results/${key}.html`, data.html, data.html.length);
+                    const shot = data && ratScreenshotForZip(data.screenshot);
+                    if (shot) writer.add(`results/${key}.jpg`, shot.data, shot.bytes, { base64: shot.base64 });
+                    await writer.unitDone();
                 }
             }
         }
-        
-        const blob = await zip.generateAsync({ type: "blob", compression: "STORE" });
-        const downloadUrl = URL.createObjectURL(blob);
-        chrome.downloads.download({ 
-            url: downloadUrl, 
-            filename: `RAT_FULL_BACKUP.zip`,
-            saveAs: true 
-        }, () => {
-            setTimeout(() => URL.revokeObjectURL(downloadUrl), 10000);
-            btn.innerHTML = originalText;
-            btn.disabled = false;
-            btn.style.backgroundColor = "";
-        });
-    } catch(e) {
-        btn.innerHTML = originalText;
-        btn.disabled = false;
-        btn.style.backgroundColor = "";
+        const files = await writer.finish();
+        alert(`Backup complete: ${savedFilesText(files)}.\nTo restore, select all files of this backup at once.`);
+    } catch (e) {
         alert("Backup Error: " + e.message);
+    } finally {
+        ui.done();
     }
 }
 
@@ -450,14 +540,14 @@ async function performImportStudyDesign(file) {
     }
 }
 
+/**
+ * Results of one study as ZIP files of about partLimitBytes() each. Every file is complete in
+ * itself (rat_results.csv with the rows of its pages, plus their screenshots and HTML), so the
+ * files can be imported into RAT one after the other. Pages are never split across files.
+ */
 async function performExportDataAsZip(sessionId) {
-    if (!dbLocal) await initLocalDB();
-    
-    const btn = document.getElementById('downloadBtn');
-    const originalText = btn.innerHTML;
-    btn.innerHTML = "⏳ Generating...!";
-    btn.disabled = true;
-    btn.style.backgroundColor = "#6c757d";
+    await initLocalDB();
+    const ui = busyButton(document.getElementById('downloadBtn'), "⏳ Generating...");
 
     const exportOrganic = document.getElementById('exportOrganic')?.checked ?? true;
     const exportAds = document.getElementById('exportAds')?.checked ?? true;
@@ -470,15 +560,25 @@ async function performExportDataAsZip(sessionId) {
     try {
         const session = await localGetSession(sessionId);
         const logs = await localGetLogs(sessionId);
-        const zip = new JSZip();
-        const imgFolder = zip.folder("screenshots");
-        const htmlFolder = zip.folder("html");
-
-        if (logs) {
-            zip.file("activity_log.txt", logs.map(l => `[${l.ts}] [${l.level || 'INFO'}] ${l.msg}`).join("\n"));
-        }
-
-        let csv = "\uFEFFquery,engine,country,lang,page,type,rank,title,url,snippet,image_url,ai_full_text,source_type\n";
+        const safeName = session.name.replace(/\W/g, '_');
+        const CSV_HEADER = "﻿query,engine,country,lang,page,type,rank,title,url,snippet,image_url,ai_full_text,source_type\n";
+        let csvRows = [];
+        const writer = new RatPartWriter({
+            folder: `RAT-Export/${safeName}_${ratTimestamp()}`,
+            base: `RAT_Export_${safeName}`,
+            limitBytes: partLimitBytes(),
+            startPart: (zip, number) => {
+                if (number === 1 && logs && logs.length) {
+                    zip.file("activity_log.txt", logs.map(l => `[${l.ts}] [${l.level || 'INFO'}] ${l.msg}`).join("\n"));
+                }
+            },
+            beforeSave: (zip) => {
+                zip.file("rat_results.csv", CSV_HEADER + csvRows.join(""));
+                csvRows = [];
+            },
+            onSaved: (file, bytes, number) => ui.update(`⏳ Generating... file ${number} saved`)
+        });
+        writer.current();
         const esc = (t) => t ? `"${String(t).replace(/"/g, '""')}"` : '""';
 
         for (let tIdx = 0; tIdx < session.tasks.length; tIdx++) {
@@ -494,96 +594,88 @@ async function performExportDataAsZip(sessionId) {
             const countrySafe = (q.config.countryCode || "us").toUpperCase();
             const langSafe = langStr.toUpperCase();
 
-            for (const p of q.pages) {
+            const kept = new Set(q.pages.map(p => p.pageNumber));
+            const pages = (await ratGetTaskPages(dbLocal, sessionId, tIdx)).filter(p => kept.has(p.pageNumber));
+            for (const p of pages) {
                 const extra = await localGetPageContent(sessionId, tIdx, p.pageNumber);
                 const baseFileName = `${engineSafe}_${countrySafe}_${langSafe}_${termSafe}_p${p.pageNumber}`;
+                const results = p.results || {};
+                let csv = "";
 
                 if (extra) {
-                    if (extra.screenshot) {
-                        imgFolder.file(`${baseFileName}.jpg`, extra.screenshot.split(',')[1], { base64: true });
-                    }
-                    if (extra.html) {
-                        htmlFolder.file(`${baseFileName}.html`, extra.html);
-                    }
+                    const shot = ratScreenshotForZip(extra.screenshot);
+                    if (shot) writer.add(`screenshots/${baseFileName}.jpg`, shot.data, shot.bytes, { base64: shot.base64 });
+                    if (extra.html) writer.add(`html/${baseFileName}.html`, extra.html, extra.html.length);
                 }
 
-                if (p.results.ai_overview?.found) {
+                if (results.ai_overview?.found) {
                     if (exportAiOverview) {
-                        csv += `${meta},${p.pageNumber},ai_overview,1,"AI Overview",,,,${esc(p.results.ai_overview.text_full)},\n`;
+                        csv += `${meta},${p.pageNumber},ai_overview,1,"AI Overview",,,,${esc(results.ai_overview.text_full)},\n`;
                     }
-                    
-                    if (exportAiSources && p.results.ai_overview.sources) {
-                        p.results.ai_overview.sources.forEach((src, idx) => {
-                            let srcType = src.type || "carousel"; 
+
+                    if (exportAiSources && results.ai_overview.sources) {
+                        results.ai_overview.sources.forEach((src, idx) => {
+                            let srcType = src.type || "carousel";
                             csv += `${meta},${p.pageNumber},ai_source,${idx + 1},${esc(src.title)},${esc(src.url)},,,,${esc(srcType)}\n`;
                         });
                     }
 
-                    if (exportAiSegments && p.results.ai_overview.segments) {
-                        p.results.ai_overview.segments.forEach((seg, idx) => {
+                    if (exportAiSegments && results.ai_overview.segments) {
+                        results.ai_overview.segments.forEach((seg, idx) => {
                             let citedUrls = "";
-                            if (seg.citations && p.results.ai_overview.sources) {
+                            if (seg.citations && results.ai_overview.sources) {
                                 citedUrls = seg.citations.map(cId => {
-                                    let source = p.results.ai_overview.sources.find(s => s.id === cId);
+                                    let source = results.ai_overview.sources.find(s => s.id === cId);
                                     return source ? source.url : "";
                                 }).filter(u => u !== "").join(" | ");
                             }
-                            
+
                             csv += `${meta},${p.pageNumber},ai_segment,${idx + 1},"AI Segment ${idx + 1}",${esc(citedUrls)},${esc(seg.text)},,,\n`;
                         });
                     }
                 }
 
                 // Organic Results
-                if (exportOrganic && p.results.organic) {
-                    p.results.organic.forEach(r => {
+                if (exportOrganic && results.organic) {
+                    results.organic.forEach(r => {
                         csv += `${meta},${p.pageNumber},organic,${r.rank},${esc(r.title)},${esc(r.url)},${esc(r.snippet)},${esc(r.imageUrl)},,\n`;
                     });
                 }
-                
+
                 // Image Results
-                if (exportImages && p.results.images) {
-                    p.results.images.forEach(r => {
+                if (exportImages && results.images) {
+                    results.images.forEach(r => {
                         csv += `${meta},${p.pageNumber},image,${r.rank},${esc(r.title)},${esc(r.url)},${esc(r.snippet)},${esc(r.imageUrl)},,\n`;
                     });
                 }
 
                 // Video Results
-                if (exportVideos && p.results.videos) {
-                    p.results.videos.forEach(v => {
+                if (exportVideos && results.videos) {
+                    results.videos.forEach(v => {
                         csv += `${meta},${p.pageNumber},video,${v.rank},${esc(v.title)},${esc(v.url)},${esc(v.snippet)},${esc(v.imageUrl)},,\n`;
                     });
                 }
 
                 // Ads Results
-                if (exportAds && p.results.ads) {
-                    p.results.ads.forEach(ad => {
+                if (exportAds && results.ads) {
+                    results.ads.forEach(ad => {
                         csv += `${meta},${p.pageNumber},ad,${ad.rank},${esc(ad.title)},${esc(ad.url)},${esc(ad.snippet)},${esc(ad.imageUrl)},,\n`;
                     });
                 }
+
+                csvRows.push(csv);
+                writer.addBytes(csv.length);
+                await writer.unitDone();
             }
         }
 
-        zip.file("rat_results.csv", csv);
-
-        const blob = await zip.generateAsync({ type: "blob", compression: "STORE" });
-        const downloadUrl = URL.createObjectURL(blob);
-        chrome.downloads.download({
-            url: downloadUrl,
-            filename: `RAT_Export_${session.name.replace(/\W/g, '_')}.zip`,
-            saveAs: true
-        }, () => {
-            setTimeout(() => URL.revokeObjectURL(downloadUrl), 10000);
-            btn.innerHTML = originalText;
-            btn.disabled = false;
-            btn.style.backgroundColor = ""; 
-        });
-
+        const files = await writer.finish();
+        alert(`Export complete: ${savedFilesText(files)}.` +
+            (files.length > 1 ? "\nEach file is complete in itself: import them into RAT one after the other." : ""));
     } catch (err) {
-        btn.innerHTML = originalText;
-        btn.disabled = false;
-        btn.style.backgroundColor = "";
         alert("Critical Error during Export: " + err.message);
+    } finally {
+        ui.done();
     }
 }
 
@@ -807,10 +899,14 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('importBtn').addEventListener('click', () => document.getElementById('importFile').click());
     
     document.getElementById('importFile').addEventListener('change', (e) => {
-        const f = e.target.files[0];
-        if (f && f.name.endsWith('.zip')) performImport(f);
+        const files = Array.from(e.target.files || []).filter(f => f.name.toLowerCase().endsWith('.zip'));
+        if (files.length) performImport(files);
         e.target.value = '';
     });
+
+    setPartMb(partLimitBytes() / 1024 / 1024);
+    document.querySelectorAll('.part-mb-input').forEach(i => i.addEventListener('change', () => setPartMb(i.value)));
+    updateStorageInfo();
     
     // --- LIVE CONTROLS ---
     document.getElementById('applyDelayBtn').addEventListener('click', () => {
@@ -1549,6 +1645,7 @@ function populateSandboxDropdowns(engine) {
 function showView(id) { document.querySelectorAll('.view').forEach(e => e.style.display = 'none'); document.getElementById(id).style.display = 'block'; }
 
 function renderList(sessions) {
+    updateStorageInfo();
     const div = document.getElementById('sessionList');
     div.innerHTML = sessions.length ? "" : "<div style='color:#999;text-align:center;padding:10px'>No studies found.</div>";
     sessions.forEach(s => {

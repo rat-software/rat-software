@@ -5,14 +5,15 @@
  * (keepalive, watchdog, crash recovery, captcha back-off, webhooks, recurring studies).
  */
 
-importScripts('lib/proxy.js', 'lib/human.js', 'lib/redirects.js', 'lib/recapture.js');
+importScripts('lib/storage.js', 'lib/proxy.js', 'lib/human.js', 'lib/redirects.js', 'lib/recapture.js');
 
 // --- 1. CONFIGURATION & STATE ---
-const DB_NAME = "RAT_Database";
-const STORE_SESSIONS = "sessions";
-const STORE_RESULTS = "results";
-const STORE_LOGS = "logs";
-const STORE_ENGINES = "engines";
+// database layout and helpers: lib/storage.js
+const STORE_SESSIONS = RAT_STORE_SESSIONS;
+const STORE_RESULTS = RAT_STORE_RESULTS;
+const STORE_PAGES = RAT_STORE_PAGES;
+const STORE_LOGS = RAT_STORE_LOGS;
+const STORE_ENGINES = RAT_STORE_ENGINES;
 const MAX_PAGES = 100;
 
 const RETRY_DELAYS = [5, 15, 30, 60];
@@ -54,31 +55,17 @@ function variantKey(cfg) {
 }
 
 // --- 2. INITIALIZATION (DB & ENGINES) ---
+let dbOpening = null;
 async function initDB() {
     if (db) return;
-    return new Promise((resolve, reject) => {
-        const request = indexedDB.open(DB_NAME, 8);
-
-        request.onupgradeneeded = (event) => {
-            const d = event.target.result;
-            if (!d.objectStoreNames.contains(STORE_SESSIONS)) d.createObjectStore(STORE_SESSIONS, { keyPath: "id" });
-            if (!d.objectStoreNames.contains(STORE_RESULTS)) d.createObjectStore(STORE_RESULTS);
-            if (!d.objectStoreNames.contains(STORE_LOGS)) d.createObjectStore(STORE_LOGS, { autoIncrement: true });
-            if (!d.objectStoreNames.contains(STORE_ENGINES)) d.createObjectStore(STORE_ENGINES, { keyPath: "engine.id" });
-        };
-
-        request.onsuccess = async (event) => {
-            db = event.target.result;
-            db.onversionchange = () => { db.close(); db = null; };
+    if (!dbOpening) {
+        dbOpening = ratOpenDb().then(async (d) => {
+            d.onversionchange = () => { d.close(); db = null; };
+            db = d;
             await syncDefaultEngines();
-            resolve();
-        };
-
-        request.onerror = (event) => {
-            console.error("Database error: " + event.target.errorCode);
-            reject("DB Error");
-        };
-    });
+        }).finally(() => { dbOpening = null; });
+    }
+    return dbOpening;
 }
 
 async function syncDefaultEngines() {
@@ -149,27 +136,22 @@ async function deleteEngine(id) {
 }
 
 // --- 3. LOGGING ENGINE ---
+const logWrites = new Map();
 async function logToSession(sessionId, text, level = "INFO") {
     if (!db) await initDB();
     const entry = { sessionId, ts: new Date().toISOString(), msg: text, level: level };
     db.transaction(STORE_LOGS, "readwrite").objectStore(STORE_LOGS).add(entry);
     chrome.runtime.sendMessage({ type: "LOG_ENTRY", payload: { sessionId, entry } }).catch(() => { });
+    // every 500 lines: keep at most RAT_LOG_LIMIT_PER_STUDY lines per study (oldest are removed)
+    const n = (logWrites.get(sessionId) || 0) + 1;
+    logWrites.set(sessionId, n % 500);
+    if (n % 500 === 0) ratPruneLogs(db, sessionId, RAT_LOG_LIMIT_PER_STUDY).catch(() => { });
 }
 
-/** Newest `limit` log lines of one session (reverse cursor, stops early). */
+/** Newest `limit` log lines of one session (index on sessionId, stops early). */
 async function getLogs(sessionId, limit = 400) {
     if (!db) await initDB();
-    return new Promise(resolve => {
-        const out = [];
-        const req = db.transaction(STORE_LOGS, "readonly").objectStore(STORE_LOGS).openCursor(null, "prev");
-        req.onsuccess = () => {
-            const c = req.result;
-            if (!c || out.length >= limit) return resolve(out.reverse());
-            if (c.value.sessionId === sessionId) out.push(c.value);
-            c.continue();
-        };
-        req.onerror = () => resolve(out.reverse());
-    });
+    return ratGetLogs(db, sessionId, limit);
 }
 
 // --- 4. DATA HELPERS ---
@@ -215,10 +197,7 @@ function updateSession(id, mutator) {
 }
 
 /** Writes the runner's working copy of one task back without touching the rest of the session. */
-/** Number of results of one type ("organic", "images", "videos", "ads") already saved on earlier pages. */
-function ratCountOnEarlierPages(pages, type) {
-    return (pages || []).reduce((n, p) => n + ((p.results && p.results[type]) || []).length, 0);
-}
+// ratCountOnEarlierPages(pages, type): lib/storage.js (works on page summaries)
 
 /** The same results with ranks offset+1, offset+2, ... (no gaps). */
 function ratRenumber(results, offset) {
@@ -236,10 +215,14 @@ async function persistTask(sessionId, idx, task) {
     return !cancelled;
 }
 
-async function savePageContent(sessionId, taskIdx, pageNum, content) {
-    const tx = db.transaction(STORE_RESULTS, "readwrite");
-    tx.objectStore(STORE_RESULTS).put(content, `${sessionId}_${taskIdx}_${pageNum}`);
-    return new Promise((r, rej) => { tx.oncomplete = r; tx.onerror = () => rej(tx.error); });
+/** Saves the results of one page (store "pages") and its SERP (store "results") in one transaction. */
+async function savePageContent(sessionId, taskIdx, pageNum, content, results) {
+    if (!db) await initDB();
+    const key = ratPageKey(sessionId, taskIdx, pageNum);
+    const tx = db.transaction([STORE_RESULTS, STORE_PAGES], "readwrite");
+    tx.objectStore(STORE_RESULTS).put(content, key);
+    tx.objectStore(STORE_PAGES).put({ pageNumber: pageNum, results }, key);
+    return ratTxDone(tx);
 }
 
 async function isPaused(sessionId) {
@@ -703,6 +686,7 @@ async function resetSingleTask(payload) {
         term = task.term;
     });
     if (term !== null) {
+        await ratDeleteTaskData(db, sessionId, taskIndex).catch(() => { });
         logToSession(sessionId, `🔄 Task Reset: "${term}" is back in the queue.`);
         broadcastSessionStatus(sessionId);
     }
@@ -872,20 +856,8 @@ async function deleteSession(id) {
     const s0 = await getSession(id);
     if (s0 && s0.captchaTabId) await closeTab(s0.captchaTabId);
     if (!db) await initDB();
-    await new Promise((resolve) => {
-        const tx = db.transaction([STORE_SESSIONS, STORE_RESULTS, STORE_LOGS], "readwrite");
-        tx.objectStore(STORE_SESSIONS).delete(id);
-        tx.objectStore(STORE_RESULTS).delete(IDBKeyRange.bound(id + "_", id + "_￿"));
-        const logReq = tx.objectStore(STORE_LOGS).openCursor();
-        logReq.onsuccess = () => {
-            const c = logReq.result;
-            if (!c) return;
-            if (c.value.sessionId === id) c.delete();
-            c.continue();
-        };
-        tx.oncomplete = resolve;
-        tx.onerror = resolve;
-    });
+    try { await ratDeleteSessionData(db, id); }
+    catch (e) { console.error("Deleting the study failed", e); }
     await resetProxyState(id);
     await releaseProxyIfIdle();
     broadcastSessionList();
@@ -1032,7 +1004,11 @@ async function processNextTask(sessionId) {
     let collectedOrganic = task.totalOrganic || 0;
     let currentPage = task.pages.length + 1;
     const existingUrls = new Set();
-    task.pages.forEach(p => p.results.organic.forEach(r => existingUrls.add(r.url)));
+    if (task.pages.length > 0) {
+        const kept = new Set(task.pages.map(p => p.pageNumber));
+        (await ratGetTaskPages(db, sessionId, idx)).filter(p => kept.has(p.pageNumber))
+            .forEach(p => ((p.results && p.results.organic) || []).forEach(r => existingUrls.add(r.url)));
+    }
 
     const useTyped = typedSearchAllowed(settings, task, engineConfig, resumed);
     log(`🚀 TASK START: "${task.term}" using ${engineConfig.engine.name}${useTyped ? " (typed search)" : ""} | RAT extension v${chrome.runtime.getManifest().version}`);
@@ -1172,8 +1148,8 @@ async function processNextTask(sessionId) {
 
             log(`📊 P${currentPage}: AI: ${aiFound} (${aiSegs} Segs) | Ads: ${adsCount} | Img: ${finalImagesForPage.length} | Vid: ${finalVideosForPage.length} | Org: ${finalOrganicForPage.length} | New: ${totalNew}`);
 
-            await savePageContent(sessionId, idx, currentPage, { html: shouldSaveSerp ? response.html_content : null, screenshot: screenshotData });
-            task.pages.push({ pageNumber: currentPage, results: data });
+            await savePageContent(sessionId, idx, currentPage, { html: shouldSaveSerp ? response.html_content : null, screenshot: screenshotData }, data);
+            task.pages.push(ratPageSummary(currentPage, data));
             collectedOrganic += countedNew;
             task.totalOrganic = collectedOrganic;
             task.resume = null;
@@ -1598,9 +1574,9 @@ async function captureFullPage(tabId, engineConfig) {
     await sendToTab(tabId, { action: "GET_DIMENSIONS", payload: { config: engineConfig } }, 10000);
     await sleep(500);
     return withCdp(tabId, async () => {
-        const res = await cdpSend(tabId, "Page.captureScreenshot", { format: "jpeg", quality: 100, fromSurface: true, captureBeyondViewport: true });
+        const res = await cdpSend(tabId, "Page.captureScreenshot", { format: "jpeg", quality: RAT_SCREENSHOT_QUALITY, fromSurface: true, captureBeyondViewport: true });
         if (!res || !res.data) throw new Error("No image data received");
-        return "data:image/jpeg;base64," + res.data;
+        return ratBase64ToBlob(res.data, "image/jpeg");    // binary: about a quarter smaller than base64 text
     });
 }
 

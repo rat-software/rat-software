@@ -407,7 +407,11 @@
       transform: none;
     }	
 
-  </style>
+    .storage-info { margin-top: 8px; font-size: 11px; color: #666; }
+  .storage-info.storage-warn { color: #8a5300; background: #fff3cd; border: 1px solid #ffe08a; border-radius: 4px; padding: 6px; }
+  .part-mb-row { margin-top: 6px; font-size: 11px; color: #666; }
+  .part-mb-row input { width: 64px; padding: 2px 4px; font-size: 11px; display: inline-block; }
+</style>
 </head>
 
 <body>
@@ -435,13 +439,16 @@
 
     <div style="margin-top:15px; font-size:12px; font-weight:bold; color:#666; margin-bottom:5px">Your Sessions</div>
     <div id="sessionList"></div>
+    <div id="storageInfo" class="storage-info"></div>
     
     <hr style="margin: 15px 0; border: 0; border-top: 1px solid #eee;">
     <div class="row">
-      <button id="exportAllBtn" class="btn-secondary" style="font-size:11px">Backup All <span class="tooltip" data-tip="Create a complete database backup (.zip) containing all studies, results, scraping templates, and logs.">?</span></button>
-      <button id="importBtn" class="btn-secondary" style="font-size:11px">Restore <span class="tooltip" data-tip="Restore a full backup archive (.zip). Warning: This will overwrite your current database and settings.">?</span></button>
+      <button id="exportAllBtn" class="btn-secondary" style="font-size:11px">Backup All <span class="tooltip" data-tip="Back up all studies with their results, screenshots and HTML. Large backups are split into several ZIP files (see file size below), saved in Downloads/RAT-Backup/.">?</span></button>
+      <button id="importBtn" class="btn-secondary" style="font-size:11px">Restore <span class="tooltip" data-tip="Restore a backup: select all ZIP files of the backup at once. Studies with the same ID are overwritten.">?</span></button>
     </div>
-    <input type="file" id="importFile" style="display:none">
+    <div class="part-mb-row">File size of backups and exports: <input type="number" class="part-mb-input" min="20" max="2000" step="10"> MB
+      <span class="tooltip" data-tip="Large backups and exports are written as several ZIP files of about this size, one after another, so the browser never has to hold everything in memory at once.">?</span></div>
+    <input type="file" id="importFile" accept=".zip" multiple style="display:none">
   </div>
 
 
@@ -705,7 +712,8 @@
       </div>
     </div>
 
-    <button id="downloadBtn" class="btn-info" style="margin-top:8px">Download Results (ZIP) <span class="tooltip" data-tip="Download the full scraped dataset including HTML source pages, screenshots, and structured CSV data.">?</span></button>
+    <button id="downloadBtn" class="btn-info" style="margin-top:8px">Download Results (ZIP) <span class="tooltip" data-tip="Download the full scraped dataset including HTML source pages, screenshots, and structured CSV data. Large studies are split into several complete ZIP files, saved in Downloads/RAT-Export/; import them into RAT one after the other.">?</span></button>
+    <div class="part-mb-row">File size: <input type="number" class="part-mb-input" min="20" max="2000" step="10"> MB per ZIP file</div>
     <label style="margin-top:12px">Activity Log</label>
     <div id="logContainer"></div>
     
@@ -930,6 +938,7 @@
   </footer>
 
   <script src="jszip.min.js"></script>
+  <script src="lib/storage.js"></script>
   <script src="sidepanel.js"></script>
   <script src="recapture-panel.js"></script>
 </body>

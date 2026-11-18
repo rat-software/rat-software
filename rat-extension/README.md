@@ -103,7 +103,11 @@ SOCKS proxies with credentials are not supported by Chrome and are rejected when
 #### 4. Exporting Data
 
 * **CSV**: queries, ranks, titles, AI overview texts, ads.
-* **ZIP**: CSV, logs and, if enabled, saved SERP data.
+* **ZIP**: CSV, logs and, if enabled, saved SERP data (screenshot and HTML per page). Large studies are
+  written as several complete ZIP files of a set size (default 250 MB, `Downloads/RAT-Export/`), one
+  after another, so memory use does not grow with the study; upload them into RAT one after the other.
+* **Backup All / Restore**: all studies, results, templates and logs, split the same way
+  (`Downloads/RAT-Backup/`); restore by selecting all files of a backup at once. See [INSTALL.md](INSTALL.md#3-back-up-and-restore-your-data).
 * **Study design export/import**: shares the study set-up only. Results, proxy lists and webhook URLs are removed on export.
 
 #### 5. Add your own engine
@@ -150,7 +154,9 @@ The extension has to run inside a real, non-headless browser window; headless Ch
 
 Set it up once, create the study (in the sidepanel through the web viewer), start it and close the viewer. The study continues; the watchdog restarts it after crashes or browser restarts, the webhook tells you when it finished.
 
-Studies and results live in the browser profile. Back up the volume/profile directory or use the export button.
+Studies and results live in the browser profile (IndexedDB, about 1 MB per SERP page with screenshot
+and HTML; SERP screenshots are JPEG quality 80). The side panel shows the space used. Back up the
+volume/profile directory or use Backup All.
 
 ---
 
