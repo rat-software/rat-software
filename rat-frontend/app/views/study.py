@@ -136,62 +136,14 @@ def format_ai_text_to_html(text):
         return f"<p>{safe_text.replace(chr(10), '<br>').replace(chr(13), '')}</p>"
 
 def check_and_update_status(study):
-    from sqlalchemy import or_, and_
+    """Study status from the collection progress (app/utils/collection.py, same number as on the analysis page)."""
+    from ..utils.collection import collection_progress
     status_changed = False
-
-    total_organic = db.session.query(ResultSource.result_id)\
-        .join(Result, ResultSource.result_id == Result.id)\
-        .filter(Result.study_id == study.id).count()
-        
-    total_ai_sources = db.session.query(ResultAiSource.id)\
-        .filter(ResultAiSource.study_id == study.id).count()
-
-    total_images = db.session.query(ResultImage.id)\
-        .filter(ResultImage.study_id == study.id).count()
-        
-    total_tasks = total_organic + total_ai_sources + total_images
-    
-    # CRITICAL FIX: Only consider it finished if it's a success (1) 
-    # OR a permanent failure (-1 AND counter >= 3)
-    finished_organic = db.session.query(ResultSource.result_id)\
-        .join(Result, ResultSource.result_id == Result.id)\
-        .filter(
-            Result.study_id == study.id,
-            or_(
-                ResultSource.progress == 1,
-                and_(ResultSource.progress == -1, ResultSource.counter >= 3)
-            )
-        ).count()
-        
-    finished_ai_sources = db.session.query(ResultAiSource.id)\
-        .filter(
-            ResultAiSource.study_id == study.id,
-            or_(
-                ResultAiSource.progress == 1,
-                and_(ResultAiSource.progress == -1, ResultAiSource.counter >= 3)
-            )
-        ).count()
-
-    finished_images = db.session.query(ResultImage.id)\
-        .filter(
-            ResultImage.study_id == study.id,
-            or_(
-                ResultImage.progress == 1,
-                and_(ResultImage.progress == -1, ResultImage.counter >= 3)
-            )
-        ).count()
-
-    finished_tasks = finished_organic + finished_ai_sources + finished_images
-
-    # Calculate actual mathematical progress
-    progress_percent = round((finished_tasks / total_tasks) * 100) if total_tasks > 0 else 0
-    
-    ai_count = db.session.query(ResultAi.id).filter_by(study_id=study.id).count()
-    chatbot_count = db.session.query(ResultChatbot.id).filter_by(study_id=study.id).count()
-    serp_count = db.session.query(Serp.id).filter(Serp.study_id == study.id, Serp.file_path.isnot(None)).count()    
-    image_count = db.session.query(ResultImage.id).filter_by(study_id=study.id).count()
-
-    has_data = (total_tasks > 0 or ai_count > 0 or chatbot_count > 0 or serp_count > 0 or image_count > 0)
+    c = collection_progress(study.id)
+    total_tasks, finished_tasks, progress_percent = c['total'], c['finished'], c['percent']
+    has_data = total_tasks > 0 or any(
+        db.session.query(m.id).filter(m.study_id == study.id).first() is not None
+        for m in (ResultAi, ResultChatbot, Serp, ResultImage))
 
     # Only update status automatically if the study isn't manually archived (Status 4)
     if study.status != 4:
@@ -979,6 +931,24 @@ def study(id):
                            upload_form=upload_form, settings_form=settings_form, base=request.url_root,
                            all_classifiers=all_classifiers)
 
+def _form_error_text(form):
+    """Flash text naming the fields that are wrong, e.g. 'Max results per participant: Number must be at least 0.'"""
+    parts = []
+    for name, errors in form.errors.items():
+        if name == 'csrf_token':
+            return 'Settings not saved: the page was open too long. Please reload the page and save again.'
+        field = getattr(form, name, None)
+        label = field.label.text if field is not None and getattr(field, 'label', None) else name.replace('_', ' ').capitalize()
+        flat = []
+        for e in errors if isinstance(errors, (list, tuple)) else [errors]:
+            if isinstance(e, dict):
+                flat += [str(v[0] if isinstance(v, list) else v) for v in e.values()]
+            else:
+                flat.append(str(e))
+        parts.append(f"{label}: {' '.join(flat)}")
+    return 'Settings not saved. Please correct: ' + ' | '.join(parts) if parts else 'Settings not saved. Please try again.'
+
+
 @app.route('/study/<id>/update_settings', methods=['POST'])
 @login_required
 @study_access_required()
@@ -1010,136 +980,162 @@ def update_study_settings(id):
     ]
 
     if form.validate_on_submit():
-        study.assessable_result_types_text = ",".join(form.assessment_result_types.data) if form.assessment_result_types.data else ""
+        # Sections hidden by the chosen workflow scenario are disabled in the browser and not sent; their
+        # saved values are kept (before, switching e.g. Hybrid -> Classification wiped the surveys,
+        # texts and ranges, and Hybrid -> Human the classifiers and LLM tasks with their API keys).
+        sent = set(request.form.getlist('sections_sent'))
+        update_design = 'design' in sent or not sent          # not sent at all: page without markers
+        update_classifiers = 'classifiers' in sent or not sent
         study.study_mode = request.form.get('study_mode', 'unselected')
-        
-        study.live_link_mode = form.live_link_mode.data
-        
-        if study.live_link_mode:
-            study.show_urls = True  
-        else:
-            study.show_urls = form.show_urls.data 
-            
-        study.task = request.form.get('task_description', '')
-        study.show_ai_sources = form.show_ai_sources.data
-        study.assess_failed = form.assess_failed.data
-
-        is_query_limit_active = 'limit_by_query' in request.form
-        
-        study.group_by_query = is_query_limit_active
-        study.limit_by_query = is_query_limit_active
-        
-        limit_by_query = is_query_limit_active
-
-        limit_search_depth = 'limit_search_depth' in request.form
-
-        if limit_search_depth:
-            val_rc = request.form.get('result_count', '').strip()
-            try:
-                study.result_count = int(val_rc) if val_rc else None
-            except ValueError:
-                study.result_count = None
-        else:
-            study.result_count = None        
-        
-        if limit_by_query:
-            val = request.form.get('max_queries_per_participant', '').strip()
-            try:
-                study.max_queries_per_participant = int(val) if val else 0
-            except ValueError:
-                study.max_queries_per_participant = 0
-        else:
-            study.max_queries_per_participant = -1
-
-        study.limit_per_participant = form.limit_per_participant.data
-        if study.limit_per_participant:
-            study.max_results_per_participant = form.max_results_per_participant.data
-        else:
-            study.max_results_per_participant = 0
-            
-        study.classifier = [Classifier.query.get(cid) for cid in form.classifiers.data]
-
-        study.global_duplicate_filtering = form.global_duplicate_filtering.data
-        
-        RangeStudy.query.filter_by(study=study.id).delete()
-        for r_data in form.ranges.data:
-            if r_data['start_range'] and r_data['end_range']:
-                db.session.add(RangeStudy(study=study.id, range_start=r_data['start_range'], range_end=r_data['end_range']))
-                
-        study.show_description_after_join = form.show_description_after_join.data
-        study.participant_description = form.participant_description.data
-        study.pre_survey_json = form.pre_survey_json.data
-        study.post_survey_json = form.post_survey_json.data
-        study.completion_text = form.completion_text.data
-        
-        from app.utils.security import encrypt_key
-        
-        existing_tasks = {}
-        old_task_names = {}
         key_encryption_failed = False
-        if study.llm_classifiers_json:
-            try:
-                old_tasks = json.loads(study.llm_classifiers_json)
-                existing_tasks = {t['id']: t.get('api_key') for t in old_tasks}
-                old_task_names = {t['id']: t.get('display_name') for t in old_tasks}
-            except:
-                pass
+        llm_error = None
+        if update_design:
+            study.assessable_result_types_text = ",".join(form.assessment_result_types.data) if form.assessment_result_types.data else ""
+        
+            study.live_link_mode = form.live_link_mode.data
+        
+            if study.live_link_mode:
+                study.show_urls = True  
+            else:
+                study.show_urls = form.show_urls.data 
+            
+            study.task = request.form.get('task_description', '')
+            study.show_ai_sources = form.show_ai_sources.data
+            study.assess_failed = form.assess_failed.data
 
-        llm_config_raw = request.form.get('llm_classifiers_json', '').strip()
-        universal_clf = Classifier.query.filter_by(name='universal_llm').first()
+            is_query_limit_active = 'limit_by_query' in request.form
+        
+            study.group_by_query = is_query_limit_active
+            study.limit_by_query = is_query_limit_active
+        
+            limit_by_query = is_query_limit_active
 
-        if llm_config_raw:
-            try:
-                tasks = json.loads(llm_config_raw)
-                new_task_ids = [t['id'] for t in tasks]
+            limit_search_depth = 'limit_search_depth' in request.form
+
+            if limit_search_depth:
+                val_rc = request.form.get('result_count', '').strip()
+                try:
+                    study.result_count = int(val_rc) if val_rc else None
+                except ValueError:
+                    study.result_count = None
+            else:
+                study.result_count = None        
+        
+            if limit_by_query:
+                val = request.form.get('max_queries_per_participant', '').strip()
+                try:
+                    study.max_queries_per_participant = int(val) if val else 0
+                except ValueError:
+                    study.max_queries_per_participant = 0
+            else:
+                study.max_queries_per_participant = -1
+
+            study.limit_per_participant = form.limit_per_participant.data
+            if study.limit_per_participant:
+                study.max_results_per_participant = form.max_results_per_participant.data
+            else:
+                study.max_results_per_participant = 0
+            
+
+            study.global_duplicate_filtering = form.global_duplicate_filtering.data
+        
+            RangeStudy.query.filter_by(study=study.id).delete()
+            for r_data in form.ranges.data:
+                if r_data['start_range'] and r_data['end_range']:
+                    db.session.add(RangeStudy(study=study.id, range_start=r_data['start_range'], range_end=r_data['end_range']))
                 
+            study.show_description_after_join = form.show_description_after_join.data
+            study.participant_description = form.participant_description.data
+            study.pre_survey_json = form.pre_survey_json.data
+            study.post_survey_json = form.post_survey_json.data
+            study.completion_text = form.completion_text.data
+        
+        if not update_classifiers:
+            # the scenario has no classifiers: none of them run, but the LLM tasks (with their keys) stay
+            # saved and come back when a scenario with classifiers is chosen again
+            study.classifier = []
+        if update_classifiers:
+            from app.utils.security import encrypt_key
+            universal_clf = Classifier.query.filter_by(name='universal_llm').first()
+            had_llm = bool(universal_clf and universal_clf in study.classifier)
+            study.classifier = [Classifier.query.get(cid) for cid in form.classifiers.data]
+
+            try:
+                old_tasks = json.loads(study.llm_classifiers_json) if study.llm_classifiers_json else []
+            except ValueError:
+                old_tasks = []
+                current_app.logger.warning('Study %s: stored LLM tasks are not valid JSON; they are replaced', study.id)
+            existing_keys = {t.get('id'): t.get('api_key') for t in old_tasks}
+            old_names = {t.get('id'): t.get('display_name') for t in old_tasks}
+
+            llm_config_raw = request.form.get('llm_classifiers_json', '').strip()
+            tasks = None
+            if llm_config_raw:
+                try:
+                    tasks = json.loads(llm_config_raw)
+                    if not isinstance(tasks, list) or not all(isinstance(t, dict) and t.get('id') for t in tasks):
+                        raise ValueError('not a list of tasks')
+                except ValueError as e:
+                    llm_error = str(e)
+            else:
+                tasks = []
+
+            if tasks is None:
+                # keep the saved LLM tasks as they are
+                if had_llm and universal_clf not in study.classifier:
+                    study.classifier.append(universal_clf)
+                current_app.logger.error('Study %s: LLM tasks not saved, invalid configuration: %s', study.id, llm_error)
+            else:
                 for task in tasks:
                     tid = task.get('id')
                     api_key = (task.get('api_key') or '').strip()
-                    
-                    if (api_key == "PLACEHOLDER_EXISTING_KEY" or not api_key) and tid in existing_tasks:
-                        task['api_key'] = existing_tasks[tid]
+                    if (api_key == "PLACEHOLDER_EXISTING_KEY" or not api_key) and tid in existing_keys:
+                        task['api_key'] = existing_keys[tid]
                     elif api_key and not api_key.startswith('gAAAAA'):
                         task['api_key'] = encrypt_key(api_key)
                         # encrypt_key returns None when LLM_SECRET_KEY is not configured
                         if task['api_key'] is None:
                             key_encryption_failed = True
-                
-                deleted_task_ids = set(existing_tasks.keys()) - set(new_task_ids)
-                
-                if deleted_task_ids and universal_clf:
-                    deleted_indicators = [f"LLM_{old_task_names[tid]}" for tid in deleted_task_ids if tid in old_task_names]
-                    
-                    if deleted_indicators:
-                        db.session.query(ClassifierIndicator).filter(
-                            ClassifierIndicator.classifier_id == universal_clf.id,
-                            ClassifierIndicator.indicator.in_(deleted_indicators)
-                        ).delete(synchronize_session=False)
-                # -------------------------------------------
 
-                study.llm_classifiers_json = json.dumps(tasks)
-                
-                if len(tasks) > 0 and universal_clf and universal_clf not in study.classifier:
-                    study.classifier.append(universal_clf)
-                elif len(tasks) == 0 and universal_clf and universal_clf in study.classifier:
-                    study.classifier.remove(universal_clf)
+                # results of deleted or renamed tasks (column LLM_<name>) are removed - of THIS study only
+                new_names = {t.get('id'): t.get('display_name') for t in tasks}
+                gone = [f"LLM_{name}" for tid, name in old_names.items()
+                        if name and (tid not in new_names or new_names[tid] != name)]
+                gone = [g for g in gone if g not in {f"LLM_{n}" for n in new_names.values()}]
+                if gone and universal_clf:
+                    in_study = or_(
+                        ClassifierIndicator.result_id.in_(db.session.query(Result.id).filter(Result.study_id == study.id)),
+                        ClassifierIndicator.result_ai_id.in_(db.session.query(ResultAi.id).filter(ResultAi.study_id == study.id)),
+                        ClassifierIndicator.result_ai_source_id.in_(
+                            db.session.query(ResultAiSource.id).filter(ResultAiSource.study_id == study.id)),
+                        ClassifierIndicator.result_image_id.in_(
+                            db.session.query(ResultImage.id).filter(ResultImage.study_id == study.id)),
+                    )
+                    db.session.query(ClassifierIndicator).filter(
+                        ClassifierIndicator.classifier_id == universal_clf.id,
+                        ClassifierIndicator.indicator.in_(gone), in_study
+                    ).delete(synchronize_session=False)
 
-            except Exception as e:
-                print(f"Error compiling secure LLM tasks: {e}")
-        else:
-            study.llm_classifiers_json = None
-            if universal_clf and universal_clf in study.classifier:
-                study.classifier.remove(universal_clf)
-                
+                study.llm_classifiers_json = json.dumps(tasks) if tasks else None
+                if universal_clf:
+                    if tasks and universal_clf not in study.classifier:
+                        study.classifier.append(universal_clf)
+                    elif not tasks and universal_clf in study.classifier:
+                        study.classifier.remove(universal_clf)
+
         db.session.commit()
-        flash('Study settings updated successfully.', 'success')
+        if llm_error:
+            flash('The other settings were saved, but the LLM analysis tasks were not changed: their configuration '
+                  'could not be read. Please open the LLM task again, check it and save once more.', 'warning')
+        else:
+            flash('Study settings updated successfully.', 'success')
         if key_encryption_failed:
             flash('The LLM API key could not be saved because LLM_SECRET_KEY is missing in the .env file. '
                   'Add it (with the same value as on the classifier server), restart the app and enter the key again.', 'danger')
-        
+
     else:
-        print("WTFORMS ERROR:", form.errors)
-        flash('Failed to update settings. Please check your inputs.', 'danger')
+        current_app.logger.info('Study %s: settings not saved, invalid input: %s', study.id, form.errors)
+        flash(_form_error_text(form), 'danger')
 
     return redirect(url_for('study', id=id))
 

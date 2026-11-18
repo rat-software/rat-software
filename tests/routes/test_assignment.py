@@ -249,3 +249,69 @@ def test_participant_pages_with_item_limit_mode(app, client, make_study):
         assert db.session.query(Answer).filter_by(participant_id=pid, status=1).count() == 4     # 2 items x 2 questions
     overview = client.get(f'/study/{sid}/assessments/{pid}')
     assert overview.status_code == 200
+
+
+# --- one set of numbers for researchers and participants ------------------------------------------
+
+def test_summary_is_capped_by_limit_and_by_what_exists(app, make_study):
+    sid = make_study(queries=2, results=3, group_by_query=False, limit_per_participant=True,
+                     max_results_per_participant=10)
+    with app.app_context():
+        study = db.session.get(Study, sid)
+        p = new_participant(sid, 1)
+        work(sid, p, finish=False)
+        totals = asg.assessable_totals(study)
+        assert totals == (6, 2)
+        n = asg.summary(study, asg.participant_progress(study, p), totals)
+        assert n == {'unit': 'items', 'all': 6, 'open': 6, 'closed': 0, 'skipped': 0}   # limit 10, but only 6 exist
+        work(sid, p)
+        n = asg.summary(study, asg.participant_progress(study, p), totals)
+        assert n == {'unit': 'items', 'all': 6, 'open': 0, 'closed': 6, 'skipped': 0}
+        # the researcher's list uses the same rows
+        assert asg.summary(study, asg.progress_rows(study)[p.id], totals) == n
+
+
+def test_summary_counts_queries_in_query_mode(app, make_study):
+    sid = make_study(queries=3, results=2, limit_by_query=True, max_queries_per_participant=2)
+    with app.app_context():
+        study = db.session.get(Study, sid)
+        p = new_participant(sid, 1)
+        work(sid, p)
+        n = asg.summary(study, asg.participant_progress(study, p), asg.assessable_totals(study))
+        assert n == {'unit': 'queries', 'all': 2, 'open': 0, 'closed': 2, 'skipped': 0}
+
+
+def test_query_evaluation_stats_count_all_types(app, make_study):
+    from app.views.analysis_func import get_query_evaluation_stats
+    sid = make_study(queries=1, results=2, serps=True, types='organic,serp', group_by_query=False)
+    with app.app_context():
+        p1, p2 = new_participant(sid, 1), new_participant(sid, 2)
+        work(sid, p1)                                   # p1 assesses all 3 items
+        work(sid, p2, finish=False)                     # p2 has one open
+        (row,) = get_query_evaluation_stats(db.session.get(Study, sid))
+        assert row['items'] == 3 and row['progress_pct'] == 100.0
+        assert row['participants_count'] == 1 and row['open_answers'] == 1
+
+
+def test_collection_progress_same_on_both_pages(app, make_study):
+    from app.models import Scraper
+    from app.utils.collection import collection_progress
+    from app.views.analysis_func import get_result_stats
+    from app.views.study import check_and_update_status
+    sid = make_study(queries=1, results=4, progress=lambda q, pos: {1: 1, 2: -1, 3: 0, 4: 1}[pos])
+    with app.app_context():
+        q = db.session.query(Query).filter_by(study_id=sid).first()
+        db.session.add_all([Scraper(study_id=sid, query_id=q.id, progress=1, counter=1),
+                            Scraper(study_id=sid, query_id=q.id, progress=-1, counter=3)])
+        db.session.query(ResultSource).filter(ResultSource.progress == -1,
+                                              ResultSource.result_id.in_(db.session.query(Result.id).filter_by(study_id=sid))) \
+            .update({'counter': 3}, synchronize_session=False)
+        db.session.commit()
+        c = collection_progress(sid)
+        # 2 scraper jobs (both finished) + 4 pages (3 finished: 1, -1 after 3 attempts, 1; one still open)
+        assert (c['total'], c['finished'], c['percent']) == (6, 5, 83)
+        study = db.session.get(Study, sid)
+        _, percent = check_and_update_status(study)
+        assert percent == 83 and get_result_stats(study)['Collection Status'] == '83%'
+        db.session.query(Scraper).filter_by(study_id=sid).delete()
+        db.session.commit()

@@ -160,7 +160,7 @@
 
       <div class="card mb-4 shadow-sm assessment-card {% if has_error %}is-invalid{% endif %}"
         data-display-type="{{ display_type }}">
-        <div class="card-header"><b>{{ question.title }}</b></div>
+        <div class="card-header"><b>{{ question.title }}</b>{% if display_type in ['short_text', 'long_text'] %} <span class="text-muted small fw-normal">(optional)</span>{% endif %}</div>
         <div class="card-body">
           {% set old_value = submitted_data.get(field_name) %}
 
@@ -195,9 +195,18 @@
             <span>{{ slider_options.get('stop_text', slider_options.get('stop', '100')) }}</span>
           </div>
 
-          <input type="range" class="form-range" name="{{ field_name }}" min="{{ slider_options.get('start', '0') }}"
-            max="{{ slider_options.get('stop', '100') }}" step="{{ slider_options.get('step', '1') }}"
-            value="{{ old_value or slider_options.get('start', '0') }}">
+          {# The slider only counts as answered once it was moved: it starts in the middle, greyed out, and
+             sends nothing until then (before, an untouched slider was saved as its minimum value). #}
+          {% set s_min = slider_options.get('start', '0')|float %}
+          {% set s_max = slider_options.get('stop', '100')|float %}
+          {% set s_step = slider_options.get('step', '1')|float or 1 %}
+          {% set s_mid = s_min + ((((s_max - s_min) / 2) / s_step)|round(0, 'floor')) * s_step %}
+          <input type="range" class="form-range rat-slider {{ '' if old_value else 'rat-slider-untouched' }}"
+            min="{{ slider_options.get('start', '0') }}" max="{{ slider_options.get('stop', '100') }}"
+            step="{{ slider_options.get('step', '1') }}" value="{{ old_value or (s_mid|int if s_mid == s_mid|int else s_mid) }}"
+            aria-label="{{ question.title }}" data-field="{{ field_name }}">
+          <input type="hidden" name="{{ field_name }}" value="{{ old_value or '' }}">
+          <div class="small text-center rat-slider-value {{ '' if old_value else 'text-muted' }}">{{ old_value or 'Move the slider to answer' }}</div>
 
           {% endif %}
 
@@ -537,6 +546,18 @@
     const submitButton = form.querySelector('button[name="submit"]');
     if (!submitButton) return;
 
+    form.querySelectorAll('.rat-slider').forEach(function (slider) {
+      const hidden = form.querySelector('input[type="hidden"][name="' + slider.dataset.field + '"]');
+      const shown = slider.parentElement.querySelector('.rat-slider-value');
+      function take() {
+        hidden.value = slider.value;
+        slider.classList.remove('rat-slider-untouched');
+        if (shown) { shown.textContent = slider.value; shown.classList.remove('text-muted'); }
+      }
+      slider.addEventListener('input', take);
+      slider.addEventListener('change', take);
+    });
+
     submitButton.addEventListener('click', function (event) {
       let allValid = true;
       const questionCards = form.querySelectorAll('.assessment-card');
@@ -554,10 +575,10 @@
         let questionIsValid = false;
 
         if (displayType === 'short_text' || displayType === 'long_text') {
-          const input = card.querySelector('input[type="text"], textarea');
-          if (input && input.value.trim() !== '') questionIsValid = true;
+          questionIsValid = true;                       // text answers are optional
         } else if (displayType === 'scale_number') {
-          if (card.querySelector('input[type="range"]')) questionIsValid = true;
+          const hidden = card.querySelector('input[type="hidden"]');
+          if (hidden && hidden.value !== '') questionIsValid = true;   // the slider was moved
         } else {
           if (card.querySelector('input:checked')) questionIsValid = true;
         }

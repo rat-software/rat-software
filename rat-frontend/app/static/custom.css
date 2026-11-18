@@ -303,3 +303,8 @@ button:hover .hover-text {
   text-decoration: underline;
 }
 
+
+/* Assessment slider that was not moved yet: grey, so it does not look like an answer */
+.rat-slider-untouched::-webkit-slider-thumb { background: #adb5bd; }
+.rat-slider-untouched::-moz-range-thumb { background: #adb5bd; }
+.rat-slider-untouched { opacity: .75; }

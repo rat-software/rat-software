@@ -126,21 +126,63 @@ def check_open_answers(study, participant, rules=None):
     return good, bad
 
 
-def participant_progress(study, participant):
+def progress_rows(study, participant_id=None):
     """
-    Items of a participant: {(type key, item id): {'query': id, 'done': bool}}.
-    An item is done when all its answers are closed (assessed or skipped).
+    Assigned items per participant: {participant id: {(type key, item id): {'query', 'done', 'skipped'}}}.
+    done: all answers of the item closed (assessed or skipped); skipped: all of them skipped.
+    One query per item type for the whole study (or one participant).
     """
-    items = {}
+    out = {}
     for t in ITEM_TYPES:
         fk = getattr(Answer, t.fk)
-        stmt = (select(fk, t.model.query_id, func.min(Answer.status))
+        stmt = (select(Answer.participant_id, fk, t.model.query_id, func.min(Answer.status), func.max(Answer.status))
                 .join(t.model, t.model.id == fk)
-                .where(Answer.participant_id == participant.id, Answer.study_id == study.id)
-                .group_by(fk, t.model.query_id))
-        for item_id, query_id, min_status in db.session.execute(stmt):
-            items[(t.key, item_id)] = {'query': query_id, 'done': (min_status or 0) != 0}
-    return items
+                .where(Answer.study_id == study.id))
+        if participant_id is not None:
+            stmt = stmt.where(Answer.participant_id == participant_id)
+        stmt = stmt.group_by(Answer.participant_id, fk, t.model.query_id)
+        for pid, item_id, query_id, lo, hi in db.session.execute(stmt):
+            out.setdefault(pid, {})[(t.key, item_id)] = {'query': query_id, 'done': (lo or 0) != 0,
+                                                         'skipped': lo == 2 and hi == 2}
+    return out
+
+
+def participant_progress(study, participant):
+    """Items of a participant: {(type key, item id): {'query', 'done', 'skipped'}}."""
+    return progress_rows(study, participant.id).get(participant.id, {})
+
+
+def assessable_totals(study, rules=None):
+    """(number of assessable items, number of queries that have assessable items) under the current settings."""
+    rules = rules or StudyRules(study)
+    items, queries = 0, set()
+    for t in allowed_types(study):
+        for _, query_id in db.session.execute(select(t.model.id, t.model.query_id)
+                                              .where(t.model.study_id == study.id, *rules.conditions(t))):
+            items += 1
+            queries.add(query_id)
+    return items, len(queries)
+
+
+def summary(study, progress, totals):
+    """
+    The numbers shown to researchers and participants, from one rule:
+    {'unit': 'queries' | 'items', 'all', 'open', 'closed', 'skipped'}.
+    all = the participant's limit, but never more than there is to assess (and never less than done).
+    """
+    items, queries = totals
+    if study.group_by_query:
+        seen = {v['query'] for v in progress.values()}
+        unfinished = {v['query'] for v in progress.values() if not v['done']}
+        closed = len(seen - unfinished)
+        limit = study.max_queries_per_participant if study.limit_by_query and (study.max_queries_per_participant or 0) > 0 else None
+        total = max(min(limit, queries) if limit else queries, len(seen))
+        return {'unit': 'queries', 'all': total, 'open': max(0, total - closed), 'closed': closed, 'skipped': 0}
+    done = sum(1 for v in progress.values() if v['done'])
+    skipped = sum(1 for v in progress.values() if v['skipped'])
+    limit = study.max_results_per_participant if study.limit_per_participant and (study.max_results_per_participant or 0) > 0 else None
+    total = max(min(limit, items) if limit else items, done)
+    return {'unit': 'items', 'all': total, 'open': max(0, total - done), 'closed': done - skipped, 'skipped': skipped}
 
 
 def _active(since):

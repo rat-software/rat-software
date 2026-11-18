@@ -72,51 +72,11 @@ def assessments(study_id, participant_id):
     study = Study.query.get_or_404(study_id)
     participant = Participant.query.get_or_404(participant_id)
     
-    questions_count = len(study.questions) if study.questions else 1
-    
-    if study.group_by_query:
-        progress = assignment.participant_progress(study, participant)
-        seen_queries = {v['query'] for v in progress.values()}
-        open_queries = {v['query'] for v in progress.values() if not v['done']}
+    # same numbers as on the researcher's participant list (app/utils/assignment.py summary)
+    n = assignment.summary(study, assignment.participant_progress(study, participant), assignment.assessable_totals(study))
+    answers_all = max(n['all'], 1)
+    answers_closed = n['closed'] + n['skipped']
 
-        answers_closed = len(seen_queries) - len(open_queries)
-        answers_open = len(open_queries)
-        
-        if (study.max_queries_per_participant or 0) > 0:
-            answers_all = study.max_queries_per_participant
-            if (answers_closed + answers_open) > answers_all:
-                answers_all = answers_closed + answers_open
-        else:
-            answers_all = answers_closed + answers_open
-            
-        if answers_all == 0: answers_all = 1
-            
-    else:
-        closed_answer_rows = Answer.query.filter(
-            Answer.participant_id == participant_id, 
-            Answer.study_id == study_id, 
-            Answer.status.in_([1, 2])
-        ).count()
-        
-        open_answer_rows = Answer.query.filter(
-            Answer.participant_id == participant_id, 
-            Answer.study_id == study_id, 
-            Answer.status == 0
-        ).count()
-        
-        answers_closed = closed_answer_rows // questions_count
-        answers_open = open_answer_rows // questions_count
-        
-        if study.limit_per_participant and (study.max_results_per_participant or 0) > 0:
-            answers_all = study.max_results_per_participant
-            if (answers_closed + answers_open) > answers_all:
-                answers_all = answers_closed + answers_open
-        else:
-            answers_all = answers_closed + answers_open
-            
-        if answers_all == 0:
-            answers_all = 1
-            
     pct = round((answers_closed / answers_all) * 100) if answers_all > 0 else 0
     if pct > 100: pct = 100
     
@@ -377,8 +337,8 @@ def assessment(participant_id, study_id):
         elif 'submit' in request.form:
             validation_ok, errors = True, {}
             for answer in answers_for_item:
-                if answer.question.questiontype.display not in ['short_text', 'long_text', 'scale_number'] and not submitted_values.get(answer.question_id):
-                    validation_ok = False; errors[answer.question_id] = "Required."
+                if answer.question.questiontype.display not in ['short_text', 'long_text'] and not submitted_values.get(answer.question_id):
+                    validation_ok = False; errors[answer.question_id] = "Please answer this question."
             if validation_ok:
                 rt_map = {'result': 1, 'result_ai': 2, 'result_chatbot': 4, 'serp': 5, 'result_ai_source': 6, 'result_image': 7}
                 for answer in answers_to_update:

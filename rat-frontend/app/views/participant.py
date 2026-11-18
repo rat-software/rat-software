@@ -7,6 +7,7 @@ landing panels, concurrent signup pipelines, and session recovery routes.
 """
 
 from .. import app, db
+from ..utils import assignment
 from ..utils.access import study_access_required, can_access_study
 from ..utils.participant_session import participant_required, remember_participant, check_code
 from flask_security import login_required
@@ -42,80 +43,14 @@ def participants(id):
         str: Rendered researcher-facing participants list view layout.
     """
     study = Study.query.get_or_404(id)
+    # Same numbers as the participant sees (app/utils/assignment.py summary): one query per item type
+    # for the whole study, counted against what can actually be assessed under the current settings.
+    rows = assignment.progress_rows(study)
+    totals = assignment.assessable_totals(study)
     info = []
-    questions_count = len(study.questions) or 1
-
-    # All numbers are computed with one grouped query for the whole study instead of
-    # several queries per participant (the page took ~1 s per 30 participants).
-    if study.group_by_query:
-        query_id = func.coalesce(Result.query_id, ResultAi.query_id, ResultChatbot.query_id, Serp.query_id,
-                                 ResultAiSource.query_id, ResultImage.query_id)
-        rows = (db.session.query(Answer.participant_id, query_id,
-                                 func.max(case((Answer.status == 0, 1), else_=0)))
-                .outerjoin(Result, Result.id == Answer.result_id)
-                .outerjoin(ResultAi, ResultAi.id == Answer.result_ai_id)
-                .outerjoin(ResultChatbot, ResultChatbot.id == Answer.result_chatbot_id)
-                .outerjoin(Serp, Serp.id == Answer.result_serp_id)
-                .outerjoin(ResultAiSource, ResultAiSource.id == Answer.result_ai_source_id)
-                .outerjoin(ResultImage, ResultImage.id == Answer.result_image_id)
-                .filter(Answer.study_id == study.id)
-                .group_by(Answer.participant_id, query_id)
-                .all())
-        queries_by_participant = {}
-        for pid, q_id, has_open in rows:
-            if q_id is None:
-                continue
-            seen, open_ = queries_by_participant.setdefault(pid, (set(), set()))
-            seen.add(q_id)
-            if has_open:
-                open_.add(q_id)
-        total_study_queries = db.session.query(Query.id).filter_by(study_id=study.id).count()
-    else:
-        status_counts = {}
-        for pid, status, n in (db.session.query(Answer.participant_id, Answer.status, func.count(Answer.id))
-                               .filter(Answer.study_id == study.id)
-                               .group_by(Answer.participant_id, Answer.status).all()):
-            status_counts[(pid, status)] = n
-
     for participant in study.participants:
-        if study.group_by_query:
-            seen_queries, open_queries = queries_by_participant.get(participant.id, (set(), set()))
-
-            closed_count = len(seen_queries) - len(open_queries)
-            skipped_count = 0
-
-            has_more_queries = total_study_queries > len(seen_queries)
-            
-            if (study.max_queries_per_participant or 0) > 0:
-                all_count = study.max_queries_per_participant
-                # Prevent target from being larger than what exists
-                if all_count > total_study_queries:
-                    all_count = total_study_queries
-            else:
-                # Only add +1 to the target if there is actually another query left in the database
-                all_count = len(seen_queries) + (1 if len(open_queries) == 0 and has_more_queries else 0)
-                
-            open_count = all_count - closed_count
-            if open_count < 0: open_count = 0
-            
-        else:
-            closed_count = status_counts.get((participant.id, 1), 0) // questions_count
-            skipped_count = status_counts.get((participant.id, 2), 0) // questions_count
-            finished_count = closed_count + skipped_count
-            open_ans_count = status_counts.get((participant.id, 0), 0) // questions_count
-
-            if study.limit_per_participant and (study.max_results_per_participant or 0) > 0:
-                all_count = study.max_results_per_participant
-                if finished_count > all_count: all_count = finished_count
-            else:
-                all_count = finished_count + open_ans_count
-                if open_ans_count == 0:
-                    all_count = finished_count + 1
-
-            open_count = all_count - finished_count
-            if open_count < 0: open_count = 0
-
-        info.append([participant, all_count, open_count, closed_count, skipped_count])
+        n = assignment.summary(study, rows.get(participant.id, {}), totals)
+        info.append([participant, n['all'], n['open'], n['closed'], n['skipped']])
 
     return render_template('participants/participants.html', study=study, info=info)
 
@@ -141,125 +76,13 @@ def participant(id):
     form = ConfirmationForm()
     
     info = []
-    
     for study in participant.studies:
-        questions_count = len(study.questions)
-        if questions_count == 0:
+        if not study.questions:
             info.append([study.id, 0, 0, 0, 0])
             continue
-
-        allowed_types = [t.strip().lower() for t in study.assessable_result_types_text.split(',')] if study.assessable_result_types_text else []
-
-        if study.group_by_query and study.limit_by_query:
-            # DASHBOARD ZÄHLT QUERIES
-            all_ans = db.session.query(Answer).filter(Answer.participant_id == participant.id, Answer.study_id == study.id).all()
-            seen_queries = set()
-            open_queries = set()
-            for ans in all_ans:
-                q_id = None
-                if ans.result_id and ans.result.query_id: q_id = ans.result.query_id
-                elif ans.result_ai_id and ans.result_ai.query_id: q_id = ans.result_ai.query_id
-                elif ans.result_chatbot_id and ans.result_chatbot.query_id: q_id = ans.result_chatbot.query_id
-                elif ans.result_serp_id and ans.result_serp.query_id: q_id = ans.result_serp.query_id
-                elif ans.result_ai_source_id and ans.result_ai_source.query_id: q_id = ans.result_ai_source.query_id
-                elif ans.result_image_id and ans.result_image.query_id: q_id = ans.result_image.query_id
-                if q_id:
-                    seen_queries.add(q_id)
-                    if ans.status == 0: open_queries.add(q_id)
-            
-            closed_count = len(seen_queries) - len(open_queries)
-            skipped_count = 0 
-            
-            # Count actual queries in DB
-            total_study_queries = db.session.query(Query.id).filter_by(study_id=study.id).count()
-            has_more_queries = total_study_queries > len(seen_queries)
-            
-            if (study.max_queries_per_participant or 0) > 0:
-                all_count = study.max_queries_per_participant
-                # Prevent target from exceeding available queries
-                if all_count > total_study_queries:
-                    all_count = total_study_queries
-            else:
-                all_count = len(seen_queries) + (1 if len(open_queries) == 0 and has_more_queries else 0)
-                
-            open_count = all_count - closed_count
-            if open_count < 0: open_count = 0
-            
-            info.append([study.id, all_count, open_count, closed_count, skipped_count])
-            
-        else:
-            # DASHBOARD ZÄHLT ITEMS
-            base_query = db.session.query(Answer).filter(Answer.participant_id == participant.id, Answer.study_id == study.id)
-            
-            closed_count = (base_query.filter(Answer.status == 1).count() // questions_count)
-            skipped_count = (base_query.filter(Answer.status == 2).count() // questions_count)
-            finished_count = closed_count + skipped_count
-            open_ans_count = (base_query.filter(Answer.status == 0).count() // questions_count)
-
-            # COUNT HOW MANY VALID ITEMS EXIST IN THE STUDY
-            total_valid_items = 0
-            
-            # Helper for ranges
-            ranges = RangeStudy.query.filter_by(study=study.id).all()
-            
-            if 'organic' in allowed_types:
-                q = db.session.query(Result).filter_by(study_id=study.id)
-                if not study.live_link_mode and not study.assess_failed:
-                    q = q.join(ResultSource).filter(ResultSource.progress == 1)
-                if study.result_count: 
-                    q = q.filter(Result.position <= study.result_count)
-                if ranges: 
-                    q = q.filter(or_(*[and_(Result.position >= r.range_start, Result.position <= r.range_end) for r in ranges]))
-                total_valid_items += q.count()
-                
-            if 'ai_overview' in allowed_types or 'ai overview' in allowed_types:
-                total_valid_items += db.session.query(ResultAi).filter_by(study_id=study.id).count()
-                
-            if 'chatbot' in allowed_types:
-                total_valid_items += db.session.query(ResultChatbot).filter_by(study_id=study.id).count()
-                
-            if 'serp' in allowed_types:
-                total_valid_items += db.session.query(Serp).filter_by(study_id=study.id).count()
-                
-            if 'ai_source' in allowed_types:
-                q = db.session.query(ResultAiSource).filter_by(study_id=study.id)
-                if not study.live_link_mode and not study.assess_failed:
-                    q = q.filter(ResultAiSource.progress == 1)
-                if study.result_count: 
-                    q = q.filter(ResultAiSource.position <= study.result_count)
-                if ranges: 
-                    q = q.filter(or_(*[and_(ResultAiSource.position >= r.range_start, ResultAiSource.position <= r.range_end) for r in ranges]))
-                total_valid_items += q.count()
-                
-            if 'image' in allowed_types or 'image result' in allowed_types:
-                q = db.session.query(ResultImage).filter_by(study_id=study.id)
-                if not study.live_link_mode and not study.assess_failed:
-                    q = q.filter(ResultImage.progress == 1)
-                if study.result_count: 
-                    q = q.filter(ResultImage.position <= study.result_count)
-                if ranges: 
-                    q = q.filter(or_(*[and_(ResultImage.position >= r.range_start, ResultImage.position <= r.range_end) for r in ranges]))
-                total_valid_items += q.count()
-
-            has_more_items = total_valid_items > finished_count
-
-            if study.limit_per_participant and (study.max_results_per_participant or 0) > 0:
-                all_count = study.max_results_per_participant
-                # Prevent target from exceeding available items
-                if all_count > total_valid_items: 
-                    all_count = total_valid_items
-                if finished_count > all_count: 
-                    all_count = finished_count
-            else:
-                all_count = finished_count + open_ans_count
-                # Only add +1 if there are actually unassigned items left in the database
-                if open_ans_count == 0 and has_more_items:
-                    all_count = finished_count + 1 
-
-            open_count = all_count - finished_count
-            if open_count < 0: open_count = 0
-
-            info.append([study.id, all_count, open_count, closed_count, skipped_count])
+        n = assignment.summary(study, assignment.participant_progress(study, participant),
+                               assignment.assessable_totals(study))
+        info.append([study.id, n['all'], n['open'], n['closed'], n['skipped']])
 
     if request.method == 'POST':
         if 'download' in request.form:
@@ -301,17 +124,17 @@ def new_participant(study_id):
     # No pessimistic locking required
     study = Study.query.get_or_404(study_id)
     
-    # Generate new unique participant parameters
-    max_id = db.session.query(func.max(Participant.id)).scalar() or 0
+    # The name comes from the participant's own id, assigned by the database on insert: two people
+    # joining at the same moment can no longer get the same name (before: max(id) + 1, read first).
     participant = Participant(
-        name='user' + str(max_id + 1),
+        name='user-new',
         created_at=datetime.now(),
         password=random.randint(1000, 9999)
     )
     participant.studies.append(study)
     db.session.add(participant)
-
-    # Directly commit data transactions without temporary placeholders
+    db.session.flush()
+    participant.name = 'user' + str(participant.id)
     db.session.commit()
     
     # --- NEW: Track the "Participant Joined" Milestone Event ---
@@ -339,7 +162,10 @@ def returning_participant(study_id):
 
     if form.is_submitted():
         study = db.get_or_404(Study, study_id)
-        participant = Participant.query.filter(Participant.name == (form.username.data or '').strip()).first()
+        # Older data can have two participants with the same name (see join): take the one whose code fits.
+        candidates = Participant.query.filter(Participant.name == (form.username.data or '').strip()).order_by(Participant.id).all()
+        code = str(form.password.data or '').strip()
+        participant = next((p for p in candidates if str(p.password) == code), candidates[0] if candidates else None)
         result = check_code(participant, form.password.data)
 
         if result == 'ok':

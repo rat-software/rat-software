@@ -12,7 +12,7 @@ from ..models import Study, Query
 from flask import render_template, flash, redirect, url_for, request
 from flask_security import login_required
 from datetime import datetime
-from ..models import Result, Serp, Scraper, ResultAi, ResultChatbot
+from ..models import Result, Serp, Scraper, ResultAi, ResultChatbot, ResultImage
 
 @app.route('/study/<id>/queries', methods=['GET', 'POST'])
 @login_required
@@ -120,19 +120,21 @@ def delete_query(query_id):
         return redirect(url_for('queries', id=study_id))
     
     # 1. Count associated records across all available search media layers
-    organic_count = db.session.query(Result).filter_by(query=query_obj.id).count()
-    serp_count = db.session.query(Serp).filter_by(query=query_obj.id).count()
+    organic_count = db.session.query(Result).filter_by(query_id=query_obj.id).count()
+    serp_count = db.session.query(Serp).filter_by(query_id=query_obj.id).count()
     ai_count = db.session.query(ResultAi).filter_by(query_id=query_obj.id).count()
     chatbot_count = db.session.query(ResultChatbot).filter_by(query_id=query_obj.id).count()
+    image_count = db.session.query(ResultImage).filter_by(query_id=query_obj.id).count()
     
-    total_results = organic_count + serp_count + ai_count + chatbot_count
+    total_results = organic_count + serp_count + ai_count + chatbot_count + image_count
     
     # 2. Block the action if dependent historical entries rely on this reference key
     if total_results > 0:
-        flash('Cannot delete keyword: It already has scraped results associated with it.', 'danger')
+        flash(f'This search query cannot be deleted: {total_results} result(s) were already collected for it. '
+              'Results are part of the study data and are kept.', 'danger')
     else:
         # 3. Safe termination path: Purge any pending scraper worker requests linked to this item
-        db.session.query(Scraper).filter_by(query=query_obj.id).delete()
+        db.session.query(Scraper).filter_by(query_id=query_obj.id).delete()
         
         # 4. Remove the core query entity record from transaction contexts
         db.session.delete(query_obj)

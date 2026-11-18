@@ -310,6 +310,7 @@
       </div>
 
       <div id="section-study-design" style="display: none;">
+        <input type="hidden" name="sections_sent" value="design">  <!-- disabled with the section: the server then keeps its saved values -->
         
 
 
@@ -712,6 +713,7 @@
 
 
       <div class="card mb-4 shadow-sm border-secondary" id="classifiers-card" style="display: none;">
+        <input type="hidden" name="sections_sent" value="classifiers">  <!-- disabled with the section: the server then keeps its saved values -->
         <!-- CARD HEADER (Only for Expand/Collapse) -->
         <div class="card-header bg-white py-3 config-section-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseClassifiers" aria-expanded="true" aria-controls="collapseClassifiers">
           <span class="fw-bold text-dark">
@@ -874,9 +876,9 @@
       <div id="ui-warning-unsaved-bottom" class="alert alert-warning border-warning d-none align-items-center floating-save-warning" style="background-color: #fff3cd;">
           <i class="fa-solid fa-triangle-exclamation fs-4 me-3 text-warning"></i>
           <div class="text-dark flex-grow-1">
-            <strong>Unsaved configuration properties captured!</strong> Commit modifications to sync live structures.
+            <strong>You have unsaved changes.</strong> Click "Save Now" to keep them.
           </div>
-          <button type="button" class="btn btn-primary btn-sm ms-3 fw-bold shadow-sm" onclick="document.getElementById('study-settings-form').submit();">
+          <button type="button" class="btn btn-primary btn-sm ms-3 fw-bold shadow-sm" onclick="window.ratSaving = true; document.getElementById('study-settings-form').submit();">
             <i class="fa-solid fa-floppy-disk me-1"></i> Save Now
           </button>
       </div>
@@ -1515,7 +1517,7 @@
         modeSelector.addEventListener('change', (e) => {
             if (isDirty && previousMode !== 'unselected') {
                 const confirmSwitch = window.confirm(
-                    "You have unsaved configuration changes.\n\nSwitching templates will alter the interface and reset hidden fields. Are you sure you want to proceed without saving first?"
+                    "You have unsaved changes.\n\nSwitching the scenario hides some sections. What is already saved in them is kept (and comes back when you switch again), but changes you have not saved yet are lost. Switch anyway?"
                 );
                 if (!confirmSwitch) {
                     modeSelector.value = previousMode;
@@ -1550,6 +1552,11 @@
     };
 
     if (settingsForm) {
+        // warn before leaving the page with unsaved settings (questions, filters, upload ... leave the page)
+        settingsForm.addEventListener('submit', () => { window.ratSaving = true; });
+        window.addEventListener('beforeunload', (e) => {
+            if (isDirty && !window.ratSaving) { e.preventDefault(); e.returnValue = ''; }
+        });
         settingsForm.addEventListener('input', checkDirtyState);
         settingsForm.addEventListener('change', checkDirtyState);
 

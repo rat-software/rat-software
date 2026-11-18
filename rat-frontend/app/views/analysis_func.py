@@ -47,38 +47,15 @@ def get_result_stats(study):
     """
     from ..models import Serp 
     
-    max_retries = 3 
-    
-    scrapers_all = db.session.query(Scraper.id).filter(Scraper.study_id == study.id).count()
-    scrapers_done = db.session.query(Scraper.id).filter(
-        Scraper.study_id == study.id,
-        or_(Scraper.progress == 1, and_(Scraper.progress == -1, Scraper.counter >= max_retries)) 
-    ).count()
-    scraper_percent = (scrapers_done / scrapers_all) * 100 if scrapers_all > 0 else 0
-
+    max_retries = 3
     total_results_to_process = db.session.query(Result.id).filter(Result.study_id == study.id).count()
-    
+
+    # same definition as the study page (app/utils/collection.py)
+    from ..utils.collection import collection_progress
     if study.live_link_mode:
         collection_status_display = "N/A (Live Mode)"
     else:
-        collection_status_percent = scraper_percent
-        if total_results_to_process > 0 or scrapers_all > 0:
-            finished_sources = db.session.query(ResultSource.result_id).join(Result).filter(
-                Result.study_id == study.id,
-                or_(ResultSource.progress == 1, and_(ResultSource.progress == -1, ResultSource.counter >= max_retries))
-            ).count()
-
-            total_tasks = scrapers_all + total_results_to_process
-            finished_tasks = scrapers_done + finished_sources
-            
-            if total_tasks > 0:
-                collection_status_percent = (finished_tasks / total_tasks) * 100
-            elif scrapers_done == scrapers_all and scrapers_all > 0:
-                collection_status_percent = 100
-            else:
-                collection_status_percent = 0
-                
-        collection_status_display = f"{round(collection_status_percent)}%"
+        collection_status_display = f"{collection_progress(study.id)['percent']}%"
 
     search_engines_count = db.session.query(Result.engine_text).filter(
         Result.study_id == study.id, 
@@ -680,69 +657,52 @@ def get_overlap_stats(study):
 
 def get_query_evaluation_stats(study):
     """
-    Monitors question progress status filtered individually per query.
-    Optimized mapping queries to drastically reduce SQLAlchemy object initialization overhead.
+    Assessment progress per query, from the same rules as the assignment (app/utils/assignment.py):
+      items             assessable items of the query (current settings, all result types incl. AI sources, images)
+      participants      participants who finished the query (all their items of it assessed or skipped)
+      open              participants who are working on the query now
+      progress_pct      share of the items assessed by at least one participant
     """
-    from ..models import Serp
-    
-    queries = {q.id: {
-        "text": q.query, "total_items": 0, 
-        "finished_answers": 0, "open_answers": 0, 
-        "unique_participants": set()
-    } for q in study.queries}
-    
+    from sqlalchemy import select
+    from ..utils import assignment as asg
+
+    queries = {q.id: {"text": q.query, "items": set(), "covered": set(), "finished": set(), "active": set()}
+               for q in study.queries}
     if not queries:
         return None
-        
-    # OPTIMIZATION: Fetch tuple mappings directly to bypass slow SQLAlchemy Model loading
-    res_map = {r[0]: r[1] for r in db.session.query(Result.id, Result.query_id).filter_by(study_id=study.id).all()}
-    ai_map = {r[0]: r[1] for r in db.session.query(ResultAi.id, ResultAi.query_id).filter_by(study_id=study.id).all()}
-    chat_map = {r[0]: r[1] for r in db.session.query(ResultChatbot.id, ResultChatbot.query_id).filter_by(study_id=study.id).all()}
-    serp_map = {r[0]: r[1] for r in db.session.query(Serp.id, Serp.query_id).filter_by(study_id=study.id).all()}
-    
-    for q_id in res_map.values(): queries[q_id]["total_items"] += 1
-    for q_id in ai_map.values(): queries[q_id]["total_items"] += 1
-    for q_id in chat_map.values(): queries[q_id]["total_items"] += 1
-    for q_id in serp_map.values(): queries[q_id]["total_items"] += 1
-    
-    # Process all answers via raw tuple projection to save memory
-    answers = db.session.query(
-        Answer.result_id, Answer.result_ai_id, Answer.result_chatbot_id, 
-        Answer.result_serp_id, Answer.status, Answer.participant_id
-    ).filter_by(study_id=study.id).all()
-    
-    for r_id, ai_id, chat_id, serp_id, status, p_id in answers:
-        q_id = None
-        if r_id: q_id = res_map.get(r_id)
-        elif ai_id: q_id = ai_map.get(ai_id)
-        elif chat_id: q_id = chat_map.get(chat_id)
-        elif serp_id: q_id = serp_map.get(serp_id)
-        
-        if q_id and q_id in queries:
-            if status in [1, 2]: # Completed (1) OR Skipped (2)
-                queries[q_id]["finished_answers"] += 1
-                if p_id: 
-                    queries[q_id]["unique_participants"].add(p_id)
-            elif status == 0: # Open / In Progress
-                queries[q_id]["open_answers"] += 1
-                
-    num_questions = len(study.questions) or 1
+    rules = asg.StudyRules(study)
+    for t in asg.allowed_types(study) or asg.ITEM_TYPES:
+        for item_id, query_id in db.session.execute(select(t.model.id, t.model.query_id)
+                                                    .where(t.model.study_id == study.id, *rules.conditions(t))):
+            if query_id in queries:
+                queries[query_id]["items"].add((t.key, item_id))
+    per_participant = {}
+    for pid, items in asg.progress_rows(study).items():
+        for key, v in items.items():
+            q = queries.get(v['query'])
+            if q is None:
+                continue
+            if v['done']:
+                q["covered"].add(key)
+            state = per_participant.setdefault((pid, v['query']), [True])
+            state[0] = state[0] and v['done']
+    for (pid, query_id), (all_done,) in per_participant.items():
+        (queries[query_id]["finished"] if all_done else queries[query_id]["active"]).add(pid)
+
     result_list = []
-    
     for q_id, data in queries.items():
-        expected_answers = data["total_items"] * num_questions
-        progress_pct = (data["finished_answers"] / expected_answers * 100) if expected_answers > 0 else 0
-        
+        n_items = len(data["items"])
+        covered = len(data["covered"] & data["items"])
         result_list.append({
             "id": q_id,
             "query_text": data["text"],
-            "items": data["total_items"],
-            "participants_count": len(data["unique_participants"]),
-            "finished_answers": data["finished_answers"],
-            "open_answers": data["open_answers"],
-            "expected_answers": expected_answers,
-            "progress_pct": round(progress_pct, 1)
+            "items": n_items,
+            "participants_count": len(data["finished"]),
+            "open_answers": len(data["active"]),
+            "finished_answers": covered,
+            "expected_answers": n_items,
+            "progress_pct": round(100 * covered / n_items, 1) if n_items else 0,
         })
-        
+
     result_list.sort(key=lambda x: x["progress_pct"])
     return result_list
