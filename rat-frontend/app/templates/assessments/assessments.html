@@ -6,7 +6,8 @@
 {% block content %}
 <h1 class="sr-only">RAT</h1>
 
-{% if is_preview %}
+{% if pretest %}{% include "assessments/_pretest_bar.html" %}{% endif %}
+{% if is_preview and not pretest %}
 <div class="alert alert-info text-center fw-bold shadow-sm mb-4">
     <i class="fa-solid fa-flask me-2"></i> PRETEST-MODE: This is a preview of the completion screen.
 </div>

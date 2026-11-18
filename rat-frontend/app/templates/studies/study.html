@@ -668,6 +668,49 @@
         </div>
       </div>
 
+      <div id="section-launch" class="card mb-4 shadow border-success" style="border-width: 2px !important; display: none;">
+          <div class="card-header bg-white py-3">
+              <h5 class="fw-bold text-success mb-0"><i class="fa-solid fa-rocket me-2"></i> Launch & Invite Participants</h5>
+          </div>
+          <div class="card-body p-4 bg-white">
+              <p class="text-secondary small mb-3">The options for inviting participants will remain limited until all necessary conditions of the study design, as described below, have been validated.</p>
+            
+              <div id="smart-lock-warnings-container" class="mb-4"></div>
+
+              <div class="mb-4 p-3 bg-light border border-info rounded shadow-sm">
+              <h6 class="fw-bold text-info mb-2"><i class="fa-solid fa-flask me-2"></i> Pretest & Preview</h6>
+              <p class="text-muted small mb-3">Go through the whole study as a participant would: welcome page, pre-survey,
+                one assessment page per result type, post-survey and end page. Nothing is saved.</p>
+              <a href="{{ url_for('pretest', study_id=study.id) }}" class="btn btn-info fw-bold mb-3" target="_blank">
+                <i class="fa-solid fa-play me-1"></i> Run full pretest</a>
+              <div class="small text-muted mb-2">Or open single pages:</div>
+          <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('preview_welcome', study_id=study.id) }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-door-open me-1"></i> Test Welcome Page</a>
+            <a href="{{ url_for('preview_survey', study_id=study.id, survey_type='pre') }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-eye me-1"></i> Test Pre-Survey</a>
+            <a href="{{ url_for('preview_assessment', study_id=study.id) }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-magnifying-glass me-1"></i> Test Assessment</a>
+            <a href="{{ url_for('preview_survey', study_id=study.id, survey_type='post') }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-eye me-1"></i> Test Post-Survey</a>
+            <a href="{{ url_for('preview_completed', study_id=study.id) }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-flag-checkered me-1"></i> Test End Page</a>
+        </div>
+      </div>
+
+              <div class="d-flex flex-column flex-md-row gap-3 justify-content-between align-items-md-center p-3 bg-light border rounded shadow-sm">
+                  <div>
+                      <h6 class="fw-bold text-dark mb-1">Participant Invitation</h6>
+                      <span class="text-muted small">Distribute this link to invite participants for this study.</span>
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                      <button type="button" id="btn-invite-link" class="btn btn-secondary fw-bold px-4 disabled" data-bs-toggle="modal" data-bs-target="#inviteURLmodal">
+                          <i class="fa-solid fa-lock me-2" id="invite-lock-icon"></i> <span id="invite-btn-text">Invitation locked</span>
+                      </button>
+                      {% if study.participants|length > 0 %}
+                      <a href="{{ url_for('participants', id=study.id) }}" class="btn btn-outline-success fw-bold"><i class="fa-solid fa-users me-1"></i> Track Subjects</a>
+                      {% endif %}
+                  </div>
+              </div>
+          </div>
+      </div>
+
+
       <div class="card mb-4 shadow-sm border-secondary" id="classifiers-card" style="display: none;">
         <!-- CARD HEADER (Only for Expand/Collapse) -->
         <div class="card-header bg-white py-3 config-section-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseClassifiers" aria-expanded="true" aria-controls="collapseClassifiers">
@@ -845,45 +888,6 @@
       </div>
 
     </form>
-
-
-    <div id="section-launch" class="card mb-5 shadow border-success" style="border-width: 2px !important; display: none;">
-        <div class="card-header bg-white py-3">
-            <h5 class="fw-bold text-success mb-0"><i class="fa-solid fa-rocket me-2"></i> Launch & Invite Participants</h5>
-        </div>
-        <div class="card-body p-4 bg-white">
-            <p class="text-secondary small mb-3">The options for inviting participants will remain limited until all necessary conditions of the study design, as described below, have been validated.</p>
-            
-            <div id="smart-lock-warnings-container" class="mb-4"></div>
-
-            <div class="mb-4 p-3 bg-light border border-info rounded shadow-sm">
-            <h6 class="fw-bold text-info mb-2"><i class="fa-solid fa-flask me-2"></i> Pretest & Preview</h6>
-            <p class="text-muted small mb-3">Test your study with the pretest and posttest surveys.</p>
-        <div class="d-flex flex-wrap gap-2">
-          <a href="{{ url_for('preview_welcome', study_id=study.id) }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-door-open me-1"></i> Test Welcome Page</a>
-          <a href="{{ url_for('preview_survey', study_id=study.id, survey_type='pre') }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-eye me-1"></i> Test Pre-Survey</a>
-          <a href="{{ url_for('preview_assessment', study_id=study.id) }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-magnifying-glass me-1"></i> Test Assessment</a>
-          <a href="{{ url_for('preview_survey', study_id=study.id, survey_type='post') }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-eye me-1"></i> Test Post-Survey</a>
-          <a href="{{ url_for('preview_completed', study_id=study.id) }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-flag-checkered me-1"></i> Test End Page</a>
-      </div>
-    </div>
-
-            <div class="d-flex flex-column flex-md-row gap-3 justify-content-between align-items-md-center p-3 bg-light border rounded shadow-sm">
-                <div>
-                    <h6 class="fw-bold text-dark mb-1">Participant Invitation</h6>
-                    <span class="text-muted small">Distribute this link to invite participants for this study.</span>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                    <button type="button" id="btn-invite-link" class="btn btn-secondary fw-bold px-4 disabled" data-bs-toggle="modal" data-bs-target="#inviteURLmodal">
-                        <i class="fa-solid fa-lock me-2" id="invite-lock-icon"></i> <span id="invite-btn-text">Invitation locked</span>
-                    </button>
-                    {% if study.participants|length > 0 %}
-                    <a href="{{ url_for('participants', id=study.id) }}" class="btn btn-outline-success fw-bold"><i class="fa-solid fa-users me-1"></i> Track Subjects</a>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
 
 
     <div class="card mb-5 border-secondary shadow-sm">

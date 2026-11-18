@@ -5,7 +5,8 @@
 {% block content %}
 <h1 class="sr-only">{{ title }}</h1>
 
-{% if is_preview %}
+{% if pretest %}{% include "assessments/_pretest_bar.html" %}{% endif %}
+{% if is_preview and not pretest %}
 <div class="alert alert-info text-center fw-bold shadow-sm mt-3 mb-1">
     <i class="fa-solid fa-flask me-2"></i> PRETEST MODE: This is a preview. Answers will not be saved.
 </div>
@@ -182,7 +183,10 @@ document.addEventListener('DOMContentLoaded', function() {
             const firstError = document.querySelector('.is-invalid');
             if (firstError) firstError.scrollIntoView({behavior: 'smooth', block: 'center'});
         } else {
-            {% if is_preview %}
+            {% if pretest %}
+            event.preventDefault();
+            window.location.href = {{ (pretest.next_url or pretest.exit_url)|tojson }};
+            {% elif is_preview %}
             event.preventDefault();
             alert('Pretest successful! The validation has been passed.\n\nIn a real study, the participant would now be directed to the next step.');
             {% endif %}

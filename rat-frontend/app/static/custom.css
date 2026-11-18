@@ -1,8 +1,25 @@
 body {
   padding-top: 100px;
   /*padding-bottom: 100px;*/
-  background-color: #f8f9fa !important;
+  background-color: #eef1f5 !important;   /* light grey, so white cards stand out (also on projectors) */
   font-size: 1rem;
+}
+
+/* Cards: clearly separated from the page background */
+.card {
+  border: 1px solid #d3d9e0;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, .08), 0 1px 2px rgba(16, 24, 40, .04);
+}
+.card.shadow-sm {
+  box-shadow: 0 1px 4px rgba(16, 24, 40, .10), 0 1px 2px rgba(16, 24, 40, .05) !important;
+}
+.card > .card-header.bg-white,
+.card > .card-header:not([class*="bg-"]) {
+  background-color: #f6f8fa !important;
+  border-bottom: 1px solid #dfe3e8;
+}
+.card > .card-header.bg-light {
+  background-color: #eef1f4 !important;
 }
 
 .bg-blue {

@@ -12,6 +12,7 @@ from app.views.question import questions
 from .. import app, db, csrf
 from ..utils.access import study_access_required, study_id_of_serp
 from ..utils.participant_session import participant_required
+from ..utils import assignment
 from flask_security import login_required
 from ..models import Study, Participant, Answer, Question, Result, ResultAi, ResultChatbot, ResultSource, Serp, RangeStudy, Query, ResultType, ResultAiSource, ResultImage
 from flask import render_template, flash, redirect, url_for, request
@@ -74,24 +75,10 @@ def assessments(study_id, participant_id):
     questions_count = len(study.questions) if study.questions else 1
     
     if study.group_by_query:
-        all_answers = Answer.query.filter_by(participant_id=participant_id, study_id=study_id).all()
-        seen_queries = set()
-        open_queries = set()
-        
-        for ans in all_answers:
-            q_id = None
-            if ans.result_id and ans.result.query_id: q_id = ans.result.query_id
-            elif ans.result_ai_id and ans.result_ai.query_id: q_id = ans.result_ai.query_id
-            elif ans.result_chatbot_id and ans.result_chatbot.query_id: q_id = ans.result_chatbot.query_id
-            elif ans.result_serp_id and ans.result_serp.query_id: q_id = ans.result_serp.query_id
-            elif ans.result_ai_source_id and ans.result_ai_source.query_id: q_id = ans.result_ai_source.query_id
-            elif ans.result_image_id and ans.result_image.query_id: q_id = ans.result_image.query_id
-            
-            if q_id:
-                seen_queries.add(q_id)
-                if ans.status == 0:
-                    open_queries.add(q_id)
-                    
+        progress = assignment.participant_progress(study, participant)
+        seen_queries = {v['query'] for v in progress.values()}
+        open_queries = {v['query'] for v in progress.values() if not v['done']}
+
         answers_closed = len(seen_queries) - len(open_queries)
         answers_open = len(open_queries)
         
@@ -170,451 +157,23 @@ def assessment(participant_id, study_id):
         if not has_pre_answers:
             return redirect(url_for('dynamic_survey', study_id=study.id, survey_type='pre', participant_id=participant.id))
 
-    # --- RESULT QUERY LOGIC (Filter für Anzeige falls sich Settings nach Start ändern) ---
-    ranges = RangeStudy.query.filter_by(study=study.id).all()
-    include_filters = [f.url for f in study.study_url_filters if f.include and f.url]
-    exclude_filters = [f.url for f in study.study_url_filters if f.exclude and f.url]
+    # --- OPEN ITEMS: still assessable under the current settings? (app/utils/assignment.py) ---
+    rules = assignment.StudyRules(study)
+    valid_answers, invalid_open_answers = assignment.check_open_answers(study, participant, rules)
 
-    # 1. ORGANIC RESULTS
-    open_res_q = db.session.query(Answer.result_id).filter(
-        Answer.participant_id == participant.id,
-        Answer.study_id == study.id,
-        Answer.status == 0,
-        Answer.result_id.isnot(None)
-    ).join(Result)
-    
-    if not study.live_link_mode:
-        open_res_q = open_res_q.join(Result.source_associations)
-        if study.assess_failed:
-            open_res_q = open_res_q.filter(or_(ResultSource.progress == 1, ResultSource.progress == -1))
-        else:
-            open_res_q = open_res_q.filter(ResultSource.progress == 1)
-        
-    if study.result_count:
-        open_res_q = open_res_q.filter(Result.position <= study.result_count)
-        
-    open_result_tasks_query = open_res_q.filter(Result.normalized_url.isnot(None), Result.normalized_url != "")
-
-    if ranges:
-        range_filters = [and_(Result.position >= r.range_start, Result.position <= r.range_end) for r in ranges]
-        open_result_tasks_query = open_result_tasks_query.filter(or_(*range_filters))
-
-    open_result_tasks_query = open_result_tasks_query.distinct()
-
-    if include_filters:
-        open_result_tasks_query = open_result_tasks_query.filter(or_(*[Result.normalized_url.contains(clean_filter_string(f)) for f in include_filters]))
-    if exclude_filters:
-        open_result_tasks_query = open_result_tasks_query.filter(and_(*[~Result.normalized_url.contains(clean_filter_string(f)) for f in exclude_filters]))
-
-    valid_result_ids = set([item[0] for item in open_result_tasks_query.all()])
-
-    # 2. AI OVERVIEW
-    open_ai_tasks_query = db.session.query(Answer.result_ai_id).filter(
-        Answer.participant_id == participant.id, Answer.study_id == study.id, Answer.status == 0, Answer.result_ai_id.isnot(None)
-    ).distinct()
-    valid_ai_ids = set([item[0] for item in open_ai_tasks_query.all()])
-    
-    # 3. AI SOURCES (Citations)
-    open_ai_source_tasks_query = db.session.query(Answer.result_ai_source_id).filter(
-        Answer.participant_id == participant.id, Answer.study_id == study.id, Answer.status == 0, Answer.result_ai_source_id.isnot(None)
-    ).join(ResultAiSource, Answer.result_ai_source_id == ResultAiSource.id)
-
-    if not study.live_link_mode:
-        if study.assess_failed:
-            open_ai_source_tasks_query = open_ai_source_tasks_query.filter(or_(ResultAiSource.progress == 1, ResultAiSource.progress == -1))
-        else:
-            open_ai_source_tasks_query = open_ai_source_tasks_query.filter(ResultAiSource.progress == 1)
-
-    if study.result_count:
-        open_ai_source_tasks_query = open_ai_source_tasks_query.filter(ResultAiSource.position <= study.result_count)
-
-    if ranges:
-        ai_src_range_filters = [and_(ResultAiSource.position >= r.range_start, ResultAiSource.position <= r.range_end) for r in ranges]
-        open_ai_source_tasks_query = open_ai_source_tasks_query.filter(or_(*ai_src_range_filters))
-
-    open_ai_source_tasks_query = open_ai_source_tasks_query.distinct()
-    valid_ai_source_ids = set([item[0] for item in open_ai_source_tasks_query.all()])
-
-    # 4. CHATBOTS
-    open_chatbot_tasks_query = db.session.query(Answer.result_chatbot_id).filter(
-        Answer.participant_id == participant.id, Answer.study_id == study.id, Answer.status == 0, Answer.result_chatbot_id.isnot(None)
-    ).distinct()
-    valid_chatbot_ids = set([item[0] for item in open_chatbot_tasks_query.all()])
-    
-    # 5. SERPs
-    open_serp_tasks_query = db.session.query(Answer.result_serp_id).filter(
-        Answer.participant_id == participant.id, Answer.study_id == study.id, Answer.status == 0, Answer.result_serp_id.isnot(None)
-    ).distinct()
-    valid_serp_ids = set([item[0] for item in open_serp_tasks_query.all()])
-
-    # 6. IMAGE TASKS
-    open_image_tasks_query = db.session.query(Answer.result_image_id).filter(
-        Answer.participant_id == participant.id, Answer.study_id == study.id, Answer.status == 0, Answer.result_image_id.isnot(None)
-    ).join(ResultImage, Answer.result_image_id == ResultImage.id)
-    
-    if not study.live_link_mode:
-        if study.assess_failed:
-            open_image_tasks_query = open_image_tasks_query.filter(or_(ResultImage.progress == 1, ResultImage.progress == -1))
-        else:
-            open_image_tasks_query = open_image_tasks_query.filter(ResultImage.progress == 1)
-
-    if study.result_count:
-        open_image_tasks_query = open_image_tasks_query.filter(ResultImage.position <= study.result_count)
-
-    if ranges:
-        img_range_filters = [and_(ResultImage.position >= r.range_start, ResultImage.position <= r.range_end) for r in ranges]
-        open_image_tasks_query = open_image_tasks_query.filter(or_(*img_range_filters))
-
-    open_image_tasks_query = open_image_tasks_query.distinct()
-    valid_image_ids = set([item[0] for item in open_image_tasks_query.all()])
-    
-    # 7. FETCH ALL OPEN ANSWERS AND VALIDATE THEM
-    open_answers = db.session.query(Answer).filter(
-        Answer.participant_id == participant.id,
-        Answer.study_id == study.id,
-        Answer.status == 0
-    ).order_by(Answer.id).all()
-
-    invalid_open_answers = []
-    valid_answers = []
-    
-    for ans in open_answers:
-        is_valid = False
-        if ans.result_id and ans.result_id in valid_result_ids: is_valid = True
-        elif ans.result_ai_id and ans.result_ai_id in valid_ai_ids: is_valid = True
-        elif ans.result_chatbot_id and ans.result_chatbot_id in valid_chatbot_ids: is_valid = True
-        elif ans.result_serp_id and ans.result_serp_id in valid_serp_ids: is_valid = True
-        elif ans.result_ai_source_id and ans.result_ai_source_id in valid_ai_source_ids: is_valid = True
-        elif ans.result_image_id and ans.result_image_id in valid_image_ids: is_valid = True
-        
-        if not is_valid:
-            invalid_open_answers.append(ans)
-        else:
-            valid_answers.append(ans)
-
-    # FIX: Delete invalid assigned items entirely instead of skipping them.
-    # This preserves the participant's limits if settings are changed mid-study.
+    # Items that are no longer assessable (settings changed mid-study) are removed, so they do not
+    # count against the participant's limits. Assignment uses the same rule, so they do not come back.
     if invalid_open_answers:
         for ans in invalid_open_answers:
             db.session.delete(ans)
         db.session.commit()
-        return redirect(url_for('assessment', participant_id=participant_id, study_id=study_id))
 
     # --- GET NEXT ANSWER ---
     next_answer = valid_answers[0] if valid_answers else None
 
     if not next_answer:
-        # Load all assigned elements to correctly measure query limits!
-        all_participant_answers = db.session.query(Answer).filter(
-            Answer.participant_id == participant.id,
-            Answer.study_id == study.id
-        ).all()
-        
-        seen_queries = set()
-        seen_items_count = 0
-        first_question_id = study.questions[0].id if study.questions else None
-        
-        for ans in all_participant_answers:
-            if ans.status in [1, 2] and first_question_id and ans.question_id == first_question_id: 
-                seen_items_count += 1
-            if ans.result_id and ans.result.query_id: seen_queries.add(ans.result.query_id)
-            elif ans.result_ai_id and ans.result_ai.query_id: seen_queries.add(ans.result_ai.query_id)
-            elif ans.result_chatbot_id and ans.result_chatbot.query_id: seen_queries.add(ans.result_chatbot.query_id)
-            elif ans.result_serp_id and ans.result_serp.query_id: seen_queries.add(ans.result_serp.query_id)
-            elif ans.result_ai_source_id and ans.result_ai_source.query_id: seen_queries.add(ans.result_ai_source.query_id)
-            elif ans.result_image_id and ans.result_image.query_id: seen_queries.add(ans.result_image.query_id)
-            
-        limit_reached = False
-        
-        # 1. QUERY LIMIT
-        if study.group_by_query and study.limit_by_query:
-            if study.max_queries_per_participant is not None and study.max_queries_per_participant > 0:
-                if len(seen_queries) >= study.max_queries_per_participant: 
-                    limit_reached = True
-
-        # 2. ITEM LIMIT
-        if study.limit_per_participant:
-            if study.max_results_per_participant is not None and study.max_queries_per_participant > 0:
-                if seen_items_count >= study.max_results_per_participant: 
-                    limit_reached = True
-            
-        if not limit_reached:
-            items_left = 99999
-            if study.limit_per_participant and study.max_results_per_participant:
-                items_left = study.max_results_per_participant - seen_items_count
-                if items_left < 0: items_left = 0
-
-            allowed_types = [t.strip().lower() for t in study.assessable_result_types_text.split(',')] if study.assessable_result_types_text else []
-            res_types_map = {rt.name.strip().lower(): rt.id for rt in db.session.query(ResultType).all()}
-            assigned_successfully = False
-
-            if study.group_by_query and items_left > 0:
-                available_queries = db.session.query(Query).filter(
-                    Query.study_id == study.id,
-                    ~Query.id.in_(seen_queries if seen_queries else [-1])
-                ).all()
-                
-                if available_queries:
-                    query_counts = {}
-                    for q in available_queries:
-                        count = db.session.query(Answer.participant_id).filter(
-                            Answer.study_id == study.id,
-                            or_(
-                                Answer.result_id.in_(db.session.query(Result.id).filter_by(query_id=q.id)),
-                                Answer.result_ai_id.in_(db.session.query(ResultAi.id).filter_by(query_id=q.id)),
-                                Answer.result_chatbot_id.in_(db.session.query(ResultChatbot.id).filter_by(query_id=q.id)),
-                                Answer.result_serp_id.in_(db.session.query(Serp.id).filter_by(query_id=q.id)),
-                                Answer.result_ai_source_id.in_(db.session.query(ResultAiSource.id).filter_by(query_id=q.id)),
-                                Answer.result_image_id.in_(db.session.query(ResultImage.id).filter_by(query_id=q.id))
-                            )
-                        ).distinct().count()
-                        query_counts[q.id] = count
-
-                    random.shuffle(available_queries)
-                    
-                    available_queries.sort(key=lambda q: query_counts[q.id])
-                    
-                    for candidate_query in available_queries:
-                        locked_query = db.session.query(Query).filter_by(id=candidate_query.id).with_for_update(skip_locked=True).first()
-                        if locked_query:
-                            items_to_assign = []
-                            
-                            if 'organic' in allowed_types: 
-                                q = db.session.query(Result).filter_by(query_id=locked_query.id)
-                                if not study.live_link_mode and not study.assess_failed:
-                                    q = q.join(ResultSource).filter(ResultSource.progress == 1)
-                                if study.result_count: q = q.filter(Result.position <= study.result_count)
-                                if ranges: q = q.filter(or_(*[and_(Result.position >= r.range_start, Result.position <= r.range_end) for r in ranges]))
-                                if include_filters: q = q.filter(or_(*[Result.normalized_url.contains(clean_filter_string(f)) for f in include_filters]))
-                                if exclude_filters: q = q.filter(and_(*[~Result.normalized_url.contains(clean_filter_string(f)) for f in exclude_filters]))
-                                items_to_assign.extend(q.all())
-                                
-                            if 'ai overview' in allowed_types or 'ai_overview' in allowed_types: 
-                                items_to_assign.extend(db.session.query(ResultAi).filter_by(query_id=locked_query.id).all())
-                                
-                            if 'chatbot' in allowed_types: 
-                                items_to_assign.extend(db.session.query(ResultChatbot).filter_by(query_id=locked_query.id).all())
-                                
-                            if 'serp' in allowed_types: 
-                                items_to_assign.extend(db.session.query(Serp).filter_by(query_id=locked_query.id).all())
-                                
-                            if 'ai_source' in allowed_types: 
-                                q = db.session.query(ResultAiSource).filter_by(query_id=locked_query.id)
-                                if not study.live_link_mode and not study.assess_failed:
-                                    q = q.filter(ResultAiSource.progress == 1)
-                                if study.result_count: q = q.filter(ResultAiSource.position <= study.result_count)
-                                if ranges: q = q.filter(or_(*[and_(ResultAiSource.position >= r.range_start, ResultAiSource.position <= r.range_end) for r in ranges]))
-                                items_to_assign.extend(q.all())
-                                
-                            if 'image result' in allowed_types or 'image' in allowed_types: 
-                                q = db.session.query(ResultImage).filter_by(query_id=locked_query.id)
-                                if not study.live_link_mode and not study.assess_failed:
-                                    q = q.filter(ResultImage.progress == 1)
-                                if study.result_count: q = q.filter(ResultImage.position <= study.result_count)
-                                if ranges: q = q.filter(or_(*[and_(ResultImage.position >= r.range_start, ResultImage.position <= r.range_end) for r in ranges]))
-                                items_to_assign.extend(q.all())
-                            
-                            if items_to_assign:
-                                if len(items_to_assign) > items_left:
-                                    grouped = {}
-                                    for t in items_to_assign:
-                                        t_type = type(t).__name__
-                                        if t_type not in grouped: grouped[t_type] = []
-                                        grouped[t_type].append(t)
-                                    
-                                    for k in grouped: random.shuffle(grouped[k])
-                                    
-                                    balanced_items = []
-                                    while len(balanced_items) < items_left:
-                                        added = False
-                                        keys = list(grouped.keys())
-                                        random.shuffle(keys)
-                                        for k in keys:
-                                            if grouped[k] and len(balanced_items) < items_left:
-                                                balanced_items.append(grouped[k].pop(0))
-                                                added = True
-                                        if not added: break
-                                    
-                                    items_to_assign = balanced_items
-                                else:
-                                    random.shuffle(items_to_assign)
-
-                                for task in items_to_assign:
-                                    task_type_text = "organic"
-                                    if isinstance(task, ResultAi): task_type_text = "ai overview"
-                                    elif isinstance(task, ResultChatbot): task_type_text = "chatbot"
-                                    elif isinstance(task, Serp): task_type_text = "serp"
-                                    elif isinstance(task, ResultAiSource): task_type_text = "ai_source"
-                                    elif isinstance(task, ResultImage): task_type_text = "image"
-                                    
-                                    resolved_type_id = res_types_map.get(task_type_text, 1)
-
-                                    # DEDUPLICATION CHECK ON ASSIGNMENT
-                                    already_answered = []
-                                    url = None
-                                    if isinstance(task, Result): url = task.normalized_url
-                                    elif isinstance(task, ResultAiSource): url = task.url
-                                    elif isinstance(task, ResultImage): url = task.image_url
-                                    
-                                    if url and isinstance(task, (Result, ResultAiSource, ResultImage)):
-                                        if isinstance(task, Result):
-                                            q_dup = db.session.query(Result.id).filter(Result.study_id == study.id, Result.normalized_url == url)
-                                            if not study.global_duplicate_filtering: q_dup = q_dup.filter(Result.query_id == task.query_id)
-                                            dup_ids = [r[0] for r in q_dup.all()]
-                                            if dup_ids: already_answered = db.session.query(Answer).filter(Answer.participant_id == participant.id, Answer.result_id.in_(dup_ids), Answer.status.in_([1,2])).all()
-                                                
-                                        elif isinstance(task, ResultAiSource):
-                                            q_dup = db.session.query(ResultAiSource.id).filter(ResultAiSource.study_id == study.id, ResultAiSource.url == url)
-                                            if not study.global_duplicate_filtering: q_dup = q_dup.filter(ResultAiSource.query_id == task.query_id)
-                                            dup_ids = [r[0] for r in q_dup.all()]
-                                            if dup_ids: already_answered = db.session.query(Answer).filter(Answer.participant_id == participant.id, Answer.result_ai_source_id.in_(dup_ids), Answer.status.in_([1,2])).all()
-                                                
-                                        elif isinstance(task, ResultImage):
-                                            q_dup = db.session.query(ResultImage.id).filter(ResultImage.study_id == study.id, ResultImage.image_url == url)
-                                            if not study.global_duplicate_filtering: q_dup = q_dup.filter(ResultImage.query_id == task.query_id)
-                                            dup_ids = [r[0] for r in q_dup.all()]
-                                            if dup_ids: already_answered = db.session.query(Answer).filter(Answer.participant_id == participant.id, Answer.result_image_id.in_(dup_ids), Answer.status.in_([1,2])).all()
-
-                                    ans_dict_to_copy = {}
-                                    if already_answered:
-                                        for a in already_answered:
-                                            ans_dict_to_copy[a.question_id] = (a.value, a.status)
-
-                                    for question in study.questions:
-                                        val, st = ans_dict_to_copy.get(question.id, (None, 0))
-                                        ans = Answer(study_id=study.id, question_id=question.id, participant_id=participant.id, status=st, value=val, created_at=datetime.now(), resulttype=resolved_type_id, result_type_text=task_type_text)
-                                        
-                                        if isinstance(task, Result): ans.result = task
-                                        elif isinstance(task, ResultAi): ans.result_ai = task
-                                        elif isinstance(task, ResultChatbot): ans.result_chatbot = task
-                                        elif isinstance(task, Serp): ans.result_serp = task
-                                        elif isinstance(task, ResultAiSource): ans.result_ai_source = task
-                                        elif isinstance(task, ResultImage): ans.result_image = task
-                                        
-                                        db.session.add(ans)
-                                        
-                                db.session.commit()
-                                assigned_successfully = True
-                                break
-                            else: 
-                                db.session.commit()
-            
-            else:
-                if items_left > 0:
-                    pools = {}
-                    seen_res_ids = [r[0] for r in db.session.query(Answer.result_id).filter(Answer.participant_id == participant.id, Answer.result_id.isnot(None)).all()]
-                    seen_ai_ids = [r[0] for r in db.session.query(Answer.result_ai_id).filter(Answer.participant_id == participant.id, Answer.result_ai_id.isnot(None)).all()]
-                    seen_chat_ids = [r[0] for r in db.session.query(Answer.result_chatbot_id).filter(Answer.participant_id == participant.id, Answer.result_chatbot_id.isnot(None)).all()]
-                    seen_serp_ids = [r[0] for r in db.session.query(Answer.result_serp_id).filter(Answer.participant_id == participant.id, Answer.result_serp_id.isnot(None)).all()]
-                    seen_ai_source_ids = [r[0] for r in db.session.query(Answer.result_ai_source_id).filter(Answer.participant_id == participant.id, Answer.result_ai_source_id.isnot(None)).all()]
-                    seen_image_ids = [r[0] for r in db.session.query(Answer.result_image_id).filter(Answer.participant_id == participant.id, Answer.result_image_id.isnot(None)).all()]
-                    
-                    if 'organic' in allowed_types: 
-                        q = db.session.query(Result).filter(Result.study_id == study.id, ~Result.id.in_(seen_res_ids if seen_res_ids else [-1]))
-                        if not study.live_link_mode and not study.assess_failed:
-                            q = q.join(ResultSource).filter(ResultSource.progress == 1)
-                        if study.result_count: q = q.filter(Result.position <= study.result_count)
-                        if ranges: q = q.filter(or_(*[and_(Result.position >= r.range_start, Result.position <= r.range_end) for r in ranges]))
-                        if include_filters: q = q.filter(or_(*[Result.normalized_url.contains(clean_filter_string(f)) for f in include_filters]))
-                        if exclude_filters: q = q.filter(and_(*[~Result.normalized_url.contains(clean_filter_string(f)) for f in exclude_filters]))
-                        pools['organic'] = q.all()
-                        
-                    if 'ai overview' in allowed_types or 'ai_overview' in allowed_types: 
-                        pools['ai'] = db.session.query(ResultAi).filter(ResultAi.study_id == study.id, ~ResultAi.id.in_(seen_ai_ids if seen_ai_ids else [-1])).all()
-                        
-                    if 'chatbot' in allowed_types: 
-                        pools['chatbot'] = db.session.query(ResultChatbot).filter(ResultChatbot.study_id == study.id, ~ResultChatbot.id.in_(seen_chat_ids if seen_chat_ids else [-1])).all()
-                        
-                    if 'serp' in allowed_types: 
-                        pools['serp'] = db.session.query(Serp).filter(Serp.study_id == study.id, ~Serp.id.in_(seen_serp_ids if seen_serp_ids else [-1])).all()
-                        
-                    if 'ai_source' in allowed_types: 
-                        q = db.session.query(ResultAiSource).filter(ResultAiSource.study_id == study.id, ~ResultAiSource.id.in_(seen_ai_source_ids if seen_ai_source_ids else [-1]))
-                        if not study.live_link_mode and not study.assess_failed:
-                            q = q.filter(ResultAiSource.progress == 1)
-                        if study.result_count: q = q.filter(ResultAiSource.position <= study.result_count)
-                        if ranges: q = q.filter(or_(*[and_(ResultAiSource.position >= r.range_start, ResultAiSource.position <= r.range_end) for r in ranges]))
-                        pools['ai_source'] = q.all()
-                        
-                    if 'image result' in allowed_types or 'image' in allowed_types: 
-                        q = db.session.query(ResultImage).filter(ResultImage.study_id == study.id, ~ResultImage.id.in_(seen_image_ids if seen_image_ids else [-1]))
-                        if not study.live_link_mode and not study.assess_failed:
-                            q = q.filter(ResultImage.progress == 1)
-                        if study.result_count: q = q.filter(ResultImage.position <= study.result_count)
-                        if ranges: q = q.filter(or_(*[and_(ResultImage.position >= r.range_start, ResultImage.position <= r.range_end) for r in ranges]))
-                        pools['image'] = q.all()
-                    
-                    all_pool_items = []
-                    for p_name, items in pools.items(): all_pool_items.extend(items)
-                    if all_pool_items:
-                        counts = db.session.query(
-                            func.coalesce(Answer.result_id, Answer.result_ai_id, Answer.result_chatbot_id, Answer.result_serp_id, Answer.result_ai_source_id, Answer.result_image_id).label('item_id'), 
-                            func.count(Answer.id)
-                        ).filter(Answer.study_id == study.id).group_by('item_id').all()
-                        
-                        count_map = {row[0]: row[1] for row in counts}
-                        all_pool_items.sort(key=lambda t: (count_map.get(t.id, 0), random.random()))
-                        for candidate_task in all_pool_items:
-                            model_class = type(candidate_task)
-                            locked_task = db.session.query(model_class).filter_by(id=candidate_task.id).with_for_update(skip_locked=True).first()
-                            if locked_task:
-                                task_type_text = "organic"
-                                if isinstance(locked_task, ResultAi): task_type_text = "ai overview"
-                                elif isinstance(locked_task, ResultChatbot): task_type_text = "chatbot"
-                                elif isinstance(locked_task, Serp): task_type_text = "serp"
-                                elif isinstance(locked_task, ResultAiSource): task_type_text = "ai_source"
-                                elif isinstance(locked_task, ResultImage): task_type_text = "image"
-                                
-                                resolved_type_id = res_types_map.get(task_type_text, 1)
-
-                                # DEDUPLICATION CHECK ON ASSIGNMENT
-                                already_answered = []
-                                url = None
-                                if isinstance(locked_task, Result): url = locked_task.normalized_url
-                                elif isinstance(locked_task, ResultAiSource): url = locked_task.url
-                                elif isinstance(locked_task, ResultImage): url = locked_task.image_url
-                                
-                                if url and isinstance(locked_task, (Result, ResultAiSource, ResultImage)):
-                                    if isinstance(locked_task, Result):
-                                        q_dup = db.session.query(Result.id).filter(Result.study_id == study.id, Result.normalized_url == url)
-                                        if not study.global_duplicate_filtering: q_dup = q_dup.filter(Result.query_id == locked_task.query_id)
-                                        dup_ids = [r[0] for r in q_dup.all()]
-                                        if dup_ids: already_answered = db.session.query(Answer).filter(Answer.participant_id == participant.id, Answer.result_id.in_(dup_ids), Answer.status.in_([1,2])).all()
-                                            
-                                    elif isinstance(locked_task, ResultAiSource):
-                                        q_dup = db.session.query(ResultAiSource.id).filter(ResultAiSource.study_id == study.id, ResultAiSource.url == url)
-                                        if not study.global_duplicate_filtering: q_dup = q_dup.filter(ResultAiSource.query_id == locked_task.query_id)
-                                        dup_ids = [r[0] for r in q_dup.all()]
-                                        if dup_ids: already_answered = db.session.query(Answer).filter(Answer.participant_id == participant.id, Answer.result_ai_source_id.in_(dup_ids), Answer.status.in_([1,2])).all()
-                                            
-                                    elif isinstance(locked_task, ResultImage):
-                                        q_dup = db.session.query(ResultImage.id).filter(ResultImage.study_id == study.id, ResultImage.image_url == url)
-                                        if not study.global_duplicate_filtering: q_dup = q_dup.filter(ResultImage.query_id == locked_task.query_id)
-                                        dup_ids = [r[0] for r in q_dup.all()]
-                                        if dup_ids: already_answered = db.session.query(Answer).filter(Answer.participant_id == participant.id, Answer.result_image_id.in_(dup_ids), Answer.status.in_([1,2])).all()
-
-                                ans_dict_to_copy = {}
-                                if already_answered:
-                                    for a in already_answered:
-                                        ans_dict_to_copy[a.question_id] = (a.value, a.status)
-
-                                for question in study.questions:
-                                    val, st = ans_dict_to_copy.get(question.id, (None, 0))
-                                    ans = Answer(study_id=study.id, question_id=question.id, participant_id=participant.id, status=st, value=val, created_at=datetime.now(), resulttype=resolved_type_id, result_type_text=task_type_text)
-                                    
-                                    if isinstance(locked_task, Result): ans.result = locked_task
-                                    elif isinstance(locked_task, ResultAi): ans.result_ai = locked_task
-                                    elif isinstance(locked_task, ResultChatbot): ans.result_chatbot = locked_task
-                                    elif isinstance(locked_task, Serp): ans.result_serp = locked_task
-                                    elif isinstance(locked_task, ResultAiSource): ans.result_ai_source = locked_task
-                                    elif isinstance(locked_task, ResultImage): ans.result_image = locked_task
-                                    
-                                    db.session.add(ans)
-                                db.session.commit()
-                                assigned_successfully = True
-                                break
-                            
-            if assigned_successfully: return redirect(url_for('assessment', participant_id=participant_id, study_id=study_id))
+        if assignment.assign_next(study, participant, rules):
+            return redirect(url_for('assessment', participant_id=participant_id, study_id=study_id))
 
         if study.post_survey_json and study.post_survey_json.strip() not in ['', '[]']:
             post_answers_dict = {}
@@ -770,26 +329,12 @@ def assessment(participant_id, study_id):
             elif hasattr(task_item, 'query_') and task_item.query_: active_query_id = task_item.query_.id
             elif hasattr(task_item, 'query') and task_item.query: active_query_id = task_item.query.id
                 
-        all_ans = db.session.query(Answer).filter(Answer.participant_id == participant.id, Answer.study_id == study.id).all()
-        seen_queries = set()
-        query_closed = 0
-        query_open = 0
-        
-        for ans in all_ans:
-            q_id = None
-            if ans.result_id and ans.result.query_id: q_id = ans.result.query_id
-            elif ans.result_ai_id and ans.result_ai.query_id: q_id = ans.result_ai.query_id
-            elif ans.result_chatbot_id and ans.result_chatbot.query_id: q_id = ans.result_chatbot.query_id
-            elif ans.result_serp_id and ans.result_serp.query_id: q_id = ans.result_serp.query_id
-            elif ans.result_ai_source_id and ans.result_ai_source.query_id: q_id = ans.result_ai_source.query_id
-            elif ans.result_image_id and ans.result_image.query_id: q_id = ans.result_image.query_id
-            
-            if q_id:
-                seen_queries.add(q_id)
-                if q_id == active_query_id:
-                    if ans.status in [1, 2]: query_closed += 1
-                    elif ans.status == 0: query_open += 1
-                        
+        progress = assignment.participant_progress(study, participant)
+        seen_queries = {v['query'] for v in progress.values()}
+        in_query = [v for v in progress.values() if v['query'] == active_query_id]
+        query_closed = sum(1 for v in in_query if v['done']) * questions_count
+        query_open = sum(1 for v in in_query if not v['done']) * questions_count
+
         closed_tasks_count = query_closed // questions_count
         open_tasks_count = query_open // questions_count
         all_tasks_count = closed_tasks_count + open_tasks_count
@@ -980,3 +525,80 @@ def preview_completed(study_id):
                            answers_closed=1, 
                            pct=100,
                            is_preview=True)
+
+# ==========================================================
+# --- PRETEST: the whole participant flow as a preview ---
+# ==========================================================
+PRETEST_TYPE_LABELS = {'organic': ('result', 'Organic result'), 'ai': ('result_ai', 'AI overview'),
+                       'chatbot': ('result_chatbot', 'Chatbot answer'), 'serp': ('serp', 'Search result page (SERP)'),
+                       'ai_source': ('result_ai_source', 'AI source'), 'image': ('result_image', 'Image result')}
+
+
+def _survey_used(json_data):
+    return bool(json_data and json_data.strip() not in ('', '[]'))
+
+
+def pretest_steps(study):
+    """
+    The pages a participant of this study sees, in order: [(kind, label, payload)].
+    Only what is switched on in the study design; for the assessment one example item per
+    assessable result type (an item that can be assessed now, otherwise any item of that type).
+    """
+    steps = []
+    if study.show_description_after_join:
+        steps.append(('welcome', 'Welcome', None))
+    if _survey_used(study.pre_survey_json):
+        steps.append(('survey', 'Pre-survey', 'pre'))
+    rules = assignment.StudyRules(study)
+    for t in assignment.allowed_types(study):
+        item_id = db.session.execute(rules.assessable(t).limit(1)).scalar()
+        if item_id is None:
+            item_id = db.session.query(t.model.id).filter(t.model.study_id == study.id).limit(1).scalar()
+        if item_id is not None:
+            task_type, label = PRETEST_TYPE_LABELS[t.key]
+            steps.append(('assessment', f'Assessment: {label}', (t, item_id, task_type)))
+    if _survey_used(study.post_survey_json):
+        steps.append(('survey', 'Post-survey', 'post'))
+    steps.append(('completed', 'End page', None))
+    return steps
+
+
+@app.route('/study/<study_id>/pretest', defaults={'step': 1})
+@app.route('/study/<study_id>/pretest/<int:step>')
+@login_required
+@study_access_required(arg="study_id")
+def pretest(study_id, step):
+    """Walk through all pages of the study as a participant would see them. Nothing is saved."""
+    study = Study.query.get_or_404(study_id)
+    steps = pretest_steps(study)
+    step = max(1, min(step, len(steps)))
+    kind, label, payload = steps[step - 1]
+    nav = {
+        'step': step, 'total': len(steps), 'label': label,
+        'steps': [(i + 1, s[1]) for i, s in enumerate(steps)],
+        'prev_url': url_for('pretest', study_id=study.id, step=step - 1) if step > 1 else None,
+        'next_url': url_for('pretest', study_id=study.id, step=step + 1) if step < len(steps) else None,
+        'exit_url': url_for('study', id=study.id),
+        'missing': [PRETEST_TYPE_LABELS[t.key][1] for t in assignment.allowed_types(study)
+                    if not any(s[0] == 'assessment' and s[2][0] is t for s in steps)],
+    }
+    if kind == 'welcome':
+        return render_template('surveys/welcome.html', study=study, participant=None, next_url=nav['next_url'] or '#',
+                               is_preview=True, pretest=nav)
+    if kind == 'survey':
+        json_data = study.pre_survey_json if payload == 'pre' else study.post_survey_json
+        return render_template('surveys/survey.html', title=f"[PRETEST] {payload.capitalize()}-Survey",
+                               questions=json.loads(json_data) if json_data else [], study=study,
+                               is_preview=True, pretest=nav)
+    if kind == 'assessment':
+        t, item_id, task_type = payload
+        task_item = db.session.get(t.model, item_id)
+        answers = [Answer(question=q, question_id=q.id) for q in study.questions]
+        n_types = sum(1 for s in steps if s[0] == 'assessment')
+        n = sum(1 for s in steps[:step] if s[0] == 'assessment')
+        return render_template('assessments/assessment.html', form=FlaskForm(), answers=answers, task_item=task_item,
+                               task_type=task_type, preview_tasks=None, all=n_types, closed=n - 1,
+                               pct=round(100 * (n - 1) / n_types), show_urls=study.show_urls, study=study,
+                               errors={}, submitted_data={}, is_preview=True, pretest=nav)
+    return render_template('assessments/assessments.html', study=study, participant=None, answers_all=1,
+                           answers_closed=1, pct=100, is_preview=True, pretest=nav)

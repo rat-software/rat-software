@@ -1,0 +1,297 @@
+"""
+Assignment of items to study participants (used by views/assessment.py).
+
+One rule decides which items of a study can be assessed (assessable()); the same rule is used when
+items are assigned and when assigned items are checked before they are shown. (Before, the two
+differed: items were assigned, then deleted by the check and assigned again - a redirect loop - or
+silently dropped.)
+
+Two study designs:
+  group_by_query   a participant gets all assessable items of one query at a time (optionally at most
+                   max_queries_per_participant queries); queries with the fewest participants first.
+  otherwise        items one by one from all queries, the least assessed first (randomised among equals).
+In both, limit_per_participant / max_results_per_participant caps the number of items per participant.
+
+Balancing counts participants per query / per item who finished it or are working on it now. An
+assignment that is still open after ASSESSMENT_HOLD_HOURS (default 3) no longer counts, so a
+participant who dropped out does not block a query for everybody else; the participant keeps the
+items and can still finish them later.
+"""
+import random
+from collections import namedtuple
+from datetime import datetime, timedelta
+
+from flask import current_app
+from sqlalchemy import and_, func, or_, select, union_all
+
+from .. import db
+from ..helpers import clean_filter_string
+from ..models import (Answer, Query, RangeStudy, Result, ResultAi, ResultAiSource, ResultChatbot, ResultImage,
+                      ResultSource, ResultType, Serp)
+
+ItemType = namedtuple('ItemType', 'key model fk relation text names')
+
+# key: internal name; fk / relation: column and relationship on Answer; text: Answer.result_type_text;
+# names: spellings in study.assessable_result_types_text
+ITEM_TYPES = [
+    ItemType('organic', Result, 'result_id', 'result', 'organic', frozenset({'organic'})),
+    ItemType('ai', ResultAi, 'result_ai_id', 'result_ai', 'ai overview', frozenset({'ai overview', 'ai_overview'})),
+    ItemType('chatbot', ResultChatbot, 'result_chatbot_id', 'result_chatbot', 'chatbot', frozenset({'chatbot'})),
+    ItemType('serp', Serp, 'result_serp_id', 'result_serp', 'serp', frozenset({'serp'})),
+    ItemType('ai_source', ResultAiSource, 'result_ai_source_id', 'result_ai_source', 'ai_source', frozenset({'ai_source'})),
+    ItemType('image', ResultImage, 'result_image_id', 'result_image', 'image', frozenset({'image', 'image result'})),
+]
+BY_MODEL = {t.model: t for t in ITEM_TYPES}
+
+
+def allowed_types(study):
+    names = {n.strip().lower() for n in (study.assessable_result_types_text or '').split(',') if n.strip()}
+    return [t for t in ITEM_TYPES if t.names & names]
+
+
+def item_type_of(answer):
+    """(ItemType, item id) of an answer, or (None, None)."""
+    for t in ITEM_TYPES:
+        item_id = getattr(answer, t.fk)
+        if item_id:
+            return t, item_id
+    return None, None
+
+
+def hold_limit():
+    hours = float(current_app.config.get('ASSESSMENT_HOLD_HOURS', 3) or 3)
+    return datetime.now() - timedelta(hours=hours)
+
+
+class StudyRules:
+    """The filters of a study design, read once per request."""
+
+    def __init__(self, study):
+        self.study = study
+        self.ranges = db.session.query(RangeStudy).filter_by(study=study.id).all()
+        self.include = [clean_filter_string(f.url) for f in study.study_url_filters if f.include and f.url]
+        self.exclude = [clean_filter_string(f.url) for f in study.study_url_filters if f.exclude and f.url]
+
+    def _positions(self, column):
+        conditions = []
+        if self.study.result_count:
+            conditions.append(column <= self.study.result_count)
+        if self.ranges:
+            conditions.append(or_(*[and_(column >= r.range_start, column <= r.range_end) for r in self.ranges]))
+        return conditions
+
+    def _captured(self, progress_column):
+        if self.study.live_link_mode:
+            return []
+        return [progress_column.in_([1, -1])] if self.study.assess_failed else [progress_column == 1]
+
+    def conditions(self, t):
+        """WHERE conditions (besides the study) for assessable items of one type."""
+        m = t.model
+        if t.key == 'organic':
+            c = [m.normalized_url.isnot(None), m.normalized_url != '']
+            if not self.study.live_link_mode:
+                c.append(m.source_associations.any(and_(*self._captured(ResultSource.progress))))
+            c += self._positions(m.position)
+            if self.include:
+                c.append(or_(*[m.normalized_url.contains(f) for f in self.include]))
+            c += [~m.normalized_url.contains(f) for f in self.exclude]
+            return c
+        if t.key in ('ai_source', 'image'):
+            return self._captured(m.progress) + self._positions(m.position)
+        return []
+
+    def assessable(self, t):
+        """Query of the ids of all assessable items of one type."""
+        return select(t.model.id).where(t.model.study_id == self.study.id, *self.conditions(t))
+
+
+def check_open_answers(study, participant, rules=None):
+    """Open answers of a participant that are no longer assessable (e.g. the settings changed)."""
+    rules = rules or StudyRules(study)
+    open_answers = db.session.query(Answer).filter_by(participant_id=participant.id, study_id=study.id, status=0).order_by(Answer.id).all()
+    by_type = {}
+    for a in open_answers:
+        t, item_id = item_type_of(a)
+        if t:
+            by_type.setdefault(t, set()).add(item_id)
+    valid = {}
+    for t, ids in by_type.items():
+        stmt = rules.assessable(t).where(t.model.id.in_(ids))
+        valid[t] = {row[0] for row in db.session.execute(stmt)}
+    good, bad = [], []
+    for a in open_answers:
+        t, item_id = item_type_of(a)
+        (good if t and item_id in valid.get(t, ()) else bad).append(a)
+    return good, bad
+
+
+def participant_progress(study, participant):
+    """
+    Items of a participant: {(type key, item id): {'query': id, 'done': bool}}.
+    An item is done when all its answers are closed (assessed or skipped).
+    """
+    items = {}
+    for t in ITEM_TYPES:
+        fk = getattr(Answer, t.fk)
+        stmt = (select(fk, t.model.query_id, func.min(Answer.status))
+                .join(t.model, t.model.id == fk)
+                .where(Answer.participant_id == participant.id, Answer.study_id == study.id)
+                .group_by(fk, t.model.query_id))
+        for item_id, query_id, min_status in db.session.execute(stmt):
+            items[(t.key, item_id)] = {'query': query_id, 'done': (min_status or 0) != 0}
+    return items
+
+
+def _active(since):
+    """Answers that count for balancing: closed, or opened recently."""
+    return or_(Answer.status.in_([1, 2]), Answer.created_at >= since)
+
+
+def query_participant_counts(study):
+    """{query id: number of participants who did or are doing items of the query} in one query."""
+    since = hold_limit()
+    parts = []
+    for t in ITEM_TYPES:
+        fk = getattr(Answer, t.fk)
+        parts.append(select(t.model.query_id.label('query_id'), Answer.participant_id.label('participant_id'))
+                     .join(t.model, t.model.id == fk)
+                     .where(Answer.study_id == study.id, _active(since)))
+    u = union_all(*parts).subquery()
+    stmt = select(u.c.query_id, func.count(func.distinct(u.c.participant_id))).group_by(u.c.query_id)
+    return {q: n for q, n in db.session.execute(stmt)}
+
+
+def item_participant_counts(study, t):
+    """{item id: number of participants who did or are doing the item} for one item type."""
+    fk = getattr(Answer, t.fk)
+    stmt = (select(fk, func.count(func.distinct(Answer.participant_id)))
+            .where(Answer.study_id == study.id, fk.isnot(None), _active(hold_limit()))
+            .group_by(fk))
+    return {i: n for i, n in db.session.execute(stmt)}
+
+
+def _lock(model, item_id):
+    """Row lock so two participants starting at the same moment do not get the same slot (PostgreSQL)."""
+    return db.session.query(model).filter_by(id=item_id).with_for_update(skip_locked=True).first()
+
+
+def _copied_answers(study, participant, t, item):
+    """Earlier answers of the participant for the same URL (duplicate filtering): {question id: (value, status)}."""
+    if t.key == 'organic':
+        url, column = item.normalized_url, Result.normalized_url
+    elif t.key == 'ai_source':
+        url, column = item.url, ResultAiSource.url
+    elif t.key == 'image':
+        url, column = item.image_url, ResultImage.image_url
+    else:
+        return {}
+    if not url:
+        return {}
+    same = select(t.model.id).where(t.model.study_id == study.id, column == url)
+    if not study.global_duplicate_filtering:
+        same = same.where(t.model.query_id == item.query_id)
+    fk = getattr(Answer, t.fk)
+    earlier = db.session.query(Answer).filter(Answer.participant_id == participant.id, fk.in_(same), Answer.status.in_([1, 2])).all()
+    return {a.question_id: (a.value, a.status) for a in earlier}
+
+
+def _add_answers(study, participant, t, item, type_ids):
+    copied = _copied_answers(study, participant, t, item)
+    for question in study.questions:
+        value, status = copied.get(question.id, (None, 0))
+        ans = Answer(study_id=study.id, question_id=question.id, participant_id=participant.id, status=status,
+                     value=value, created_at=datetime.now(), resulttype=type_ids.get(t.text, 1), result_type_text=t.text)
+        setattr(ans, t.relation, item)
+        db.session.add(ans)
+
+
+def items_done(progress):
+    return sum(1 for v in progress.values() if v['done'])
+
+
+def limits(study, progress):
+    """(limit reached, items left) for the participant."""
+    done = items_done(progress)
+    queries = {v['query'] for v in progress.values()}
+    reached = False
+    if study.group_by_query and study.limit_by_query and (study.max_queries_per_participant or 0) > 0:
+        reached = reached or len(queries) >= study.max_queries_per_participant
+    items_left = None
+    if study.limit_per_participant and (study.max_results_per_participant or 0) > 0:
+        items_left = max(0, study.max_results_per_participant - done)
+        reached = reached or items_left == 0
+    return reached, items_left
+
+
+def _balanced_subset(items, n):
+    """n items, the types as evenly as possible, random within a type."""
+    groups = {}
+    for t, item in items:
+        groups.setdefault(t.key, []).append((t, item))
+    for g in groups.values():
+        random.shuffle(g)
+    out = []
+    while len(out) < n and any(groups.values()):
+        keys = [k for k, g in groups.items() if g]
+        random.shuffle(keys)
+        for k in keys:
+            if len(out) < n and groups[k]:
+                out.append(groups[k].pop(0))
+    return out
+
+
+def assign_next(study, participant, rules=None):
+    """Assigns the next query (group_by_query) or item to a participant. Returns True if something was assigned."""
+    rules = rules or StudyRules(study)
+    progress = participant_progress(study, participant)
+    reached, items_left = limits(study, progress)
+    types = allowed_types(study)
+    if reached or not types:
+        return False
+    type_ids = {rt.name.strip().lower(): rt.id for rt in db.session.query(ResultType).all()}
+
+    if study.group_by_query:
+        seen = {v['query'] for v in progress.values()}
+        candidates = [q for (q,) in db.session.execute(
+            select(Query.id).where(Query.study_id == study.id, Query.id.notin_(seen or [-1])))]
+        counts = query_participant_counts(study)
+        random.shuffle(candidates)
+        candidates.sort(key=lambda q: counts.get(q, 0))
+        for query_id in candidates:
+            if _lock(Query, query_id) is None:
+                continue
+            items = []
+            for t in types:
+                stmt = rules.assessable(t).where(t.model.query_id == query_id)
+                ids = [i for (i,) in db.session.execute(stmt)]
+                items += [(t, item) for item in db.session.query(t.model).filter(t.model.id.in_(ids)).all()] if ids else []
+            if not items:
+                db.session.commit()            # nothing to assess in this query: release the lock, try the next
+                continue
+            if items_left is not None and len(items) > items_left:
+                items = _balanced_subset(items, items_left)
+            else:
+                random.shuffle(items)
+            for t, item in items:
+                _add_answers(study, participant, t, item, type_ids)
+            db.session.commit()
+            return True
+        return False
+
+    candidates = []
+    for t in types:
+        mine = {k[1] for k in progress if k[0] == t.key}
+        counts = item_participant_counts(study, t)
+        for (item_id,) in db.session.execute(rules.assessable(t)):
+            if item_id not in mine:
+                candidates.append((counts.get(item_id, 0), random.random(), t, item_id))
+    candidates.sort(key=lambda c: (c[0], c[1]))
+    for _, _, t, item_id in candidates:
+        item = _lock(t.model, item_id)
+        if item is None:
+            continue
+        _add_answers(study, participant, t, item, type_ids)
+        db.session.commit()
+        return True
+    return False

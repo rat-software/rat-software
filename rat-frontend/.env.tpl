@@ -48,6 +48,10 @@ RAT_BASE_URL=https://your_server.com
 # EXPORT_RETENTION_DAYS=7
 # EXPORT_MIN_FREE_MB=1024
 
+# Assessment: an assignment still open after this many hours no longer counts when items are balanced
+# between participants (participants who dropped out do not block queries); default 3
+# ASSESSMENT_HOLD_HOURS=3
+
 # App Settings
 DEBUG=False
 

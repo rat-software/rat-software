@@ -101,7 +101,8 @@
 {% block content %}
 <h1 class="sr-only">RAT - Asssessment</h1>
 
-{% if is_preview %}
+{% if pretest %}{% include "assessments/_pretest_bar.html" %}{% endif %}
+{% if is_preview and not pretest %}
 <div class="alert alert-info text-center fw-bold shadow-sm mb-4">
     <i class="fa-solid fa-flask me-2"></i> PRETEST-MODE: This is a preview.
 </div>
@@ -217,7 +218,7 @@
         {% if study.skippable %}
         <div>
             <button type="submit" name="skip" class="btn btn-outline-secondary btn-lg" formnovalidate 
-                {% if is_preview %}onclick="event.preventDefault(); alert('Pretest: Dieses Element würde nun übersprungen werden.');"{% endif %}>Skip This Result</button>
+                {% if pretest %}onclick="event.preventDefault(); window.location.href = this.dataset.next;" data-next="{{ pretest.next_url or pretest.exit_url }}"{% elif is_preview %}onclick="event.preventDefault(); alert('Pretest: Dieses Element würde nun übersprungen werden.');"{% endif %}>Skip This Result</button>
             <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Skip this result if the page is broken or you cannot evaluate it."></i>
         </div>
         {% endif %}
@@ -574,7 +575,10 @@
         const firstError = form.querySelector('.is-invalid');
         if (firstError) firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } else {
-        {% if is_preview %}
+        {% if pretest %}
+        event.preventDefault();
+        window.location.href = {{ (pretest.next_url or pretest.exit_url)|tojson }};
+        {% elif is_preview %}
         event.preventDefault();
         alert('Pretest erfolgreich! Die Antworten sind valide.\n\nIn einer echten Studie würde nun der Datensatz gespeichert und das nächste Element geladen werden.');
         {% endif %}

@@ -30,6 +30,9 @@ class Config(object):
     # --- Background report exports (export_worker.py) ---
     EXPORT_FOLDER = os.environ.get('EXPORT_FOLDER') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'exports')
     EXPORT_RETENTION_DAYS = int(os.environ.get('EXPORT_RETENTION_DAYS', 7))
+    # Assessment: an assigned query / item that is still open after this many hours no longer counts
+    # when items are balanced between participants (drop-outs do not block it); see app/utils/assignment.py
+    ASSESSMENT_HOLD_HOURS = float(os.environ.get('ASSESSMENT_HOLD_HOURS', 3))
     EXPORT_MIN_FREE_MB = int(os.environ.get('EXPORT_MIN_FREE_MB', 1024))
     # Public address of RAT for the link in the "export ready" mail, e.g. https://rat-software.org
     RAT_BASE_URL = os.environ.get('RAT_BASE_URL') or (

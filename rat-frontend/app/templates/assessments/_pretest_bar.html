@@ -1,0 +1,35 @@
+{# Navigation of the pretest (views/assessment.py, pretest()): all pages of the study in order. #}
+<style>
+  .pretest-bar { border: 1px solid #9ec5fe; }
+  .pt-step { display: inline-block; padding: .2em .65em; border-radius: 1rem; font-size: .75rem; font-weight: 600;
+             text-decoration: none; border: 1px solid #ced4da; background: #fff; color: #495057; }
+  .pt-step:hover { border-color: #6c757d; color: #212529; }
+  .pt-step.pt-done { background: #e9ecef; color: #6c757d; }
+  .pt-step.pt-current { background: #cfe2ff; border-color: #6ea8fe; color: #084298; }
+</style>
+<div class="card shadow-sm mb-4 pretest-bar">
+  <div class="card-body py-2 px-3">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="fw-bold me-1" style="color:#084298"><i class="fa-solid fa-flask me-1"></i> Pretest</span>
+      <span class="small text-muted me-2">Step {{ pretest.step }} of {{ pretest.total }} · nothing is saved</span>
+      <div class="d-flex flex-wrap gap-1 me-auto">
+        {% for n, label in pretest.steps %}
+          <a href="{{ url_for('pretest', study_id=study.id, step=n) }}"
+             class="pt-step {{ 'pt-current' if n == pretest.step else ('pt-done' if n < pretest.step else '') }}"
+             title="{{ label }}">{{ n }}. {{ label }}</a>
+        {% endfor %}
+      </div>
+      {% if pretest.prev_url %}
+        <a href="{{ pretest.prev_url }}" class="btn btn-sm btn-outline-secondary"><i class="fa-solid fa-arrow-left me-1"></i> Back</a>
+      {% endif %}
+      {% if pretest.next_url %}
+        <a href="{{ pretest.next_url }}" class="btn btn-sm btn-outline-info" title="Skip to the next page without filling in this one">Next <i class="fa-solid fa-arrow-right ms-1"></i></a>
+      {% endif %}
+      <a href="{{ pretest.exit_url }}" class="btn btn-sm btn-outline-dark">{{ 'Finish pretest' if not pretest.next_url else 'Exit' }}</a>
+    </div>
+    {% if pretest.missing %}
+      <div class="small text-warning-emphasis mt-1"><i class="fa-solid fa-triangle-exclamation me-1"></i>
+        No items yet for: {{ pretest.missing|join(', ') }} (these pages are left out).</div>
+    {% endif %}
+  </div>
+</div>
