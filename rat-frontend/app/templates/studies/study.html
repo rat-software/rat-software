@@ -1184,6 +1184,19 @@
 		<div class="modal-body text-dark">
         <form onsubmit="return false;" autocomplete="off">
             <input type="hidden" id="llm_edit_id">
+
+            <div class="mb-3 p-2 rounded border bg-light" id="llm_template_box">
+              <label class="form-label fw-bold small mb-1" for="llm_template">Start from a template (optional)</label>
+              <select id="llm_template" class="form-select form-select-sm">
+                <option value="">Write my own prompt</option>
+              </select>
+              <div id="llm_template_desc" class="form-text small"></div>
+              <div class="form-text small text-muted mt-1">
+                <i class="fa-solid fa-scale-balanced me-1"></i> An LLM codes fast but not without errors. Before you use the
+                results, check a sample by hand (e.g. 100 pages coded by two people) and report the agreement
+                (e.g. Cohen's kappa). Adjust the category definitions if the model misunderstands them.
+              </div>
+            </div>
             
             <div class="mb-3 form-check form-switch mt-2">
               <input class="form-check-input border-secondary" type="checkbox" id="llm_active" checked>
@@ -1268,6 +1281,7 @@
   </div>
 </div>
 
+<script src="{{ url_for('static', filename='llm_templates.js') }}"></script>
 <script>
   let currentSurveyType = ''; 
   let surveyModal;
@@ -2058,6 +2072,45 @@
       }
       llmModal.show();
   }
+
+  // --- prompt templates (static/llm_templates.js) ---
+  (function () {
+    const select = document.getElementById('llm_template');
+    const desc = document.getElementById('llm_template_desc');
+    const list = window.RAT_LLM_TEMPLATES || [];
+    if (!select || !list.length) { const box = document.getElementById('llm_template_box'); if (box) box.style.display = 'none'; return; }
+    const groups = {};
+    list.forEach(t => {
+      if (!groups[t.group]) {
+        groups[t.group] = document.createElement('optgroup');
+        groups[t.group].label = t.group;
+        select.appendChild(groups[t.group]);
+      }
+      const o = document.createElement('option');
+      o.value = t.id;
+      o.textContent = t.title;
+      groups[t.group].appendChild(o);
+    });
+    select.addEventListener('change', () => {
+      const t = list.find(x => x.id === select.value);
+      desc.textContent = t ? t.description : '';
+      if (!t) return;
+      const prompt = document.getElementById('llm_prompt');
+      if (prompt.value.trim() && !confirm('Replace the prompt you have written with the template "' + t.title + '"?')) {
+        select.value = '';
+        desc.textContent = '';
+        return;
+      }
+      const name = document.getElementById('llm_display_name');
+      if (!name.value.trim()) name.value = t.display_name;
+      prompt.value = t.prompt;
+      document.getElementById('llm_system_prompt').value = t.system_prompt || '';
+      document.getElementById('llm_target_type').value = t.target_type || 'all';
+      document.getElementById('llm_max_tokens').value = t.max_tokens || 250;
+    });
+    // a new or edited task starts without a template selected
+    document.getElementById('llmTaskModal').addEventListener('show.bs.modal', () => { select.value = ''; desc.textContent = ''; });
+  })();
 
 	function saveLlmTask() {
       const id = document.getElementById('llm_edit_id').value;
