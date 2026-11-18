@@ -790,7 +790,9 @@ def study(id):
             
     all_classifiers = Classifier.query.options(joinedload(Classifier.resulttypes)).filter_by(display=True).order_by(Classifier.display_name.asc()).all()
 
-    return render_template('studies/study.html', study=study, 
+    from ..utils.i18n import CATALOGS as participant_text_catalogs, SOURCE_TEXTS as participant_text_sources
+    return render_template('studies/study.html', study=study, participant_text_sources=participant_text_sources,
+                           participant_text_catalogs=participant_text_catalogs, 
                            progress_percent=progress_percent,
                            results=results, results_ai=results_ai, ai_source_count=ai_source_count,
                            results_image=results_image,  
@@ -928,8 +930,12 @@ def update_study_settings(id):
                 study.panel_completion_url = url or None
         if 'consent_text' in request.form:
             study.consent_text = request.form.get('consent_text', '').strip() or None
-        if request.form.get('participant_language') in ('en', 'de'):
+        from ..utils.i18n import LANGUAGES, parse_texts
+        if request.form.get('participant_language') in LANGUAGES:
             study.participant_language = request.form['participant_language']
+        if 'participant_texts' in request.form:
+            texts = parse_texts(request.form.get('participant_texts') or '{}')
+            study.participant_texts = json.dumps(texts, ensure_ascii=False) if texts else None
         if 'ratings_per_item' in request.form:
             try:
                 n = int(request.form.get('ratings_per_item', '').strip() or 0)

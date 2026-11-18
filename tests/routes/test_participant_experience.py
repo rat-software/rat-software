@@ -192,3 +192,57 @@ def test_extension_export_carries_its_version():
     import os
     panel = open(os.path.join(os.path.dirname(__file__), '..', '..', 'rat-extension', 'sidepanel.js'), encoding='utf-8').read()
     assert 'zip.file("export_manifest.json"' in panel and 'extension_version: chrome.runtime.getManifest().version' in panel
+
+
+# --- more languages and own texts ----------------------------------------------------------------------
+
+def test_every_template_language_is_complete_and_keeps_placeholders():
+    import re
+    from app.utils.i18n import CATALOGS, LANGUAGES, SOURCE_TEXTS
+    assert set(CATALOGS) | {'en'} == set(LANGUAGES)
+    for lang, catalog in CATALOGS.items():
+        assert list(catalog) == SOURCE_TEXTS, lang
+        for src, text in catalog.items():
+            assert text.strip(), (lang, src)
+            assert sorted(re.findall(r'\{\w+\}', src)) == sorted(re.findall(r'\{\w+\}', text)), (lang, src)
+
+
+def test_own_texts_win_and_are_checked(app):
+    from flask import g
+    from app.utils.i18n import parse_texts, tr
+    assert parse_texts('{"Submit": " Weiter! ", "Unknown text": "x", "Start": ""}') == {'Submit': 'Weiter!'}
+    assert parse_texts('{"language": "de", "texts": {"Submit": "Los"}}') == {'Submit': 'Los'}   # exported file
+    assert parse_texts('not json') == {} and parse_texts('[1, 2]') == {}
+    with app.test_request_context('/'):
+        g.rat_language, g.rat_texts = 'es', {'Submit': 'Mandar', 'Result {current} of {total}': 'Nº {current} / {totl}'}
+        assert tr('Submit') == 'Mandar' and tr('Start') == 'Empezar'
+        assert tr('Result {current} of {total}', current=1, total=4) == 'Resultado 1 de 4'   # broken placeholder: template text
+
+
+def test_own_texts_on_the_participant_pages(app, client, auth_client, make_study):
+    sid = make_study(queries=1, results=2, group_by_query=False, live_link_mode=True)
+    _own(app, sid)
+    with app.app_context():
+        from app.models import Result
+        db.session.query(Result).filter_by(study_id=sid).update({'result_type_text': 'organic'})
+        db.session.commit()
+    texts = json.dumps({'Submit': 'Enviar ahora', 'Start the study': 'Comenzar'})
+    auth_client.post(f'/study/{sid}/update_settings', data={'study_mode': 'human', 'sections_sent': 'design',
+                                                             'participant_language': 'es', 'participant_texts': texts,
+                                                             'assessment_result_types': 'organic', 'live_link_mode': 'y'})
+    with app.app_context():
+        s = db.session.get(Study, sid)
+        assert s.participant_language == 'es' and json.loads(s.participant_texts) == json.loads(texts)
+        pid = new_participant(sid, 1).id
+    visitor = app.test_client()                          # the researcher stays logged in on auth_client
+    assert 'value="Comenzar"' in visitor.get(f'/join/{sid}').get_data(as_text=True)
+    _as_participant(visitor, pid)
+    page = visitor.get(f'/assessment/{pid}/{sid}', follow_redirects=True).get_data(as_text=True)
+    assert 'Enviar ahora' in page and 'Saltar este resultado' in page and 'Resultado 1 de 2' in page
+    settings = auth_client.get(f'/study/{sid}').get_data(as_text=True)
+    assert 'Edit participant texts' in settings and 'Español' in settings and '1 own text' not in settings
+    # empty: back to the template
+    auth_client.post(f'/study/{sid}/update_settings', data={'study_mode': 'human', 'sections_sent': 'design',
+                                                             'participant_texts': '', 'assessment_result_types': 'organic', 'live_link_mode': 'y'})
+    with app.app_context():
+        assert db.session.get(Study, sid).participant_texts is None

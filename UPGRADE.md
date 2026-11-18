@@ -12,7 +12,7 @@ without the new settings.
 
 | Area | Change | What you have to do |
 |---|---|---|
-| Database | 8 new migrations (0006–0013): export jobs, login lock, capture method of a source, score version, central log, participant quality and panels, completion e-mails, participant language and consent | `flask db upgrade` (step 4) |
+| Database | 9 new migrations (0006–0014): export jobs, login lock, capture method of a source, score version, central log, participant quality and panels, completion e-mails, participant language and consent, own participant texts | `flask db upgrade` (step 4) |
 | Studies | new: panel links (Prolific) with completion link, quality hints and exclusion of participants, target number of ratings per result, agreement (Krippendorff's alpha) on the analysis page and in the export | nothing; see "New for researchers" below |
 | All servers | every frontend and backend process also writes its log lines into the database (table `log_entry`) | restart all processes after the migration; check with `check-setup` (step 8) |
 | Frontend | `SECRET_KEY` and `SECURITY_PASSWORD_SALT` are required, placeholders are refused | check `.env` (step 0) |
@@ -189,8 +189,10 @@ sudo systemctl enable --now rat-export-worker.service
 - **E-mail when finished:** the export worker mails the researchers of a study when its data collection
   or its classification is finished (once per completion; needs the mail settings). Studies that exist
   at the update count as already notified.
-- **Participant pages in German:** "Language of the participant pages" (English / Deutsch) in the
-  assessment settings; buttons, hints and messages of the participant pages follow it.
+- **Participant pages in other languages:** "Language of the participant pages" in the assessment settings:
+  English, German, and templates for Spanish, French, Italian, Dutch and Polish (to be checked by a native
+  speaker). "Edit participant texts" changes any of the ~80 texts per study, for corrections or any other
+  language; the texts can be saved as a file and loaded in another study, and copying a study keeps them.
 - **Consent:** an optional consent text participants must agree to before they answer anything; the time of
   the consent is in the export. Participants can be deleted with all their answers from the participant list
   (deletion requests).

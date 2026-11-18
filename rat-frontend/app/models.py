@@ -607,6 +607,7 @@ class Study(db.Model):
     # language of the participant pages: en / de (app/utils/i18n.py)
     participant_language = db.Column(db.String(5), nullable=False, default='en', server_default='en')
     consent_text = db.Column(db.Text)                  # participants must agree to it before answering
+    participant_texts = db.Column(db.Text)             # own wording of the participant pages (JSON), see i18n.py
     classification_notified_at = db.Column(db.DateTime)
     pre_survey_json = db.Column(db.Text, nullable=True)
     post_survey_json = db.Column(db.Text, nullable=True)    

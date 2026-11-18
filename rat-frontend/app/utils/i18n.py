@@ -1,15 +1,24 @@
 """
-Language of the pages participants see (join, login, start page, welcome, surveys, assessment,
-progress and end pages): English (default) or German, chosen per study
-(study.participant_language). Texts researchers write themselves (questions, welcome text,
-surveys) are shown as written.
+Language of the pages participants see (join, login, start page, consent, welcome, surveys,
+assessment, progress and end pages), chosen per study:
 
+  study.participant_language   a built-in language (LANGUAGES) as the starting point
+  study.participant_texts      the study's own wording for single texts (JSON {English text: text});
+                               these win, so researchers can correct a template or write any language
+
+Texts researchers write themselves (questions, welcome text, surveys, consent) are shown as written.
 Templates write fixed texts as {{ _t("English text") }}; a text without translation stays English.
-To add a language: add a dictionary to CATALOGS and the choice to LANGUAGES.
+To add a built-in language: add a list to i18n_catalogs.py and the choice to LANGUAGES.
 """
+import json
+
 from flask import g, has_request_context
 
-LANGUAGES = {'en': 'English', 'de': 'Deutsch'}
+from . import i18n_catalogs
+
+LANGUAGES = {'en': 'English', 'de': 'Deutsch', 'es': 'Español', 'fr': 'Français', 'it': 'Italiano',
+             'nl': 'Nederlands', 'pl': 'Polski'}
+MAX_TEXT_LENGTH = 1000
 
 GERMAN = {
     # join, login, start page, end of study
@@ -117,7 +126,31 @@ GERMAN = {
     'Finish and return': 'Abschließen und zurück',
 }
 
-CATALOGS = {'de': GERMAN}
+SOURCE_TEXTS = list(GERMAN)      # all texts that can be translated, in the order of the editor
+
+
+def _catalog(texts):
+    assert len(texts) == len(SOURCE_TEXTS), 'a catalog needs one text per entry of SOURCE_TEXTS'
+    return dict(zip(SOURCE_TEXTS, texts))
+
+
+CATALOGS = {'de': GERMAN, 'es': _catalog(i18n_catalogs.SPANISH), 'fr': _catalog(i18n_catalogs.FRENCH),
+            'it': _catalog(i18n_catalogs.ITALIAN), 'nl': _catalog(i18n_catalogs.DUTCH), 'pl': _catalog(i18n_catalogs.POLISH)}
+
+
+def parse_texts(raw):
+    """The study's own texts from JSON: only known texts, non-empty strings, limited length; {} if invalid."""
+    try:
+        data = json.loads(raw) if isinstance(raw, str) else (raw or {})
+    except ValueError:
+        return {}
+    if isinstance(data, dict) and isinstance(data.get('texts'), dict):
+        data = data['texts']                     # an exported file: {"language": ..., "texts": {...}}
+    if not isinstance(data, dict):
+        return {}
+    known = set(SOURCE_TEXTS)
+    return {k: v.strip()[:MAX_TEXT_LENGTH] for k, v in data.items()
+            if k in known and isinstance(v, str) and v.strip()}
 
 
 def current_language():
@@ -125,16 +158,24 @@ def current_language():
 
 
 def set_language(study):
-    """Use the participant language of this study for the rest of the request."""
+    """Use the participant language and the own texts of this study for the rest of the request."""
     lang = getattr(study, 'participant_language', None) or 'en'
     g.rat_language = lang if lang in LANGUAGES else 'en'
+    g.rat_texts = parse_texts(getattr(study, 'participant_texts', None))
 
 
 def tr(text, lang=None, **values):
     """Translation of an English text (with {placeholders} filled in from values)."""
-    out = CATALOGS.get(lang or current_language(), {}).get(text, text)
-    return out.format(**values) if values else out
+    own = g.get('rat_texts') if (lang is None and has_request_context()) else None
+    out = (own or {}).get(text) or CATALOGS.get(lang or current_language(), {}).get(text, text)
+    if values:
+        try:
+            return out.format(**values)
+        except (KeyError, IndexError, ValueError):           # a placeholder was removed or misspelled
+            return CATALOGS.get(lang or current_language(), {}).get(text, text).format(**values)
+    return out
 
 
 def init_app(app):
     app.jinja_env.globals['_t'] = tr
+    app.jinja_env.globals['PARTICIPANT_LANGUAGES'] = LANGUAGES
