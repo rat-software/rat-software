@@ -1016,6 +1016,19 @@ def update_study_settings(id):
             study.post_survey_json = form.post_survey_json.data
             study.completion_text = form.completion_text.data
         
+        url_warning = None
+        if 'panel_completion_url' in request.form:
+            url = request.form.get('panel_completion_url', '').strip()
+            if url and not re.match(r'^https?://\S+$', url):
+                url_warning = 'The completion link was not saved: it must start with https:// (copy it from the panel).'
+            else:
+                study.panel_completion_url = url or None
+        if 'ratings_per_item' in request.form:
+            try:
+                n = int(request.form.get('ratings_per_item', '').strip() or 0)
+            except ValueError:
+                n = 0
+            study.ratings_per_item = n if n > 0 else None
         if not update_classifiers:
             # the scenario has no classifiers: none of them run, but the LLM tasks (with their keys) stay
             # saved and come back when a scenario with classifiers is chosen again
@@ -1090,6 +1103,8 @@ def update_study_settings(id):
                         study.classifier.remove(universal_clf)
 
         db.session.commit()
+        if url_warning:
+            flash(url_warning, 'warning')
         if llm_error:
             flash('The other settings were saved, but the LLM analysis tasks were not changed: their configuration '
                   'could not be read. Please open the LLM task again, check it and save once more.', 'warning')

@@ -48,7 +48,7 @@
         </div>
       </div>
       
-      {% if answers_closed == answers_all and answers_all > 0 %}
+      {% if finished or (is_preview and answers_closed == answers_all and answers_all > 0) %}
       <div class="card-footer text-center bg-light p-4">
         <h4 class="text-success mb-3 fw-bold"><i class="fas fa-check-circle me-2"></i>Assessment Complete!</h4>
         
@@ -57,6 +57,14 @@
         <div class="text-start text-dark" style="font-size: 1.1rem; line-height: 1.6;">
             {{ study.completion_text | markdown }}
         </div>
+        {% endif %}
+
+        {% if panel_url %}
+        <hr class="my-4">
+        <a href="{{ panel_url | safe_href }}" class="btn btn-success btn-lg fw-bold w-100" id="panel-return">
+          {{ panel_label }} <i class="fa-solid fa-arrow-right ms-2"></i></a>
+        <div class="small text-muted mt-2" id="panel-return-note">You will be sent back automatically in
+          <span id="panel-countdown">5</span> seconds.</div>
         {% endif %}
         
       </div>
@@ -79,6 +87,18 @@
   </div>
 </div>
 
+{% if panel_url %}
+<script>
+  (function () {
+    var left = 5, el = document.getElementById('panel-countdown'), link = document.getElementById('panel-return');
+    var timer = setInterval(function () {
+      left -= 1;
+      if (el) el.textContent = left;
+      if (left <= 0) { clearInterval(timer); window.location.href = link.href; }
+    }, 1000);
+  })();
+</script>
+{% endif %}
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))

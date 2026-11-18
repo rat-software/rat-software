@@ -641,6 +641,15 @@
                           </div>
                       </div>
 
+                      <div class="mb-3">
+                        <label for="ratings_per_item" class="form-label fw-bold text-dark mb-1">
+                          Ratings per result (target)
+                          <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="A result is no longer given to new participants once this many participants have rated it (excluded participants do not count). Needed for agreement between raters: e.g. 2 or 3. Empty = no limit."></i>
+                        </label>
+                        <input type="number" min="1" max="100" class="form-control form-control-sm border-secondary w-50" id="ratings_per_item"
+                               name="ratings_per_item" placeholder="empty = no limit" value="{{ study.ratings_per_item or '' }}">
+                      </div>
+
                       <div id="adv_workload_global_dedup" class="form-check form-switch mb-2">
                         {{ settings_form.global_duplicate_filtering(class="form-check-input border-secondary", id="global_duplicate_filtering") }}
                         <label class="form-check-label fw-bold text-dark" for="global_duplicate_filtering">
@@ -757,6 +766,12 @@
                   <div>
                       <h6 class="fw-bold text-dark mb-1">Participant Invitation</h6>
                       <span class="text-muted small">Distribute this link to invite participants for this study.</span>
+                      <div class="mt-2">
+                        <label for="panel_completion_url" class="form-label small fw-bold mb-1">Completion link of a panel (optional)
+                          <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="E.g. the Prolific completion URL (https://app.prolific.com/submissions/complete?cc=...). Participants who have finished everything are sent there automatically."></i></label>
+                        <input type="url" class="form-control form-control-sm" id="panel_completion_url" name="panel_completion_url"
+                               placeholder="https://app.prolific.com/submissions/complete?cc=..." value="{{ study.panel_completion_url or '' }}">
+                      </div>
                   </div>
                   <div class="d-flex align-items-center gap-2">
                       <button type="button" id="btn-invite-link" class="btn btn-secondary fw-bold px-4 disabled" data-bs-toggle="modal" data-bs-target="#inviteURLmodal">
@@ -1042,6 +1057,18 @@
         <div class="input-group shadow-sm">
             <input type="text" class="form-control bg-light text-dark border-secondary" id="inviteLinkInput" value="{{ base }}join/{{ study.id }}" readonly />
             <button class="btn btn-primary fw-bold px-3" type="button" onclick="navigator.clipboard.writeText(document.getElementById('inviteLinkInput').value); this.innerHTML='<i class=\'fa-solid fa-check\'></i> Copied';"><i class="fa-regular fa-copy me-2"></i> Copy</button>
+        </div>
+        <div class="text-start mt-4">
+          <div class="fw-bold small mb-1">For Prolific (or another panel)</div>
+          <p class="small text-muted mb-2">Use this link as the study URL in Prolific. Participants go straight into the study,
+            their Prolific ID is saved, and opening the link again continues where they stopped.</p>
+          <div class="input-group input-group-sm shadow-sm">
+            <input type="text" class="form-control bg-light text-dark border-secondary" id="prolificLinkInput"
+                   value="{{ base }}join/{{ study.id }}{{ '?PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}&SESSION_ID={{%SESSION_ID%}}' }}" readonly />
+            <button class="btn btn-outline-primary fw-bold" type="button" onclick="navigator.clipboard.writeText(document.getElementById('prolificLinkInput').value); this.textContent='Copied';">Copy</button>
+          </div>
+          <p class="small text-muted mt-2 mb-0">Other panels: add the participant id as <code>?pid=...</code>. At the end,
+            participants are sent to the completion link set under "Launch &amp; Invite Participants".</p>
         </div>
       </div>
     </div>
@@ -1884,6 +1911,8 @@
         text = `Each participant assesses ${results}, mixed from all search queries`;
       }
       if (itemLimit) text += `, but no more than ${itemLimit} results in total`;
+      const target = parseInt(val('ratings_per_item'), 10) || 0;
+      if (target) text += `. Each result is given to ${target} participant${target === 1 ? '' : 's'}, then no longer`;
       box.innerHTML = '<i class="fa-solid fa-circle-info me-1"></i> ' + text + '.';
       // settings that exclude each other
       const problems = [];

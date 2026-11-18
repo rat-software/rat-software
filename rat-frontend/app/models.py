@@ -312,6 +312,13 @@ class Participant(db.Model):
     studies = db.relationship('Study', secondary=participant_study, back_populates='participants', lazy='select')
     pre_survey_answers = db.Column(db.Text, nullable=True)  
     post_survey_answers = db.Column(db.Text, nullable=True)
+    # panel id from the invitation link (e.g. ?PROLIFIC_PID=...), all link parameters as JSON (migration 0011)
+    external_id = db.Column(db.String(255), index=True)
+    external_source = db.Column(db.String(50))
+    url_params = db.Column(db.Text)
+    # excluded by the researcher (quality checks): answers are kept but marked and not counted
+    excluded = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
+    exclusion_reason = db.Column(db.String(255))
 
 
 class Query(db.Model):
@@ -592,6 +599,8 @@ class Study(db.Model):
     participant_description = db.Column(db.Text, nullable=True)
 
     show_description_after_join = db.Column(db.Boolean, default=False, nullable=False)
+    panel_completion_url = db.Column(db.Text)          # participants are sent here at the end (e.g. Prolific)
+    ratings_per_item = db.Column(db.Integer)           # stop assigning an item after this many ratings
     pre_survey_json = db.Column(db.Text, nullable=True)
     post_survey_json = db.Column(db.Text, nullable=True)    
     

@@ -8,6 +8,7 @@ landing panels, concurrent signup pipelines, and session recovery routes.
 
 from .. import app, db
 from ..utils import assignment
+from ..utils.panels import panel_identity
 from ..utils.access import study_access_required, can_access_study
 from ..utils.participant_session import participant_required, remember_participant, check_code
 from flask_security import login_required
@@ -47,12 +48,38 @@ def participants(id):
     # for the whole study, counted against what can actually be assessed under the current settings.
     rows = assignment.progress_rows(study)
     totals = assignment.assessable_totals(study)
+    from ..utils.quality import participant_quality, FAST_SHARE, SAME_SHARE, MIN_ITEMS
+    quality, study_median = participant_quality(study)
     info = []
-    for participant in study.participants:
+    for participant in sorted(study.participants, key=lambda p: p.id):
         n = assignment.summary(study, rows.get(participant.id, {}), totals)
-        info.append([participant, n['all'], n['open'], n['closed'], n['skipped']])
+        info.append([participant, n['all'], n['open'], n['closed'], n['skipped'], quality.get(participant.id, {})])
+    has_panel = any(p.external_id for p in study.participants)
+    thresholds = {'fast_share': round(FAST_SHARE * 100), 'same_share': round(SAME_SHARE * 100), 'min_items': MIN_ITEMS}
+    return render_template('participants/participants.html', study=study, info=info, study_median=study_median,
+                           has_panel=has_panel, thresholds=thresholds)
 
-    return render_template('participants/participants.html', study=study, info=info)
+
+@app.route('/study/<id>/participants/<int:participant_id>/exclusion', methods=['POST'])
+@login_required
+@study_access_required()
+def participant_exclusion(id, participant_id):
+    """Exclude a participant (quality) or include them again. Their answers are kept either way."""
+    study = Study.query.get_or_404(id)
+    participant = Participant.query.get_or_404(participant_id)
+    if study not in participant.studies:
+        abort(404)
+    if request.form.get('action') == 'include':
+        participant.excluded, participant.exclusion_reason = False, None
+        flash(f'{participant.name} is included again.', 'success')
+    else:
+        participant.excluded = True
+        participant.exclusion_reason = (request.form.get('reason') or 'excluded by researcher').strip()[:255]
+        flash(f'{participant.name} is excluded ({participant.exclusion_reason}). The answers are kept and marked '
+              f'in the export; they no longer count for the distribution of items and for agreement.', 'success')
+    db.session.commit()
+    return redirect(url_for('participants', id=study.id))
+
 
 
 @app.route('/participant/<id>', methods=["GET", "POST"])
@@ -115,35 +142,46 @@ def new_participant(study_id):
         Response: A redirect instruction to the personal cockpit screen, or the access view.
     """
     logout_user()
+    study = Study.query.get_or_404(study_id)
+    if study.status == 4:
+        return render_template('participants/ended.html', study=study)
+
+    # Link from an online panel (?PROLIFIC_PID=... etc.): no choice page, the same panel id continues
+    # as the same participant, straight into the study (app/utils/panels.py)
+    panel = panel_identity(request.args)
+    if panel:
+        external_id, source, params = panel
+        participant = (Participant.query.filter(Participant.external_id == external_id,
+                                                Participant.studies.any(Study.id == study.id))
+                       .order_by(Participant.id).first())
+        if participant is None:
+            participant = _create_participant(study, external_id=external_id, external_source=source, url_params=params)
+        remember_participant(participant)
+        return redirect(url_for('assessment', participant_id=participant.id, study_id=study.id))
+
     form = JoinForm()
     if not form.is_submitted() or not form.new.data:
         if form.is_submitted() and form.returning.data:
             return redirect(url_for('returning_participant', study_id=study_id))
-        return render_template('participants/join.html', form=form, study=Study.query.get_or_404(study_id))
+        return render_template('participants/join.html', form=form, study=study)
 
-    # No pessimistic locking required
-    study = Study.query.get_or_404(study_id)
-    
+    participant = _create_participant(study)
+    remember_participant(participant)
+    return redirect(url_for('participant', id=participant.id))
+
+
+def _create_participant(study, **fields):
     # The name comes from the participant's own id, assigned by the database on insert: two people
     # joining at the same moment can no longer get the same name (before: max(id) + 1, read first).
-    participant = Participant(
-        name='user-new',
-        created_at=datetime.now(),
-        password=random.randint(1000, 9999)
-    )
+    participant = Participant(name='user-new', created_at=datetime.now(), password=random.randint(1000, 9999), **fields)
     participant.studies.append(study)
     db.session.add(participant)
     db.session.flush()
     participant.name = 'user' + str(participant.id)
-    db.session.commit()
-    
-    # --- NEW: Track the "Participant Joined" Milestone Event ---
-    # Note: user_id is left blank because participants are anonymous, but we link the study_id!
+    # user_id stays empty because participants are anonymous; the study is linked
     db.session.add(AnalyticsEvent(event_type='participant_joined', study_id=study.id))
     db.session.commit()
-
-    remember_participant(participant)
-    return redirect(url_for('participant', id=participant.id))
+    return participant
 
 @app.route('/study/<study_id>/participant/returning', methods=["GET", "POST"])
 @app.route('/returning/<study_id>', methods=["GET", "POST"])

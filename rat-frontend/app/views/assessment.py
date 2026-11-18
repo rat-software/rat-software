@@ -76,16 +76,26 @@ def assessments(study_id, participant_id):
     n = assignment.summary(study, assignment.participant_progress(study, participant), assignment.assessable_totals(study))
     answers_all = max(n['all'], 1)
     answers_closed = n['closed'] + n['skipped']
+    # finished: nothing open and nothing left to assign (limit reached, everything rated, or the
+    # ratings-per-item target met), and the post-survey answered if there is one. Only then the
+    # panel completion link is shown (it pays the participant).
+    post_needed = bool(study.post_survey_json and study.post_survey_json.strip() not in ('', '[]'))
+    post_done = str(study.id) in json.loads(participant.post_survey_answers or '{}') if post_needed else True
+    finished = post_done and not assignment.has_more(study, participant)
+    if finished:
+        # nothing more to do, even if fewer than the limit (e.g. every item already has enough ratings)
+        answers_all = max(answers_closed, 1)
+    pct = min(100, round(100 * answers_closed / answers_all))
 
-    pct = round((answers_closed / answers_all) * 100) if answers_all > 0 else 0
-    if pct > 100: pct = 100
-    
-    return render_template('assessments/assessments.html', 
-                           study=study, 
+    from ..utils.panels import completion_label
+    return render_template('assessments/assessments.html',
+                           study=study,
                            participant=participant,
-                           answers_all=answers_all, 
-                           answers_closed=answers_closed, 
-                           pct=pct)
+                           answers_all=answers_all,
+                           answers_closed=answers_closed,
+                           pct=pct, finished=finished,
+                           panel_url=study.panel_completion_url if finished else None,
+                           panel_label=completion_label(study))
 
 # ==========================================================
 # --- MAIN TASK LOOP (ROUTING) ---
@@ -97,6 +107,8 @@ def assessment(participant_id, study_id):
     participant = Participant.query.get_or_404(participant_id)
     study = Study.query.get_or_404(study_id)
     db.session.expire_all()
+    if study.status == 4:                       # archived: no more answers (see "Archive study")
+        return render_template('participants/ended.html', study=study)
 
     # --- ONBOARDING & PRE-SURVEY INTERCEPTION ---
     total_answers = Answer.query.filter_by(participant_id=participant.id, study_id=study.id).count()
@@ -334,6 +346,8 @@ def dynamic_survey(study_id, survey_type, participant_id):
     logout_user()
     study = Study.query.get_or_404(study_id)
     participant = Participant.query.get_or_404(participant_id)
+    if study.status == 4:
+        return render_template('participants/ended.html', study=study)
     json_data = study.pre_survey_json if survey_type == 'pre' else study.post_survey_json
     questions = json.loads(json_data) if json_data else []
     if request.method == 'POST':

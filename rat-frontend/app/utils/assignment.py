@@ -26,7 +26,7 @@ from sqlalchemy import and_, func, or_, select, union_all
 
 from .. import db
 from ..helpers import clean_filter_string
-from ..models import (Answer, Query, RangeStudy, Result, ResultAi, ResultAiSource, ResultChatbot, ResultImage,
+from ..models import (Answer, Participant, Query, RangeStudy, Result, ResultAi, ResultAiSource, ResultChatbot, ResultImage,
                       ResultSource, ResultType, Serp)
 
 ItemType = namedtuple('ItemType', 'key model fk relation text names')
@@ -186,8 +186,12 @@ def summary(study, progress, totals):
 
 
 def _active(since):
-    """Answers that count for balancing: closed, or opened recently."""
-    return or_(Answer.status.in_([1, 2]), Answer.created_at >= since)
+    """
+    Answers that count for balancing and for the ratings-per-item target: closed, or opened recently,
+    and not from a participant the researcher excluded.
+    """
+    excluded = select(Participant.id).where(Participant.excluded.is_(True))
+    return and_(or_(Answer.status.in_([1, 2]), Answer.created_at >= since), Answer.participant_id.notin_(excluded))
 
 
 def query_participant_counts(study):
@@ -283,24 +287,69 @@ def _balanced_subset(items, n):
     return out
 
 
+def _target(study):
+    return study.ratings_per_item if (study.ratings_per_item or 0) > 0 else None
+
+
+def candidates(study, participant, rules=None, progress=None):
+    """
+    What this participant could get next, best first:
+      group_by_query: [query id, ...]   queries not seen yet that have assessable items
+      otherwise:      [(ItemType, item id), ...]
+    Fewest participants first (random among equals). With study.ratings_per_item, queries / items that
+    already have that many ratings are left out. Empty when the participant's limit is reached.
+    """
+    rules = rules or StudyRules(study)
+    progress = participant_progress(study, participant) if progress is None else progress
+    reached, _ = limits(study, progress)
+    types = allowed_types(study)
+    if reached or not types:
+        return []
+    target = _target(study)
+    if study.group_by_query:
+        seen = {v['query'] for v in progress.values()}
+        with_items = set()
+        for t in types:
+            with_items |= {q for (q,) in db.session.execute(
+                select(t.model.query_id).where(t.model.study_id == study.id, *rules.conditions(t)).distinct())}
+        counts = query_participant_counts(study)
+        out = [q for q in with_items - seen if q is not None and (target is None or counts.get(q, 0) < target)]
+        random.shuffle(out)
+        out.sort(key=lambda q: counts.get(q, 0))
+        return out
+    out = []
+    for t in types:
+        mine = {k[1] for k in progress if k[0] == t.key}
+        counts = item_participant_counts(study, t)
+        for (item_id,) in db.session.execute(rules.assessable(t)):
+            n = counts.get(item_id, 0)
+            if item_id not in mine and (target is None or n < target):
+                out.append((n, random.random(), t, item_id))
+    out.sort(key=lambda c: (c[0], c[1]))
+    return [(t, item_id) for _, _, t, item_id in out]
+
+
+def has_more(study, participant, rules=None):
+    """True while the participant has open items or could get new ones (used before the panel completion link)."""
+    progress = participant_progress(study, participant)
+    if any(not v['done'] for v in progress.values()):
+        return True
+    return bool(candidates(study, participant, rules, progress))
+
+
 def assign_next(study, participant, rules=None):
     """Assigns the next query (group_by_query) or item to a participant. Returns True if something was assigned."""
     rules = rules or StudyRules(study)
     progress = participant_progress(study, participant)
-    reached, items_left = limits(study, progress)
+    _, items_left = limits(study, progress)
     types = allowed_types(study)
-    if reached or not types:
+    todo = candidates(study, participant, rules, progress)
+    if not todo:
         return False
     type_ids = {rt.name.strip().lower(): rt.id for rt in db.session.query(ResultType).all()}
 
     if study.group_by_query:
-        seen = {v['query'] for v in progress.values()}
-        candidates = [q for (q,) in db.session.execute(
-            select(Query.id).where(Query.study_id == study.id, Query.id.notin_(seen or [-1])))]
-        counts = query_participant_counts(study)
-        random.shuffle(candidates)
-        candidates.sort(key=lambda q: counts.get(q, 0))
-        for query_id in candidates:
+        for query_id in todo:
             if _lock(Query, query_id) is None:
                 continue
             items = []
@@ -321,15 +370,7 @@ def assign_next(study, participant, rules=None):
             return True
         return False
 
-    candidates = []
-    for t in types:
-        mine = {k[1] for k in progress if k[0] == t.key}
-        counts = item_participant_counts(study, t)
-        for (item_id,) in db.session.execute(rules.assessable(t)):
-            if item_id not in mine:
-                candidates.append((counts.get(item_id, 0), random.random(), t, item_id))
-    candidates.sort(key=lambda c: (c[0], c[1]))
-    for _, _, t, item_id in candidates:
+    for t, item_id in todo:
         item = _lock(t.model, item_id)
         if item is None:
             continue

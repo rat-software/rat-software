@@ -12,7 +12,8 @@ without the new settings.
 
 | Area | Change | What you have to do |
 |---|---|---|
-| Database | 5 new migrations (0006–0010): export jobs, login lock, capture method of a source, score version, central log | `flask db upgrade` (step 4) |
+| Database | 6 new migrations (0006–0011): export jobs, login lock, capture method of a source, score version, central log, participant quality and panels | `flask db upgrade` (step 4) |
+| Studies | new: panel links (Prolific) with completion link, quality hints and exclusion of participants, target number of ratings per result, agreement (Krippendorff's alpha) on the analysis page and in the export | nothing; see "New for researchers" below |
 | All servers | every frontend and backend process also writes its log lines into the database (table `log_entry`) | restart all processes after the migration; check with `check-setup` (step 8) |
 | Frontend | `SECRET_KEY` and `SECURITY_PASSWORD_SALT` are required, placeholders are refused | check `.env` (step 0) |
 | Frontend | new package `nh3` (safe Markdown) | `pip install -r requirements.txt` |
@@ -165,6 +166,22 @@ sudo cp rat-frontend/rat-export-worker.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now rat-export-worker.service
 ```
+
+## New for researchers (tell your users)
+
+- **Prolific and other panels:** the invitation dialog shows a link with `PROLIFIC_PID`, `STUDY_ID` and
+  `SESSION_ID` for Prolific. Participants go straight into the study; opening the link again continues
+  where they stopped. Enter the Prolific completion URL under "Launch & Invite Participants": participants
+  who have finished everything (incl. the post-survey) are sent there. Other panels: `?pid=...`.
+- **Quality hints:** the participant list shows time per result and "same answer" shares and marks
+  conspicuous participants (fast, same answer). Researchers can exclude participants with a reason: the
+  answers stay, are marked in the export (sheets "Assessments" and "Participants") and no longer count for
+  the distribution of results and for agreement.
+- **Ratings per result:** under the assessment limits, e.g. 3: a result is given to new participants only
+  until 3 participants have rated it.
+- **Agreement:** the analysis page and the export (sheet "Agreement") show Krippendorff's alpha per question
+  and, for LLM tasks with the same categories as a question, the agreement of the LLM with the participants.
+- **Archived studies** no longer accept participants; "Reopen study" undoes the archiving.
 
 ## Step 8: check the installation
 

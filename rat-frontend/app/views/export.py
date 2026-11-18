@@ -34,6 +34,8 @@ SHEETS = [
     ('top_domains_standard', "All Domains (Standard)"),
     ('top_domains_ai', "All Domains (AI Sources)"),
     ('assessments', "Assessments"),
+    ('participants', "Participants"),
+    ('agreement', "Agreement"),
     ('survey_answers', "Participant Surveys"),
     ('search_results', "Search Results"),
     ('serp_results_master', "SERP Results Master"),
@@ -287,7 +289,7 @@ def write_sheet(workbook, name, df, header_format, max_rows=EXCEL_MAX_DATA_ROWS)
 
 # Raw data sheets are also written as CSV (no row limit, easy to read in R / Python).
 ANALYSIS_SHEETS = {'study_metadata', 'result_stats', 'evaluation_stats', 'evaluation_breakdown', 'answer_stats',
-                   'classifier_stats', 'top_domains_standard', 'top_domains_ai'}
+                   'classifier_stats', 'top_domains_standard', 'top_domains_ai', 'agreement'}
 
 README_TEXT = """RAT report export
 
@@ -445,6 +447,8 @@ class StudyReport:
             'top_domains_ai': self._exists(db.session.query(ResultAiSource.id).filter(ResultAiSource.study_id == sid, ResultAiSource.main.isnot(None))),
             'assessments': self._exists(db.session.query(Answer.id).filter(Answer.study_id == sid)),
             'survey_answers': has_survey,
+            'participants': bool(study.participants),
+            'agreement': bool(study.questions) and bool(study.participants),
             'search_results': self._exists(db.session.query(Result.id).filter(Result.study_id == sid)),
             'serp_results_master': self._exists(db.session.query(Serp.id).filter(Serp.study_id == sid)),
             'ai_results': self._exists(db.session.query(ResultAi.id).filter(ResultAi.study_id == sid)),
@@ -499,7 +503,8 @@ class StudyReport:
         """All answers (search results, SERPs, AI overviews, chatbots, images) with question and source."""
         has_participants = db.session.query(Participant.id).join(participant_study).filter(
             participant_study.c.study == self.id).first() is not None
-        participant_col = "p.name AS participant_name," if has_participants else ""
+        participant_col = ("p.name AS participant_name, p.external_id AS panel_id, "
+                           "CASE WHEN p.excluded THEN 1 ELSE 0 END AS participant_excluded,") if has_participants else ""
         types_with_labels = "'true_false', 'likert_scale', 'multiple_choice', 'single_choice'"
         base_columns = f"""
             {participant_col}
@@ -547,7 +552,7 @@ class StudyReport:
         labels = ['Query ID', 'Keyword (Query)', 'Source Type', 'Search Engine', 'Source Title', 'Source Position',
                   'SERP Page', 'Source Domain', 'Source URL', 'Source ID']
         if has_participants:
-            labels.append('Participant Name')
+            labels += ['Participant Name', 'Panel ID', 'Participant Excluded']
         labels += ['Question', 'Question Position', 'Question Type', 'Answer', 'Status Code', 'Timestamp']
         df = pd.DataFrame.from_records(self._rows(sql), columns=labels).drop_duplicates()
         return fill_serp_queries(df, self.serp_to_query, self.query_map)
@@ -708,6 +713,41 @@ class StudyReport:
             rows.append(p_row)
         return pd.DataFrame(rows)
 
+    def participants_sheet(self):
+        """One row per participant: panel id, progress, quality hints, exclusion."""
+        from ..utils import assignment
+        from ..utils.quality import participant_quality
+        study = self.study
+        rows_by_participant = assignment.progress_rows(study)
+        totals = assignment.assessable_totals(study)
+        quality, _ = participant_quality(study)
+        rows = []
+        for p in sorted(study.participants, key=lambda x: x.id):
+            n = assignment.summary(study, rows_by_participant.get(p.id, {}), totals)
+            q = quality.get(p.id, {})
+            rows.append({
+                'Participant ID': p.id, 'Participant Name': p.name, 'Panel': p.external_source or '',
+                'Panel ID': p.external_id or '', 'Link Parameters': p.url_params or '',
+                'Joined': p.created_at, 'Unit': n['unit'], 'Finished': n['closed'], 'Skipped': n['skipped'],
+                'Open': n['open'], 'Seconds per Result (median)': q.get('seconds_per_item'),
+                'Same Answer Share (max)': q.get('same_answer_share'), 'Quality Hints': ', '.join(q.get('flags', [])),
+                'Excluded': 1 if p.excluded else 0, 'Exclusion Reason': p.exclusion_reason or '',
+            })
+        return pd.DataFrame(rows)
+
+    def agreement_sheet(self):
+        """Krippendorff's alpha per question, and LLM versus participants (app/utils/agreement.py)."""
+        from ..utils.agreement import llm_agreement, question_agreement
+        rows = [{'Comparison': 'Participants', 'Question': r['question'], 'LLM Task': '', 'LLM Field': '',
+                 'Scale': r['metric'], 'Results': r['items'], 'Ratings': r['ratings'],
+                 "Krippendorff's Alpha": r['alpha'], 'Share of Same Answers': r['percent'], 'Reading': r['reading']}
+                for r in question_agreement(self.study)]
+        rows += [{'Comparison': 'LLM vs. participants (majority)', 'Question': r['question'], 'LLM Task': r['task'],
+                  'LLM Field': r['field'], 'Scale': 'nominal', 'Results': r['items'], 'Ratings': None,
+                  "Krippendorff's Alpha": r['alpha'], 'Share of Same Answers': r['percent'], 'Reading': r['reading']}
+                 for r in llm_agreement(self.study)]
+        return pd.DataFrame(rows)
+
     def questions(self):
         return pd.read_sql_query(db.session.query(Question).filter(Question.study_id == self.id).statement,
                                  db.session.get_bind())
@@ -723,6 +763,8 @@ class StudyReport:
             'top_domains_standard': self.top_domains_standard,
             'top_domains_ai': self.top_domains_ai,
             'assessments': self.assessments,
+            'participants': self.participants_sheet,
+            'agreement': self.agreement_sheet,
             'survey_answers': self.survey_answers,
             'search_results': self.search_results,
             'serp_results_master': self.serp_results_master,

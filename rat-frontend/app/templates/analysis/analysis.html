@@ -136,6 +136,67 @@
   </div>
   {% endif %}
   
+  {% if agreement and (agreement.questions or agreement.llm or agreement.coverage) %}
+  <div class="col-12 pb-4 dashboard-widget" data-widget-id="w-agreement" data-widget-title="Agreement">
+    <div class="card h-100 shadow-sm border-0">
+      <div class="card-body">
+        <div class="crd-header-title drag-handle">
+            <i class="fa-solid fa-grip-vertical"></i> Agreement between raters
+            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top"
+               title="Krippendorff's alpha over all results rated by at least two participants (excluded participants and skipped results left out). 0.80 or more: reliable; 0.667 to 0.80: only for tentative conclusions; below: not reliable."></i>
+        </div>
+        {% if agreement.coverage %}
+        <p class="small mt-2 mb-2"><strong>{{ agreement.coverage.enough }}</strong> of {{ agreement.coverage.total }} results have
+          the target of {{ agreement.coverage.target }} ratings.</p>
+        {% endif %}
+        {% if agreement.questions %}
+        <div class="table-responsive mt-2">
+          <table class="table table-sm table-hover border mb-3">
+            <thead class="table-light"><tr><th>Question</th><th>Scale</th><th class="text-center">Results rated twice or more</th>
+              <th class="text-center">Ratings</th><th class="text-center">Krippendorff's alpha</th><th class="text-center">Same answer</th><th>Reading</th></tr></thead>
+            <tbody>
+              {% for r in agreement.questions %}
+              <tr>
+                <td>{{ r.question }}</td>
+                <td class="small text-muted">{{ r.metric }}</td>
+                <td class="text-center">{{ r['items'] }}</td>
+                <td class="text-center">{{ r.ratings }}</td>
+                <td class="text-center fw-bold">{{ '%.2f' % r.alpha if r.alpha is not none else '–' }}</td>
+                <td class="text-center">{{ ((r.percent * 100) | round | int ~ ' %') if r.percent is not none else '–' }}</td>
+                <td><span class="badge {{ 'bg-success' if r.reading == 'reliable' else ('bg-warning text-dark' if r.reading == 'tentative' else 'bg-secondary') }}">{{ r.reading }}</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+        {% if agreement.llm %}
+        <div class="fw-bold small mb-1">LLM compared with the participants (majority answer per result)</div>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover border mb-1">
+            <thead class="table-light"><tr><th>LLM task (field)</th><th>Question</th><th class="text-center">Results</th>
+              <th class="text-center">Same code</th><th class="text-center">Krippendorff's alpha</th><th>Reading</th></tr></thead>
+            <tbody>
+              {% for r in agreement.llm %}
+              <tr>
+                <td>{{ r.task }} <span class="text-muted small">({{ r.field }})</span></td>
+                <td>{{ r.question }}</td>
+                <td class="text-center">{{ r['items'] }}</td>
+                <td class="text-center">{{ (r.percent * 100) | round | int }} %</td>
+                <td class="text-center fw-bold">{{ '%.2f' % r.alpha if r.alpha is not none else '–' }}</td>
+                <td><span class="badge {{ 'bg-success' if r.reading == 'reliable' else ('bg-warning text-dark' if r.reading == 'tentative' else 'bg-secondary') }}">{{ r.reading }}</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="small text-muted">Compared when the LLM field uses the same categories as the answer options of the question.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
   {% if query_eval_stats %}
   <div class="col-12 pb-4 dashboard-widget" data-widget-id="w-query-eval" data-widget-title="Query Evaluation Monitor">
     <div class="card h-100 shadow-sm border-0">

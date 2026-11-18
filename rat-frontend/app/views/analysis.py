@@ -255,8 +255,31 @@ def _get_analysis_data(study_id):
         'overlap_list': overlap_list, 
         'answer_stats': answer_stats,
         'query_eval_stats': query_eval_stats,
-        'has_classifier_errors': has_classifier_errors
+        'has_classifier_errors': has_classifier_errors,
+        'agreement': _agreement_data(study),
     }
+
+
+def _agreement_data(study):
+    """Agreement between participants and of LLM tasks with participants (app/utils/agreement.py)."""
+    from ..utils.agreement import llm_agreement, question_agreement
+    from ..utils.assignment import progress_rows
+    rows = question_agreement(study) if study.questions else []
+    target = study.ratings_per_item if (study.ratings_per_item or 0) > 0 else None
+    coverage = None
+    if target:
+        per_item = {}
+        excluded = {p.id for p in study.participants if p.excluded}
+        for pid, items in progress_rows(study).items():
+            if pid in excluded:
+                continue
+            for key, v in items.items():
+                if v['done'] and not v['skipped']:
+                    per_item[key] = per_item.get(key, 0) + 1
+        from ..utils.assignment import assessable_totals
+        total, _ = assessable_totals(study)
+        coverage = {'target': target, 'total': total, 'enough': sum(1 for n in per_item.values() if n >= target)}
+    return {'questions': rows, 'llm': llm_agreement(study) if study.questions else [], 'coverage': coverage}
 
 
 @app.route('/<int:id>/analysis')
