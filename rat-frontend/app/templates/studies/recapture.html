@@ -65,13 +65,17 @@
         <p class="text-muted small mb-2">Select all ZIP files of the folder at once (Ctrl/Cmd + click or Ctrl/Cmd + A).
           The order does not matter; pages that were already imported are skipped.</p>
         <form action="{{ url_for('recapture_import', id=study.id) }}" method="POST" enctype="multipart/form-data"
-              class="d-flex gap-2">
+              class="d-flex gap-2" id="recaptureImportForm">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input class="form-control" type="file" name="recapture_file" accept=".zip" multiple required>
           <button type="submit" class="btn btn-success px-4 fw-bold">
             <i class="fa-solid fa-upload me-1"></i> Import
           </button>
         </form>
+        <div class="d-none mt-2" id="recaptureImportProgress">
+          <div class="small rat-progress-text mb-1"></div>
+          <div class="progress" style="height: 6px;"><div class="progress-bar" style="width: 0%"></div></div>
+        </div>
         <p class="text-muted small mt-2 mb-0">
           Imported pages are marked as captured manually with the extension; the export shows this in the column
           "Capture Method".
@@ -80,4 +84,35 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+{% include "studies/_sequential_upload.html" %}
+<script>
+  (function () {
+    var form = document.getElementById('recaptureImportForm');
+    if (!form || !window.XMLHttpRequest) return;
+    form.addEventListener('submit', async function (ev) {
+      var files = Array.from(form.querySelector('input[type=file]').files || [])
+        .sort(function (a, b) { return a.name.localeCompare(b.name); });
+      if (files.length === 0) return;
+      ev.preventDefault();
+      var box = document.getElementById('recaptureImportProgress'), parts = [];
+      ratLock(form, true);
+      for (var i = 0; i < files.length; i++) {
+        var label = 'File ' + (i + 1) + ' of ' + files.length + ': ' + files[i].name;
+        ratShowProgress(box, label + ' (uploading)', i / files.length);
+        var res = await ratPostOne(form.action, { recapture_file: { file: files[i] } }, function (f) {
+          ratShowProgress(box, label + (f < 1 ? ' (uploading ' + Math.round(100 * f) + ' %)' : ' (importing)'), (i + f) / files.length);
+        });
+        parts.push({ name: files[i].name, ok: !!res.ok, stats: res.stats, error: res.error });
+      }
+      ratShowProgress(box, 'Done.', 1);
+      var end = await ratPostOne(form.action, { summary: JSON.stringify(parts) });
+      ratLock(form, false);
+      window.location.href = end.redirect || window.location.href;
+    });
+  })();
+</script>
 {% endblock %}

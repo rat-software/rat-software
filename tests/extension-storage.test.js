@@ -238,7 +238,7 @@ describe('side panel', () => {
     expect(panel).toMatch(/content\.screenshot\.startsWith\("data:"\)/);
     expect(panel).toMatch(/ratSplitSessionPages\(s,/);
     // engines and logs are part of the backup and come back on restore (without doubling the log)
-    expect(panel).toMatch(/zip\.file\("engines\.json", JSON\.stringify\(engines\)\)/);
+    expect(panel).toMatch(/zip\.file\("engines\.json", JSON\.stringify\(engines\), RAT_ZIP_TEXT\)/);
     expect(panel).toMatch(/writer\.add\(`logs\/\$\{sess\.id\}\.json`/);
     expect(panel).toContain('zip.file(/^logs\\/.+\\.json$/)');
     expect(panel).toMatch(/index\("sessionId"\)\.openCursor\(IDBKeyRange\.only\(sid\)\)/);
@@ -254,6 +254,14 @@ describe('side panel', () => {
       expect(end).toBeGreaterThan(m.index);
       expect(body.slice(m.index, end)).not.toMatch(/\bawait\b/);
     }
+  });
+
+  test('text in export and backup ZIPs is compressed, screenshots are not', () => {
+    expect(src).toMatch(/const RAT_ZIP_TEXT = \{ compression: "DEFLATE"/);
+    expect(panel).toMatch(/writer\.add\(`html\/\$\{baseFileName\}\.html`, extra\.html, extra\.html\.length, RAT_ZIP_TEXT\)/);
+    expect(panel).toMatch(/writer\.add\(`results\/\$\{key\}\.html`, data\.html, data\.html\.length, RAT_ZIP_TEXT\)/);
+    expect(panel).toMatch(/zip\.file\("rat_results\.csv", CSV_HEADER \+ csvRows\.join\(""\), RAT_ZIP_TEXT\)/);
+    expect(panel).toMatch(/\.jpg`, shot\.data, shot\.bytes, \{ base64: shot\.base64 \}\)/);
   });
 
   test('background.js opens the database through lib/storage.js', () => {

@@ -400,8 +400,8 @@ async function performFullBackup() {
                     format: "rat-extension-backup", version: 2, part: number,
                     created_at: created.toISOString(), extension_version: chrome.runtime.getManifest().version
                 }));
-                zip.file("sessions_metadata.json", JSON.stringify(sessions));
-                if (number === 1) zip.file("engines.json", JSON.stringify(engines));
+                zip.file("sessions_metadata.json", JSON.stringify(sessions), RAT_ZIP_TEXT);
+                if (number === 1) zip.file("engines.json", JSON.stringify(engines), RAT_ZIP_TEXT);
             },
             onSaved: (file, bytes, number) => ui.update(`⏳ Backing up... file ${number} saved`)
         });
@@ -409,7 +409,7 @@ async function performFullBackup() {
         for (const sess of sessions) {
             const logs = await localGetLogs(sess.id);
             const text = JSON.stringify(logs);
-            writer.add(`logs/${sess.id}.json`, text, text.length);
+            writer.add(`logs/${sess.id}.json`, text, text.length, RAT_ZIP_TEXT);
         }
         for (const sess of sessions) {
             for (let tIdx = 0; tIdx < sess.tasks.length; tIdx++) {
@@ -417,8 +417,8 @@ async function performFullBackup() {
                     const key = ratPageKey(sess.id, tIdx, pg.pageNumber);
                     const page = await ratGetPage(dbLocal, key);
                     const data = await localGetPageContent(sess.id, tIdx, pg.pageNumber);
-                    if (page) writer.add(`pages/${key}.json`, JSON.stringify(page), 0);
-                    if (data && data.html) writer.add(`results/${key}.html`, data.html, data.html.length);
+                    if (page) writer.add(`pages/${key}.json`, JSON.stringify(page), 0, RAT_ZIP_TEXT);
+                    if (data && data.html) writer.add(`results/${key}.html`, data.html, data.html.length, RAT_ZIP_TEXT);
                     const shot = data && ratScreenshotForZip(data.screenshot);
                     if (shot) writer.add(`results/${key}.jpg`, shot.data, shot.bytes, { base64: shot.base64 });
                     await writer.unitDone();
@@ -543,7 +543,8 @@ async function performImportStudyDesign(file) {
 /**
  * Results of one study as ZIP files of about partLimitBytes() each. Every file is complete in
  * itself (rat_results.csv with the rows of its pages, plus their screenshots and HTML), so the
- * files can be imported into RAT one after the other. Pages are never split across files.
+ * files can be imported into RAT together (select all) or one by one. Pages are never split across files.
+ * Text (HTML, CSV) is compressed; the file size refers to the data before compression.
  */
 async function performExportDataAsZip(sessionId) {
     await initLocalDB();
@@ -569,11 +570,11 @@ async function performExportDataAsZip(sessionId) {
             limitBytes: partLimitBytes(),
             startPart: (zip, number) => {
                 if (number === 1 && logs && logs.length) {
-                    zip.file("activity_log.txt", logs.map(l => `[${l.ts}] [${l.level || 'INFO'}] ${l.msg}`).join("\n"));
+                    zip.file("activity_log.txt", logs.map(l => `[${l.ts}] [${l.level || 'INFO'}] ${l.msg}`).join("\n"), RAT_ZIP_TEXT);
                 }
             },
             beforeSave: (zip) => {
-                zip.file("rat_results.csv", CSV_HEADER + csvRows.join(""));
+                zip.file("rat_results.csv", CSV_HEADER + csvRows.join(""), RAT_ZIP_TEXT);
                 csvRows = [];
             },
             onSaved: (file, bytes, number) => ui.update(`⏳ Generating... file ${number} saved`)
@@ -605,7 +606,7 @@ async function performExportDataAsZip(sessionId) {
                 if (extra) {
                     const shot = ratScreenshotForZip(extra.screenshot);
                     if (shot) writer.add(`screenshots/${baseFileName}.jpg`, shot.data, shot.bytes, { base64: shot.base64 });
-                    if (extra.html) writer.add(`html/${baseFileName}.html`, extra.html, extra.html.length);
+                    if (extra.html) writer.add(`html/${baseFileName}.html`, extra.html, extra.html.length, RAT_ZIP_TEXT);
                 }
 
                 if (results.ai_overview?.found) {
@@ -671,7 +672,7 @@ async function performExportDataAsZip(sessionId) {
 
         const files = await writer.finish();
         alert(`Export complete: ${savedFilesText(files)}.` +
-            (files.length > 1 ? "\nEach file is complete in itself: import them into RAT one after the other." : ""));
+            (files.length > 1 ? "\nEach file is complete in itself: in RAT, select all of them at once." : ""));
     } catch (err) {
         alert("Critical Error during Export: " + err.message);
     } finally {

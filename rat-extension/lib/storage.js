@@ -27,6 +27,9 @@ const RAT_SCREENSHOT_QUALITY = 80;                     // JPEG quality of SERP s
 const RAT_LOG_LIMIT_PER_STUDY = 20000;                 // older log lines of a study are removed
 const RAT_STORAGE_WARN_BYTES = 5 * 1024 * 1024 * 1024; // side panel warns above this
 const RAT_DEFAULT_PART_MB = 250;                       // size of one export / backup file
+// Text in export / backup ZIPs (HTML, CSV, JSON) is compressed; it shrinks to a fraction. Screenshots are
+// JPEG already and stay uncompressed. Level 3: most of the gain of level 9 at a fraction of the time.
+const RAT_ZIP_TEXT = { compression: "DEFLATE", compressionOptions: { level: 3 } };
 
 function ratPageKey(sessionId, taskIdx, pageNum) {
     return `${sessionId}_${taskIdx}_${pageNum}`;

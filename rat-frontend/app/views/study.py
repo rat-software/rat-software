@@ -491,63 +491,163 @@ def download_template(template_type):
     si.close()
     return Response(output_string.encode('utf-8'), mimetype="text/csv", headers={"Content-disposition": f"attachment; filename={template_type}_template.csv"})
 
+#
+# Upload of extension results: one or several files (large studies come as several ZIP files).
+#   1. upload: the files go into a batch folder UPLOAD_FOLDER/<batch>/ (32 hex characters), which is
+#      remembered in the session for this study. With JavaScript the page sends one file per request
+#      (nginx allows 1 GB and 300 s per request); without, all files come in one request.
+#   2. preview of all files of the batch
+#   3. confirm: every file is imported on its own (with JavaScript one file per request again), then
+#      the batch folder is removed. Only the batch of this session and study is ever read or deleted.
+#
+BATCH_RE = re.compile(r'^[0-9a-f]{32}$')
+RESULT_EXTENSIONS = ('.zip', '.csv', '.json')
+
+
+def _is_fetch():
+    return request.headers.get('X-Requested-With') == 'fetch'
+
+
+def _pending_batch(study_id):
+    batch = session.get('pending_uploads', {}).get(str(study_id))
+    return batch if isinstance(batch, str) and BATCH_RE.match(batch) else None
+
+
+def _set_pending_batch(study_id, batch):
+    pending = dict(session.get('pending_uploads', {}))
+    if batch:
+        pending[str(study_id)] = batch
+    else:
+        pending.pop(str(study_id), None)
+    session['pending_uploads'] = pending
+
+
+def _batch_dir(batch):
+    return os.path.join(UPLOAD_FOLDER, batch)
+
+
+def _batch_files(batch):
+    """Stored file names of a batch in upload order ('01_<name>', '02_<name>', ...)."""
+    folder = _batch_dir(batch)
+    if not os.path.isdir(folder):
+        return []
+    return sorted(n for n in os.listdir(folder) if os.path.isfile(os.path.join(folder, n)))
+
+
+def _original_name(stored):
+    return stored.split('_', 1)[1] if '_' in stored else stored
+
+
+def _remove_old_batches(max_age_hours=24):
+    """Batches that were uploaded but never confirmed (preview left with Cancel)."""
+    import shutil
+    limit = time.time() - max_age_hours * 3600
+    for name in os.listdir(UPLOAD_FOLDER):
+        path = os.path.join(UPLOAD_FOLDER, name)
+        if BATCH_RE.match(name) and os.path.isdir(path) and os.path.getmtime(path) < limit:
+            shutil.rmtree(path, ignore_errors=True)
+
+
+def _read_results_frame(path):
+    if path.lower().endswith('.zip'):
+        with zipfile.ZipFile(path, 'r') as z:
+            if 'rat_results.csv' not in z.namelist():
+                return None
+            with z.open('rat_results.csv') as f:
+                return pd.read_csv(f)
+    return pd.read_csv(path)
+
+
 @app.route('/study/<id>/upload_results', methods=['POST'])
 @login_required
 @study_access_required()
 def upload_study_results(id):
     study = Study.query.get_or_404(id)
     form = UploadResultsForm()
-    if form.validate_on_submit():
-        file = form.results_file.data
-        if file:
-            filename = secure_filename(f"{uuid.uuid4()}_{file.filename}")
-            file_path = os.path.join(UPLOAD_FOLDER, filename)
-            file.save(file_path)
-            try:
-                df = None
-                if filename.lower().endswith('.zip'):
-                    with zipfile.ZipFile(file_path, 'r') as z:
-                        if 'rat_results.csv' in z.namelist():
-                            with z.open('rat_results.csv') as f:
-                                df = pd.read_csv(f)
-                else:
-                    df = pd.read_csv(file_path)
-                
-                if df is not None:
-                    if 'url' in df.columns and 'query' not in df.columns:
-                        df['type'] = 'organic'
-                        df['rank'] = df.index + 1
-                    
-                    preview_rows = []
-                    if 'type' in df.columns:
-                        organic_df = df[df['type'].astype(str).str.lower() == 'organic'].head(5)
-                        preview_rows.extend(organic_df.to_dict(orient='records'))
-                        
-                        ai_df = df[df['type'].astype(str).str.contains('ai_overview', case=False, na=False)].head(3)
-                        preview_rows.extend(ai_df.to_dict(orient='records'))
+    files = [f for f in request.files.getlist('results_file') if f and f.filename]
+    bad = [f.filename for f in files if not f.filename.lower().endswith(RESULT_EXTENSIONS)]
+    if bad:
+        message = 'ZIP, JSON or CSV files only: ' + ', '.join(bad)
+        if _is_fetch():
+            return jsonify({'ok': False, 'error': message}), 400
+        flash(message, 'danger')
+        return redirect(url_for('study', id=id))
+    if not form.validate_on_submit() or not files:
+        if _is_fetch():
+            return jsonify({'ok': False, 'error': 'No file or the form has expired; reload the page.'}), 400
+        flash('Please choose the file(s) the extension created.', 'warning')
+        return redirect(url_for('study', id=id))
 
-                        ai_sources_df = df[df['type'].astype(str).str.contains('ai_source', case=False, na=False)].head(3)
-                        preview_rows.extend(ai_sources_df.to_dict(orient='records'))
-                        
-                        image_df = df[df['type'].astype(str).str.lower() == 'image'].head(3)
-                        preview_rows.extend(image_df.to_dict(orient='records'))
-                    else:
-                        preview_rows = df.head(10).to_dict(orient='records')
+    # with JavaScript the 2nd, 3rd ... file is added to the batch of the first one
+    batch = request.form.get('batch') or ''
+    if not (batch and BATCH_RE.match(batch) and batch == _pending_batch(study.id) and os.path.isdir(_batch_dir(batch))):
+        _remove_old_batches()
+        batch = uuid.uuid4().hex
+        os.makedirs(_batch_dir(batch))
+        _set_pending_batch(study.id, batch)
+    number = len(_batch_files(batch))
+    for f in sorted(files, key=lambda f: f.filename):
+        number += 1
+        f.save(os.path.join(_batch_dir(batch), f"{number:02d}_{secure_filename(f.filename) or 'upload.zip'}"))
+    if _is_fetch():
+        return jsonify({'ok': True, 'batch': batch,
+                        'preview': url_for('preview_study_upload', id=study.id, batch=batch)})
+    return redirect(url_for('preview_study_upload', id=study.id, batch=batch))
 
-                    row_count = len(df)
-                    columns = df.columns.tolist()
-                    confirm_form = ConfirmUploadForm()
-                    confirm_form.filename.data = filename
-                    # only this file may be imported (and deleted) by the confirmation
-                    pending = dict(session.get('pending_uploads', {}))
-                    pending[str(study.id)] = filename
-                    session['pending_uploads'] = pending
-                    return render_template('studies/preview_import.html', study=study, preview_rows=preview_rows, columns=columns, row_count=row_count, confirm_form=confirm_form)
-                else:
-                    flash('CSV could not be read.', 'danger')
-            except Exception as e:
-                flash(f'Error while processing file: {str(e)}', 'danger')
-    return redirect(url_for('study', id=id))
+
+@app.route('/study/<id>/upload_results/<batch>')
+@login_required
+@study_access_required()
+def preview_study_upload(id, batch):
+    study = Study.query.get_or_404(id)
+    if batch != _pending_batch(study.id) or not _batch_files(batch):
+        flash('Session expired. Please upload again.', 'warning')
+        return redirect(url_for('study', id=id))
+    stored = _batch_files(batch)
+    frames, unreadable = [], []
+    for name in stored:
+        try:
+            df = _read_results_frame(os.path.join(_batch_dir(batch), name))
+        except Exception as e:
+            df, err = None, str(e).splitlines()[0][:200]
+        else:
+            err = 'rat_results.csv not found in the ZIP'
+        if df is None:
+            unreadable.append(f'{_original_name(name)}: {err}')
+        else:
+            frames.append(df)
+    if not frames:
+        flash('The file(s) could not be read. ' + ' '.join(unreadable), 'danger')
+        return redirect(url_for('study', id=id))
+    df = pd.concat(frames, ignore_index=True)
+    if 'url' in df.columns and 'query' not in df.columns:
+        df['type'] = 'organic'
+        df['rank'] = df.index + 1
+
+    preview_rows = []
+    if 'type' in df.columns:
+        types = df['type'].astype(str)
+        preview_rows.extend(df[types.str.lower() == 'organic'].head(5).to_dict(orient='records'))
+        preview_rows.extend(df[types.str.contains('ai_overview', case=False, na=False)].head(3).to_dict(orient='records'))
+        preview_rows.extend(df[types.str.contains('ai_source', case=False, na=False)].head(3).to_dict(orient='records'))
+        preview_rows.extend(df[types.str.lower() == 'image'].head(3).to_dict(orient='records'))
+    else:
+        preview_rows = df.head(10).to_dict(orient='records')
+
+    confirm_form = ConfirmUploadForm()
+    confirm_form.filename.data = batch
+    return render_template('studies/preview_import.html', study=study, preview_rows=preview_rows,
+                           columns=df.columns.tolist(), row_count=len(df), confirm_form=confirm_form,
+                           files=[(n, _original_name(n)) for n in stored], unreadable=unreadable, batch=batch)
+
+
+def _import_summary(results):
+    """Flash text for the import of several files: [(original name, success, message)]."""
+    ok = [r for r in results if r[1]]
+    lines = [f'{len(ok)} of {len(results)} file(s) imported.']
+    lines += [f'{name}: {message}' for name, success, message in results]
+    return ' '.join(lines)
+
 
 @app.route('/study/<id>/confirm_upload', methods=['POST'])
 @login_required
@@ -555,32 +655,61 @@ def upload_study_results(id):
 def confirm_study_upload(id):
     study = Study.query.get_or_404(id)
     form = ConfirmUploadForm()
-    if form.validate_on_submit():
-        # The file name comes back from the browser: accept only the file uploaded for this
-        # study in this session (before, any path could be given and the file was deleted).
-        pending = dict(session.get('pending_uploads', {}))
-        filename = pending.pop(str(study.id), None)
-        session['pending_uploads'] = pending
-        if not filename or filename != form.filename.data or os.path.basename(filename) != filename:
-            filename = None
-        file_path = os.path.join(UPLOAD_FOLDER, filename) if filename else None
-        if file_path and os.path.isfile(file_path):
-            success, message = process_upload_file(id, file_path)
-            try: os.remove(file_path)
-            except: pass
-            if success:
-                check_and_update_status(study)
-                
-                # --- NEW: Track the Data Upload Event ---
-                db.session.add(AnalyticsEvent(event_type='data_upload', user_id=current_user.id, study_id=study.id))
-                db.session.commit()
-                
-                flash(message, 'success')
-            else:
-                flash(f'Import failed: {message}', 'danger')
-        else:
-            flash('Session expired. Please upload again.', 'warning')
+    batch = form.filename.data if form.validate_on_submit() else None
+    # The batch comes back from the browser: accept only the batch uploaded for this study in this session.
+    if not batch or batch != _pending_batch(study.id) or not os.path.isdir(_batch_dir(batch)):
+        if _is_fetch():
+            return jsonify({'ok': False, 'error': 'Session expired. Please upload again.',
+                            'redirect': url_for('study', id=id)}), 400
+        flash('Session expired. Please upload again.', 'warning')
+        return redirect(url_for('study', id=id))
+    import shutil
+
+    def import_file(stored):
+        path = os.path.join(_batch_dir(batch), stored)
+        success, message = process_upload_file(id, path)
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        return success, message
+
+    def finish(results):
+        shutil.rmtree(_batch_dir(batch), ignore_errors=True)
+        _set_pending_batch(study.id, None)
+        if any(success for _, success, _ in results):
+            check_and_update_status(study)
+            db.session.add(AnalyticsEvent(event_type='data_upload', user_id=current_user.id, study_id=study.id))
+            db.session.commit()
+        if len(results) == 1:
+            _, success, message = results[0]
+            flash(message if success else f'Import failed: {message}', 'success' if success else 'danger')
+        elif results:
+            flash(_import_summary(results), 'success' if all(r[1] for r in results) else 'warning')
+
+    if _is_fetch():
+        # one file per request; the last request (finish=1) brings the results and cleans up
+        if request.form.get('finish'):
+            try:
+                raw = json.loads(request.form.get('results') or '[]')
+                results = [(str(r['name'])[:200], bool(r['ok']), str(r['message'])[:500]) for r in raw][:500]
+            except (ValueError, KeyError, TypeError):
+                results = []
+            finish(results)
+            return jsonify({'ok': True, 'redirect': url_for('study', id=id)})
+        stored = request.form.get('file') or ''
+        if stored not in _batch_files(batch):
+            return jsonify({'ok': False, 'message': 'file not found (already imported?)'})
+        success, message = import_file(stored)
+        return jsonify({'ok': success, 'message': message})
+
+    results = []
+    for stored in _batch_files(batch):
+        success, message = import_file(stored)
+        results.append((_original_name(stored), success, message))
+    finish(results)
     return redirect(url_for('study', id=id))
+
 
 @app.route('/study/preview_csv', methods=['POST'])
 @login_required

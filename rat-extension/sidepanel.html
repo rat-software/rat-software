@@ -447,7 +447,7 @@
       <button id="importBtn" class="btn-secondary" style="font-size:11px">Restore <span class="tooltip" data-tip="Restore a backup: select all ZIP files of the backup at once. Studies with the same ID are overwritten.">?</span></button>
     </div>
     <div class="part-mb-row">File size of backups and exports: <input type="number" class="part-mb-input" min="20" max="2000" step="10"> MB
-      <span class="tooltip" data-tip="Large backups and exports are written as several ZIP files of about this size, one after another, so the browser never has to hold everything in memory at once.">?</span></div>
+      <span class="tooltip" data-tip="Large backups and exports are written as several ZIP files of about this size, one after another, so the browser never has to hold everything in memory at once. HTML and CSV are compressed, so the files end up smaller than this.">?</span></div>
     <input type="file" id="importFile" accept=".zip" multiple style="display:none">
   </div>
 
@@ -712,7 +712,7 @@
       </div>
     </div>
 
-    <button id="downloadBtn" class="btn-info" style="margin-top:8px">Download Results (ZIP) <span class="tooltip" data-tip="Download the full scraped dataset including HTML source pages, screenshots, and structured CSV data. Large studies are split into several complete ZIP files, saved in Downloads/RAT-Export/; import them into RAT one after the other.">?</span></button>
+    <button id="downloadBtn" class="btn-info" style="margin-top:8px">Download Results (ZIP) <span class="tooltip" data-tip="Download the full scraped dataset including HTML source pages, screenshots, and structured CSV data. Large studies are split into several complete ZIP files, saved in Downloads/RAT-Export/; in RAT select all of them at once.">?</span></button>
     <div class="part-mb-row">File size: <input type="number" class="part-mb-input" min="20" max="2000" step="10"> MB per ZIP file</div>
     <label style="margin-top:12px">Activity Log</label>
     <div id="logContainer"></div>

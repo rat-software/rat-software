@@ -84,13 +84,15 @@ class TestUploadConfirmation:
         csv = b'query,engine,country,lang,page,type,rank,title,url,snippet\nq,Google,DE,de,1,organic,1,t,https://e.org,s\n'
         r = auth_client.post(f'/study/{study_id}/upload_results',
                              data={'results_file': (io.BytesIO(csv), 'results.csv')}, content_type='multipart/form-data')
-        assert r.status_code == 200
-        stored = os.listdir(uploads)
-        assert len(stored) == 1
-        r = auth_client.post(f'/study/{study_id}/confirm_upload', data={'filename': stored[0], 'submit': 'Confirm'})
-        assert r.status_code == 302 and len(calls) == 1 and calls[0].endswith(stored[0])
+        assert r.status_code == 302 and '/upload_results/' in r.headers['Location']     # -> preview
+        batch = os.listdir(uploads)
+        assert len(batch) == 1 and len(batch[0]) == 32
+        assert auth_client.get(r.headers['Location']).status_code == 200
+        r = auth_client.post(f'/study/{study_id}/confirm_upload', data={'filename': batch[0], 'submit': 'Confirm'})
+        assert r.status_code == 302 and len(calls) == 1 and calls[0].endswith('01_results.csv')
+        assert os.listdir(uploads) == []                                              # batch removed
         # the same confirmation cannot be replayed
-        auth_client.post(f'/study/{study_id}/confirm_upload', data={'filename': stored[0], 'submit': 'Confirm'})
+        auth_client.post(f'/study/{study_id}/confirm_upload', data={'filename': batch[0], 'submit': 'Confirm'})
         assert len(calls) == 1
 
 

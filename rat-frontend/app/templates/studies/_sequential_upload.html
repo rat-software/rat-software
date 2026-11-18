@@ -1,0 +1,40 @@
+{# Sends the files of a form one per request, with progress (nginx allows 1 GB and 300 s per request,
+   a study from the extension can come as many ZIP files of 250 MB). Without JavaScript the form is sent
+   as usual. Used by the results upload, its confirmation and the recapture import. #}
+<script>
+  function ratPostOne(url, fields, onProgress) {
+    return new Promise(function (resolve) {
+      var fd = new FormData();
+      fd.append('csrf_token', document.querySelector('meta[name="csrf-token"]').getAttribute('content'));
+      Object.keys(fields).forEach(function (k) {
+        var v = fields[k];
+        if (v && v.file) fd.append(k, v.file, v.file.name); else fd.append(k, v);
+      });
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', url);
+      xhr.setRequestHeader('X-Requested-With', 'fetch');
+      if (onProgress) xhr.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+      xhr.onload = function () {
+        var data = null;
+        try { data = JSON.parse(xhr.responseText); } catch (e) { /* e.g. 413 page of nginx */ }
+        if (!data) data = { ok: false, error: 'HTTP ' + xhr.status + (xhr.status === 413 ? ' (file too large for the server)' : '') };
+        resolve(data);
+      };
+      xhr.onerror = function () { resolve({ ok: false, error: 'connection lost' }); };
+      xhr.send(fd);
+    });
+  }
+
+  function ratShowProgress(box, text, fraction) {
+    box.classList.remove('d-none');
+    box.querySelector('.rat-progress-text').textContent = text;
+    var bar = box.querySelector('.progress-bar');
+    bar.style.width = Math.round(100 * (fraction || 0)) + '%';
+  }
+
+  function ratLock(form, locked) {
+    form.querySelectorAll('button, input').forEach(function (el) { if (el.type !== 'hidden') el.disabled = locked; });
+    if (locked) window.onbeforeunload = function () { return 'The upload is still running.'; };
+    else window.onbeforeunload = null;
+  }
+</script>

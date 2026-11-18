@@ -83,8 +83,11 @@ built one huge ZIP in memory and could crash at this point.
 * A backup consists of all files in its folder (`..._part01.zip`, `..._part02.zip`, ...). Keep them
   together; to restore, select all of them in one go.
 * Each file of a results download is complete in itself (`rat_results.csv` with the rows of its
-  pages plus their screenshots and HTML). Upload them into RAT one after the other. A page is never
-  split across two files.
+  pages plus their screenshots and HTML). In RAT (study page → *Upload Extension Archive*) select all
+  files of the folder at once; RAT uploads and imports them one by one and shows the progress. A page is
+  never split across two files.
+* HTML and CSV in the ZIP files are compressed; the file size you set refers to the data before
+  compression, so the files are usually smaller.
 
 Make a **Backup All** before every update, before you remove the extension and regularly during long
 studies. Keep the ZIPs outside the browser (they are normal files in your Downloads folder).

@@ -145,6 +145,9 @@ client_max_body_size 1G;                   # result ZIPs and recapture results (
 proxy_read_timeout 300s;
 ```
 
+The 1 GB and 300 s apply per file: when a study comes as many ZIP files (extension export or
+recapture), the page uploads and imports them one per request, so the total size does not matter.
+
 ```bash
 sudo nginx -t && sudo systemctl reload nginx
 ```

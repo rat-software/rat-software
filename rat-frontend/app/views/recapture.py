@@ -4,7 +4,7 @@ task file download and import of the extension's result ZIP.
 """
 import json
 
-from flask import Response, flash, redirect, render_template, request, url_for
+from flask import Response, flash, jsonify, redirect, render_template, request, url_for
 from flask_security import login_required
 from markupsafe import escape
 
@@ -46,13 +46,35 @@ def recapture_tasks(id, part):
 @login_required
 @study_access_required()
 def recapture_import(id):
+    """
+    Imports the result files of the extension. Without JavaScript all files come in one request.
+    With JavaScript the page sends one file per request (nginx: 1 GB and 300 s per request) and gets
+    the numbers back as JSON; a last request (summary=...) adds them up and shows the message.
+    """
     from .study import upload_to_storage
     study = db.get_or_404(Study, int(id))
+    fetch = request.headers.get('X-Requested-With') == 'fetch'
+    if fetch and request.form.get('summary'):
+        try:
+            parts = json.loads(request.form['summary'])[:500]
+            stats, failed = _empty_stats(), []
+            for part in parts:
+                if part.get('ok'):
+                    _add_stats(stats, part.get('stats') or {})
+                else:
+                    failed.append(f"{str(part.get('name', ''))[:200]}: {str(part.get('error', 'error'))[:300]}")
+        except (ValueError, TypeError, AttributeError):
+            return jsonify({'ok': False, 'redirect': url_for('recapture', id=study.id)})
+        _flash_summary(stats, failed, len(parts))
+        return jsonify({'ok': True, 'redirect': url_for('recapture', id=study.id)})
+
     files = [f for f in request.files.getlist('recapture_file') if f and f.filename]
     if not files:
+        if fetch:
+            return jsonify({'ok': False, 'error': 'no file'}), 400
         flash('Please choose the ZIP file(s) the extension created.', 'warning')
         return redirect(url_for('recapture', id=study.id))
-    stats = {'imported': 0, 'partial': 0, 'skipped': 0, 'reclassified': 0, 'reasons': {}}
+    stats = _empty_stats()
     failed = []
     for file in sorted(files, key=lambda f: f.filename):
         try:
@@ -61,14 +83,31 @@ def recapture_import(id):
             db.session.rollback()
             failed.append(f'{file.filename}: {e}')
             continue
-        for k in ('imported', 'partial', 'skipped', 'reclassified'):
-            stats[k] += one[k]
-        for reason, n in one['reasons'].items():
-            stats['reasons'][reason] = stats['reasons'].get(reason, 0) + n
-    if failed and not stats['imported'] and len(failed) == len(files):
+        _add_stats(stats, one)
+    if fetch:
+        if failed:
+            return jsonify({'ok': False, 'error': failed[0].split(': ', 1)[-1]})
+        return jsonify({'ok': True, 'stats': stats})
+    _flash_summary(stats, failed, len(files))
+    return redirect(url_for('recapture', id=study.id))
+
+
+def _empty_stats():
+    return {'imported': 0, 'partial': 0, 'skipped': 0, 'reclassified': 0, 'reasons': {}}
+
+
+def _add_stats(stats, one):
+    for k in ('imported', 'partial', 'skipped', 'reclassified'):
+        stats[k] += int(one.get(k) or 0)
+    for reason, n in (one.get('reasons') or {}).items():
+        stats['reasons'][str(reason)[:200]] = stats['reasons'].get(str(reason)[:200], 0) + int(n)
+
+
+def _flash_summary(stats, failed, n_files):
+    if failed and not stats['imported'] and len(failed) == n_files:
         flash(escape(' '.join(failed)), 'danger')
-        return redirect(url_for('recapture', id=study.id))
-    message = (f"{len(files) - len(failed)} file(s): " if len(files) > 1 else '') + f"{stats['imported']} page(s) imported"
+        return
+    message = (f"{n_files - len(failed)} file(s): " if n_files > 1 else '') + f"{stats['imported']} page(s) imported"
     if stats['partial']:
         message += f" ({stats['partial']} without screenshot)"
     if stats['reclassified']:
@@ -79,4 +118,3 @@ def recapture_import(id):
     if failed:
         message += '. Not imported: ' + ' '.join(failed)
     flash(escape(message) + '.', 'success' if stats['imported'] and not failed else 'warning')
-    return redirect(url_for('recapture', id=study.id))

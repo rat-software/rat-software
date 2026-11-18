@@ -17,8 +17,17 @@
 
                     <div class="alert alert-info">
                         <i class="fa-solid fa-circle-info me-2"></i>
-                        Found <strong>{{ row_count }}</strong> records in the uploaded file.
+                        Found <strong>{{ row_count }}</strong> records in {{ 'the uploaded file' if files|length == 1 else files|length ~ ' uploaded files' }}.
                     </div>
+                    {% if files|length > 1 %}
+                    <details class="mb-3 small"><summary>{{ files|length }} files</summary>
+                      <ul class="mb-0">{% for stored, name in files %}<li>{{ name }}</li>{% endfor %}</ul>
+                      <div class="text-muted">The files are imported one after the other.</div>
+                    </details>
+                    {% endif %}
+                    {% if unreadable %}
+                    <div class="alert alert-warning small">Not readable, will not be imported: {{ unreadable|join('; ') }}</div>
+                    {% endif %}
 
                     <h5 class="mt-4">Sample Data (Mix of Result Types)</h5>
                     <div class="table-responsive mb-4" style="max-height: 400px; border: 1px solid #dee2e6;">
@@ -61,14 +70,46 @@
                     <div class="d-flex justify-content-end gap-2">
                         <a href="{{ url_for('study', id=study.id) }}" class="btn btn-secondary">Cancel</a>
 
-                        <form action="{{ url_for('confirm_study_upload', id=study.id) }}" method="POST">
+                        <form action="{{ url_for('confirm_study_upload', id=study.id) }}" method="POST" id="confirmImportForm">
                             {{ confirm_form.hidden_tag() }}
                             {{ confirm_form.submit_confirm(class="btn btn-primary") }}
                         </form>
+                    </div>
+                    <div class="d-none mt-3" id="confirmImportProgress">
+                        <div class="small rat-progress-text mb-1"></div>
+                        <div class="progress" style="height: 6px;"><div class="progress-bar" style="width: 0%"></div></div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+{% include "studies/_sequential_upload.html" %}
+<script>
+  (function () {
+    var form = document.getElementById('confirmImportForm');
+    var files = {{ files|tojson }};
+    if (!form || files.length < 2 || !window.XMLHttpRequest) return;   // one file: normal confirmation
+    form.addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      var box = document.getElementById('confirmImportProgress');
+      var batch = {{ batch|tojson }}, results = [];
+      ratLock(form, true);
+      for (var i = 0; i < files.length; i++) {
+        ratShowProgress(box, 'Importing file ' + (i + 1) + ' of ' + files.length + ': ' + files[i][1] + ' ...', i / files.length);
+        var res = await ratPostOne(form.action, { filename: batch, file: files[i][0] });
+        if (res.redirect && !res.ok && !res.message) { ratLock(form, false); window.location.href = res.redirect; return; }
+        results.push({ name: files[i][1], ok: !!res.ok, message: res.message || res.error || 'error' });
+      }
+      ratShowProgress(box, 'Done, back to the study ...', 1);
+      var end = await ratPostOne(form.action, { filename: batch, finish: '1', results: JSON.stringify(results) });
+      ratLock(form, false);
+      window.location.href = end.redirect || {{ url_for('study', id=study.id)|tojson }};
+    });
+  })();
+</script>
 {% endblock %}
