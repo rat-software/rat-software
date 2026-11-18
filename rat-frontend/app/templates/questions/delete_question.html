@@ -17,7 +17,16 @@
     <form method="POST" class="card p-4 shadow-sm">
       {{ form.hidden_tag() }}
       <!-- Confirmation message asking if the user is sure they want to delete the question -->
-      <div class="mb-3">Are you sure you want to delete {{ question.title }}?</div>
+      <div class="mb-2">Delete the question <strong>{{ question.title }}</strong>?</div>
+      {% if answers_count %}
+      <div class="alert alert-danger small mb-3">
+        <i class="fa-solid fa-triangle-exclamation me-1"></i>
+        <strong>{{ answers_count }} answer(s) from {{ participants_count }} participant(s)</strong> to this question will be
+        deleted permanently. This cannot be undone. Export the study data first if you might need them.
+      </div>
+      {% else %}
+      <div class="text-muted small mb-3">Nobody has answered this question yet.</div>
+      {% endif %}
 
       <!-- Submit button for confirming the deletion -->
       <div class="mb-3">

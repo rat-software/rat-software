@@ -1690,16 +1690,27 @@
       }
     }
 
+    // Progress is polled every 4 s while collection or classification runs, and not at all once both
+    // are finished; tabs in the background do not poll.
+    let progressTimer = null;
     async function fetchStatus() {
+      if (document.hidden) return;
       try {
-        const response = await fetch(`/study/${studyId}/progress`);
-        if (response.ok) { const data = await response.json(); updateUI(data); }
+        const response = await fetch(`/study/${studyId}/progress`, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+        if (response.ok) {
+          const data = await response.json();
+          updateUI(data);
+          const collectionDone = data.status === 2 || data.status === 4 || data.progress_percent >= 100;
+          const classifiersDone = !data.has_classifiers || data.clf_progress_percent >= 100;
+          if (collectionDone && classifiersDone && progressTimer) { clearInterval(progressTimer); progressTimer = null; }
+        }
       } catch (e) { console.log("Polling failure:", e); }
     }
 
     {% if study.status != 4 %}
     fetchStatus();
-    setInterval(fetchStatus, 4000);
+    progressTimer = setInterval(fetchStatus, 4000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && progressTimer) fetchStatus(); });
     {% endif %}
 	
 	// --- DYNAMIC CLASSIFIER GROUPING & FILTERING ---

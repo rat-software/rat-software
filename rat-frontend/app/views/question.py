@@ -9,7 +9,7 @@ transfers using automated JSON serialization wrappers.
 from .. import app, db
 from ..utils.access import study_access_required, study_id_of_question
 from ..forms import QuestionForm, ConfirmationForm, ImportQuestionsForm
-from ..models import Study, Option, QuestionType, Question
+from ..models import Study, Option, QuestionType, Question, Answer
 from ..helpers import get_options
 from flask import Blueprint, render_template, flash, redirect, url_for, request, Response
 from flask_security import login_required
@@ -149,11 +149,9 @@ def delete_question(id):
         if form.submit.data:
             study_id = question.study.id
 
-            # Delete associated answers and options
-            for answer in question.answers:
-                db.session.delete(answer)
-            for option in question.options:
-                db.session.delete(option)
+            # answers and options in bulk (one by one took minutes for large studies)
+            Answer.query.filter_by(question_id=question.id).delete(synchronize_session=False)
+            Option.query.filter_by(question_id=question.id).delete(synchronize_session=False)
             db.session.delete(question)
 
             db.session.commit()
@@ -161,9 +159,11 @@ def delete_question(id):
             flash('Question deleted', 'success')
             return redirect(url_for('questions', id=study_id))
 
+    from sqlalchemy import func
+    answers, participants = db.session.query(func.count(Answer.id), func.count(func.distinct(Answer.participant_id)))         .filter(Answer.question_id == question.id, Answer.status == 1).one()
     return render_template('questions/delete_question.html',
                            form=form,
-                           question=question)
+                           question=question, answers_count=answers, participants_count=participants)
 
 @app.route("/study/<id>/questions/export")
 @login_required

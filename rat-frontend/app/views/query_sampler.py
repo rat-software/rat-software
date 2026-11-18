@@ -26,27 +26,11 @@ from io import BytesIO, StringIO
 import csv
 from sqlalchemy import desc
 
-@app.route('/dashboard')
+@app.route('/query_sampler/studies')
 @login_required
 def qs_studies():
-    """
-    Index view route displaying all current query sampler studies on the user dashboard.
-
-    Args:
-        None
-
-    Returns:
-        str: Rendered central dashboard view layout displaying linked studies.
-    """
-    user = User.query.get(current_user.id)
-    
-    rat_studies = user.studies
-    qs_studies = user.qs_studies
-    
-    return render_template('dashboard.html', 
-                           user=user, 
-                           rat_studies=rat_studies, 
-                           qs_studies=qs_studies)
+    """Query sampler studies are listed on the dashboard (this used to register /dashboard a second time)."""
+    return redirect(url_for('dashboard'))
 
 
 @app.route('/query_sampler/download_template/<template_type>')

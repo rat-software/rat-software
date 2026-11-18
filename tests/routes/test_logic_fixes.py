@@ -238,3 +238,71 @@ def test_assessment_template_slider_and_text_rules():
     assert "hidden && hidden.value !== ''" in tpl
     # server: everything except text must be answered (sliders included)
     assert "display not in ['short_text', 'long_text'] and not submitted_values.get(answer.question_id)" in view
+
+
+# --- performance package ---------------------------------------------------------------------------
+
+def test_progress_endpoint_numbers(app, auth_client, owned_study, llm_classifier):
+    from app.models import ResultImage
+    sid = owned_study(llm_classifiers_json=json.dumps([dict(TASKS[0], target_type='image')]))
+    with app.app_context():
+        s = db.session.get(Study, sid)
+        s.classifier = [db.session.get(Classifier, llm_classifier)]
+        q = Query(query='q', study_id=sid)
+        db.session.add(q)
+        db.session.flush()
+        db.session.add_all([ResultImage(study_id=sid, query_id=q.id, image_url='https://i/1', progress=1, counter=1),
+                            ResultImage(study_id=sid, query_id=q.id, image_url='https://i/2', progress=-1, counter=3)])
+        db.session.commit()
+    data = auth_client.get(f'/study/{sid}/progress').get_json()
+    assert data['results_image'] == 2 and data['failed_scrape_count'] == 1
+    assert data['clf_progress_percent'] == 50          # the image that failed for good counts as done (before: never)
+    with app.app_context():
+        db.session.query(ResultImage).filter_by(study_id=sid).delete()
+        db.session.get(Study, sid).llm_classifiers_json = '{broken'
+        db.session.commit()
+    assert auth_client.get(f'/study/{sid}/progress').status_code == 200
+
+
+def test_study_page_stops_polling_when_done(app, auth_client, owned_study):
+    sid = owned_study()
+    page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
+    assert "clearInterval(progressTimer)" in page and "if (document.hidden) return;" in page
+    assert "'X-Requested-With': 'XMLHttpRequest'" in page        # export notices are not used up by the poll
+
+
+def test_delete_question_shows_consequences_and_deletes_in_bulk(app, auth_client, owned_study):
+    from app.models import Option, Question, QuestionType
+    sid = owned_study()
+    with app.app_context():
+        qt = QuestionType.query.filter_by(display='true_false').first()
+        question = Question(title='Relevant?', position=1, study_id=sid, questiontype_id=qt.id)
+        db.session.add(question)
+        db.session.flush()
+        db.session.add(Option(question_id=question.id, value='1', label='yes'))
+        p = Participant(name='qdel', password=1234, created_at=datetime.now())
+        db.session.add(p)
+        db.session.flush()
+        for _ in range(3):
+            db.session.add(Answer(study_id=sid, question_id=question.id, participant_id=p.id, status=1, value='1'))
+        db.session.commit()
+        qid, pid = question.id, p.id
+    page = auth_client.get(f'/question/{qid}/delete').get_data(as_text=True) if False else None
+    rule = next(r.rule for r in app.url_map.iter_rules() if r.endpoint == 'delete_question')
+    url = rule.replace('<id>', str(qid)).replace('<int:id>', str(qid))
+    page = auth_client.get(url).get_data(as_text=True)
+    assert '3 answer(s) from 1 participant(s)' in page and 'cannot be undone' in page
+    auth_client.post(url, data={'submit': 'y'})
+    with app.app_context():
+        assert db.session.get(Question, qid) is None
+        assert db.session.query(Answer).filter_by(question_id=qid).count() == 0
+        assert db.session.query(Option).filter_by(question_id=qid).count() == 0
+        db.session.delete(db.session.get(Participant, pid))
+        db.session.commit()
+
+
+def test_only_one_dashboard_route(app, auth_client):
+    rules = [r.endpoint for r in app.url_map.iter_rules() if r.rule == '/dashboard']
+    assert rules == ['dashboard']
+    r = auth_client.get('/query_sampler/studies')
+    assert r.status_code == 302 and r.location.endswith('/dashboard')
