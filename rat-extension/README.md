@@ -40,7 +40,10 @@ Back up your session results before updating the extension. Do not change the In
 
 ### Installation
 
-1. Clone or download this repository.
+**Step-by-step guide for researchers (install, update without losing data, backup, unattended
+operation on a second PC or with Docker): [INSTALL.md](INSTALL.md).** Short version:
+
+1. Download `rat-extension.zip` from RAT and unzip it to a permanent folder (or clone this repository).
 2. Open Chrome and navigate to `chrome://extensions/`.
 3. Enable **Developer mode**.
 4. Click **Load unpacked** and select the directory that contains `manifest.json`.
@@ -130,6 +133,8 @@ Use a separate browser profile without personal logins: pages are captured as yo
 them (language, cookies, region).
 
 ### Running unattended (server, container, second PC)
+
+Step-by-step instructions: [INSTALL.md](INSTALL.md), sections 4 and 5.
 
 The extension has to run inside a real, non-headless browser window; headless Chrome is detected much more easily. A virtual display is enough.
 

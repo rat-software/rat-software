@@ -176,12 +176,19 @@
           </div>
           <div class="modal-body p-4 text-dark">
             <ol class="list-group list-group-numbered list-group-flush mb-4">
-              <li class="list-group-item py-2"><strong>Download & Unzip:</strong><br>Download the <code>rat-extension.zip</code> and extract (unzip) it.</li>
+              <li class="list-group-item py-2"><strong>Download & Unzip:</strong><br>Download the <code>rat-extension.zip</code> and extract (unzip) it to a folder that stays where it is (not Downloads or a temporary folder).</li>
               <li class="list-group-item py-2"><strong>Open Extensions Menu:</strong><br>Open Google Chrome and type <code class="bg-light p-1 rounded">chrome://extensions</code> in the address bar.</li>
               <li class="list-group-item py-2"><strong>Enable Developer Mode:</strong><br>Toggle the switch <strong>Developer mode</strong> in the top right.</li>
               <li class="list-group-item py-2"><strong>Load Extension:</strong><br>Click <strong>Load unpacked</strong>.</li>
-              <li class="list-group-item py-2 border-bottom-0"><strong>Select Folder:</strong><br>Select the extracted folder.</li>
+              <li class="list-group-item py-2 border-bottom-0"><strong>Select Folder:</strong><br>Select the extracted folder (the one that contains <code>manifest.json</code>).</li>
             </ol>
+            <div class="alert alert-warning small mb-2">
+              <strong>Updating:</strong> click <em>Backup All</em> in the side panel first, then replace the files
+              in the <strong>same</strong> folder and click <em>reload</em> on <code>chrome://extensions</code>.
+              A new version loaded from a different folder does not see your existing studies.
+            </div>
+            <p class="small text-muted mb-0">The full guide, including running studies unattended on a second PC
+              or a Linux server (Docker), is <code>INSTALL.md</code> in the downloaded folder.</p>
           </div>
           <div class="modal-footer border-0">
             <button type="button" class="btn btn-primary fw-bold px-4" data-bs-dismiss="modal">Got it!</button>
