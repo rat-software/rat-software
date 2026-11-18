@@ -279,53 +279,23 @@ def assessment(participant_id, study_id):
         next_answer.status = 2; db.session.commit()
         return redirect(url_for('assessment', participant_id=participant_id, study_id=study_id))
 
-    questions_count = len(study.questions) or 1
-    query_info_text = None
-    
+    # Progress over the whole participation (same numbers as the progress page and the researcher's list)
+    progress = assignment.participant_progress(study, participant)
+    n = assignment.summary(study, progress, assignment.assessable_totals(study, rules))
     if study.group_by_query:
-        active_query_id = None
-        if task_item:
-            if hasattr(task_item, 'query_id') and task_item.query_id: active_query_id = task_item.query_id
-            elif hasattr(task_item, 'query_') and task_item.query_: active_query_id = task_item.query_.id
-            elif hasattr(task_item, 'query') and task_item.query: active_query_id = task_item.query.id
-                
-        progress = assignment.participant_progress(study, participant)
-        seen_queries = {v['query'] for v in progress.values()}
+        active_query_id = getattr(task_item, 'query_id', None)
         in_query = [v for v in progress.values() if v['query'] == active_query_id]
-        query_closed = sum(1 for v in in_query if v['done']) * questions_count
-        query_open = sum(1 for v in in_query if not v['done']) * questions_count
-
-        closed_tasks_count = query_closed // questions_count
-        open_tasks_count = query_open // questions_count
-        all_tasks_count = closed_tasks_count + open_tasks_count
-        if all_tasks_count == 0: all_tasks_count = 1
-        
-        pct = round((closed_tasks_count / all_tasks_count) * 100) if all_tasks_count > 0 else 0
-        if pct > 100: pct = 100
-        
-        current_q = len(seen_queries) if len(seen_queries) > 0 else 1
-        
-        if study.limit_by_query and study.max_queries_per_participant is not None and study.max_queries_per_participant > 0:
-            max_q = study.max_queries_per_participant
-            if current_q > max_q: current_q = max_q
-            query_info_text = f"Working on Search Query {current_q} of {max_q}"
-        else:
-            query_info_text = f"Working on Search Query {current_q}"
-            
+        done_in_query = sum(1 for v in in_query if v['done'])
+        current_q = min(max(len({v['query'] for v in progress.values()}), 1), max(n['all'], 1))
+        query_info_text = (f"Search query {current_q} of {max(n['all'], 1)} · "
+                           f"result {min(done_in_query + 1, len(in_query))} of {len(in_query)}")
+        closed_tasks_count, all_tasks_count = n['closed'], max(n['all'], 1)
+        share = (n['closed'] + (done_in_query / len(in_query) if in_query else 0)) / all_tasks_count
     else:
-        closed_tasks_count = db.session.query(Answer.id).filter(Answer.participant_id == participant.id, Answer.study_id == study.id, Answer.status.in_([1, 2])).count() // questions_count
-        open_tasks_count = db.session.query(Answer.id).filter(Answer.participant_id == participant.id, Answer.study_id == study.id, Answer.status == 0).count() // questions_count
-
-        if study.limit_per_participant and study.max_results_per_participant is not None and study.max_results_per_participant != -1:
-            all_tasks_count = study.max_results_per_participant
-            if closed_tasks_count > all_tasks_count: closed_tasks_count = all_tasks_count
-        else:
-            all_tasks_count = closed_tasks_count + open_tasks_count
-            
-        if all_tasks_count == 0: all_tasks_count = 1
-
-        pct = round((closed_tasks_count / all_tasks_count * 100) if all_tasks_count > 0 else 0)
-        if pct > 100: pct = 100
+        closed_tasks_count, all_tasks_count = n['closed'] + n['skipped'], max(n['all'], 1)
+        query_info_text = f"Result {min(closed_tasks_count + 1, all_tasks_count)} of {all_tasks_count}"
+        share = closed_tasks_count / all_tasks_count
+    pct = max(0, min(100, round(100 * share)))
 
     form = FlaskForm()
     if request.method == 'POST':

@@ -78,11 +78,11 @@ def participant(id):
     info = []
     for study in participant.studies:
         if not study.questions:
-            info.append([study.id, 0, 0, 0, 0])
+            info.append([study.id, 0, 0, 0, 0, study.name])
             continue
         n = assignment.summary(study, assignment.participant_progress(study, participant),
                                assignment.assessable_totals(study))
-        info.append([study.id, n['all'], n['open'], n['closed'], n['skipped']])
+        info.append([study.id, n['all'], n['open'], n['closed'], n['skipped'], study.name])
 
     if request.method == 'POST':
         if 'download' in request.form:
@@ -119,7 +119,7 @@ def new_participant(study_id):
     if not form.is_submitted() or not form.new.data:
         if form.is_submitted() and form.returning.data:
             return redirect(url_for('returning_participant', study_id=study_id))
-        return render_template('participants/join.html', form=form)
+        return render_template('participants/join.html', form=form, study=Study.query.get_or_404(study_id))
 
     # No pessimistic locking required
     study = Study.query.get_or_404(study_id)

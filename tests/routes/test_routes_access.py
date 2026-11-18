@@ -107,7 +107,7 @@ class TestOtherUserIsForbidden:
 
     def test_close_study_does_not_archive(self, other_client, app, study_id):
         from app.models import Study
-        r = other_client.get(f'/study/{study_id}/close')
+        r = other_client.post(f'/study/{study_id}/close')
         assert r.status_code == 403
         with app.app_context():
             assert db.session.get(Study, study_id).status != 4

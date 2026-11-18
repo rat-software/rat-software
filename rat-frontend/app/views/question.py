@@ -307,6 +307,9 @@ def import_questions_json(id):
             return redirect(url_for('questions', id=study.id))
             
         except Exception as e:
-            flash(f"Error importing file: {str(e)}", "danger")
+            db.session.rollback()
+            app.logger.warning('Question import failed for study %s: %s', study.id, e)
+            flash("The questions could not be imported. Please upload a JSON file exported from RAT "
+                  "(study page: Questions, Export).", "danger")
             
     return render_template("questions/import_questions.html", study=study, form=form)

@@ -167,7 +167,9 @@ def new_qs_study_wizard():
                     flash("Uploaded CSV is missing the required 'query' column.", "danger")
                     return render_template('query_sampler/new_qs_study_wizard.html', form=form, title="Create Query Sampler Study")
             except Exception as e:
-                flash(f"Error processing the uploaded file: {e}", "danger")
+                current_app.logger.warning('Query sampler: uploaded keyword file not readable: %s', e)
+                flash("The file could not be read. Please upload a CSV file with a column named 'query' "
+                      "(one search query per row); you can download a template on this page.", "danger")
                 return render_template('query_sampler/new_qs_study_wizard.html', form=form, title="Create Query Sampler Study")
 
         # 2. Create a study database entity
@@ -211,7 +213,9 @@ def new_qs_study_wizard():
 
         except Exception as e:
             db.session.rollback()
-            flash(f"Database error: {str(e)}", "danger")
+            current_app.logger.exception('Query sampler: study could not be created')
+            flash("The study could not be created because of a server error. Please try again; "
+                  "if it happens again, tell the RAT team (the error is in the log).", "danger")
 
     return render_template('query_sampler/new_qs_study_wizard.html',
                            form=form,

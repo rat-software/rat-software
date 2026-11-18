@@ -108,6 +108,44 @@
       </div>
     </div>
 
+    {# --- Next steps: where the study stands, in the order a researcher works --- #}
+    {% set mode = study.study_mode or 'unselected' %}
+    {% set has_data_top = (results or 0) > 0 or (results_ai or 0) > 0 or (results_chatbot or 0) > 0 or (results_serp or 0) > 0
+                          or (ai_source_count or 0) > 0 or (results_image or 0) > 0 %}
+    {% set steps = [
+        ('Collect search results', has_data_top, 'with the browser extension (upload below) or the scraper'),
+        ('Choose the workflow scenario', mode != 'unselected', 'in "Study Configuration" below'),
+    ] %}
+    {% if mode in ('human', 'hybrid') %}
+      {% set steps = steps + [
+          ('Choose which results participants assess', study.assessable_result_types_text not in (None, ''), 'Assessable Result Data Formats'),
+          ('Write the questions for each result', study.questions | length > 0, 'Human Assessment Settings'),
+          ('Run the pretest', none, 'Launch & Invite Participants: Run full pretest (optional, recommended)'),
+          ('Invite participants', study.participants | length > 0, 'Launch & Invite Participants: invitation link'),
+      ] %}
+    {% endif %}
+    {% if mode in ('algorithmic', 'hybrid') %}
+      {% set steps = steps + [('Choose classifiers', study.classifier | length > 0, 'Automated Classifiers')] %}
+    {% endif %}
+    {% set open_steps = steps | rejectattr(1) | rejectattr(1, 'none') | list %}
+    {% if study.status != 4 and open_steps %}
+    <div class="card mb-4 shadow-sm" id="next-steps">
+      <div class="card-body py-3">
+        <div class="fw-bold mb-2"><i class="fa-solid fa-list-check me-2 text-primary"></i>Next steps for this study</div>
+        <ol class="mb-0 ps-3 small">
+          {% for label, done, where in steps %}
+            <li class="mb-1 {{ 'text-muted' if done else '' }}">
+              {% if done %}<i class="fa-solid fa-check text-success me-1"></i><s>{{ label }}</s>
+              {% elif done is none %}<i class="fa-regular fa-circle text-secondary me-1"></i>{{ label }}
+              {% else %}<i class="fa-regular fa-circle me-1"></i><strong>{{ label }}</strong>{% endif %}
+              <span class="text-muted"> - {{ where }}</span>
+            </li>
+          {% endfor %}
+        </ol>
+      </div>
+    </div>
+    {% endif %}
+
     <div class="alert alert-info border-info d-flex align-items-center mb-4 shadow-sm" style="background-color: #e9f5ff;">
       <i class="fa-solid fa-lightbulb fs-3 me-3 text-info"></i>
       <div>
@@ -277,6 +315,11 @@
                 </button>
                 {% elif study.status == 4 %}
                 <span class="badge bg-secondary p-2"><i class="fa-solid fa-box-archive me-1"></i> Archived</span>
+                <form method="POST" action="{{ url_for('reopen_study', id=study.id) }}" class="d-inline ms-2">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn btn-sm btn-outline-secondary" title="Participants can continue again">
+                    <i class="fa-solid fa-box-open me-1"></i> Reopen study</button>
+                </form>
                 {% endif %}
             </div>
           </div>
@@ -298,7 +341,7 @@
           <p class="text-secondary small mb-3">Select a workflow scenario to adapt the workspace. The interface below will adjust automatically.</p>
           
         <select id="study-mode-selector" name="study_mode" class="form-select form-select-lg border-primary text-dark fw-bold mb-3">
-          <option value="unselected" {% if not study.study_mode or study.study_mode == 'unselected' %}selected{% endif %} disabled>👉 Step 1: Select a workflow scenario...</option>
+          <option value="unselected" {% if not study.study_mode or study.study_mode == 'unselected' %}selected{% endif %} disabled>👉 Choose a workflow scenario...</option>
           <option value="algorithmic" {% if study.study_mode == 'algorithmic' %}selected{% endif %}>Automatic Classification of Results</option>
           <option value="human" {% if study.study_mode == 'human' %}selected{% endif %}>Human Assessment Studies</option>
           <option value="hybrid" {% if study.study_mode == 'hybrid' %}selected{% endif %}>Hybrid Research (Automated Classifiers + Human Assessment)</option>
@@ -334,6 +377,18 @@
                               <input class="form-check-input border-secondary" type="checkbox" id="advanced_human_toggle" style="cursor: pointer; transform: scale(1.15);">
                               <label class="form-check-label small text-dark fw-bold ms-1" for="advanced_human_toggle" style="cursor: pointer;">Enable Advanced Options (Filters, Custom Limits, etc.)</label>
                           </div>
+                          {# saved advanced settings apply whether or not this section is shown: say so #}
+                          {% set adv_human = [] %}
+                          {% if study.study_url_filters %}{% set _ = adv_human.append('URL filters') %}{% endif %}
+                          {% if settings_form.ranges.entries | selectattr('form.start_range.data') | list %}{% set _ = adv_human.append('rank ranges') %}{% endif %}
+                          {% if study.result_count %}{% set _ = adv_human.append('top ' ~ study.result_count ~ ' results only') %}{% endif %}
+                          {% if study.limit_per_participant and study.max_results_per_participant %}{% set _ = adv_human.append(study.max_results_per_participant ~ ' results per participant') %}{% endif %}
+                          {% if study.global_duplicate_filtering %}{% set _ = adv_human.append('duplicates across queries') %}{% endif %}
+                          {% if study.group_by_query == false %}{% set _ = adv_human.append('results not grouped by query') %}{% endif %}
+                          {% if adv_human %}
+                          <span class="badge rounded-pill bg-warning text-dark" id="adv-human-active" data-bs-toggle="tooltip"
+                                title="Active: {{ adv_human | join(', ') }}">{{ adv_human | length }} advanced setting(s) active</span>
+                          {% endif %}
                       </div>
 
                       <!-- HIER EINGEFÜGT: Die Live Link Mode Card -->
@@ -374,7 +429,7 @@
                           <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Create and manage the questions that participants will submit for every individual search item."></i>
                       </h6>
                       <div class="text-secondary mb-3 small">
-                        {% if study.questions | length == 0 %} No evaluation questions defined yet. {% else %} <span class="badge bg-primary">{{ study.questions | length }} Items Defined</span> {% endif %}
+                        {% if study.questions | length == 0 %} No evaluation questions defined yet. {% else %} <span class="badge bg-primary">{{ study.questions | length }} question(s) defined</span> {% endif %}
                       </div>
                       <div class="d-flex gap-2 flex-wrap mt-auto">
                         <a href="{{ url_for('new_question', id=study.id) }}" class="btn btn-outline-primary btn-sm fw-bold"><i class="fa-solid fa-plus me-1"></i> Add Main Question</a>
@@ -494,7 +549,7 @@
                         <div class="d-flex justify-content-between align-items-center mb-3">
                           <h6 class="fw-bold text-dark mb-0">
                             <i class="fa-solid fa-sliders me-2 text-secondary"></i> Result Ranges / Rank Subsections
-                            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Define explicit rank indices to slice for testing (e.g. only ranks 1-3). If empty, all items distribute."></i>
+                            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Only results at these ranks are assessed, e.g. 1-3 and 8-10. Leave empty to use all ranks."></i>
                           </h6>
                           <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" id="add-range-btn">
                             <i class="fa-solid fa-plus me-1"></i> Add Range
@@ -530,7 +585,7 @@
                   <div class="card border-secondary shadow-sm bg-white">
                     <div class="card-body p-4">
                       <h6 class="fw-bold text-dark mb-3">
-                        <i class="fa-solid fa-list-check me-2 text-secondary"></i> Workload Allocations & Assignment Limits
+                        <i class="fa-solid fa-list-check me-2 text-secondary"></i> How much each participant assesses
                         <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Control task balanced assignments to mitigate fatigue."></i>
                       </h6>                   
                       
@@ -538,13 +593,13 @@
                       <div id="adv_workload_group_by_query" class="form-check form-switch mb-2">
                         <input class="form-check-input border-secondary" type="checkbox" id="limit_by_query" name="limit_by_query" {% if study.limit_by_query %}checked{% endif %}>
                         <label class="form-check-label text-dark fw-bold" for="limit_by_query">
-                          Group task sequences by Search Query (Highly Recommended)
+                          Give participants whole search queries (recommended): all results of a query, one query after the other
                         </label>
                       </div>
 
                       <div class="mt-3 mb-4 ps-2 border-start border-3 border-primary" id="query_limit_container" style="display: none;">
                         <label for="max_queries_per_participant" class="form-label mb-1">
-                          Max Queries per Participant Session
+                          Search queries per participant (0 = no limit)
                         </label>
                         <input type="number" class="form-control form-control-sm border-secondary w-50" id="max_queries_per_participant" name="max_queries_per_participant" placeholder="Leave empty for ALL queries" value="{{ study.max_queries_per_participant if study.max_queries_per_participant and study.max_queries_per_participant > 0 else '' }}">
                       </div>
@@ -555,14 +610,14 @@
                             <div class="form-check form-switch mb-2">
                               <input class="form-check-input border-secondary" type="checkbox" id="limit_search_depth" name="limit_search_depth" {% if study.result_count %}checked{% endif %}>
                               <label class="form-check-label text-dark fw-bold" for="limit_search_depth">
-                                Limit search depth (Top X items from the original SERP) 
+                                Only the top results of each search query 
                                 <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="Only evaluate items up to this original rank (e.g., 10 to only include Top-10 results)."></i>
                               </label>
                             </div>
 
                             <div class="mt-2 mb-4 ms-4 ps-2 border-start border-3 border-info" id="search_depth_container" style="display: none;">
                               <label for="result_count" class="form-label mb-1">
-                                Maximum Rank Depth (e.g. 10 for Page 1)
+                                Up to rank (e.g. 10 = first result page)
                               </label>
                               <input type="number" class="form-control form-control-sm border-secondary w-50" id="result_count" name="result_count" placeholder="e.g. 10" value="{{ study.result_count if study.result_count else '' }}">
                             </div>
@@ -573,14 +628,14 @@
                           <div class="form-check form-switch mb-3">
                             {{ settings_form.limit_per_participant(class="form-check-input border-secondary", id="limit_checkbox") }}
                             <label class="form-check-label fw-bold" for="limit_checkbox">
-                              Limit maximum total items displayed per participant independent of query or top X results
-                              <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Set a hard cap on how many total items (across all queries and types) a participant evaluates before they are marked as finished."></i>
+                              Limit the number of results per participant
+                              <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Each participant assesses at most this many results in total (all search queries and result types together), then they are finished."></i>
                             </label>
                           </div>
                           
                           <div id="item_limit_container" class="ms-4 ps-2 border-start border-3 border-secondary" style="display: none;">
                             <label for="max_results_per_participant" class="form-label mb-1">
-                              Max Absolute Result Items
+                              Results per participant
                             </label>
                             {{ settings_form.max_results_per_participant(class="form-control form-control-sm border-secondary w-50") }}
                           </div>
@@ -593,6 +648,10 @@
                           <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="If checked, assessing a URL will automatically complete it for ALL queries. If unchecked, identical URLs must be evaluated again if they appear in a different Search Query context."></i>
                         </label>
                       </div>
+
+                      {# plain-language summary of the settings above, updated while editing #}
+                      <div id="workload-summary" class="alert alert-light border small mt-3 mb-0" aria-live="polite"></div>
+                      <div id="workload-conflict" class="alert alert-warning small mt-2 mb-0 d-none"></div>
 
                     </div>
                   </div>
@@ -625,7 +684,7 @@
                     <div class="card-body p-4 d-flex flex-column justify-content-between">
                       <div>
                         <h6 class="fw-bold text-dark mb-3">
-                          <i class="fa-solid fa-eye me-2 text-secondary"></i> Interface Information Masking & Visibility
+                          <i class="fa-solid fa-eye me-2 text-secondary"></i> What participants see
                           <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Control specific source attributes visible to participants."></i>
                         </h6>
                         
@@ -651,8 +710,8 @@
                           <div class="form-check form-switch">
                             {{ settings_form.assess_failed(class="form-check-input border-secondary", id="assess_failed_checkbox") }}
                             <label class="form-check-label text-dark fw-bold" for="assess_failed_checkbox">
-                              Allow asssessments on failed scrapings
-                              <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="If a source scraping failed this will show the live URL of the item. Beware it could make it possible that study participants evaluate subpages of a website instead of the original URL."></i>
+                              Also assess results whose page could not be saved
+                              <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Participants then open the live website instead of the saved copy. The page may have changed since the search, or participants may click on to other pages."></i>
                             </label>
                           </div>
                         </div>
@@ -704,7 +763,7 @@
                           <i class="fa-solid fa-lock me-2" id="invite-lock-icon"></i> <span id="invite-btn-text">Invitation locked</span>
                       </button>
                       {% if study.participants|length > 0 %}
-                      <a href="{{ url_for('participants', id=study.id) }}" class="btn btn-outline-success fw-bold"><i class="fa-solid fa-users me-1"></i> Track Subjects</a>
+                      <a href="{{ url_for('participants', id=study.id) }}" class="btn btn-outline-success fw-bold"><i class="fa-solid fa-users me-1"></i> Track Participants</a>
                       {% endif %}
                   </div>
               </div>
@@ -733,6 +792,10 @@
                     <input class="form-check-input border-secondary shadow-sm" type="checkbox" id="advanced_classifiers_toggle" style="cursor: pointer; transform: scale(1.15);">
                     <label class="form-check-label small text-dark fw-bold ms-1" for="advanced_classifiers_toggle" style="cursor: pointer;">Enable Advanced Options (Custom LLM Integration Settings)</label>
                 </div>
+                {% if study.llm_classifiers_json and study.llm_classifiers_json.strip() not in ('', '[]') %}
+                <span class="badge rounded-pill bg-warning text-dark" id="adv-llm-active" data-bs-toggle="tooltip"
+                      title="LLM analysis tasks are configured and run when the study is classified (API costs may apply).">LLM tasks configured</span>
+                {% endif %}
             </div>
 
             <div id="classifier-progress-wrapper" class="d-none mb-4 p-3 bg-white border rounded shadow-sm">
@@ -866,6 +929,8 @@
                         <i class="fa-solid fa-book-open-reader me-1"></i> Setup Guide (Ollama & Cloud APIs)
                     </button>
                 </div>
+                <div class="form-text small mt-2"><i class="fa-solid fa-floppy-disk me-1"></i> New or changed tasks are kept
+                  only after you click <strong>Save Study Configurations</strong>.</div>
             </div>
         </div>
       </div></div>
@@ -946,11 +1011,20 @@
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body p-4 text-dark">
-        <p>This will close the study for participants. You can still view results and export data.</p>
+        <p class="mb-2">Archiving ends the study for participants:</p>
+        <ul class="small mb-2">
+          <li>The invitation link no longer works; participants who have not finished cannot continue.</li>
+          <li>Nothing is deleted: you can still view, analyse and export all results and answers.</li>
+          <li>Collection and classifiers stop being shown as running.</li>
+        </ul>
+        <p class="small text-muted mb-0">You can reopen the study later on this page.</p>
       </div>
       <div class="modal-footer border-0">
         <button type="button" class="btn btn-light fw-bold" data-bs-dismiss="modal">Cancel</button>
-        <a href="{{ url_for('close_study', id=study.id) }}" class="btn btn-danger fw-bold">Confirm Archive</a>
+        <form method="POST" action="{{ url_for('close_study', id=study.id) }}" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-danger fw-bold">Archive study</button>
+        </form>
       </div>
     </div>
   </div>
@@ -964,7 +1038,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body text-center p-4">
-        <p class="text-secondary mb-4">Share this link with your subjects so they can start the assessment.</p>
+        <p class="text-secondary mb-4">Share this link with your participants so they can start the assessment.</p>
         <div class="input-group shadow-sm">
             <input type="text" class="form-control bg-light text-dark border-secondary" id="inviteLinkInput" value="{{ base }}join/{{ study.id }}" readonly />
             <button class="btn btn-primary fw-bold px-3" type="button" onclick="navigator.clipboard.writeText(document.getElementById('inviteLinkInput').value); this.innerHTML='<i class=\'fa-solid fa-check\'></i> Copied';"><i class="fa-regular fa-copy me-2"></i> Copy</button>
@@ -1113,7 +1187,7 @@
             
             <div class="mb-3 form-check form-switch mt-2">
               <input class="form-check-input border-secondary" type="checkbox" id="llm_active" checked>
-              <label class="form-check-label fw-bold small text-dark" for="llm_active">Activate Task (Active)</label>
+              <label class="form-check-label fw-bold small text-dark" for="llm_active">Active (run this task)</label>
             </div>
             
             <div class="mb-3">
@@ -1155,7 +1229,8 @@
                 <input type="number" id="llm_max_context" class="form-control form-control-sm border-secondary" value="3000" min="100">
               </div>
               <div class="col-6">
-                <label class="form-label fw-bold small">Max Output Tokens</label>
+                <label class="form-label fw-bold small">Max. answer length (tokens)
+                  <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="Length of the model's answer, about 0.75 words per token. Too low: the answer is cut off and cannot be read; 250 is enough for a label and a short reasoning."></i></label>
                 <input type="number" id="llm_max_tokens" class="form-control form-control-sm border-secondary" value="250" min="1">
               </div>
               <div class="col-12">
@@ -1478,7 +1553,7 @@
             isLocked = true;
             warningsContainer.innerHTML += `
                 <div class="p-2.5 mb-2 border-0 border-start border-4 border-warning small shadow-sm rounded" style="background-color: #fff3cd; color: #856404;">
-                    <i class="fa-solid fa-triangle-exclamation me-2"></i> <strong>Configuration missing:</strong> At least one evaluate-target <strong>Result Data Format</strong> must be checked and saved.
+                    <i class="fa-solid fa-triangle-exclamation me-2"></i> <strong>Choose what to assess:</strong> tick at least one result type under <strong>Assessable Result Data Formats</strong> and save. (No types listed there? Upload or collect results first.)
                 </div>`;
         }
 
@@ -1491,7 +1566,7 @@
         if (isDirty || !hasSavedTypes) {
             isLocked = true;
             warningsContainer.innerHTML += `
-                <div class="text-warning fw-bold small mb-2"><i class="fa-solid fa-lock me-1"></i> <strong>Unsaved Changes Captured:</strong> Save configuration structures to unlock participant distribution channels.</div>`;
+                <div class="text-warning fw-bold small mb-2"><i class="fa-solid fa-lock me-1"></i> <strong>Unsaved changes:</strong> save the study settings to get the invitation link.</div>`;
         }
 
 		const requiresScraping = checkedTypes.some(t => ['organic', 'ai_source', 'image'].includes(t));
@@ -1759,6 +1834,57 @@
   // Execute initially when loading the page
   updateClassifierVisibility();
   
+
+  // --- Plain-language summary of the assessment limits ---
+  (function () {
+    const box = document.getElementById('workload-summary');
+    const warn = document.getElementById('workload-conflict');
+    const form = document.getElementById('study-settings-form');
+    if (!box || !form) return;
+    const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    const on = id => { const el = document.getElementById(id); return !!(el && el.checked); };
+    function ranges() {
+      const out = [];
+      form.querySelectorAll('input[name$="-start_range"]').forEach(start => {
+        const end = form.querySelector(`input[name="${start.name.replace('start_range', 'end_range')}"]`);
+        const a = parseInt(start.value, 10), b = parseInt(end && end.value, 10);
+        if (a > 0 && b > 0) out.push([Math.min(a, b), Math.max(a, b)]);
+      });
+      return out;
+    }
+    function update() {
+      const grouped = on('limit_by_query');
+      const maxQ = parseInt(val('max_queries_per_participant'), 10) || 0;
+      const depth = on('limit_search_depth') ? (parseInt(val('result_count'), 10) || 0) : 0;
+      const itemLimit = on('limit_checkbox') ? (parseInt(val('max_results_per_participant'), 10) || 0) : 0;
+      const rs = ranges();
+      const which = [];
+      if (depth) which.push(`the top ${depth} results`);
+      if (rs.length) which.push('results at rank ' + rs.map(r => r[0] + '-' + r[1]).join(', '));
+      const results = which.length ? which.join(' and only ') : 'all results';
+      let text;
+      if (grouped) {
+        text = `Each participant gets ${maxQ > 0 ? maxQ + ' search ' + (maxQ === 1 ? 'query' : 'queries') : 'every search query'}, one after the other, and assesses ${results} of each`;
+        if (maxQ > 0 && depth && !rs.length) text += ` (at most ${maxQ * depth} results)`;
+      } else {
+        text = `Each participant assesses ${results}, mixed from all search queries`;
+      }
+      if (itemLimit) text += `, but no more than ${itemLimit} results in total`;
+      box.innerHTML = '<i class="fa-solid fa-circle-info me-1"></i> ' + text + '.';
+      // settings that exclude each other
+      const problems = [];
+      if (depth && rs.length && rs.every(r => r[0] > depth)) problems.push(`All rank ranges start above rank ${depth} ("Up to rank ${depth}"): no result is left to assess.`);
+      if (on('limit_checkbox') && !itemLimit) problems.push('"Limit the number of results per participant" is on, but no number is entered.');
+      if (on('limit_search_depth') && !depth) problems.push('"Only the top results" is on, but no rank is entered.');
+      warn.classList.toggle('d-none', !problems.length);
+      warn.innerHTML = problems.map(p => '<i class="fa-solid fa-triangle-exclamation me-1"></i> ' + p).join('<br>');
+    }
+    form.addEventListener('input', update);
+    form.addEventListener('change', update);
+    form.addEventListener('click', () => setTimeout(update, 20));   // ranges added or removed
+    update();
+  })();
+
   // --- ADVANCED OPTIONS TOGGLES ---
   const advHumanToggle = document.getElementById('advanced_human_toggle');
   const advFiltersRow = document.getElementById('advanced-filters-row');
@@ -1785,19 +1911,14 @@
           if(advWlSearchDepth) advWlSearchDepth.style.display = 'none';
           if(advWlAbsLimit) advWlAbsLimit.style.display = 'none';
           if(advWlGlobalDedup) advWlGlobalDedup.style.display = 'none';
-
-          // Force group by query ON
-          if (limitByQueryCb && !limitByQueryCb.checked) {
-              limitByQueryCb.checked = true;
-              limitByQueryCb.dispatchEvent(new Event('change'));
-          }
+          // hiding the options does not change them: saved values keep applying (see the badge)
       }
   }
 
   if (advHumanToggle) {
       const saved = localStorage.getItem('rat_adv_human_' + studyId);
-      if (saved === 'true') advHumanToggle.checked = true;
-      else advHumanToggle.checked = false;
+      // shown when this browser had it open, or when advanced settings are active
+      advHumanToggle.checked = saved === 'true' || !!document.getElementById('adv-human-active');
 
       advHumanToggle.addEventListener('change', updateAdvancedHuman);
       updateAdvancedHuman();
@@ -1820,8 +1941,7 @@
 
   if (advClfToggle) {
       const saved = localStorage.getItem('rat_adv_clf_' + studyId);
-      if (saved === 'true') advClfToggle.checked = true;
-      else advClfToggle.checked = false;
+      advClfToggle.checked = saved === 'true' || !!document.getElementById('adv-llm-active');
 
       advClfToggle.addEventListener('change', updateAdvancedClassifiers);
       updateAdvancedClassifiers();
@@ -1955,7 +2075,9 @@
       const max_tokens = parseInt(document.getElementById('llm_max_tokens').value) || 250;
       
       if (!display_name || !base_url || !model || !prompt) {
-          alert('Please fulfill all required structural parameters.');
+          const missing = [[display_name, 'Display Name'], [base_url, 'API Base URL'], [model, 'Model Identifier'], [prompt, 'Analysis Prompt']]
+              .filter(f => !f[0]).map(f => f[1]);
+          alert('Please fill in: ' + missing.join(', ') + '.');
           return;
       }
       

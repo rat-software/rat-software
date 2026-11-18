@@ -10,7 +10,11 @@
   <div class="col-lg-8 offset-lg-2">
     <div class="card shadow-sm border-0">
       <div class="card-body p-4">
-        <h5 class="fw-bold text-dark mb-3 border-bottom pb-2">Participant Details</h5>
+        <h5 class="fw-bold text-dark mb-3 border-bottom pb-2">Your login details</h5>
+        <div class="alert alert-info small mb-2">
+          <i class="fa-solid fa-circle-info me-1"></i> Please note your name and code (or save them below):
+          you need them to continue later.
+        </div>
 
         <div class="py-2 fs-5">
           <table class="table table-sm table-borderless">
@@ -47,10 +51,10 @@
         <div class="py-2">
           {% for i in info %}
           <div class="row align-items-center mb-3">
-            <div class="col-2 fs-5 text-dark fw-bold">#{{ i[0] }}</div>
+            <div class="col-12 col-md-3 text-dark fw-bold mb-1 mb-md-0">{{ i[5] }}</div>
 
             {% if i[1] > 0 %}
-            <div class="col-7">
+            <div class="col-8 col-md-6">
               <div class="progress shadow-sm" style="height: 30px; border-radius: 6px; cursor: help;" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ i[1]-i[2] }} out of {{ i[1] }} completed">
                 <div class="progress-bar bg-success fw-bold" role="progressbar" style="width: {{(i[1]-i[2])/i[1]*100}}%; font-size: 1rem;"
                   aria-valuenow="{{ i[1]-i[2] }}" aria-valuemin="0" aria-valuemax="{{ i[4] }}">
@@ -60,19 +64,19 @@
             </div>
 
             {% if i[2] > 0 %}
-            <div class="col-3 text-end">
+            <div class="col-4 col-md-3 text-end">
               <a href="{{ url_for('assessment', participant_id=participant.id, study_id=i[0])}}" class="btn btn-primary fw-bold">
                 Start <i class="fa-solid fa-arrow-right ms-1"></i>
               </a>
             </div>
             {% else %}
-            <div class="col-3 text-end text-success fw-bold">
+            <div class="col-4 col-md-3 text-end text-success fw-bold">
                 <i class="fa-solid fa-check me-1"></i> Done
             </div>
             {% endif %}
             
             {% else %}
-            <div class="col-10 text-muted">
+            <div class="col-12 col-md-9 text-muted">
               Currently, there are no results to evaluate. Please come back later.
             </div>
             {% endif %}

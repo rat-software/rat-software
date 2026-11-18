@@ -13,12 +13,17 @@
     <!-- Card for user type selection -->
     <div class="card shadow-sm mt-4">
       <!-- Header of the card asking if the user is new or returning -->
-      <h6 class="card-header">Are you a new or returning user?</h6>
+      <h6 class="card-header">{{ study.name }}</h6>
 
       <!-- Form for selecting user type -->
       <form method="POST">
         {{ form.hidden_tag() }}
-        <div class="card-body text-end">
+        <div class="card-body">
+          <p class="mb-2">Welcome! In this study you rate search results.</p>
+          <p class="small text-muted">If you start now, you get a name and a 4-digit code. Please note both: you need
+            them to continue later on another day or device. If you have taken part before, log in with your name and code.</p>
+        </div>
+        <div class="card-body text-end pt-0">
           <!-- Button for returning users -->
           {{ form.returning(class_="btn btn-outline-secondary me-2") }}
 

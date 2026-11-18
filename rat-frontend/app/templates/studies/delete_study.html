@@ -20,10 +20,22 @@
     <form method="POST" class="card p-4 shadow-sm">
       {{ form.hidden_tag() }}
       {# Start a form with POST method inside a card component with padding and shadow #}
-      <div class="mb-3">Are you sure you want to delete {{ study.name }}?</div>
+      <div class="mb-2">Delete the study <strong>{{ study.name }}</strong> permanently?</div>
+      <div class="alert alert-danger small mb-3">
+        <i class="fa-solid fa-triangle-exclamation me-1"></i> This deletes
+        <strong>{{ counts.queries }} search queries, {{ counts.results }} collected results (with screenshots and
+        page copies), {{ counts.answers }} answers and {{ counts.participants }} participants</strong>.
+        This cannot be undone. Export the study first if you might need the data again;
+        to only stop participation, archive the study instead.
+      </div>
+      <div class="mb-3">
+        <label class="form-label small" for="confirm-name">Type the name of the study to confirm:</label>
+        <input type="text" id="confirm-name" class="form-control form-control-sm" autocomplete="off"
+               data-expected="{{ study.name }}">
+      </div>
       {# Message asking for confirmation to delete the specific study #}
       <div class="mb-3">
-        {{ form.submit(class_="btn btn-danger") }}
+        {{ form.submit(class_="btn btn-danger", id="delete-study-btn", disabled=True) }}
         {# Render a submit button with a "danger" style indicating a destructive action #}
       </div>
     </form>
@@ -31,3 +43,12 @@
 </div>
 {% endblock %}
 {# End the content block #}
+{% block scripts %}
+<script>
+  (function () {
+    var input = document.getElementById('confirm-name'), btn = document.getElementById('delete-study-btn');
+    if (!input || !btn) return;
+    input.addEventListener('input', function () { btn.disabled = input.value.trim() !== input.dataset.expected.trim(); });
+  })();
+</script>
+{% endblock %}

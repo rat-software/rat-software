@@ -85,11 +85,11 @@ def add_queries(id):
         db.session.commit()
         
         if added_count > 0:
-            flash(f'Successfully added {added_count} new keywords with a limit of {query_limit} results each.', 'success')
+            flash(f'Added {added_count} new search queries (up to {query_limit} results each).', 'success')
         else:
-            flash('No new keywords added. They might already exist in this study.', 'info')
+            flash('No new search queries added: they are already in this study.', 'info')
     else:
-        flash('No keywords were provided.', 'warning')
+        flash('Please enter at least one search query.', 'warning')
         
     return redirect(url_for('study', id=id))
 
@@ -116,7 +116,7 @@ def delete_query(query_id):
     
     # Restrict deletions if protected by external browser integration rules
     if query_obj.source_type == 'extension':
-        flash('Keywords imported from the browser extension cannot be deleted.', 'danger')
+        flash('Search queries imported from the browser extension cannot be deleted here (their results belong to the study data).', 'danger')
         return redirect(url_for('queries', id=study_id))
     
     # 1. Count associated records across all available search media layers
@@ -139,6 +139,6 @@ def delete_query(query_id):
         # 4. Remove the core query entity record from transaction contexts
         db.session.delete(query_obj)
         db.session.commit()
-        flash(f'Keyword "{query_obj.query}" was deleted successfully.', 'success')
+        flash(f'Search query "{query_obj.query}" deleted.', 'success')
         
     return redirect(url_for('queries', id=study_id))

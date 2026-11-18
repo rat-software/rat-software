@@ -298,7 +298,7 @@ def process_upload_file(study_id, filepath):
                             serp.file_path = remote_fn
                             serp.progress = 1 
                         else:
-                            flash(f"Screeenshot for SERP '{row['query']}' found, but could not be uploaded.", "danger")
+                            flash(f"The screenshot of the search results page for '{row['query']}' could not be saved (storage not reachable). The results were imported; upload the file again later to add the screenshot.", "warning")
 
                     db.session.flush()
                     serp_cache[serp_key] = serp.id
@@ -411,8 +411,9 @@ def process_upload_file(study_id, filepath):
     except Exception as e:
         db.session.rollback()
         if zip_ref: zip_ref.close()
-        traceback.print_exc()
-        return False, f"Error during processing: {str(e)}"
+        current_app.logger.exception('Import of results into study %s failed', study_id)
+        return False, ("the file could not be processed. Please check that it is a ZIP or CSV file exported by "
+                       "the RAT browser extension and was not changed in Excel. (Details are in the log.)")
 
 # --- ROUTES ---
 
@@ -1193,7 +1194,14 @@ def delete_study(id):
         flash(f'The study "{study_name}" has been deleted completely ({details}).', 'success')
         return redirect(url_for('dashboard'))
 
-    return render_template('studies/delete_study.html', form=form, study=study)
+    counts = {
+        'queries': db.session.query(func.count(Query.id)).filter(Query.study_id == study.id).scalar() or 0,
+        'results': sum(db.session.query(func.count(m.id)).filter(m.study_id == study.id).scalar() or 0
+                       for m in (Result, ResultAi, ResultAiSource, ResultChatbot, ResultImage, Serp)),
+        'answers': db.session.query(func.count(Answer.id)).filter(Answer.study_id == study.id, Answer.status == 1).scalar() or 0,
+        'participants': len(study.participants),
+    }
+    return render_template('studies/delete_study.html', form=form, study=study, counts=counts)
 
 
 @app.route('/study/<int:id>/deletion_status')
@@ -1207,14 +1215,30 @@ def study_deletion_status(id):
     return jsonify(deletion_progress(db, id))
 
 
-@app.route('/study/<id>/close')
+@app.route('/study/<id>/close', methods=['POST'])
 @login_required
 @study_access_required()
 def close_study(id):
+    """Archive: participants can no longer work on the study; results and export stay available."""
     study = Study.query.get_or_404(id)
-    study.status = 4 
+    study.status = 4
     db.session.commit()
-    flash('Study archived.', 'success')
+    flash('Study archived. Participants can no longer open it; you can still view and export everything, '
+          'and reopen it on this page.', 'success')
+    return redirect(url_for("study", id=id))
+
+
+@app.route('/study/<id>/reopen', methods=['POST'])
+@login_required
+@study_access_required()
+def reopen_study(id):
+    """Undo the archiving: the status follows the collection progress again."""
+    study = Study.query.get_or_404(id)
+    if study.status == 4:
+        study.status = 1
+        db.session.commit()
+        check_and_update_status(study)
+        flash('Study reopened. Participants can continue with the invitation link.', 'success')
     return redirect(url_for("study", id=id))
 
 @app.route('/study/download_extension')
@@ -1324,12 +1348,20 @@ def test_llm_connection():
         error_msg = str(e)
         print(f"❌ LLM Connection Test failed with exception: {error_msg}")
         
+        low = error_msg.lower()
         if "401" in error_msg:
-            user_message = "Authentication failed: The provided API Key is invalid or has expired."
+            user_message = "The API key was not accepted. Please check that it is complete and still valid."
         elif "404" in error_msg:
-            user_message = f"Resource not found: The model '{model}' does not exist or the Base URL endpoint is incorrect."
+            user_message = f"The model '{model}' was not found at this address. Check the model name (exactly as the provider writes it) and the API Base URL."
+        elif "429" in error_msg or "rate limit" in low:
+            user_message = "The provider refuses requests for the moment (too many requests or the free quota is used up). Try again later or check your account."
+        elif "402" in error_msg or "insufficient" in low or "quota" in low or "credit" in low:
+            user_message = "The provider account has no credit left. Please check billing with the provider."
+        elif "connection" in low or "refused" in low or "resolve" in low or "timed out" in low or "timeout" in low:
+            user_message = ("No server answers at this address. Check the API Base URL; for a local model, check that "
+                            "Ollama is running (and reachable from the RAT server).")
         else:
-            user_message = f"Connection error: {error_msg}"
+            user_message = f"The test failed: {error_msg[:200]}"
         
         return jsonify({
             'success': False, 

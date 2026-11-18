@@ -120,8 +120,8 @@ class EvaluationForm(FlaskForm):
     submit = SubmitField("Submit")
 
 class JoinForm(FlaskForm):
-    new = SubmitField("New")
-    returning = SubmitField("Returning")
+    new = SubmitField("Start the study")
+    returning = SubmitField("I have taken part before")
 
 class ParticipantLogInForm(FlaskForm):
     username = StringField("Username")

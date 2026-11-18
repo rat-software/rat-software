@@ -99,7 +99,7 @@
 {% endblock %}
 
 {% block content %}
-<h1 class="sr-only">RAT - Asssessment</h1>
+<h1 class="sr-only">RAT - Assessment</h1>
 
 {% if pretest %}{% include "assessments/_pretest_bar.html" %}{% endif %}
 {% if is_preview and not pretest %}
@@ -109,7 +109,7 @@
 {% endif %}
 
 <div class="row">
-  <div class="col-3">
+  <div class="col-12 col-lg-3 order-2 order-lg-1">
     
     <div class="mb-3">
       {% if query_info_text %}
@@ -227,7 +227,7 @@
         {% if study.skippable %}
         <div>
             <button type="submit" name="skip" class="btn btn-outline-secondary btn-lg" formnovalidate 
-                {% if pretest %}onclick="event.preventDefault(); window.location.href = this.dataset.next;" data-next="{{ pretest.next_url or pretest.exit_url }}"{% elif is_preview %}onclick="event.preventDefault(); alert('Pretest: Dieses Element würde nun übersprungen werden.');"{% endif %}>Skip This Result</button>
+                {% if pretest %}onclick="event.preventDefault(); window.location.href = this.dataset.next;" data-next="{{ pretest.next_url or pretest.exit_url }}"{% elif is_preview %}onclick="event.preventDefault(); alert('Pretest: this result would now be skipped.');"{% endif %}>Skip This Result</button>
             <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Skip this result if the page is broken or you cannot evaluate it."></i>
         </div>
         {% endif %}
@@ -235,7 +235,7 @@
     </form>
   </div>
 
-<div class="col-9">
+<div class="col-12 col-lg-9 order-1 order-lg-2 mb-3">
     
     {% set items_to_render = preview_tasks if (is_preview and preview_tasks) else [(task_item, task_type)] %}
     
@@ -284,7 +284,7 @@
                     </a>
                 </div>
                 {% if is_failed and not show_urls %}
-                <span class="badge bg-warning text-dark ms-3" data-bs-toggle="tooltip" title="The system could not capture this page. Please open the URL manually."><i class="fa-solid fa-triangle-exclamation"></i> Capture failed</span>
+                <span class="badge bg-warning text-dark ms-3" data-bs-toggle="tooltip" title="This page could not be saved. Please open it with the link."><i class="fa-solid fa-triangle-exclamation"></i> Open with the link</span>
                 {% endif %}
             </div>
         </div>
@@ -400,7 +400,7 @@
     {% elif task_type == 'serp' %}
     <div class="card shadow-sm">
       <div class="card-header">
-        <b>Search Engine Results Page (Snapshot)</b>
+        <b>Search results page</b>
       </div>
       <div class="card-body bg-light p-0">
         {% if task_item.file_path %}
@@ -416,7 +416,7 @@
         </div>
         <div class="text-center text-muted small mt-2 mb-3"><i class="fa-solid fa-magnifying-glass-plus"></i> Click image to enlarge</div>
         {% else %}
-        <div class="alert alert-warning m-3">No screenshot available for this SERP. The upload might have failed.</div>
+        <div class="alert alert-warning m-3">This search results page cannot be shown. Please skip it, or assess it from the information you have.</div>
         {% endif %}
       </div>
     </div>
@@ -446,7 +446,7 @@
         </div>
         {% else %}
         <div class="alert alert-warning m-4 shadow-sm border-warning">
-            <i class="fa-solid fa-triangle-exclamation me-2"></i> Image not downloaded yet or scraping failed.
+            <i class="fa-solid fa-triangle-exclamation me-2"></i> This image cannot be shown. Please open it with the link, or skip it.
         </div>
         {% endif %}
       </div>
@@ -601,7 +601,7 @@
         window.location.href = {{ (pretest.next_url or pretest.exit_url)|tojson }};
         {% elif is_preview %}
         event.preventDefault();
-        alert('Pretest erfolgreich! Die Antworten sind valide.\n\nIn einer echten Studie würde nun der Datensatz gespeichert und das nächste Element geladen werden.');
+        alert('Pretest: the answers are valid.\n\nIn the real study they would now be saved and the next result shown.');
         {% endif %}
       }
     });
