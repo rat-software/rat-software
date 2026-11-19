@@ -41,11 +41,16 @@ class DB:
     """Name of the job server"""
     refresh_time: int
     """Hours to refresh scraped sources"""
+    save_pages_days: int = 14
+    """Pages of a result are saved only within this many days after the result was uploaded (setting
+    "save_pages_days" in config_sources.ini). Later, the page may no longer show what the search showed;
+    such results are marked as not saved ("expired") and can be recaptured with the extension."""
 
-    def __init__(self, db_cnf: dict, job_server: str, refresh_time: int):
+    def __init__(self, db_cnf: dict, job_server: str, refresh_time: int, save_pages_days: int = 14):
         self.db_cnf = db_cnf
         self.job_server = job_server
         self.refresh_time = refresh_time
+        self.save_pages_days = max(1, int(save_pages_days or 14))
 
 
     def connect_to_db(self):
@@ -171,10 +176,13 @@ class DB:
 
     def expire_old_pending_sources(self):
         """
-        Aggressively mark ALL uncompleted sources associated with studies older than 14 days 
-        as permanently failed (progress = -1, counter = 3).
-        CRITICAL FIX: Ignores progress = 1 so we do not delete successful scrapes!
+        Mark results whose page was not saved within save_pages_days after their upload as permanently
+        failed (progress = -1, counter = 3, job_server 'expired_14_days' kept as the marker for "too old").
+        The age counts from the upload of the result (result / result_ai / result_image .created_at),
+        not from the creation of the study, so later uploads to an older study are still saved.
+        Finished pages (progress = 1) are never touched.
         """
+        days = self.save_pages_days
         conn = self.connect_to_db()
         cur = conn.cursor()
         
@@ -182,53 +190,56 @@ class DB:
             cur.execute("SET lock_timeout = '10s';")
             
             # 1. Update AI Sources
-            rat_log.info("Expiring uncompleted AI sources > 14 days...")
+            rat_log.info("Expiring unsaved AI sources older than %s days...", days)
             cur.execute("""
                 UPDATE result_ai_source
-                SET progress = -1, counter = 3
+                SET progress = -1, counter = 3, job_server = 'expired_14_days'
                 FROM study s
-                WHERE result_ai_source.study = s.id 
-                AND s.created_at < now() - interval '14 days'
+                WHERE result_ai_source.study = s.id
+                AND COALESCE((SELECT ra.created_at FROM result_ai ra WHERE ra.id = result_ai_source.result_ai),
+                             s.created_at) < now() - %s * interval '1 day'
                 AND (result_ai_source.progress IS NULL OR result_ai_source.progress IN (0, 2));
-            """)
+            """, (days,))
             
             # 2. Update Image Sources
-            rat_log.info("Expiring uncompleted Image sources > 14 days...")
+            rat_log.info("Expiring unsaved images older than %s days...", days)
             cur.execute("""
                 UPDATE result_image
-                SET progress = -1, counter = 3
+                SET progress = -1, counter = 3, job_server = 'expired_14_days'
                 FROM study s
-                WHERE result_image.study = s.id 
-                AND s.created_at < now() - interval '14 days'
+                WHERE result_image.study = s.id
+                AND COALESCE(result_image.created_at, s.created_at) < now() - %s * interval '1 day'
                 AND (result_image.progress IS NULL OR result_image.progress IN (0, 2));
-            """)
+            """, (days,))
             
             # 3. Update Organic Sources
-            rat_log.info("Expiring uncompleted Organic sources > 14 days...")
+            rat_log.info("Expiring unsaved organic results older than %s days...", days)
             cur.execute("""
                 UPDATE result_source
-                SET progress = -1, counter = 3
+                SET progress = -1, counter = 3, job_server = 'expired_14_days'
                 FROM result r
                 JOIN study s ON r.study = s.id
                 WHERE result_source.result = r.id
-                AND s.created_at < now() - interval '14 days'
+                AND s.live_link_mode = FALSE
+                AND COALESCE(r.created_at, s.created_at) < now() - %s * interval '1 day'
                 AND (result_source.progress IS NULL OR result_source.progress IN (0, 2));
-            """)
+            """, (days,))
             
             # 4. Insert dummy records for untouched Organic Sources
-            rat_log.info("Generating ghost records for un-attempted Organic sources > 14 days...")
+            rat_log.info("Marking never attempted organic results older than %s days...", days)
             cur.execute("""
                 INSERT INTO result_source (result, progress, counter, created_at, job_server)
                 SELECT r.id, -1, 3, now(), 'expired_14_days'
                 FROM result r
                 JOIN study s ON r.study = s.id
                 LEFT JOIN result_source rs ON rs.result = r.id
-                WHERE s.created_at < now() - interval '14 days'
+                WHERE s.live_link_mode = FALSE
+                AND COALESCE(r.created_at, s.created_at) < now() - %s * interval '1 day'
                 AND rs.id IS NULL;
-            """)
+            """, (days,))
             
             conn.commit()
-            rat_log.info("✅ Expiration of 14-day old sources complete.")
+            rat_log.info("Expiration of unsaved results older than %s days complete.", days)
         except Exception as e:
             rat_log.error(f"❌ Error expiring old sources. Details: {e}")
             conn.rollback()
@@ -553,10 +564,10 @@ class DB:
                 FROM result r 
                 JOIN study s ON r.study = s.id 
                 LEFT JOIN country c ON r.country = c.id 
-                LEFT JOIN result_source rs ON rs.result = r.id 
+                LEFT JOIN result_source rs ON rs.result = r.id
                 WHERE (rs.id IS NULL OR (rs.progress = 0 AND rs.counter < 3))
                 AND s.live_link_mode = FALSE
-                AND s.created_at >= CURRENT_DATE - INTERVAL '14 days'
+                AND COALESCE(r.created_at, s.created_at) >= now() - %(days)s * INTERVAL '1 day'
                 
                 UNION ALL
                 
@@ -566,10 +577,11 @@ class DB:
                     ROW_NUMBER() OVER(PARTITION BY ras.study ORDER BY ras.id ASC) as rank_within_study
                 FROM result_ai_source ras
                 JOIN study s ON ras.study = s.id
+                LEFT JOIN result_ai ra ON ra.id = ras.result_ai
                 LEFT JOIN country c ON ras.country = c.id
                 WHERE (ras.progress IS NULL OR (ras.progress = 0 AND ras.counter < 3))
                 AND s.live_link_mode = FALSE
-                AND s.created_at >= CURRENT_DATE - INTERVAL '14 days'
+                AND COALESCE(ra.created_at, s.created_at) >= now() - %(days)s * INTERVAL '1 day'
                 
                 UNION ALL
                 
@@ -582,7 +594,7 @@ class DB:
                 LEFT JOIN country c ON ri.country = c.id
                 WHERE (ri.progress IS NULL OR (ri.progress = 0 AND ri.counter < 3))
                 AND s.live_link_mode = FALSE
-                AND s.created_at >= CURRENT_DATE - INTERVAL '14 days'
+                AND COALESCE(ri.created_at, s.created_at) >= now() - %(days)s * INTERVAL '1 day'
             )
             SELECT composite_id, url, country_name, code
             FROM RankedSources
@@ -594,7 +606,7 @@ class DB:
         try:
             # one claimer at a time (all processes, all servers); released at commit
             cur.execute("SELECT pg_advisory_xact_lock(%s)", (CLAIM_LOCK_ID,))
-            cur.execute(sql)
+            cur.execute(sql, {'days': self.save_pages_days})
             for composite_id, url, country_name, code in cur.fetchall():
                 if self._claim(cur, composite_id, claimed_at, job_server):
                     claimed.append([composite_id, url, country_name, code])

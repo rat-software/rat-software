@@ -15,6 +15,9 @@ from ..models import Result, ResultAiSource, ResultImage, ResultSource, Scraper
 MAX_ATTEMPTS = 3
 
 
+# marker the backend sets on results whose page was not saved in time after the upload
+EXPIRED = 'expired_14_days'
+
 def _finished(progress, counter):
     return case((or_(progress == 1, and_(progress == -1, counter >= MAX_ATTEMPTS)), 1), else_=0)
 
@@ -73,6 +76,12 @@ def study_counts(study):
             Result.study_id == study.id, failed_for_good(ResultSource.progress, ResultSource.counter)).scalar() or 0,
         'failed_ai_source': count(ResultAiSource, failed_for_good(ResultAiSource.progress, ResultAiSource.counter)),
         'failed_image': count(ResultImage, failed_for_good(ResultImage.progress, ResultImage.counter)),
+        # given up by the backend because the result was uploaded too long ago (save_pages_days, default 14)
+        'expired': (db.session.query(func.count(func.distinct(Result.id))).join(
+            ResultSource, ResultSource.result_id == Result.id).filter(
+            Result.study_id == study.id, ResultSource.progress == -1, ResultSource.job_server == EXPIRED).scalar() or 0)
+            + count(ResultAiSource, ResultAiSource.progress == -1, ResultAiSource.job_server == EXPIRED)
+            + count(ResultImage, ResultImage.progress == -1, ResultImage.job_server == EXPIRED),
     }
 
 

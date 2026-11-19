@@ -108,9 +108,9 @@ class SourcesReset:
         # Reset all finally failed sources (counter >= 3)
         db.update_sources_failed(job_server) 
 
-        # --- NEW CODE: Expire old sources stuck beyond 14 days ---
+        # Results whose page was not saved within save_pages_days after their upload are given up
         try:
-            rat_log.info("Expiring old stuck sources older than 14 days...")
+            rat_log.info("Expiring unsaved results older than %s days...", db.save_pages_days)
             db.expire_old_pending_sources()
         except Exception as e:
             rat_log.error(f"Error expiring old sources: {str(e)}")
@@ -142,7 +142,7 @@ if __name__ == "__main__":
     job_server = sources_cnf['job_server']
     refresh_time = sources_cnf['refresh_time']
 
-    db = DB(db_cnf, job_server, refresh_time)
+    db = DB(db_cnf, job_server, refresh_time, sources_cnf.get('save_pages_days', 14))
 
     # Initialize the SourcesReset object and perform the reset operation
     sources_reset = SourcesReset(db, logger)

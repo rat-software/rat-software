@@ -263,7 +263,13 @@
                 
                 <div id="failed-scrape-warning" class="text-danger small mt-2 fw-bold d-none">
                     <i class="fa-solid fa-circle-exclamation me-1"></i> 
-                    <span id="failed-scrape-count">0</span> Result(s) failed to download and will be skipped.
+                    <span id="failed-scrape-count">0</span> result page(s) could not be saved. Without Live Link mode they are
+                    skipped; you can recapture them with the extension ("Recapture failed pages").
+                    <div id="expired-scrape-note" class="fw-normal text-secondary d-none mt-1">
+                      <span id="expired-scrape-count">0</span> of them were uploaded too long after the search to be saved
+                      (pages are only saved within 14 days after the upload, so they still show what the search showed).
+                      <a href="{{ url_for('help_page', page='upload', _anchor='pages-that-could-not-be-saved') }}" target="_blank">Help</a>
+                    </div>
                 </div>
 
             </div>
@@ -1980,6 +1986,11 @@
       if (showFailed) {
           if (failedWarning) failedWarning.classList.remove('d-none');
           if (failedCount) failedCount.textContent = data.failed_scrape_count;
+          const expiredNote = document.getElementById('expired-scrape-note');
+          if (expiredNote) {
+            expiredNote.classList.toggle('d-none', !(data.expired_count > 0));
+            document.getElementById('expired-scrape-count').textContent = data.expired_count || 0;
+          }
       } else {
           if (failedWarning) failedWarning.classList.add('d-none');
       }

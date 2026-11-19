@@ -11,6 +11,7 @@
     "scroll-time": 2,
     "country": "Germany",
     "counter": 5,
+    "save_pages_days": 14,
     "api-key": "your_api_key",
     "storage-url": "your_storage_url",
     "local-storage-path": "your_local_storage_path",

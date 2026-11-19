@@ -731,6 +731,7 @@ def study_progress(id):
         'ai_source_count': n['ai_source'],
         'results_image': n['image'],
         'failed_scrape_count': n['failed_organic'] + n['failed_ai_source'] + n['failed_image'],
+        'expired_count': n['expired'],
     })
 
 @app.route('/studies', methods=['GET', 'POST'])

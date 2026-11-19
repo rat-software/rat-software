@@ -517,7 +517,7 @@ if __name__ == "__main__":
 
     # Initialize the database connection wrapper
     try:
-        db = DB(db_cnf, job_server, refresh_time)
+        db = DB(db_cnf, job_server, refresh_time, sources_cnf.get('save_pages_days', 14))
         if not db.check_db_connection():
             rat_log.warning("Could not establish database connection. Exiting...")
             sys.exit(1)

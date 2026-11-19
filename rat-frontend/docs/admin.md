@@ -53,3 +53,11 @@ flask --app app check-setup --mail-to <your e-mail address>
 It sends a test e-mail and checks other settings. Every line should say `OK`.
 
 `MAIL_SIMULATE=true` writes e-mails to the log instead of sending them. Use it only for local tests, never on a server. System status shows "simulated" in this case, and "not set up" if the server or password is missing.
+
+## Time limit for saving pages
+
+The backend saves the page of a result only within a number of days after the result was uploaded, so that saved
+pages are close to what the search showed. Set it with `"save_pages_days"` in `rat-backend/config/config_sources.ini`
+on every server that runs the scraper and the reset job (default 14). Results that are older are marked as not
+saved (`job_server = 'expired_14_days'`); researchers see them on the study page and can recapture them with the
+extension. The age counts per result from its upload, not from the creation of the study.

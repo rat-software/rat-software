@@ -246,3 +246,20 @@ def test_import_message_leaves_out_zero_counts(app, make_study, tmp_path):
     with app.app_context():
         ok, message = sv.process_upload_file(sid, str(path))
     assert ok and message == 'Import complete: 2 organic results imported.'
+
+
+# --- pages not saved because the result was uploaded too long ago ------------------------------------
+
+def test_expired_pages_are_counted_and_explained(app, auth_client, make_study):
+    sid = make_study(queries=1, results=3)
+    _own(app, sid)
+    with app.app_context():
+        from app.models import Result, ResultSource
+        ids = [r.id for r in db.session.query(Result).filter_by(study_id=sid)]
+        db.session.query(ResultSource).filter(ResultSource.result_id.in_(ids[:2])).update(
+            {'progress': -1, 'counter': 3, 'job_server': 'expired_14_days'}, synchronize_session=False)
+        db.session.commit()
+    data = auth_client.get(f'/study/{sid}/progress', headers={'X-Requested-With': 'fetch'}).get_json()
+    assert data['failed_scrape_count'] == 2 and data['expired_count'] == 2
+    page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
+    assert 'uploaded too long after the search to be saved' in page

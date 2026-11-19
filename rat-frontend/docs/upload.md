@@ -18,7 +18,7 @@ Good to know:
 
 - You can upload before you choose a scenario.
 - You can upload more files later. Results that are already in the study are not imported twice.
-- RAT saves pages only for studies created in the last 14 days. Upload your results soon after you create the study.
+- RAT saves the page of a result only within 14 days after you uploaded it (your administrator can change the number of days). Later, a web page may no longer show what the search showed. Upload your results soon after you collected them; uploading later to an older study is fine. Results that were too old are counted under the pages that could not be saved on the study page, with a note.
 - Besides extension ZIP files, RAT accepts a CSV file. A CSV with only a `url` column is imported as organic results under the search query "Manual Import".
 
 ## Check the preview
@@ -53,5 +53,7 @@ You can save these pages in your own browser:
 4. When a page shows a check, complete it yourself and click **Continue**, or click **Skip page**.
 5. The extension saves ZIP files in `Downloads/RAT-Recapture/study<id>/`.
 6. Back on the recapture page in RAT, select all these files at once and click **Import**.
+
+Pages that were not saved because the result was uploaded too long ago (see above) can be recaptured the same way; note in your methods section that these pages were saved later than the search.
 
 Use a browser profile without personal logins. Recaptured pages are marked in the export (column "Capture Method"). This is not needed in Live Link mode.

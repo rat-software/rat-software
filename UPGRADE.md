@@ -221,6 +221,11 @@ sudo systemctl enable --now rat-export-worker.service
   and after the assessment (title, language, welcome, consent, surveys, last page), 4 how much each participant
   assesses. Terms follow the glossary (`rat-frontend/docs/glossary.md`).
 - **Survey questions keep their id** when surveys are edited, so stored answers stay with the right question.
+- **Saving pages: time limit per result.** The backend saved pages only for studies created in the last 14 days,
+  so results uploaded later to an older study were never saved. Now the limit counts from the upload of each
+  result. Optional setting in `rat-backend/config/config_sources.ini` on the scraper servers:
+  `"save_pages_days": 14`. The study page says how many pages were too old to be saved (they can be recaptured).
+  Needs the backend update on the scraper servers.
 - **Outdated extension:** when uploaded results come from an older extension than the one RAT offers, the
   import message says so.
 
