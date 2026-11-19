@@ -125,7 +125,7 @@ def test_foreign_batch_is_never_used(app, auth_client, study_id, uploads, fake_i
 def test_wrong_file_type(app, auth_client, study_id, uploads):
     r = auth_client.post(f'/study/{study_id}/upload_results', headers=FETCH, content_type='multipart/form-data',
                          data={'results_file': (io.BytesIO(b'x'), 'evil.exe')})
-    assert r.status_code == 400 and 'ZIP, JSON or CSV files only' in r.get_json()['error']
+    assert r.status_code == 400 and 'ZIP, Excel or CSV files only' in r.get_json()['error']
     assert os.listdir(uploads) == []
 
 
