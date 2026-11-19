@@ -41,3 +41,17 @@ Things to know:
 - **You run the RAT server:** [For administrators](admin.md).
 
 The "Ready to start?" box on every study page shows what is still missing.
+
+## Getting started
+
+- **Example study.** A new account gets a ready-to-try example study: three search queries with web results and
+  AI answers, a relevance question and short questionnaires. Run the pretest, take part yourself and look at the
+  analysis - then delete it. Account menu (your e-mail address) → **Add the example study** brings it back.
+- **Setup assistant.** **New study** opens a short chat: what you want to find out, what participants see, how the
+  results are shared out. It sets up the scenario, result types, questions and questionnaires, and tells you the
+  next step. Everything can be changed on the study page afterwards. **Start empty instead** creates a study with
+  just a name; RAT remembers your choice.
+- **Page tour.** The first study page you open shows a short tour. Study page → **Actions** → **Show the page tour**
+  shows it again.
+- **Switch it off.** Account menu → **Getting-started help: on/off** switches off the assistant, the tour and the
+  tips on the study page. The small question marks stay.

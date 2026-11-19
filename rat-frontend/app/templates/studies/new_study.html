@@ -50,6 +50,9 @@
             Create Study
             {% endif %}
           </span>
+          {% if not (study and study.id) %}
+          <a class="small fw-normal" href="{{ url_for('new_study', start='assistant') }}"><i class="fa-solid fa-comments me-1"></i>Set it up with the assistant instead</a>
+          {% endif %}
         </h2>
 
         <div class="card-body">

@@ -342,3 +342,8 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 
 /* yellow badges: the theme yellow is a dark olive (#6d6533) - dark text on it was unreadable */
 .badge.bg-warning, .bg-warning.text-dark { background-color: #ffd666 !important; color: #2b2100 !important; }
+
+/* page tour (static/rat-tour.js) */
+.rat-tour-target { outline: 3px solid #0d6efd; outline-offset: 4px; border-radius: 6px; }
+.rat-tour-popover { max-width: 340px; box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .2); }
+.rat-tour-popover .popover-header { font-weight: 700; }

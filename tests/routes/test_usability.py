@@ -122,8 +122,9 @@ def test_next_steps_checklist(app, auth_client, study):
 def test_active_advanced_settings_are_shown(app, auth_client, study):
     sid = study(study_mode='human', result_count=10, limit_per_participant=True, max_results_per_participant=20)
     page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
-    assert '2 advanced setting(s) active' in page
-    assert 'Active: top 10 results only, 20 results per participant' in page
+    # listed next to the switch (not only in a tooltip); the switch opens because of them
+    assert 'id="adv-human-active"' in page
+    assert ' '.join(page.split('In use:')[1].split()[:8]).startswith('top 10 results only, 20 results per participant')
     assert 'Force group by query ON' not in page                    # hiding no longer changes a setting
     assert 'id="workload-summary"' in page and 'id="workload-conflict"' in page
 

@@ -2,6 +2,28 @@
 
 After you have [uploaded your results](upload.md), you set up the study in the section **Configuration & Design** of the study page. The box **Ready to start?** at the top of the study page shows what is still missing.
 
+## Set up with the assistant
+
+**New study** opens a setup assistant (if the [getting-started help](README.md#getting-started) is on). It asks
+a few questions with answer buttons and sets up the study from your answers:
+
+| Question | What it sets |
+| --- | --- |
+| What do you want to find out? | Scenario, result types participants assess, starting questions, task description |
+| What should participants see? | Saved copies of the pages or [Live Link mode](#live-link-mode) |
+| Should one person rate all results of a search query? | Whole search queries or single results ([assessment settings](assessment-settings.md)) |
+| How many people should rate each result? | Ratings per result |
+| Questionnaires before or after? | Example [pre-survey and post-survey](questionnaire.md#pre-survey-and-post-survey) |
+| Where do your results come from? | Only the hint for the next step |
+
+The assistant uses fixed rules, not an AI: the same answers always give the same setup. Before the study is made
+it shows a summary; **Change my last answer** goes back. All of it can be changed on the study page.
+
+## When participants take part
+
+Once the first participant has joined, the study page shows progress, analysis and export first. The setup (data,
+questions, settings, invitation link) folds away under **Study setup** and opens with one click.
+
 ## Choose the scenario
 
 The scenario decides which parts of the study page you see. See also [Which scenario fits my study](README.md#which-scenario-fits-my-study).
@@ -18,7 +40,7 @@ With **Human Assessment** and **Hybrid** you get the section **Human Assessment 
 
 You can switch the scenario later. What is already saved in the hidden sections is kept and comes back when you switch again. Changes you have not saved yet are lost.
 
-Some settings are only shown when you switch on **Enable Advanced Options (Filters, Custom Limits, etc.)**: URL filters, rank filters and most limits. A yellow badge such as "2 advanced setting(s) active" tells you that saved advanced settings still apply while they are hidden.
+Some settings are only shown when you switch on **Show advanced options (filters, custom limits, etc.)**: URL filters, rank filters and most limits. The switch is on whenever advanced settings are in use, and lists them next to it ("In use: ..."). Switching it off only hides them: they keep applying.
 
 ## Live Link mode
 

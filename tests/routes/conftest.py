@@ -43,6 +43,7 @@ def app():
         'SECURITY_SEND_REGISTER_EMAIL':     False,
         'MAIL_SUPPRESS_SEND':               True,
         'RECAPTCHA_BYPASS':                 True,
+        'RAT_EXAMPLE_STUDY':                False,   # tested on its own (test_getting_started.py)
         'SQLALCHEMY_ENGINE_OPTIONS': {
             'connect_args': {'check_same_thread': False},
             'poolclass': StaticPool,

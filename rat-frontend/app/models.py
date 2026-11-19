@@ -613,7 +613,8 @@ class Study(db.Model):
     collection_settings = db.Column(db.Text)           # JSON: how the uploaded results were collected (extension)
     classification_notified_at = db.Column(db.DateTime)
     pre_survey_json = db.Column(db.Text, nullable=True)
-    post_survey_json = db.Column(db.Text, nullable=True)    
+    post_survey_json = db.Column(db.Text, nullable=True)
+    is_example = db.Column(db.Boolean, default=False)        # the example study of a new account (not counted in statistics)    
     
 
 
@@ -649,6 +650,11 @@ class User(db.Model, UserMixin):
     newsletter_opt_in = db.Column(db.Boolean, default=False)
     super_admin = db.Column(db.Boolean, default=False)
     force_password_change = db.Column(db.Boolean, default=False, nullable=False)
+    # getting-started help (assistant, page tour, tips); researchers who know RAT switch it off
+    show_guidance = db.Column(db.Boolean, default=True, nullable=False)
+    tour_done = db.Column(db.Boolean, default=False, nullable=False)          # page tour seen or skipped
+    prefers_blank_setup = db.Column(db.Boolean, default=False, nullable=False)  # new studies without the assistant
+    example_study_created = db.Column(db.Boolean, default=False, nullable=False)  # once; not again after deleting it
 
     roles = db.relationship('Role', secondary=user_role, back_populates='users', lazy='select')
     studies = db.relationship('Study', secondary=study_user, back_populates='users', lazy='select')

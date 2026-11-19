@@ -133,6 +133,8 @@ def get_daily_analytics(target_date, super_ids=None):
 
     def count_studies(model, super_pred, *conditions):
         base = model.query.filter(model.created_at >= start_of_day, model.created_at < end_of_day, *conditions)
+        if model is Study:
+            base = base.filter(or_(Study.is_example.is_(None), Study.is_example.is_(False)))  # example studies
         sa = base.filter(super_pred).count()
         return base.count() - sa, sa  # (regular, super admin)
 
@@ -449,6 +451,8 @@ def dashboard():
                 
         return render_template('security/reset_password.html', forced_mode=True)    
     
+    from .setup import example_study_for_new_account
+    example_study_for_new_account(user)
     rat_studies = Study.query.filter(Study.users.any(id=user.id), Study.visible == True).order_by(Study.created_at.desc()).all()
     qs_studies = Qs_Study.query.filter(Qs_Study.users.any(id=user.id), Qs_Study.visible == True).order_by(Qs_Study.created_at.desc()).all()
     

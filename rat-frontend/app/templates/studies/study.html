@@ -94,6 +94,7 @@
             {{ study.name }}
             {{ help('study.header') }}
           </h2>
+          {% if study.is_example %}<span class="badge bg-light text-dark border mb-1"><i class="fa-solid fa-flask me-1"></i>Example study</span>{% endif %}
           {% if study.description %}<div class="text-secondary fs-6">{{ study.description }}</div>{% endif %}
         </div>
 
@@ -104,6 +105,7 @@
           <ul class="dropdown-menu dropdown-menu-end shadow">
             <li><a class="dropdown-item py-2" href="{{ url_for('edit_study', id=study.id) }}"><i class="fa-solid fa-pen me-2"></i> Edit Details</a></li>
             <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#copyStudyModal"><i class="fa-regular fa-copy me-2"></i> Copy Study Design</a></li>
+            <li><a class="dropdown-item py-2" href="#" id="start-tour"><i class="fa-solid fa-route me-2"></i> Show the page tour</a></li>
             <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item text-danger py-2" href="{{ url_for('delete_study', id=study.id) }}"><i class="fa-solid fa-trash-can me-2"></i> Delete Study</a></li>
           </ul>
@@ -159,6 +161,20 @@
     </div>
     {% endif %}
 
+    {# --- Phase: while the study is set up, the setup is the page. Once participants take part it folds away
+         (progress and results first) and opens with one click; the open state is kept for this browser tab. --- #}
+    {% set running = mode in ('human', 'hybrid') and study.participants %}
+    {% if running %}
+    <button class="btn btn-outline-secondary w-100 text-start mb-4 d-flex align-items-center" type="button" id="setup-toggle"
+            data-bs-toggle="collapse" data-bs-target="#study-setup-area" aria-expanded="false" aria-controls="study-setup-area">
+      <i class="fa-solid fa-sliders me-2"></i>
+      <span class="me-auto"><strong>Study setup</strong> <span class="small text-muted">data, questions, settings, invitation link</span></span>
+      <i class="fa-solid fa-chevron-down"></i>
+    </button>
+    {% endif %}
+    <div id="study-setup-area" class="{{ 'collapse' if running }}">
+
+    {% if current_user.show_guidance %}
     <div class="alert alert-info border-info d-flex align-items-center mb-4 shadow-sm" style="background-color: #e9f5ff;">
       <i class="fa-solid fa-lightbulb fs-3 me-3 text-info"></i>
       <div>
@@ -170,13 +186,15 @@
         </span>
       </div>
     </div>
+    {% endif %}
 
-    <div class="card mb-4 border-secondary shadow-sm">
+    <div class="card mb-4 border-secondary shadow-sm" id="data-collection-card">
       <div class="card-header bg-white border-bottom text-dark fw-bold d-flex align-items-center py-3">
         <i class="fa-solid fa-cloud-arrow-up me-2 text-secondary"></i> Data Collection & Upload
       </div>
       <div class="card-body p-4">
         
+      {% if current_user.show_guidance %}
       <div class="alert alert-secondary border-secondary d-flex align-items-center mb-4 shadow-sm" style="background-color: #f8f9fa;">
           <i class="fa-solid fa-plug-circle-check fs-3 me-3 text-secondary"></i>
           <div>
@@ -186,6 +204,7 @@
             </span>
           </div>
         </div>
+      {% endif %}
 
         <div class="extension-box mt-2">
           <div class="d-flex align-items-center">
@@ -414,7 +433,7 @@
 
                           <div class="form-check form-switch m-0">
                               <input class="form-check-input border-secondary" type="checkbox" id="advanced_human_toggle" style="cursor: pointer; transform: scale(1.15);">
-                              <label class="form-check-label small text-dark fw-bold ms-1" for="advanced_human_toggle" style="cursor: pointer;">Enable Advanced Options (Filters, Custom Limits, etc.)</label>
+                              <label class="form-check-label small text-dark fw-bold ms-1" for="advanced_human_toggle" style="cursor: pointer;">Show advanced options (filters, custom limits, etc.)</label>
                           </div>
                           {# saved advanced settings apply whether or not this section is shown: say so #}
                           {% set adv_human = [] %}
@@ -425,8 +444,10 @@
                           {% if study.global_duplicate_filtering %}{% set _ = adv_human.append('duplicates across queries') %}{% endif %}
                           {% if study.group_by_query == false %}{% set _ = adv_human.append('results not grouped by query') %}{% endif %}
                           {% if adv_human %}
-                          <span class="badge rounded-pill bg-warning text-dark" id="adv-human-active" data-bs-toggle="tooltip"
-                                title="Active: {{ adv_human | join(', ') }}">{{ adv_human | length }} advanced setting(s) active</span>
+                          <span class="small text-dark ms-3 text-end" id="adv-human-active"><i class="fa-solid fa-circle-info text-warning me-1"></i>In use:
+                            {{ adv_human | join(', ') }}</span>
+                          {% else %}
+                          <span class="small text-muted ms-3 text-end">None in use. Hiding them never changes them.</span>
                           {% endif %}
                       </div>
 
@@ -1078,6 +1099,7 @@
       </div>
 
     </form>
+    </div>{# /study-setup-area #}
 
 
     <div class="card mb-5 border-secondary shadow-sm">
@@ -2271,7 +2293,6 @@
   function updateAdvancedHuman() {
       if (!advHumanToggle) return;
       const isAdv = advHumanToggle.checked;
-      localStorage.setItem('rat_adv_human_' + studyId, isAdv);
 
       if (isAdv) {
           if(advFiltersRow) advFiltersRow.style.display = 'flex';
@@ -2290,9 +2311,8 @@
   }
 
   if (advHumanToggle) {
-      const saved = localStorage.getItem('rat_adv_human_' + studyId);
-      // shown when this browser had it open, or when advanced settings are active
-      advHumanToggle.checked = saved === 'true' || !!document.getElementById('adv-human-active');
+      // open exactly when advanced settings are in use: the saved settings decide, not this browser
+      advHumanToggle.checked = !!document.getElementById('adv-human-active');
 
       advHumanToggle.addEventListener('change', updateAdvancedHuman);
       updateAdvancedHuman();
@@ -2304,7 +2324,6 @@
   function updateAdvancedClassifiers() {
       if (!advClfToggle) return;
       const isAdv = advClfToggle.checked;
-      localStorage.setItem('rat_adv_clf_' + studyId, isAdv);
 
       if (isAdv) {
           if(advLlmSection) advLlmSection.style.display = 'block';
@@ -2314,8 +2333,7 @@
   }
 
   if (advClfToggle) {
-      const saved = localStorage.getItem('rat_adv_clf_' + studyId);
-      advClfToggle.checked = saved === 'true' || !!document.getElementById('adv-llm-active');
+      advClfToggle.checked = !!document.getElementById('adv-llm-active');
 
       advClfToggle.addEventListener('change', updateAdvancedClassifiers);
       updateAdvancedClassifiers();
@@ -2854,6 +2872,51 @@ document.getElementById('btn-export-postsurvey').addEventListener('click', () =>
 {% block scripts %}
 {{ super() }}
 {% include "studies/_sequential_upload.html" %}
+<script src="{{ url_for('static', filename='rat-tour.js') }}"></script>
+<script>
+  // --- Phase: the folded study setup opens when it is needed (link to a part of it, or opened before in this tab)
+  (function () {
+    const area = document.getElementById('study-setup-area');
+    if (!area || !area.classList.contains('collapse')) return;
+    const key = 'rat_setup_open_' + {{ study.id }};
+    let remembered = null;
+    try { remembered = sessionStorage.getItem(key); } catch (e) { /* storage blocked */ }
+    const target = location.hash && document.querySelector(location.hash);
+    if (remembered === '1' || (target && area.contains(target))) {
+      area.classList.add('show');
+      document.getElementById('setup-toggle').setAttribute('aria-expanded', 'true');
+    }
+    area.addEventListener('shown.bs.collapse', e => { if (e.target === area) try { sessionStorage.setItem(key, '1'); } catch (err) {} });
+    area.addEventListener('hidden.bs.collapse', e => { if (e.target === area) try { sessionStorage.removeItem(key); } catch (err) {} });
+  })();
+
+  // --- Page tour: once for new researchers (getting-started help), any time from Actions -> Show the page tour
+  (function () {
+    const STEPS = [
+      {target: '#next-steps', title: 'What is still missing',
+       text: 'This list shows what your study still needs. Red items are required; ticks appear as you go. Each item links to its help page.'},
+      {target: '#data-collection-card', title: 'Step 1: your search results',
+       text: 'Collect results with the RAT browser extension and upload the file here - or import your own list (CSV).'},
+      {target: '#study-mode-selector', title: 'Choose the scenario',
+       text: 'People rate results, classifiers describe them, or both. The settings below adapt to your choice.'},
+      {target: '#section-launch', title: 'Test and invite',
+       text: 'Try the study yourself with the pretest (nothing is saved), then copy the invitation link for your participants.'},
+      {target: '#study-running', title: 'Your study is running',
+       text: 'Progress, analysis and export are here. The setup is folded away below and opens with one click.'},
+      {target: '.rat-help', title: 'Help where you need it',
+       text: 'The small question marks explain a setting in a few sentences, with a link to the full help page.'},
+      {target: ['#nav a[href$="/help"]', '.navbar-toggler'], title: 'More help', placement: 'bottom',
+       text: 'All help pages. In the account menu (your e-mail address) you can switch this getting-started help off.'},
+    ];
+    const done = () => fetch("{{ url_for('tour_done') }}", {method: 'POST', headers: {'X-CSRFToken': "{{ csrf_token() }}"}}).catch(() => {});
+    const start = () => window.ratTour && window.ratTour(STEPS, {onEnd: done});
+    const link = document.getElementById('start-tour');
+    if (link) link.addEventListener('click', e => { e.preventDefault(); start(); });
+    {% if current_user.show_guidance and not current_user.tour_done %}
+    window.addEventListener('load', () => setTimeout(start, 400));
+    {% endif %}
+  })();
+</script>
 <script>
   (function () {
     var form = document.getElementById('resultsUploadForm');

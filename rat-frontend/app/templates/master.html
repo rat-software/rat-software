@@ -110,7 +110,23 @@
                 aria-expanded="false">
                 <i class="me-2 fa-regular fa-user"></i> {{ current_user.email }}
               </a>
-              <ul class="dropdown-menu">
+              <ul class="dropdown-menu dropdown-menu-end">
+                <li>
+                  <form method="POST" action="{{ url_for('toggle_guidance') }}" class="m-0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next" value="{{ request.full_path if request.method == 'GET' else '' }}">
+                    <button type="submit" class="dropdown-item" title="Setup assistant for new studies, page tour and tips">
+                      <i class="fa-solid fa-{{ 'toggle-on text-success' if current_user.show_guidance else 'toggle-off' }} me-2"></i>
+                      Getting-started help: {{ 'on' if current_user.show_guidance else 'off' }}</button>
+                  </form>
+                </li>
+                <li>
+                  <form method="POST" action="{{ url_for('add_example_study') }}" class="m-0">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="dropdown-item"><i class="fa-solid fa-flask me-2"></i> Add the example study</button>
+                  </form>
+                </li>
+                <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item" href="{{ url_for('security.logout') }}">
                     <i class="fa-solid fa-arrow-right-from-bracket me-2"></i> Sign out</a>
                 </li>

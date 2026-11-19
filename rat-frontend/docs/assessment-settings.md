@@ -1,6 +1,6 @@
 # How much each participant assesses
 
-Only for the scenarios **Human Assessment** and **Hybrid**. These settings decide which results are assessed and how they are shared out among participants. Most of them appear only after you switch on **Enable Advanced Options (Filters, Custom Limits, etc.)**. Saved advanced settings keep applying while they are hidden; a yellow badge lists them.
+Only for the scenarios **Human Assessment** and **Hybrid**. These settings decide which results are assessed and how they are shared out among participants. Most of them appear only after you switch on **Show advanced options (filters, custom limits, etc.)**. The switch is on whenever advanced settings are in use and lists them; hiding them does not change them.
 
 Below the settings, a grey box describes your choice in plain words, e.g. "Each participant gets 2 search queries, one after the other, and assesses the top 10 results of each." A yellow box warns about settings that exclude each other. Click **Save Study Configurations** after every change.
 

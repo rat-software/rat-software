@@ -1088,6 +1088,12 @@ def update_study_settings(id):
 @app.route('/study/new', methods=['GET'])
 @login_required
 def new_study():
+    # with getting-started help: the setup assistant, unless the researcher prefers to start empty
+    # (?start=assistant / ?start=empty choose explicitly)
+    start = request.args.get('start')
+    if start == 'assistant' or (start != 'empty' and current_user.show_guidance and not current_user.prefers_blank_setup):
+        from .setup import assistant_page
+        return assistant_page()
     form = StudyForm()
     return render_template('studies/new_study.html', form=form, title="Create new study")
 
@@ -1104,6 +1110,7 @@ def create_new_study():
         study = Study(name=name, description=description, status=0, created_at=datetime.now(), result_count=None)
         study.users.append(current_user)
         db.session.add(study)
+        current_user.prefers_blank_setup = True     # next time "Start empty" again
         db.session.commit()
         flash('Study created.', 'success')
         return redirect(url_for('study', id=study.id))

@@ -1,0 +1,162 @@
+{% extends "master.html" %}
+
+{% block content_width %}col-12 col-lg-10 col-xl-8 mx-auto{% endblock %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block head %}
+{{ super() }}
+<style>
+  .rat-chat { display: flex; flex-direction: column; gap: .75rem; }
+  .rat-msg { display: flex; gap: .6rem; align-items: flex-start; max-width: 92%; }
+  .rat-msg.bot .rat-bubble { background: #f1f3f5; border: 1px solid #dee2e6; }
+  .rat-msg.me { align-self: flex-end; flex-direction: row-reverse; }
+  .rat-msg.me .rat-bubble { background: #0d6efd; color: #fff; }
+  .rat-bubble { border-radius: 14px; padding: .6rem .9rem; line-height: 1.5; }
+  .rat-avatar { width: 34px; height: 34px; border-radius: 50%; background: #212529; flex: 0 0 34px;
+                display: flex; align-items: center; justify-content: center; }
+  .rat-avatar img { width: 24px; }
+  .rat-choices { display: grid; gap: .5rem; margin-left: 42px; }
+  @media (min-width: 768px) { .rat-choices.two { grid-template-columns: 1fr 1fr; } }
+  .rat-choice { text-align: left; border: 1px solid #ced4da; background: #fff; border-radius: 10px; padding: .6rem .8rem; }
+  .rat-choice:hover, .rat-choice:focus-visible { border-color: #0d6efd; background: #f3f8ff; }
+  .rat-choice strong { display: block; color: #212529; }
+  .rat-choice span { font-size: .875rem; color: #495057; }
+  .rat-summary li { margin-bottom: .2rem; }
+  @media (max-width: 575.98px) { .rat-choices { margin-left: 0; } .rat-msg { max-width: 100%; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1 class="sr-only">RAT</h1>
+<div class="pb-3">
+  <a class="text-secondary fw-bold" href="{{ url_for('dashboard') }}"><i class="fa-solid fa-angle-left me-2"></i> Back to Dashboard</a>
+</div>
+<div class="card shadow-sm">
+  <h2 class="card-header h6 fw-bold d-flex flex-wrap align-items-center gap-2">
+    <span><i class="fa-solid fa-comments me-2 text-primary"></i>Set up a new study</span>
+    <a class="ms-auto small fw-normal" href="{{ url_for('new_study', start='empty') }}">Start empty instead (just a name)</a>
+  </h2>
+  <div class="card-body">
+    <div class="rat-chat" id="chat" aria-live="polite"></div>
+    <div id="answer-area" class="mt-3"></div>
+    <div class="d-flex justify-content-between align-items-center mt-3">
+      <button type="button" class="btn btn-link btn-sm px-0 d-none" id="chat-back"><i class="fa-solid fa-rotate-left me-1"></i>Change my last answer</button>
+      <span class="small text-muted ms-auto">No answer is final: everything can be changed on the study page.</span>
+    </div>
+    <form method="POST" action="{{ url_for('study_assistant_create') }}" id="assistant-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="answers" id="assistant-answers">
+    </form>
+  </div>
+  <div class="card-footer small text-muted bg-white">
+    Experienced with RAT? Choose "Start empty instead" once and RAT remembers it, or switch off the getting-started
+    help in the account menu.
+  </div>
+</div>
+
+<script>
+(function () {
+  const STEPS = {{ steps | tojson }};
+  const ICON = "{{ url_for('static', filename='img/rat_icon_weiss_192.png') }}";
+  const PREVIEW_URL = "{{ url_for('study_assistant_preview') }}";
+  const CSRF = "{{ csrf_token() }}";
+  const chat = document.getElementById('chat');
+  const area = document.getElementById('answer-area');
+  const back = document.getElementById('chat-back');
+  let answers = {};
+  let history = [];           // ids of the answered steps, in order
+
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  function say(text, who, hint) {
+    const msg = document.createElement('div');
+    msg.className = 'rat-msg ' + who;
+    msg.innerHTML = (who === 'bot' ? `<div class="rat-avatar" aria-hidden="true"><img src="${ICON}" alt=""></div>` : '')
+      + `<div class="rat-bubble">${text}${hint ? `<div class="small text-muted mt-1">${esc(hint)}</div>` : ''}</div>`;
+    chat.appendChild(msg);
+    return msg;
+  }
+  const applies = step => !step.when || Object.entries(step.when).every(([k, vals]) => vals.includes(answers[k]));
+  const nextStep = () => STEPS.find(s => !history.includes(s.id) && applies(s));
+
+  function render() {
+    chat.innerHTML = '';
+    history.forEach(id => {
+      const step = STEPS.find(s => s.id === id);
+      say(esc(step.ask), 'bot');
+      const chosen = step.options ? step.options.find(o => o.value === answers[id]) : null;
+      say(esc(chosen ? chosen.label : answers[id]), 'me');
+    });
+    back.classList.toggle('d-none', !history.length);
+    const step = nextStep();
+    area.innerHTML = '';
+    if (step) ask(step); else finish();
+  }
+
+  function answer(step, value) {
+    answers[step.id] = value;
+    history.push(step.id);
+    render();
+  }
+
+  function ask(step) {
+    say(esc(step.ask), 'bot', step.hint);
+    if (step.kind === 'text') {
+      area.innerHTML = `<form class="d-flex gap-2 ms-sm-5" id="text-answer">
+          <label class="visually-hidden" for="text-input">${esc(step.ask)}</label>
+          <input class="form-control" id="text-input" maxlength="255" required placeholder="${esc(step.placeholder || '')}" value="${esc(answers[step.id] || '')}">
+          <button class="btn btn-primary text-nowrap" type="submit">Next <i class="fa-solid fa-arrow-right ms-1"></i></button></form>`;
+      const input = document.getElementById('text-input');
+      document.getElementById('text-answer').addEventListener('submit', e => {
+        e.preventDefault();
+        if (input.value.trim()) answer(step, input.value.trim());
+      });
+      input.focus();
+      return;
+    }
+    const box = document.createElement('div');
+    box.className = 'rat-choices' + (step.options.length > 3 ? ' two' : '');
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', step.ask);
+    step.options.forEach(o => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rat-choice';
+      b.innerHTML = `<strong>${esc(o.label)}</strong>${o.hint ? `<span>${esc(o.hint)}</span>` : ''}`;
+      b.addEventListener('click', () => answer(step, o.value));
+      box.appendChild(b);
+    });
+    area.appendChild(box);
+    box.querySelector('button').focus({preventScroll: true});
+    area.scrollIntoView({block: 'nearest'});
+  }
+
+  async function finish() {
+    const msg = say('Thanks! This is what I will set up:', 'bot');
+    let data = {done: [], next: ''};
+    try {
+      const r = await fetch(PREVIEW_URL, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRFToken': CSRF},
+                                          body: JSON.stringify(answers)});
+      data = await r.json();
+    } catch (e) { /* the study is still made from the answers */ }
+    msg.querySelector('.rat-bubble').insertAdjacentHTML('beforeend',
+      `<ul class="rat-summary small mt-2 mb-1">${data.done.map(d => `<li>${esc(d)}</li>`).join('')}</ul>`
+      + (data.next ? `<div class="small"><strong>${esc(data.next)}</strong></div>` : ''));
+    area.innerHTML = `<div class="d-flex flex-wrap gap-2 ms-sm-5">
+        <button type="button" class="btn btn-success" id="create-study"><i class="fa-solid fa-check me-1"></i> Create the study</button></div>`;
+    document.getElementById('create-study').addEventListener('click', () => {
+      document.getElementById('assistant-answers').value = JSON.stringify(answers);
+      document.getElementById('assistant-form').submit();
+    });
+    document.getElementById('create-study').focus({preventScroll: true});
+  }
+
+  back.addEventListener('click', () => {
+    const id = history.pop();
+    delete answers[id];
+    render();
+  });
+  render();
+})();
+</script>
+{% endblock %}
