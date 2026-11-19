@@ -1,6 +1,6 @@
 {% extends "master.html" %}
 
-{% block content_width %}col-12 col-md-8 col-lg-6 col-xl-5 mx-auto{% endblock %}
+{% block content_width %}{% if (study.show_description_after_join and study.participant_description) or pretest %}col-12 col-lg-10 col-xl-8 mx-auto{% else %}col-12 col-md-8 col-lg-6 col-xl-5 mx-auto{% endif %}{% endblock %}
 
 {% block title %}Study{% endblock %}
 {% block head %}{{ super() }}{% endblock %}
@@ -10,6 +10,8 @@
 <h1 class="sr-only">RAT</h1>
 
 <!-- Container for the user selection options -->
+{% set welcome_text = study.participant_description if study.show_description_after_join and study.participant_description else none %}
+{% if pretest %}{% include "assessments/_pretest_bar.html" %}{% endif %}
 <div class="row">
   <div class="col-12">
     {% if researcher %}
@@ -29,10 +31,15 @@
       <h6 class="card-header">{{ study.participant_title or study.name }}</h6>
 
       <!-- Form for selecting user type -->
-      <form method="POST">
+      <form method="POST" {% if pretest %}action="{{ pretest.next_url or pretest.exit_url }}" onsubmit="event.preventDefault(); window.location.href = this.action;"{% endif %}>
         {{ form.hidden_tag() }}
         <div class="card-body">
+          {# the researcher's welcome text replaces the general sentence (one welcome instead of two) #}
+          {% if welcome_text %}
+          <div class="mb-3" style="font-size: 1.05rem; line-height: 1.6;">{{ welcome_text | markdown }}</div>
+          {% else %}
           <p class="mb-2">{{ _t('Welcome! In this study you rate search results.') }}</p>
+          {% endif %}
           <p class="small text-muted">{{ _t('If you start now, you get a name and a 4-digit code. Please note both: you need them to continue later on another day or device. If you have taken part before, log in with your name and code.') }}</p>
         </div>
         <div class="card-body text-end pt-0">

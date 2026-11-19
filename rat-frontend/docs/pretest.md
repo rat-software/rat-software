@@ -14,8 +14,8 @@ The pretest walks you through all pages of your study as a participant would see
 
 The steps are, in this order and only if you have set them up:
 
+- **Start page** (always; with your welcome text, if set)
 - **Consent**
-- **Welcome**
 - **Pre-survey**
 - **Assessment**: one page for each result type you assess, e.g. "Assessment: Organic result", with an example result
 - **Post-survey**
@@ -25,7 +25,7 @@ If there is no example yet for a result type (e.g. no page has been saved yet), 
 
 You can run the pretest before the invitation link is unlocked, e.g. while RAT is still saving pages.
 
-To look at one page only, use the buttons under **Or open single pages**: **Test Welcome Page**, **Test Pre-Survey**, **Test Assessment**, **Test Post-Survey** and **Test End Page**.
+To look at one page only, use the buttons under **Or open single pages**: **Test Start Page**, **Test Pre-Survey**, **Test Assessment**, **Test Post-Survey** and **Test End Page**.
 
 Do not test with your own invitation link while you are signed in: starting there signs you out of RAT. If you want to test the real flow, including name and code, open the invitation link in a private browser window. This creates a real participant with real answers; delete it afterwards in the participant list (see [Follow your study](monitoring.md)).
 

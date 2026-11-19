@@ -136,7 +136,10 @@ def assessment(participant_id, study_id):
     
     has_pre_answers = str(study.id) in pre_answers_dict
     
-    if study.show_description_after_join and not has_pre_answers and total_answers == 0:
+    # The welcome text is on the start page (join.html). Participants from a panel link go straight into the
+    # study and never see that page: they get the welcome text here once.
+    if (study.show_description_after_join and participant.external_id and not has_pre_answers
+            and total_answers == 0):
         if not request.args.get('seen_welcome'):
             next_url = url_for('assessment', participant_id=participant.id, study_id=study.id, seen_welcome=1)
             return render_template('surveys/welcome.html', study=study, participant=participant, next_url=next_url)
@@ -515,11 +518,9 @@ def pretest_steps(study):
     Only what is switched on in the study design; for the assessment one example item per
     assessable result type (an item that can be assessed now, otherwise any item of that type).
     """
-    steps = []
+    steps = [('start', 'Start page', None)]           # with the welcome text, if there is one
     if study.consent_text:
         steps.append(('consent', 'Consent', None))
-    if study.show_description_after_join:
-        steps.append(('welcome', 'Welcome', None))
     if _survey_used(study.pre_survey_json):
         steps.append(('survey', 'Pre-survey', 'pre'))
     rules = assignment.StudyRules(study)
@@ -558,9 +559,11 @@ def pretest(study_id, step):
     if kind == 'consent':
         return render_template('surveys/consent.html', study=study, participant=None, declined=False,
                                form=FlaskForm(), is_preview=True, pretest=nav)
-    if kind == 'welcome':
-        return render_template('surveys/welcome.html', study=study, participant=None, next_url=nav['next_url'] or '#',
-                               is_preview=True, pretest=nav)
+    if kind == 'start':
+        from ..forms import JoinForm
+        form = JoinForm()
+        form.new.label.text, form.returning.label.text = tr('Start the study'), tr('I have taken part before')
+        return render_template('participants/join.html', study=study, form=form, pretest=nav, is_preview=True)
     if kind == 'survey':
         json_data = study.pre_survey_json if payload == 'pre' else study.post_survey_json
         return render_template('surveys/survey.html', title=f"[PRETEST] {payload.capitalize()}-Survey",

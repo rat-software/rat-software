@@ -582,7 +582,7 @@
                             {% endfor %}
                           </select>
                           <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#participantTextsModal">
-                            <i class="fa-solid fa-language me-1"></i> Edit participant texts</button>
+                            <i class="fa-solid fa-language me-1"></i> Edit participant texts (optional)</button>
                           <span class="small text-muted" id="participant-texts-count"></span>
                         </div>
                         <input type="hidden" name="participant_texts" id="participant_texts_hidden" value="{{ study.participant_texts or '' }}">
@@ -595,7 +595,7 @@
                       <div class="form-check form-switch mb-3">
                         {{ settings_form.show_description_after_join(class="form-check-input border-secondary", id="show_introduction_checkbox") }}
                         <label class="form-check-label text-dark fw-bold" for="show_introduction_checkbox">
-                          Show a custom welcome landing page / study instruction description to study participants after they join the study.
+                          Show a welcome text on the start page (instead of the general sentence "Welcome! In this study you rate search results.")
                         </label>
                       </div>
 
@@ -862,7 +862,7 @@
                 <i class="fa-solid fa-play me-1"></i> Run full pretest</a>
               <div class="small text-muted mb-2">Or open single pages:</div>
           <div class="d-flex flex-wrap gap-2">
-            <a href="{{ url_for('preview_welcome', study_id=study.id) }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-door-open me-1"></i> Test Welcome Page</a>
+            <a href="{{ url_for('pretest', study_id=study.id, step=1) }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-door-open me-1"></i> Test Start Page</a>
             <a href="{{ url_for('preview_survey', study_id=study.id, survey_type='pre') }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-eye me-1"></i> Test Pre-Survey</a>
             <a href="{{ url_for('preview_assessment', study_id=study.id) }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-magnifying-glass me-1"></i> Test Assessment</a>
             <a href="{{ url_for('preview_survey', study_id=study.id, survey_type='post') }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-eye me-1"></i> Test Post-Survey</a>
@@ -1134,8 +1134,11 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
-        <p class="small mb-2">Buttons, hints and messages participants see. Empty fields use the language chosen in the
-          settings (shown in grey). Keep words in curly brackets such as <code>{current}</code> - they are replaced by numbers.</p>
+        <p class="small mb-2"><strong>Optional.</strong> The fixed texts around your own texts (buttons, hints, messages),
+          grouped by the page they appear on. With English or German you do not need to change anything. Empty fields use
+          the language chosen in the settings (shown in grey). Keep words in curly brackets such as <code>{current}</code> -
+          they are replaced by numbers. Your own texts (welcome, consent, questions, last page) are edited in the study
+          settings, not here.</p>
         <div class="d-flex flex-wrap gap-2 mb-3">
           <button type="button" class="btn btn-sm btn-outline-secondary" id="pt-export"><i class="fa-solid fa-download me-1"></i> Save texts as file</button>
           <label class="btn btn-sm btn-outline-secondary mb-0"><i class="fa-solid fa-upload me-1"></i> Load texts from file
@@ -2180,6 +2183,7 @@
   (function () {
     const SOURCES = {{ participant_text_sources | tojson }};
     const CATALOGS = {{ participant_text_catalogs | tojson }};
+    const GROUPS = {{ participant_text_groups | tojson }};      // [[page, [index of SOURCES, ...]], ...]
     const hidden = document.getElementById('participant_texts_hidden');
     const langSelect = document.getElementById('participant_language');
     const tbody = document.querySelector('#pt-table tbody');
@@ -2198,9 +2202,11 @@
       counter.textContent = Object.keys(own).length ? Object.keys(own).length + ' own text(s)' : '';
     }
     function render() {
-      tbody.innerHTML = SOURCES.map((s, i) => `<tr data-text="${esc(s.toLowerCase())}"><td class="small">${esc(s)}</td>
+      // grouped by the page the texts appear on
+      tbody.innerHTML = GROUPS.map(([page, idx]) => `<tr class="table-light rat-pt-page"><th colspan="2" class="small text-uppercase">${esc(page)}</th></tr>`
+        + idx.map(i => { const s = SOURCES[i]; return `<tr data-text="${esc(s.toLowerCase())}"><td class="small">${esc(s)}</td>
         <td><textarea class="form-control form-control-sm" rows="${s.length > 90 ? 3 : 1}" data-i="${i}"
-          placeholder="${esc(base(s))}">${esc(own[s] || '')}</textarea></td></tr>`).join('');
+          placeholder="${esc(base(s))}">${esc(own[s] || '')}</textarea></td></tr>`; }).join('')).join('');
     }
     tbody.addEventListener('input', e => {
       const i = e.target.dataset.i;
@@ -2211,9 +2217,10 @@
     langSelect.addEventListener('change', render);
     document.getElementById('pt-filter').addEventListener('input', e => {
       const q = e.target.value.toLowerCase();
-      tbody.querySelectorAll('tr').forEach(tr => {
+      tbody.querySelectorAll('tr:not(.rat-pt-page)').forEach(tr => {
         tr.style.display = !q || tr.dataset.text.includes(q) || tr.querySelector('textarea').value.toLowerCase().includes(q) ? '' : 'none';
       });
+      tbody.querySelectorAll('tr.rat-pt-page').forEach(tr => { tr.style.display = q ? 'none' : ''; });
     });
     document.getElementById('pt-export').addEventListener('click', () => {
       // every text, own or from the chosen language: a complete file to reuse in other studies

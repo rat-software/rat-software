@@ -11,6 +11,7 @@ Templates write fixed texts as {{ _t("English text") }}; a text without translat
 To add a built-in language: add a list to i18n_catalogs.py and the choice to LANGUAGES.
 """
 import json
+import re
 
 from flask import g, has_request_context
 
@@ -143,6 +144,58 @@ GERMAN = {
 }
 
 SOURCE_TEXTS = list(GERMAN)      # all texts that can be translated, in the order of the editor
+
+
+# Where each text appears, for the editor on the study page: the "# ..." comments of GERMAN, with the
+# texts added later assigned to their page.
+_SECTION_NAMES = {
+    'join, login, start page, end of study': 'Start page, login and access data',
+    'consent': 'Consent',
+    'welcome and surveys': 'Welcome (panel links) and surveys',
+    'assessment page': 'Assessment page',
+    'progress and end page': 'Progress and end page',
+}
+_LATER = {
+    'This study is not open yet.': 'Start page, login and access data',
+    'The researchers are still preparing it. Please try again later or contact the researchers who invited you.':
+        'Start page, login and access data',
+    'Enter the name (for example user12) and the 4-digit code you got when you started the study.':
+        'Start page, login and access data',
+    'Lost your code? Start again with the invitation link; your earlier answers stay saved.':
+        'Start page, login and access data',
+    'Thank you for taking part!': 'Progress and end page',
+    'There is nothing to assess at the moment. Please come back later.': 'Progress and end page',
+    'search queries completed': 'Progress and end page',
+    'results completed': 'Progress and end page',
+    'Your answers have been saved. You can close this page now.': 'Progress and end page',
+    'Privacy': 'Footer',
+    'Legal notice': 'Footer',
+    'No Content Available': 'Assessment page',
+    'Open the page in a new tab, look at it, then come back to this tab and answer the questions.': 'Assessment page',
+    'A new search query starts here.': 'Assessment page',
+    'Progress': 'Assessment page',
+}
+
+
+def text_sections():
+    """[(page, [text, ...])] in the order participants meet the pages; every text of SOURCE_TEXTS once."""
+    import os
+    source = open(os.path.abspath(__file__), encoding='utf-8').read()
+    block = source[source.index('GERMAN = {'):source.index('\n}\n', source.index('GERMAN = {'))]
+    page_of, current = {}, None
+    for line in block.splitlines():
+        comment = re.match(r'\s+#\s*(.+?)\s*$', line)
+        if comment:
+            current = _SECTION_NAMES.get(comment.group(1).strip(), current)
+            continue
+        key = re.match(r"""\s+(['"])(.*?)\1\s*:""", line)
+        if key and current:
+            page_of.setdefault(key.group(2), current)
+    order = list(_SECTION_NAMES.values()) + ['Footer']
+    groups = {name: [] for name in order}
+    for text in SOURCE_TEXTS:
+        groups[_LATER.get(text) or page_of.get(text) or 'Start page, login and access data'].append(text)
+    return [(name, texts) for name, texts in groups.items() if texts]
 
 
 def _catalog(texts):

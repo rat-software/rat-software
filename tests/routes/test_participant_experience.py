@@ -104,8 +104,9 @@ def test_consent_comes_first(app, client, make_study):
 def test_pretest_shows_the_consent(app, auth_client, make_study):
     sid = make_study(queries=1, results=1, consent_text='Consent please.')
     _own(app, sid)
-    page = auth_client.get(f'/study/{sid}/pretest').get_data(as_text=True)
-    assert '1. Consent' in page and 'Consent please.' in page
+    assert '2. Consent' in auth_client.get(f'/study/{sid}/pretest').get_data(as_text=True)   # after the start page
+    page = auth_client.get(f'/study/{sid}/pretest/2').get_data(as_text=True)
+    assert 'Consent please.' in page
 
 
 # --- deleting a participant -----------------------------------------------------------------------------

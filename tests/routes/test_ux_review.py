@@ -456,3 +456,48 @@ def test_collection_settings_reach_the_methods_record(app, make_study, tmp_path)
         assert 'pauses of 5-10 s between result pages' in text and 'real browser clicks' in text
         assert 'proxies (list)' in text and '4 captcha(s)' in text and 'mouse movement imitating a person' in text
         assert 'irregular (log-normal) pacing' in text and 'typing errors' not in text
+
+
+# --- one welcome, one thank-you, texts by page (2026-11-19) ----------------------------------------------
+
+def test_welcome_text_is_on_the_start_page(app, client, make_study):
+    sid = make_study(queries=1, results=1, show_description_after_join=True,
+                     participant_description='**Hello**, this study is about coffee.')
+    page = client.get(f'/join/{sid}').get_data(as_text=True)
+    assert '<strong>Hello</strong>, this study is about coffee.' in page
+    assert 'Welcome! In this study you rate search results.' not in page
+    # who joined via the start page goes straight on: no second welcome page
+    client.post(f'/join/{sid}', data={'new': 'y'})
+    [pid] = _joined(app, sid)
+    page = client.get(f'/assessment/{pid}/{sid}').get_data(as_text=True)
+    assert 'Welcome to the Study' not in page
+    _drop_joined(app, sid)
+
+
+def test_panel_participants_still_see_the_welcome_text(app, client, make_study):
+    sid = make_study(queries=1, results=1, show_description_after_join=True, participant_description='Panel hello.')
+    r = client.get(f'/join/{sid}?PROLIFIC_PID=w1&STUDY_ID=s&SESSION_ID=x')
+    page = client.get(r.location).get_data(as_text=True)
+    assert 'Panel hello.' in page and 'Welcome to the Study' in page
+    with app.app_context():
+        p = db.session.query(Participant).filter_by(external_id='w1').one()
+        p.studies.clear(); db.session.delete(p); db.session.commit()
+
+
+def test_own_completion_text_replaces_the_standard_thank_you(app, client, make_study):
+    sid = make_study(queries=1, results=1, completion_text='Danke! Ihr Code: ABC123')
+    with app.app_context():
+        p = new_participant(sid, 1)
+        work(sid, p)
+        pid = p.id
+    _remember(client, pid)
+    page = client.get(f'/study/{sid}/assessments/{pid}').get_data(as_text=True)
+    assert 'Ihr Code: ABC123' in page and 'Thank you for taking part!' not in page
+
+
+def test_participant_texts_grouped_by_page():
+    from app.utils.i18n import SOURCE_TEXTS, text_sections
+    sections = text_sections()
+    assert [p for p, _ in sections][:2] == ['Start page, login and access data', 'Consent']
+    flat = [t for _, texts in sections for t in texts]
+    assert sorted(flat) == sorted(SOURCE_TEXTS) and len(flat) == len(set(flat))

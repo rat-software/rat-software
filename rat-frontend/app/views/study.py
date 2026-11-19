@@ -823,6 +823,8 @@ def study(id):
     all_classifiers = Classifier.query.options(joinedload(Classifier.resulttypes)).filter_by(display=True).order_by(Classifier.display_name.asc()).all()
 
     from ..utils.i18n import CATALOGS as participant_text_catalogs, SOURCE_TEXTS as participant_text_sources
+    from ..utils.i18n import text_sections
+    participant_text_groups = [(page, [participant_text_sources.index(t) for t in texts]) for page, texts in text_sections()]
     from ..utils.readiness import readiness, summary as readiness_summary
     from ..utils.collection import collection_progress, needed_page_types
     has_data = any((results, results_ai, ai_source_count, results_image, results_chatbot, results_serp))
@@ -832,7 +834,8 @@ def study(id):
     return render_template('studies/study.html', study=study, participant_text_sources=participant_text_sources,
                            ready_items=ready_items, ready_summary=readiness_summary(study, ready_items),
                            needed_types=needed_types, assess_pages=assess_pages,
-                           participant_text_catalogs=participant_text_catalogs, 
+                           participant_text_catalogs=participant_text_catalogs,
+                           participant_text_groups=participant_text_groups,  
                            progress_percent=progress_percent,
                            results=results, results_ai=results_ai, ai_source_count=ai_source_count,
                            results_image=results_image,  

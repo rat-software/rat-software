@@ -16,8 +16,9 @@
 <div class="row justify-content-center mt-5">
   <div class="col-12 text-center mb-4">
     <h3 class="fw-bold text-dark">{{ study.participant_title or study.name }}</h3>
-    {% if finished %}
+    {% if finished and not study.completion_text %}
     <p class="lead text-secondary">{{ _t('Thank you for taking part!') }}</p>
+    {% elif finished %}
     {% else %}
     <p class="lead text-secondary">
       {{ _t('Welcome,') }}

@@ -2,15 +2,22 @@
 
 Only for the scenarios **Human Assessment** and **Hybrid**. Participants are anonymous: RAT gives each one a name such as `user12` and a 4-digit code.
 
-What a participant goes through: invitation link → consent (if set) → name and code → welcome page (if set) → pre-survey (if set) → results → post-survey (if set) → end page.
+What a participant goes through: start page with your welcome text (invitation link) → consent (if set) → name and code → pre-survey (if set) → results → post-survey (if set) → end page with your completion text.
 
 ## Welcome page
 
-Optional. A page with your own introduction, shown once before the pre-survey and the first result.
+Optional. Your own introduction, shown on the start page that the invitation link opens - instead of the general
+sentence "Welcome! In this study you rate search results.". So participants are welcomed once, with your words.
 
-1. Under **Participant Onboarding & Surveys**, switch on **Show a custom welcome landing page / study instruction description to study participants after they join the study.**
+1. In step 3 "Before and after the assessment", switch on **Show a welcome text on the start page**.
 2. Write the text in **Introduction Welcome Text**, e.g. what the study is about and how long it takes. You can use Markdown.
 3. Click **Save Study Configurations**.
+
+Participants from a panel link (e.g. Prolific) skip the start page; they see your welcome text once on a page of
+its own before the first question.
+
+The end page works the same way: with your own **Completion Text** participants see only your text; without it
+they see a short standard thank-you.
 
 ## Consent
 
@@ -25,14 +32,14 @@ Leave the field empty for no consent step. If a participant asks for their data 
 
 ## Language and own texts
 
-Buttons, hints and messages on the participant pages are shown in the **Language of the participant pages** (step 3 "Before and after the assessment" on the study page): English, Deutsch, Español, Français, Italiano, Nederlands or Polski. Your own texts (questions, welcome text, surveys, consent) are shown as you write them.
+Buttons, hints and messages on the participant pages (the fixed texts around your own texts) are shown in the **Language of the participant pages** (step 3 "Before and after the assessment" on the study page): English, Deutsch, Español, Français, Italiano, Nederlands or Polski. Your own texts (questions, welcome text, surveys, consent) are shown as you write them.
 
 English and German are complete. The other languages are templates: have them checked by a native speaker.
 
-To change single texts or to use another language:
+This is optional: with English or German you usually do not need to change anything. To change single texts or to use another language:
 
 1. Choose the closest language.
-2. Click **Edit participant texts**. Each row shows the English text and, in grey, the text in the chosen language.
+2. Click **Edit participant texts (optional)**. The texts are grouped by the page they appear on (start page, consent, assessment page, end page ...); the search field finds a text quickly. Each row shows the English text and, in grey, the text in the chosen language.
 3. Type your own text where you want a change. Empty fields keep the language's text. Keep words in curly brackets such as `{current}`: they are replaced by numbers.
 4. Click **Done**, then **Save Study Configurations**.
 
