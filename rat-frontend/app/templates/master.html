@@ -121,7 +121,10 @@
 
     <main class="py-4 flex-grow-1">
 
-    <div class="container">
+    <div class="container rat-page">
+     <div class="row">
+      {# one width for the messages and the page: pages set it with {% block content_width %} #}
+      <div class="{% block content_width %}col-12{% endblock %}">
 
       {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
@@ -139,11 +142,13 @@
       </div>
 
       <div id="main">{% block content %}{% endblock %}</div>
+      </div>
+     </div>
     </div>
 
     {% if current_user.is_authenticated %}
     <!-- Floating Speech Bubble Button -->
-    <button type="button" class="btn btn-primary rounded-circle shadow-lg" data-bs-toggle="modal" data-bs-target="#feedbackModal" style="position: fixed; bottom: 90px; left: 30px; width: 60px; height: 60px; z-index: 1050;" title="Send Feedback">
+    <button type="button" class="btn btn-primary rounded-circle shadow-lg rat-feedback-btn" data-bs-toggle="modal" data-bs-target="#feedbackModal" title="Send Feedback" aria-label="Send feedback">
         <i class="fa-solid fa-comment-dots fs-3"></i>
     </button>
 

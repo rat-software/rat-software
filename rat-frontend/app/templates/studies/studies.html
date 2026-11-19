@@ -1,4 +1,6 @@
 {% extends "master.html" %}
+
+{% block content_width %}col-12{% endblock %}
 {# Extend the base master template #}
 
 {% block title %}Studies{% endblock %}
@@ -15,7 +17,7 @@
 
 <div class="row">
   {# Create a row for layout #}
-  <div class="col-10 offset-1">
+  <div class="col-12">
     {# Define a column that spans 10 out of 12 columns with an offset of 1 column #}
     <div class="card shadow-sm">
       {# Create a card with shadow effect #}

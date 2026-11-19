@@ -1,5 +1,7 @@
 {% extends "master.html" %}
 
+{% block content_width %}col-12 col-md-8 col-lg-6 col-xl-5 mx-auto{% endblock %}
+
 {% block title %}Study{% endblock %}
 {% block head %}{{ super() }}{% endblock %}
 
@@ -9,7 +11,7 @@
 
 <!-- Container for the user selection options -->
 <div class="row">
-  <div class="col-lg-4 offset-lg-4">
+  <div class="col-12">
     {% if researcher %}
     <div class="alert alert-warning mt-4 small" role="alert">
       <strong><i class="fa-solid fa-circle-info me-1"></i> You are signed in as a researcher.</strong>

@@ -1,4 +1,6 @@
 {% extends "master.html" %}
+
+{% block content_width %}col-12 col-md-8 col-lg-6 col-xl-5 mx-auto{% endblock %}
 {% from "security/_macros.html" import render_field_with_errors, render_field, render_form_errors %}
 
 {% block title %}Log In{% endblock %}
@@ -8,7 +10,7 @@
 {% block content %}
 {% include "security/_messages.html" %}
 
-<div class="card col-md-6 offset-md-3">
+<div class="card">
   <div class="card-body">
     <h4 class="crd-header">Log In</h4>
 

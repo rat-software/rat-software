@@ -1,5 +1,7 @@
 {% extends "master.html" %}
 
+{% block content_width %}col-12 col-xl-10 mx-auto{% endblock %}
+
 {% block title %}Edit question{% endblock %}
 
 {% block content %}
@@ -8,7 +10,7 @@
   <a class="text-dark" href="{{ url_for('questions', id=question.study_id) }}"><i class="fa-solid fa-angle-left me-2"></i> Back to the questions</a>
 </div>
 <div class="row">
-  <div class="col-12 col-lg-8 offset-lg-2">
+  <div class="col-12">
     <div class="card shadow-sm">
       <h2 class="card-header h6 fw-bold">Edit question · {{ question.questiontype.name if question.questiontype else '' }}</h2>
       <div class="card-body">

@@ -1,12 +1,14 @@
 {# templates/query_sampler/qs_studies.html #}
 {% extends "master.html" %}
 
+{% block content_width %}col-12{% endblock %}
+
 {% block title %}Query Sampler Studies{% endblock %}
 {% block head %}{{ super() }}{% endblock %}
 
 {% block content %}
 <div class="row">
-  <div class="col-10 offset-1">
+  <div class="col-12">
     <div class="card shadow-sm">
       <h2 class="card-header crd-header">Query Sampler Studies</h2>
       <div class="card-body">

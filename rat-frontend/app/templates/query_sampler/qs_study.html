@@ -1,6 +1,8 @@
 {# templates/query_sampler/show_qs_study.html #}
 {% extends "master.html" %}
 
+{% block content_width %}col-12 col-xl-10 mx-auto{% endblock %}
+
 {% block title %}Query Sampler Dashboard{% endblock %}
 {% block head %}{{ super() }}{% endblock %}
 
@@ -12,7 +14,7 @@
         </a>
     </div>
 
-    <div class="col-md-8 offset-md-2">
+    <div class="col-12">
         <div class="card shadow-sm">
             <div class="card-body">
                 <h3 class="border-bottom pb-3 mb-3">Study: {{ study.name }}</h3>

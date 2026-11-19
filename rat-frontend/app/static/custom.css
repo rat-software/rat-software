@@ -324,3 +324,18 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 .rat-help-page h3 { font-size: 1.05rem; font-weight: 700; margin-top: 1.2rem; scroll-margin-top: 110px; }
 .rat-help-page table { margin-bottom: 1rem; }
 .rat-help-page table td, .rat-help-page table th { border: 1px solid #dee2e6; padding: .3rem .5rem; }
+
+/* more of the screen on large monitors (navigation, page and footer stay aligned) */
+@media (min-width: 1600px) {
+  .navbar > .container, .rat-page, .rat-footer > .container { max-width: 1540px; }
+}
+/* dark header of the super admin area: the general card-header colour must not win */
+.card > .card-header.admin-collapse-header { background-color: #343a40 !important; color: #fff !important; }
+.card > .card-header.admin-collapse-header:hover { background-color: #23272b !important; }
+
+/* feedback button: bottom left on large screens, small in the corner on phones (covers less content) */
+.rat-feedback-btn { position: fixed; bottom: 90px; left: 30px; width: 60px; height: 60px; z-index: 1050; }
+@media (max-width: 767.98px) {
+  .rat-feedback-btn { bottom: 12px; left: 12px; width: 44px; height: 44px; padding: 0; opacity: .9; }
+  .rat-feedback-btn .fs-3 { font-size: 1.1rem !important; }
+}

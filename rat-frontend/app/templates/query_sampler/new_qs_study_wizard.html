@@ -1,6 +1,8 @@
 {# templates/query_sampler/new_qs_study_wizard.html #}
 {% extends "master.html" %}
 
+{% block content_width %}col-12 col-xl-10 mx-auto{% endblock %}
+
 {% block title %}{{ title }}{% endblock %}
 {% block head %}
 {{ super() }}
@@ -29,7 +31,7 @@
 
 {% block content %}
 <div class="row">
-  <div class="col-8 offset-2">
+  <div class="col-12">
 
     <form action="{{ url_for('new_qs_study_wizard') }}" method="POST" enctype="multipart/form-data">
       {{ form.hidden_tag() }}

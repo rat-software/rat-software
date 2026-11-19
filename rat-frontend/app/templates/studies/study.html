@@ -1,5 +1,7 @@
 {% extends "master.html" %}
 
+{% block content_width %}col-12{% endblock %}
+
 {% block title %}Study Dashboard{% endblock %}
 
 {% block head %}
@@ -77,7 +79,7 @@
 <h1 class="sr-only">RAT</h1>
 
 <div class="row">
-  <div class="col-lg-10 offset-lg-1">
+  <div class="col-12">
       
     <div class="pb-3">
       <a class="text-secondary fw-bold hover-underline" href="{{ url_for('dashboard') }}">
@@ -92,7 +94,7 @@
             {{ study.name }}
             {{ help('study.header') }}
           </h2>
-          <div class="text-secondary fs-6">{{ study.description }}</div>
+          {% if study.description %}<div class="text-secondary fs-6">{{ study.description }}</div>{% endif %}
         </div>
 
         <div class="dropdown">

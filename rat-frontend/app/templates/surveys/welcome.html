@@ -1,5 +1,7 @@
 {% extends "master.html" %}
 
+{% block content_width %}col-12 col-lg-10 col-xl-8 mx-auto{% endblock %}
+
 {% block title %}Study Introduction{% endblock %}
 
 {% block content %}
@@ -14,7 +16,7 @@
 {% endif %}
 
 <div class="row mt-4">
-  <div class="col-lg-8 offset-lg-2">
+  <div class="col-12">
     <div class="card shadow-sm border-primary">
       <div class="card-header bg-white border-bottom py-3">
         <h4 class="mb-0 fw-bold text-dark"><i class="fa-solid fa-circle-info text-primary me-2"></i> {{ _t('Welcome to the Study') }}</h4>

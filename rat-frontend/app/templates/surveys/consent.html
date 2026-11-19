@@ -1,12 +1,14 @@
 {% extends "master.html" %}
 
+{% block content_width %}col-12 col-lg-10 col-xl-8 mx-auto{% endblock %}
+
 {% block title %}{{ _t('Consent') }}{% endblock %}
 
 {% block content %}
 <h1 class="sr-only">RAT</h1>
 {% if pretest %}{% include "assessments/_pretest_bar.html" %}{% endif %}
 <div class="row mt-4 mb-5">
-  <div class="col-lg-8 offset-lg-2">
+  <div class="col-12">
     <div class="card shadow-sm">
       <div class="card-header"><h4 class="mb-0 fw-bold">{{ _t('Consent to take part') }}</h4></div>
       <div class="card-body">

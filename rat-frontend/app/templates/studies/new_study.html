@@ -1,5 +1,7 @@
 {% extends "master.html" %}
 
+{% block content_width %}col-12 col-xl-10 mx-auto{% endblock %}
+
 {% block title %}{{ title }}{% endblock %}
 
 {% block head %}
@@ -32,7 +34,7 @@
 <h1 class="sr-only">RAT</h1>
 
 <div class="row">
-  <div class="col-8 offset-2">
+  <div class="col-12">
 
     <form action="{{ url_for('create_new_study') }}" method="POST">
       {{ form.hidden_tag() }}

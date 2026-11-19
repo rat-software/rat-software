@@ -1,12 +1,14 @@
 {% extends "master.html" %}
 
+{% block content_width %}col-12 col-xl-10 mx-auto{% endblock %}
+
 {% block title %}Create new question{% endblock %}
 {% block head %}{{ super() }}{% endblock %}
 
 {% block content %}
 <!-- Container for creating a new question -->
 <div class="row">
-  <div class="col-8 offset-2">
+  <div class="col-12">
     <div class="card">
       <!-- Card header displaying the title -->
       <h2 class="card-header crd-header">Create new question</h2>

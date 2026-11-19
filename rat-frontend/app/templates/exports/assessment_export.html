@@ -1,5 +1,7 @@
 {% extends "master.html" %}
 
+{% block content_width %}col-12 col-xl-10 mx-auto{% endblock %}
+
 {% block title %}Export{% endblock %}
 {% block head %}{{ super() }}{% endblock %}
 
@@ -7,7 +9,7 @@
 <h1 class="sr-only">RAT</h1>
 
 <div class="row">
-  <div class="col-md-6 offset-md-3">
+  <div class="col-12">
     <div class="pb-4">
       <a class="text-dark" href="{{ url_for('study', id=id) }}">
         <i class="fa-solid fa-angle-left me-2"></i> Back to Study

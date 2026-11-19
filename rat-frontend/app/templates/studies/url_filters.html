@@ -1,5 +1,7 @@
 {% extends "master.html" %}
 
+{% block content_width %}col-12 col-xl-10 mx-auto{% endblock %}
+
 {% block title %}URL Filters{% endblock %}
 
 {% block content %}
@@ -10,7 +12,7 @@
     </a>
   </div>
 
-  <div class="col-md-8 offset-md-2">
+  <div class="col-12">
     <div class="card">
       <h2 class="card-header crd-header">URL filters for: {{ study.name }}</h2>
       <div class="card-body">

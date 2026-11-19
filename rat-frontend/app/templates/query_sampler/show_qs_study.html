@@ -1,6 +1,8 @@
 {# templates/query_sampler/show_qs_study.html #}
 {% extends "master.html" %}
 
+{% block content_width %}col-12 col-xl-10 mx-auto{% endblock %}
+
 {% block title %}Query Sampler Dashboard{% endblock %}
 
 {% block head %}
@@ -24,7 +26,7 @@
         </a>
     </div>
 
-    <div class="col-md-8 offset-md-2">
+    <div class="col-12">
         <div class="card shadow-sm">
             <div class="card-body">
                 <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
