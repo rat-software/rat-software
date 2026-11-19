@@ -60,7 +60,11 @@ def methods_markdown(study):
            'Generated from the study settings and data; check and adapt it before you use it in a paper.', '',
            f'Workflow: {MODES.get(study.study_mode or "unselected", study.study_mode)}.',
            'Made for: ' + {'desktop': 'desktop (computer or tablet); participants on a phone were asked to use a larger screen',
-                           'mobile': 'mobile (phone)', 'mixed': 'desktop and mobile'}.get(study.device or 'desktop', study.device) + '.',
+                           'mobile': 'mobile (phone); result pages were saved as a phone shows them (412 px wide, '
+                                     'Android user agent)',
+                           'mixed': 'desktop and mobile; result pages were saved for both, participants saw the version '
+                                    'that fits their screen (phone below 768 px), recorded with every answer'
+                           }.get(study.device or 'desktop', study.device) + '.',
            '']
 
     # data collection

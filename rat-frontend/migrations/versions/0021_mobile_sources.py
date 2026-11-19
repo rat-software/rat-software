@@ -4,6 +4,7 @@ source.device                     desktop / mobile: the device the backend emula
                                   Pages are reused only for the same device.
 result_source.source_mobile       studies made for both devices: the phone capture next to the desktop one
 result_ai_source.source_mobile    (source / source of the AI source). Participants on a phone see it.
+answer.shown_device               the saved page the participant saw with this answer: desktop / mobile.
 
 Revision ID: 0021_mobile_sources
 Revises: 0020_device
@@ -22,9 +23,11 @@ def upgrade():
     for table in ('result_source', 'result_ai_source'):
         op.execute(f'ALTER TABLE {table} ADD COLUMN IF NOT EXISTS source_mobile INTEGER '
                    f'REFERENCES source(id) ON DELETE SET NULL')
+    op.execute('ALTER TABLE answer ADD COLUMN IF NOT EXISTS shown_device VARCHAR(10)')
 
 
 def downgrade():
+    op.execute('ALTER TABLE answer DROP COLUMN IF EXISTS shown_device')
     for table in ('result_source', 'result_ai_source'):
         op.execute(f'ALTER TABLE {table} DROP COLUMN IF EXISTS source_mobile')
     op.execute('ALTER TABLE source DROP COLUMN IF EXISTS device')

@@ -522,6 +522,7 @@ class StudyReport:
             qt.name AS question_type,
             CASE WHEN qt.name IN ({types_with_labels}) THEN COALESCE(o.label, a.value) ELSE a.value END AS answer,
             COALESCE(a.status, 0) AS assessment_status,
+            a.shown_device,
             a.created_at
         """
         common_joins = """
@@ -562,7 +563,7 @@ class StudyReport:
                   'SERP Page', 'Source Domain', 'Source URL', 'Source ID']
         if has_participants:
             labels += ['Participant Name', 'Panel ID', 'Participant Excluded']
-        labels += ['Question', 'Question Position', 'Question Type', 'Answer', 'Status Code', 'Timestamp']
+        labels += ['Question', 'Question Position', 'Question Type', 'Answer', 'Status Code', 'Shown Version', 'Timestamp']
         df = pd.DataFrame.from_records(self._rows(sql), columns=labels).drop_duplicates()
         return fill_serp_queries(df, self.serp_to_query, self.query_map)
 

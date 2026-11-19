@@ -31,8 +31,21 @@ RAT saves the width of every participant's browser window with the first answer:
 [participant list](monitoring.md#screen-width), in the export and in the methods record. In desktop studies,
 participants with a phone-sized screen get the quality hint "small screen".
 
-Today the browser extension collects desktop result pages. Collecting mobile result pages (as Google or Bing
-show them on a phone) is planned.
+### Saved pages on phones
+
+The backend saves the pages of the search results (and the pages an AI answer cites) for the device of the study:
+
+- **Desktop**: as a computer shows them (1280 px wide).
+- **Mobile**: as a phone shows them: 412 px wide, with touch and the user agent of an Android phone, so websites
+  send their mobile version.
+- **Both**: both versions. Participants on a screen narrower than 768 px see the phone version, all others the
+  desktop version. If the phone version of a page could not be saved, everyone sees the desktop version. Every
+  answer records the version the participant saw: column **Shown Version** in the export.
+
+Set the device before the pages are saved: pages saved earlier keep their version.
+
+The search result pages (SERPs) from the browser extension are desktop pages for now. Collecting them as a phone
+sees them (Google first) is planned.
 
 ## When participants take part
 

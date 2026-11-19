@@ -144,14 +144,10 @@
 
         {% if task_type == 'result' or task_type == 'result_ai_source' %}
         
-        {% set source = None %}
+        {# saved page(s): the main capture, in studies for both devices also the phone capture (views/assessment.py) #}
+        {% set captures = page_captures(study, task_item, task_type) %}
+        {% set source = captures[0] if captures else None %}
         {% set is_failed = False %}
-        
-        {% if task_type == 'result' %}
-            {% set source = task_item.sources[0] if task_item.sources else None %}
-        {% elif task_type == 'result_ai_source' %}
-            {% set source = task_item.source %}
-        {% endif %}
 
         {# Define as failed if no source exists or progress is not 1 (success) #}
         {% if not source or source.progress != 1 %}
@@ -178,7 +174,9 @@
 
         {# Only render the image/PDF if file_path exists AND progress == 1 (success) #}
         {% if source and source.file_path and source.progress == 1 %}
-            
+          {% for source in captures %}
+          {% set cap_device = source.device or 'desktop' %}
+          <div class="rat-capture{% if captures|length > 1 %} rat-capture-{{ cap_device }}{% endif %}{% if cap_device == 'mobile' %} rat-phone-capture{% endif %}" data-device="{{ cap_device }}">
             {% if source.content_type and "pdf" in source.content_type.lower() %}
                 <div class="card shadow-sm" style="height: 850px;">
                     <embed src="{{ get_storage_url(source.file_path, 'html') }}" 
@@ -212,10 +210,14 @@
                 <div class="text-center text-muted small mt-2">
                     <i class="fa-solid fa-magnifying-glass-plus"></i> {{ _t('Click image to enlarge (Original Size)') }}
                 </div>
+                {% if cap_device != 'mobile' %}
                 <div class="alert alert-light border small mt-2 mb-0 rat-small-screen-hint">
                     <i class="fa-solid fa-mobile-screen me-1"></i> {{ _t('Tap the picture to see the page at full size. On a larger screen it is easier to read.') }}
                 </div>
+                {% endif %}
             {% endif %}
+          </div>
+          {% endfor %}
 
         {% else %}
             <div class="card shadow-sm p-5 text-center bg-white">
@@ -427,6 +429,21 @@
       {# width of the browser window: saved once per participant (export, participants page) #}
       <input type="hidden" name="screen_width" id="rat-screen-width">
       <script>document.getElementById('rat-screen-width').value = Math.round(window.innerWidth || 0);</script>
+      {# which saved page the participant sees (desktop / phone capture), checked when the answer is sent #}
+      <input type="hidden" name="shown_device" id="rat-shown-device">
+      <script>
+        (function () {
+          function shownDevice() {
+            var shown = '';
+            document.querySelectorAll('.rat-capture').forEach(function (c) {
+              if (c.getClientRects().length) shown = c.getAttribute('data-device');
+            });
+            document.getElementById('rat-shown-device').value = shown;
+          }
+          document.getElementById('assessment-form').addEventListener('submit', shownDevice);
+          window.addEventListener('DOMContentLoaded', shownDevice);
+        })();
+      </script>
 
       {% for answer in answers %}
       {% set question = answer.question %}

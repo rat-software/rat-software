@@ -50,7 +50,7 @@ def test_screen_width_is_saved_once_and_flagged_in_desktop_studies(app, client, 
         assert 'small screen' not in participant_quality(study)[0][pid]['flags']
         from app.utils.methods_record import methods_markdown
         record = methods_markdown(study)
-        assert 'Made for: desktop and mobile.' in record and '1 of them used a phone-sized screen' in record
+        assert 'Made for: desktop and mobile;' in record and '1 of them used a phone-sized screen' in record
 
 
 def test_participants_page_shows_the_screen_width(app, auth_client, make_study):

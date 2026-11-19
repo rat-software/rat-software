@@ -42,10 +42,10 @@ HELP = {
     'participants.screen': ('Width of the participant\'s browser window when they gave the first answer. Below 768 px '
                             'it is usually a phone. In desktop studies these participants get the hint "small screen".',
                             'monitoring#screen-width'),
-    'study.device': ('The device the study is made for. Desktop: participants on a phone see a request to use a '
-                     'larger screen (they can still take part). Mobile or both: no request. RAT saves the screen width '
-                     'of every participant (export, participants page). Collecting mobile result pages with the '
-                     'extension is planned.', 'study-setup#device'),
+    'study.device': ('The device the study is made for. Desktop: participants on a phone are asked to use a larger '
+                     'screen. Mobile: result pages are saved as a phone shows them. Both: both versions are saved, '
+                     'and every participant sees the one that fits the screen. RAT saves the screen width of '
+                     'every participant.', 'study-setup#device'),
     'study.own_data': (
         'Results that do not come from the extension: your own web addresses or texts. Presenting made-up texts as '
         'real AI answers is deception: plan a debriefing (e.g. in the text of the last page) and tell your ethics board.',

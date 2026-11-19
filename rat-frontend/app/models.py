@@ -157,6 +157,7 @@ class Answer(db.Model):
     status = db.Column(db.Integer)
     created_at = db.Column(db.DateTime)
     source_status_code = db.Column(db.Integer)
+    shown_device = db.Column(db.String(10))     # saved page the participant saw: desktop / mobile (None: no saved page)
     resulttype = db.Column(db.Integer)
 
     participant_id = db.Column('participant', db.Integer, db.ForeignKey('participant.id'))

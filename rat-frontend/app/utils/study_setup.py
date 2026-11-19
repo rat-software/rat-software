@@ -48,8 +48,10 @@ STEPS = [
          {'value': 'desktop', 'label': 'Computer or tablet',
           'hint': 'Saved pages are desktop pages. Participants on a phone are asked to use a larger screen.'},
          {'value': 'mobile', 'label': 'Phone',
-          'hint': 'For studies about mobile search. Today the extension collects desktop results; mobile collection is planned.'},
-         {'value': 'mixed', 'label': 'Both', 'hint': 'Any device. RAT saves the screen width of every participant.'},
+          'hint': 'For studies about mobile search. Result pages are saved as a phone shows them. '
+                  'Search result pages from the extension are desktop pages for now.'},
+         {'value': 'mixed', 'label': 'Both', 'hint': 'Any device. Result pages are saved for desktop and phone; '
+                                                     'every participant sees the version that fits the screen.'},
      ]},
     {'id': 'view', 'when': {'goal': ['relevance', 'compare', 'hybrid', 'experiment', 'teaching']},
      'ask': 'When participants open a web result, what should they see?',

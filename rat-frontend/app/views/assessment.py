@@ -61,7 +61,7 @@ def inject_storage_urls():
     """
     Flask context processor to make storage URL signing available globally across all Jinja templates.
     """
-    return dict(get_storage_url=get_signed_storage_url)
+    return dict(get_storage_url=get_signed_storage_url, page_captures=page_captures)
 
 @app.route('/study/<study_id>/assessments/<participant_id>', methods=["GET", "POST"])
 @participant_required()
@@ -349,14 +349,39 @@ def assessment(participant_id, study_id):
                     validation_ok = False; errors[answer.question_id] = tr("Please answer this question.")
             if validation_ok:
                 rt_map = {'result': 1, 'result_ai': 2, 'result_chatbot': 4, 'serp': 5, 'result_ai_source': 6, 'result_image': 7}
+                shown = request.form.get('shown_device')
                 for answer in answers_to_update:
                     answer.value = submitted_values.get(answer.question_id, ''); answer.status = 1; answer.created_at = datetime.now(); answer.resulttype = rt_map.get(task_type, 1)
+                    if shown in ('desktop', 'mobile'):
+                        answer.shown_device = shown
                 db.session.commit()
                 return redirect(url_for('assessment', participant_id=participant_id, study_id=study_id))
             
             return render_template('assessments/assessment.html', form=form, answers=answers_for_item, task_item=task_item, task_type=task_type, all=all_tasks_count, closed=closed_tasks_count, pct=pct, show_urls=study.show_urls, study=study, errors=errors, submitted_data=request.form, query_info_text=query_info_text, new_query=new_query)
 
     return render_template('assessments/assessment.html', form=form, answers=answers_for_item, task_item=task_item, task_type=task_type, all=all_tasks_count, closed=closed_tasks_count, pct=pct, show_urls=study.show_urls, study=study, errors={}, submitted_data={}, query_info_text=query_info_text, new_query=new_query)
+
+def page_captures(study, task_item, task_type):
+    """
+    Saved page(s) of a search result or AI source, the main capture first. Studies made for both devices
+    also get the phone capture when there is one: the assessment page shows the one that fits the screen
+    (phone below 768 px) and the answer records which one was seen (shown_device).
+    """
+    if task_type == 'result':
+        link = task_item.source_associations[0] if task_item.source_associations else None
+        main, phone = (link.source, link.source_mobile) if link else (None, None)
+    elif task_type == 'result_ai_source':
+        main, phone = task_item.source, task_item.source_mobile
+    else:
+        return []
+
+    def saved(source):
+        return source is not None and source.progress == 1 and bool(source.file_path)
+    captures = [main] if main is not None else []
+    if study.device == 'mixed' and saved(main) and saved(phone) and (main.device or 'desktop') != 'mobile':
+        captures.append(phone)
+    return captures
+
 
 @app.route('/serp_image/<int:id>')
 @login_required

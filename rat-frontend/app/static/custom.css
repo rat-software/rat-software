@@ -351,6 +351,11 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 /* shown on phones only (e.g. "please use a larger screen" in desktop studies) */
 .rat-phone-only { display: none; }
 @media (max-width: 767.98px) { .rat-phone-only { display: block; } }
+/* saved pages: studies for both devices show the phone capture below 768 px, the desktop capture above */
+.rat-capture-mobile { display: none; }
+@media (max-width: 767.98px) { .rat-capture-desktop { display: none; } .rat-capture-mobile { display: block; } }
+/* a phone capture keeps the size of a phone screen on large screens */
+.rat-phone-capture .image-preview-wrapper { max-width: 430px; margin-left: auto; margin-right: auto; }
 
 /* chatbot dialogues (own data): prompts right, answers left */
 .rat-dialogue { display: flex; flex-direction: column; gap: .75rem; }
