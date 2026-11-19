@@ -339,3 +339,6 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 
 /* menu entries stay on one line */
 .navbar .nav-link { white-space: nowrap; }
+
+/* yellow badges: the theme yellow is a dark olive (#6d6533) - dark text on it was unreadable */
+.badge.bg-warning, .bg-warning.text-dark { background-color: #ffd666 !important; color: #2b2100 !important; }

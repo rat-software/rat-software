@@ -272,13 +272,18 @@
       // Help buttons (help() in app/utils/help_texts.py): click or tap opens the text with a
       // "Learn more" link; a second click, Escape or a click elsewhere closes it; only one is open at a time
       document.querySelectorAll('.rat-help[data-bs-toggle="popover"]').forEach(el => {
-        const pop = new bootstrap.Popover(el, { trigger: 'manual', html: true, placement: 'auto', container: 'body' });
-        el.addEventListener('click', e => {
-          e.preventDefault(); e.stopPropagation();
-          document.querySelectorAll('.rat-help[aria-describedby]').forEach(o => { if (o !== el) bootstrap.Popover.getInstance(o)?.hide(); });
-          pop.toggle();
-        });
+        new bootstrap.Popover(el, { trigger: 'manual', html: true, placement: 'auto', container: 'body' });
       });
+      // Caught on the window in the capture phase: Bootstrap handles clicks for collapsible card headers on
+      // the document in the capture phase, so a help button inside such a header would otherwise also open
+      // or close the card.
+      window.addEventListener('click', e => {
+        const el = e.target.closest && e.target.closest('.rat-help[data-bs-toggle="popover"]');
+        if (!el) return;
+        e.preventDefault(); e.stopPropagation();
+        document.querySelectorAll('.rat-help[aria-describedby]').forEach(o => { if (o !== el) bootstrap.Popover.getInstance(o)?.hide(); });
+        bootstrap.Popover.getInstance(el)?.toggle();
+      }, true);
       document.addEventListener('click', e => {
         if (e.target.closest('.popover')) return;
         document.querySelectorAll('.rat-help[aria-describedby]').forEach(o => bootstrap.Popover.getInstance(o)?.hide());
