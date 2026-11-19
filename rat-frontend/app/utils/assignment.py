@@ -56,6 +56,12 @@ def open_for_participants(study):
     """
     if study.status == 4 or not study.questions or not allowed_types(study):
         return False
+    # like the invitation button: every needed page saved or given up for good (100 %); missing pages are
+    # skipped, or opened live with "Also assess results whose page could not be saved"
+    from .collection import collection_progress, needed_page_types
+    c = collection_progress(study.id, only=needed_page_types(study, for_assessment_only=True))
+    if c['needed'] and c['pages_total'] and c['pages_finished'] < c['pages_total']:
+        return False
     return assessable_totals(study)[0] > 0
 
 
@@ -204,20 +210,6 @@ def _active(since):
     return and_(or_(Answer.status.in_([1, 2]), Answer.created_at >= since), Answer.participant_id.notin_(excluded))
 
 
-def query_participant_counts(study):
-    """{query id: number of participants who did or are doing items of the query} in one query."""
-    since = hold_limit()
-    parts = []
-    for t in ITEM_TYPES:
-        fk = getattr(Answer, t.fk)
-        parts.append(select(t.model.query_id.label('query_id'), Answer.participant_id.label('participant_id'))
-                     .join(t.model, t.model.id == fk)
-                     .where(Answer.study_id == study.id, _active(since)))
-    u = union_all(*parts).subquery()
-    stmt = select(u.c.query_id, func.count(func.distinct(u.c.participant_id))).group_by(u.c.query_id)
-    return {q: n for q, n in db.session.execute(stmt)}
-
-
 def item_participant_counts(study, t):
     """{item id: number of participants who did or are doing the item} for one item type."""
     fk = getattr(Answer, t.fk)
@@ -280,21 +272,33 @@ def limits(study, progress):
     return reached, items_left
 
 
-def _balanced_subset(items, n):
-    """n items, the types as evenly as possible, random within a type."""
+def _pick(items, n):
+    """
+    Up to n of [(ItemType, item, ratings so far)]: fewest ratings first, the result types taking turns
+    (random among equals). n None: all, in random order.
+    """
+    if n is None or n >= len(items):
+        out = [(t, item) for t, item, _ in items]
+        random.shuffle(out)
+        return out
     groups = {}
-    for t, item in items:
-        groups.setdefault(t.key, []).append((t, item))
+    for t, item, count in items:
+        groups.setdefault(t.key, []).append((count, random.random(), t, item))
     for g in groups.values():
-        random.shuffle(g)
+        g.sort(key=lambda c: (c[0], c[1]))
     out = []
     while len(out) < n and any(groups.values()):
-        keys = [k for k, g in groups.items() if g]
-        random.shuffle(keys)
+        # the type whose next result has the fewest ratings goes first in each round
+        keys = sorted((k for k, g in groups.items() if g), key=lambda k: (groups[k][0][0], random.random()))
         for k in keys:
             if len(out) < n and groups[k]:
-                out.append(groups[k].pop(0))
+                _, _, t, item = groups[k].pop(0)
+                out.append((t, item))
     return out
+
+
+def _per_query(study):
+    return study.max_items_per_query if (study.max_items_per_query or 0) > 0 else None
 
 
 def _target(study):
@@ -317,15 +321,22 @@ def candidates(study, participant, rules=None, progress=None):
         return []
     target = _target(study)
     if study.group_by_query:
+        # a query is offered while it has results below the target; the queries whose results have the
+        # fewest ratings come first, so ratings spread evenly over queries and over the results of a query
         seen = {v['query'] for v in progress.values()}
-        with_items = set()
+        lowest = {}
         for t in types:
-            with_items |= {q for (q,) in db.session.execute(
-                select(t.model.query_id).where(t.model.study_id == study.id, *rules.conditions(t)).distinct())}
-        counts = query_participant_counts(study)
-        out = [q for q in with_items - seen if q is not None and (target is None or counts.get(q, 0) < target)]
+            counts = item_participant_counts(study, t)
+            for item_id, query_id in db.session.execute(
+                    select(t.model.id, t.model.query_id).where(t.model.study_id == study.id, *rules.conditions(t))):
+                if query_id is None or query_id in seen:
+                    continue
+                n = counts.get(item_id, 0)
+                if target is None or n < target:
+                    lowest[query_id] = min(n, lowest.get(query_id, n))
+        out = list(lowest)
         random.shuffle(out)
-        out.sort(key=lambda q: counts.get(q, 0))
+        out.sort(key=lambda q: lowest[q])
         return out
     out = []
     for t in types:
@@ -362,18 +373,24 @@ def assign_next(study, participant, rules=None):
         for query_id in todo:
             if _lock(Query, query_id) is None:
                 continue
+            target = _target(study)
             items = []
             for t in types:
                 stmt = rules.assessable(t).where(t.model.query_id == query_id)
                 ids = [i for (i,) in db.session.execute(stmt)]
-                items += [(t, item) for item in db.session.query(t.model).filter(t.model.id.in_(ids)).all()] if ids else []
+                if not ids:
+                    continue
+                counts = item_participant_counts(study, t)
+                items += [(t, item, counts.get(item.id, 0))
+                          for item in db.session.query(t.model).filter(t.model.id.in_(ids)).all()
+                          if target is None or counts.get(item.id, 0) < target]
             if not items:
                 db.session.commit()            # nothing to assess in this query: release the lock, try the next
                 continue
-            if items_left is not None and len(items) > items_left:
-                items = _balanced_subset(items, items_left)
-            else:
-                random.shuffle(items)
+            n = _per_query(study)
+            if items_left is not None:
+                n = items_left if n is None else min(n, items_left)
+            items = _pick(items, n)
             for t, item in items:
                 _add_answers(study, participant, t, item, type_ids)
             db.session.commit()

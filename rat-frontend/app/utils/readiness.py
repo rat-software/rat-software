@@ -27,9 +27,10 @@ def readiness(study, has_data, pages_percent):
              'Step 1', 'study-setup#result-types-to-assess'),
             ('Write at least one question', 'required', bool(study.questions), 'Step 2', 'questionnaire#question-types'),
         ]
-        if not live:
+        from .collection import needed_page_types
+        if not live and needed_page_types(study):
             items.append(('Wait until the result pages are saved', 'required', has_data and pages_percent >= 100,
-                          f'{pages_percent}% saved - or use Live Link mode', 'upload#pages-that-could-not-be-saved'))
+                          f'{pages_percent}% saved or given up - or use Live Link mode', 'upload#pages-that-could-not-be-saved'))
         items += [
             ('Write a consent text', 'recommended', _set(study.consent_text), 'Step 3', 'participants#consent'),
             ('Describe the task', 'recommended', _set(study.task), 'Step 2', 'study-setup#task-description'),

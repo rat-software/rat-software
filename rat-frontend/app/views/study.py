@@ -177,6 +177,9 @@ def check_and_update_status(study):
         
     return study.status, progress_percent
 
+OWN_DATA_MARK = ' (own data)'
+
+
 def process_upload_file(study_id, filepath):
     study = Study.query.get(study_id)
     if not study: return False, "Study not found"
@@ -229,6 +232,10 @@ def process_upload_file(study_id, filepath):
             html_fn = row['html_file'] if 'html_file' in df.columns and pd.notna(row['html_file']) else None
 
             engine_str = f"{row['engine']}_{row['country']}_{row['lang']}".lower()
+            if not is_zip:
+                # a CSV file is the researcher's own data (the extension delivers ZIP files): marked as such in the
+                # search engine column, so the export, the analysis and the methods record show it
+                engine_str += OWN_DATA_MARK
             
             query_text = row['query']
             if query_text not in query_cache:
@@ -815,10 +822,14 @@ def study(id):
 
     from ..utils.i18n import CATALOGS as participant_text_catalogs, SOURCE_TEXTS as participant_text_sources
     from ..utils.readiness import readiness, summary as readiness_summary
+    from ..utils.collection import collection_progress, needed_page_types
     has_data = any((results, results_ai, ai_source_count, results_image, results_chatbot, results_serp))
+    needed_types = needed_page_types(study)
+    assess_pages = collection_progress(study.id, only=needed_page_types(study, for_assessment_only=True))
     ready_items = readiness(study, has_data, progress_percent)
     return render_template('studies/study.html', study=study, participant_text_sources=participant_text_sources,
                            ready_items=ready_items, ready_summary=readiness_summary(study, ready_items),
+                           needed_types=needed_types, assess_pages=assess_pages,
                            participant_text_catalogs=participant_text_catalogs, 
                            progress_percent=progress_percent,
                            results=results, results_ai=results_ai, ai_source_count=ai_source_count,
@@ -920,6 +931,8 @@ def update_study_settings(id):
                 study.result_count = None        
         
             if limit_by_query:
+                per_query = (request.form.get('max_items_per_query') or '').strip()
+                study.max_items_per_query = int(per_query) if per_query.isdigit() and int(per_query) > 0 else None
                 val = request.form.get('max_queries_per_participant', '').strip()
                 try:
                     study.max_queries_per_participant = int(val) if val else 0

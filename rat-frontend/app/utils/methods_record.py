@@ -80,6 +80,14 @@ def methods_markdown(study):
                            .filter(Result.study_id == study.id).group_by(Source.capture_status).all()))
     if capture:
         out.append('- Pages of the results saved: ' + ', '.join(f'{n} {status or "unknown"}' for status, n in capture.most_common()))
+    own = [e for e in engines if e.endswith(' (own data)')]
+    if own:
+        n_own = sum(db.session.query(func.count(m.id)).filter(m.study_id == study.id, m.engine_text.like('% (own data)')).scalar()
+                    for m in (Result, ResultAi, ResultAiSource, ResultImage))
+        out.append(f'- Own data: {n_own} item(s) were imported by the researchers from a CSV file, not collected with '
+                   'the RAT browser extension (marked "(own data)" in the search engine column). Describe their source; '
+                   'if participants were shown made-up content (e.g. texts presented as AI answers), describe the '
+                   'deception and the debriefing.')
     if study.live_link_mode:
         out.append('- Live link mode: participants assessed the live web pages (no saved copies).')
     out.append('')

@@ -339,3 +339,93 @@ def test_edit_question_before_and_after_answers(app, auth_client, make_study):
         q = db.session.get(Question, qid)
         assert q.title == 'How relevant?'
         assert sorted((o.value, o.label) for o in q.options) == [('0', 'L0'), ('1', 'L1'), ('2', 'L2')]
+
+
+# --- distribution, invitation, own data, needed pages (2026-11-19) ------------------------------------
+
+def _assign_all(app, sid, n):
+    """n participants, each gets their first query; returns the sets of result ids they got."""
+    from app.utils import assignment
+    from app.models import Answer
+    sets = []
+    with app.app_context():
+        study = db.session.get(Study, sid)
+        for i in range(n):
+            p = new_participant(sid, 100 + i)
+            assignment.assign_next(study, p)
+            ids = {a.result_id for a in db.session.query(Answer).filter_by(participant_id=p.id) if a.result_id}
+            sets.append(ids)
+    return sets
+
+
+def test_results_per_query_spread_over_participants(app, make_study):
+    sid = make_study(queries=1, results=6, max_items_per_query=2, ratings_per_item=1)
+    a, b, c, d = _assign_all(app, sid, 4)
+    assert len(a) == len(b) == len(c) == 2
+    assert a.isdisjoint(b) and a.isdisjoint(c) and b.isdisjoint(c)     # every result once
+    assert d == set()                                                   # target reached everywhere
+
+
+def test_result_types_take_turns_within_a_query(app, make_study):
+    from app.utils import assignment
+    from app.models import Answer
+    sid = make_study(queries=1, results=3, ai=True, types='organic,ai_overview', max_items_per_query=2)
+    with app.app_context():
+        p = new_participant(sid, 1)
+        assignment.assign_next(db.session.get(Study, sid), p)
+        answers = db.session.query(Answer).filter_by(participant_id=p.id).all()
+        assert {bool(a.result_id) for a in answers} == {True, False}    # one organic result and the AI overview
+
+
+def test_invitation_waits_until_every_needed_page_is_done(app, make_study):
+    from app.utils import assignment
+    from app.models import Result, ResultSource
+    sid = make_study(queries=1, results=3, progress=lambda q, pos: 1 if pos == 1 else 0)
+    with app.app_context():
+        study = db.session.get(Study, sid)
+        assert not assignment.open_for_participants(study)              # 1 of 3 saved
+        ids = [r.id for r in db.session.query(Result).filter_by(study_id=sid)]
+        db.session.query(ResultSource).filter(ResultSource.result_id.in_(ids), ResultSource.progress == 0).update(
+            {'progress': -1, 'counter': 3}, synchronize_session=False)  # the rest given up for good
+        db.session.commit()
+        assert assignment.open_for_participants(study)
+
+
+def test_invite_or_recapture_choice_is_shown(app, auth_client, make_study):
+    from app.models import Result, ResultSource
+    sid = make_study(queries=1, results=3, study_mode='human')
+    _own(app, sid)
+    with app.app_context():
+        ids = [r.id for r in db.session.query(Result).filter_by(study_id=sid)]
+        db.session.query(ResultSource).filter(ResultSource.result_id == ids[0]).update(
+            {'progress': -1, 'counter': 3}, synchronize_session=False)
+        db.session.commit()
+    page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
+    assert 'id="invite-choice"' in page and '1 of 3 result pages could not be saved' in page and 'Recapture pages' in page
+
+
+def test_only_needed_pages_count(app, make_study):
+    from app.utils.collection import collection_progress, needed_page_types
+    sid = make_study(queries=1, results=3, ai=True, types='ai_overview', progress=lambda q, pos: 0)
+    with app.app_context():
+        study = db.session.get(Study, sid)
+        assert needed_page_types(study) == set()                         # AI Overviews need no saved page
+        c = collection_progress(sid)
+        assert c['pages_total'] == 0                                     # organic pages are not waited for
+        from app.utils import assignment
+        assert assignment.open_for_participants(study)
+
+
+def test_csv_upload_is_marked_as_own_data(app, make_study, tmp_path):
+    from app.models import Result
+    import app.views.study as sv
+    sid = make_study(queries=0, results=0)
+    path = tmp_path / 'own.csv'
+    path.write_text('query,engine,country,lang,page,type,rank,title,url,snippet,image_url,ai_full_text,source_type\n'
+                    '"q","own","de","de",1,organic,1,"T","https://own.example/1","s",,,\n', encoding='utf-8')
+    with app.app_context():
+        ok, _ = sv.process_upload_file(sid, str(path))
+        assert ok
+        assert db.session.query(Result).filter_by(study_id=sid).one().engine_text == 'own_de_de (own data)'
+        from app.utils.methods_record import methods_markdown
+        assert 'Own data: 1 item(s)' in methods_markdown(db.session.get(Study, sid))

@@ -609,6 +609,7 @@ class Study(db.Model):
     consent_text = db.Column(db.Text)                  # participants must agree to it before answering
     participant_texts = db.Column(db.Text)             # own wording of the participant pages (JSON), see i18n.py
     participant_title = db.Column(db.String(255))      # title participants see instead of the study name
+    max_items_per_query = db.Column(db.Integer)        # whole queries: at most this many results per query and person
     classification_notified_at = db.Column(db.DateTime)
     pre_survey_json = db.Column(db.Text, nullable=True)
     post_survey_json = db.Column(db.Text, nullable=True)    

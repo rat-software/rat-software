@@ -76,7 +76,15 @@ The invitation link takes participants only when:
 
 - the study has at least one question,
 - at least one result type to assess is saved, and
-- there are results that can be assessed. Without Live Link mode, RAT must first save the pages (see the progress on the study page).
+- there are results that can be assessed, and
+- without Live Link mode: every page of the result types participants assess is saved or given up for good (100 % on the study page).
+
+When pages could not be saved, the study page offers two ways under **Launch & Invite Participants**:
+
+1. **Invite now.** These results are left out - or opened live, if **Also assess results whose page could not be saved** is on.
+2. **Recapture them first** with the browser extension ([how](upload.md#pages-that-could-not-be-saved)), then invite.
+
+Recapturing after the start also works: recaptured results go to new participants first, because they have the fewest ratings. Note in your methods section which pages were saved later.
 
 Before that, participants see "This study is not open yet." and nobody is registered. The study page lists what is missing under **Launch & Invite Participants**. Unsaved settings also lock the invitation button. After [archiving](copy-archive.md), the link no longer works.
 

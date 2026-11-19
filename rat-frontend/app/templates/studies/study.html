@@ -225,6 +225,18 @@
             </button>
           </form>
           <div class="small text-muted mt-1">Several files of one study (e.g. <em>RAT_Export_..._part01.zip</em>, <em>_part02.zip</em> ...): select all of them at once.</div>
+          <details class="small mt-2" id="own-data">
+            <summary class="fw-bold">Import your own data instead (CSV) {{ help('study.own_data') }}</summary>
+            <div class="mt-2">
+              Your own list of web addresses, AI answers, AI sources or images, e.g. for an experiment. Fill in the
+              <a href="{{ url_for('download_manual_template') }}">CSV template</a> (one row per result: search query, type
+              <code>organic</code> / <code>ai_overview</code> / <code>ai_source</code> / <code>image</code>, rank, title, URL,
+              snippet, AI text) and upload it here. A file with only a column <code>url</code> also works.
+              RAT saves the pages of the URLs as usual. Own data is marked "(own data)" in the search engine column of the
+              export and in the methods record.
+              <a href="{{ url_for('help_page', page='upload', _anchor='import-your-own-data') }}" target="_blank">Help</a>
+            </div>
+          </details>
           <div class="d-none mt-2" id="resultsUploadProgress">
             <div class="small rat-progress-text mb-1"></div>
             <div class="progress" style="height: 6px;"><div class="progress-bar" style="width: 0%"></div></div>
@@ -261,6 +273,13 @@
                     </div>
                 </div>
                 
+                {% if ((results or 0) + (results_ai or 0) + (ai_source_count or 0) + (results_image or 0)) > 0 and not study.live_link_mode and not needed_types %}
+                <div class="alert alert-info small mt-2 mb-0" id="pages-wait-note">
+                  <i class="fa-solid fa-circle-info me-1"></i> RAT saves only the result pages your study needs. It starts once
+                  you have chosen the result types to assess (step 1) or classifiers that need pages, and saved the settings.
+                  AI Overviews need no saved pages.
+                </div>
+                {% endif %}
                 <div id="failed-scrape-warning" class="text-danger small mt-2 fw-bold d-none">
                     <i class="fa-solid fa-circle-exclamation me-1"></i> 
                     <span id="failed-scrape-count">0</span> result page(s) could not be saved. Without Live Link mode they are
@@ -676,6 +695,11 @@
                           Search queries per participant (0 = no limit)
                         </label>
                         <input type="number" class="form-control form-control-sm border-secondary w-50" id="max_queries_per_participant" name="max_queries_per_participant" placeholder="Leave empty for ALL queries" value="{{ study.max_queries_per_participant if study.max_queries_per_participant and study.max_queries_per_participant > 0 else '' }}">
+                        <label for="max_items_per_query" class="form-label mb-1 mt-3">
+                          Results per search query and participant (empty = all) {{ help('study.items_per_query') }}
+                        </label>
+                        <input type="number" min="1" class="form-control form-control-sm border-secondary w-50" id="max_items_per_query" name="max_items_per_query"
+                               placeholder="All results of the query" value="{{ study.max_items_per_query or '' }}">
                       </div>
 
                       <!-- 2. Search Depth Limit (only visible if Group by Query is active) -->
@@ -812,6 +836,21 @@
               <p class="text-secondary small mb-3">The options for inviting participants will remain limited until all necessary conditions of the study design, as described below, have been validated.</p>
             
               <div id="smart-lock-warnings-container" class="mb-4"></div>
+
+              {% if assess_pages.needed and assess_pages.pages_total and assess_pages.pages_finished >= assess_pages.pages_total and assess_pages.failed %}
+              <div class="mb-4 p-3 border border-warning rounded small" id="invite-choice">
+                <div class="fw-bold mb-1"><i class="fa-solid fa-signs-post me-1"></i> {{ assess_pages.failed }} of {{ assess_pages.pages_total }} result pages could not be saved. You can:</div>
+                <ol class="mb-2 ps-3">
+                  <li><strong>Invite now.</strong> These results are {{ 'opened live' if study.assess_failed else 'left out' }}
+                    ({{ 'because "Also assess results whose page could not be saved" is on' if study.assess_failed else 'switch on "Also assess results whose page could not be saved" in step 1 to open them live instead' }}).</li>
+                  <li><strong>Recapture them first</strong> with the browser extension, then invite.
+                    <a href="{{ url_for('recapture', id=study.id) }}">Recapture pages</a></li>
+                </ol>
+                <div class="text-muted">Recapturing after the start is possible too: recaptured results are given to new participants
+                  first, because they have the fewest ratings. Note in your methods section which pages were saved later.
+                  <a href="{{ url_for('help_page', page='participants', _anchor='when-participants-can-join') }}" target="_blank">Help</a></div>
+              </div>
+              {% endif %}
 
               <div class="mb-4 p-3 bg-light border border-info rounded shadow-sm">
               <h4 class="h6 fw-bold text-info mb-2"><i class="fa-solid fa-flask me-2"></i> Pretest & Preview</h4>

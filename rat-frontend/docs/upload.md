@@ -43,6 +43,8 @@ The order of the files does not matter. If the upload stops at one file, the mes
 
 ## Pages that could not be saved
 
+RAT saves only the pages your study needs: those of the result types participants assess (organic results, AI sources, images) and those the chosen classifiers or LLM tasks work on. AI Overviews need no saved page. Saving starts once these settings are saved - until then the study page says that RAT is waiting.
+
 RAT tries to save each page up to 3 times. Some websites block automatic saving, e.g. with a "verify you are human" check. The study page then shows how many results failed and will be skipped.
 
 You can save these pages in your own browser:
@@ -57,3 +59,28 @@ You can save these pages in your own browser:
 Pages that were not saved because the result was uploaded too long ago (see above) can be recaptured the same way; note in your methods section that these pages were saved later than the search.
 
 Use a browser profile without personal logins. Recaptured pages are marked in the export (column "Capture Method"). This is not needed in Live Link mode.
+
+## Import your own data
+
+Besides the extension's ZIP files, a study can take results you bring yourself, for example a list of web
+addresses or texts for an experiment.
+
+1. On the study page, open **Import your own data instead (CSV)** and download the **CSV template**.
+2. Fill in one row per result:
+   - `query`: the search query the result belongs to (participants see it)
+   - `engine`, `country`, `lang`: describe the source, e.g. `own`, `de`, `de`
+   - `type`: `organic` (a web page), `ai_overview` (a text shown as AI answer, in `ai_full_text`),
+     `ai_source` (a page cited by the AI answer above it), `image` (with `image_url`)
+   - `rank`, `title`, `url`, `snippet`: as in a result list
+3. Save the file as CSV (UTF-8) and upload it like an extension file. Check the preview, then **Confirm Import**.
+
+A file with only a column `url` also works: every address becomes an organic result of the search query
+"Manual Import".
+
+RAT saves the pages of the addresses as usual (not in Live Link mode). Everything from a CSV file is marked
+"(own data)" in the search engine column of the export, and the methods record says how many items were your own.
+
+If you present made-up content as real (e.g. your own text as an AI answer), this is deception: describe it
+in your ethics application, debrief participants at the end (for example in the text of the last page) and
+describe it in your methods section.
+

@@ -8,7 +8,8 @@ Below the settings, a grey box describes your choice in plain words, e.g. "Each 
 
 **Give participants whole search queries (recommended): all results of a query, one query after the other** is on by default.
 
-- **On:** a participant gets all results of one search query, then the next query. Queries with the fewest participants come first.
+- **On:** a participant gets the results of one search query, then the next query. The queries whose results have the fewest ratings come first.
+  - **Results per search query and participant** (optional, e.g. 5): each participant gets at most this many results of a query - the ones with the fewest ratings so far, the result types (organic results, AI Overviews, images ...) taking turns. Participant A and B then get different sets of the same query, and all results are rated about equally often. Empty: all results of the query.
 - **Off:** a participant gets single results, mixed from all search queries. The results assessed least often come first.
 
 Whole search queries let participants compare the results of one query and keep the context. Switch it off if every result should be assessed about equally often, independent of its query.
@@ -30,7 +31,7 @@ A participant is finished when their limit is reached or when no more results ar
 
 ## Ratings per result
 
-**Ratings per result (target)**, optional. Example: 3. A result is no longer given to new participants once 3 participants have rated it. With whole search queries, the target counts participants per search query.
+**Ratings per result (target)**, optional. Example: 3. A result is no longer given to new participants once 3 participants have rated it. This counts per result, also with whole search queries: a query is offered as long as it has results below the target.
 
 - Needed to measure [agreement](analysis.md#agreement): use 2 or more.
 - Empty: no limit, every participant can get every result.

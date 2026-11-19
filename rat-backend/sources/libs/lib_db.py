@@ -567,6 +567,10 @@ class DB:
                 LEFT JOIN result_source rs ON rs.result = r.id
                 WHERE (rs.id IS NULL OR (rs.progress = 0 AND rs.counter < 3))
                 AND s.live_link_mode = FALSE
+                AND (',' || lower(replace(COALESCE(s.assessable_result_types_text, ''), ' ', '')) || ',' LIKE '%%,organic,%%'
+                     OR EXISTS (SELECT 1 FROM classifier_study cs JOIN classifier_resulttype cr ON cr.classifier = cs.classifier
+                                JOIN resulttype rt ON rt.id = cr.resulttype
+                                WHERE cs.study = s.id AND lower(rt.name) = 'organic'))
                 AND COALESCE(r.created_at, s.created_at) >= now() - %(days)s * INTERVAL '1 day'
                 
                 UNION ALL
@@ -581,6 +585,10 @@ class DB:
                 LEFT JOIN country c ON ras.country = c.id
                 WHERE (ras.progress IS NULL OR (ras.progress = 0 AND ras.counter < 3))
                 AND s.live_link_mode = FALSE
+                AND (',' || lower(replace(COALESCE(s.assessable_result_types_text, ''), ' ', '')) || ',' LIKE '%%,ai_source,%%'
+                     OR EXISTS (SELECT 1 FROM classifier_study cs JOIN classifier_resulttype cr ON cr.classifier = cs.classifier
+                                JOIN resulttype rt ON rt.id = cr.resulttype
+                                WHERE cs.study = s.id AND lower(rt.name) = 'ai sources'))
                 AND COALESCE(ra.created_at, s.created_at) >= now() - %(days)s * INTERVAL '1 day'
                 
                 UNION ALL
@@ -594,6 +602,10 @@ class DB:
                 LEFT JOIN country c ON ri.country = c.id
                 WHERE (ri.progress IS NULL OR (ri.progress = 0 AND ri.counter < 3))
                 AND s.live_link_mode = FALSE
+                AND (',' || lower(replace(COALESCE(s.assessable_result_types_text, ''), ' ', '')) || ',' SIMILAR TO '%%,(image|imageresult),%%'
+                     OR EXISTS (SELECT 1 FROM classifier_study cs JOIN classifier_resulttype cr ON cr.classifier = cs.classifier
+                                JOIN resulttype rt ON rt.id = cr.resulttype
+                                WHERE cs.study = s.id AND lower(rt.name) = 'image'))
                 AND COALESCE(ri.created_at, s.created_at) >= now() - %(days)s * INTERVAL '1 day'
             )
             SELECT composite_id, url, country_name, code

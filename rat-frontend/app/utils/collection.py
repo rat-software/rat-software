@@ -18,6 +18,30 @@ MAX_ATTEMPTS = 3
 # marker the backend sets on results whose page was not saved in time after the upload
 EXPIRED = 'expired_14_days'
 
+# Which result pages a study needs saved (the backend uses the same rule in lib_db.get_sources):
+#   organic results, AI sources, images - if participants assess that type, or a chosen classifier
+#   (or LLM task) works on it. AI Overviews, chatbot answers and SERP screenshots need no saved page.
+#   Nothing chosen yet: nothing is saved (the study page says so). Live Link mode: nothing is saved.
+PAGE_TYPES = ('organic', 'ai_source', 'image')
+_ASSESS_NAMES = {'organic': 'organic', 'ai_source': 'ai_source', 'image': 'image', 'image result': 'image'}
+_CLASSIFIER_NAMES = {'organic': 'organic', 'ai sources': 'ai_source', 'image': 'image'}
+
+
+def needed_page_types(study, for_assessment_only=False):
+    if study is None or study.live_link_mode:
+        return set()
+    names = {n.strip().lower() for n in (study.assessable_result_types_text or '').split(',') if n.strip()}
+    need = {_ASSESS_NAMES[n] for n in names if n in _ASSESS_NAMES}
+    if for_assessment_only:
+        return need
+    for clf in study.classifier or []:
+        for rt in clf.resulttypes or []:
+            key = _CLASSIFIER_NAMES.get((rt.name or '').strip().lower())
+            if key:
+                need.add(key)
+    return need
+
+
 def _finished(progress, counter):
     return case((or_(progress == 1, and_(progress == -1, counter >= MAX_ATTEMPTS)), 1), else_=0)
 
@@ -26,23 +50,30 @@ def _failed(progress, counter):
     return case((and_(progress == -1, counter >= MAX_ATTEMPTS), 1), else_=0)
 
 
-def collection_progress(study_id):
-    """{'total', 'finished', 'failed', 'percent', 'serp_total', 'serp_finished', 'pages_total', 'pages_finished'}"""
+def collection_progress(study_id, only=None):
+    """
+    {'total', 'finished', 'failed', 'percent', 'serp_total', 'serp_finished', 'pages_total', 'pages_finished',
+     'needed'}: only the result types the study needs saved (needed_page_types) count.
+    """
+    from ..models import Study
+    needed = needed_page_types(db.session.get(Study, study_id)) if only is None else set(only)
     serp_total, serp_done = db.session.query(
         func.count(Scraper.id), func.coalesce(func.sum(_finished(Scraper.progress, Scraper.counter)), 0)
     ).filter(Scraper.study_id == study_id).one()
 
-    pages = [
-        db.session.query(func.count(ResultSource.id), func.coalesce(func.sum(_finished(ResultSource.progress, ResultSource.counter)), 0),
-                         func.coalesce(func.sum(_failed(ResultSource.progress, ResultSource.counter)), 0))
-        .join(Result, ResultSource.result_id == Result.id).filter(Result.study_id == study_id).one(),
-        db.session.query(func.count(ResultAiSource.id), func.coalesce(func.sum(_finished(ResultAiSource.progress, ResultAiSource.counter)), 0),
-                         func.coalesce(func.sum(_failed(ResultAiSource.progress, ResultAiSource.counter)), 0))
-        .filter(ResultAiSource.study_id == study_id).one(),
-        db.session.query(func.count(ResultImage.id), func.coalesce(func.sum(_finished(ResultImage.progress, ResultImage.counter)), 0),
-                         func.coalesce(func.sum(_failed(ResultImage.progress, ResultImage.counter)), 0))
-        .filter(ResultImage.study_id == study_id).one(),
-    ]
+    pages = []
+    if 'organic' in needed:
+        pages.append(db.session.query(func.count(ResultSource.id), func.coalesce(func.sum(_finished(ResultSource.progress, ResultSource.counter)), 0),
+                                      func.coalesce(func.sum(_failed(ResultSource.progress, ResultSource.counter)), 0))
+                     .join(Result, ResultSource.result_id == Result.id).filter(Result.study_id == study_id).one())
+    if 'ai_source' in needed:
+        pages.append(db.session.query(func.count(ResultAiSource.id), func.coalesce(func.sum(_finished(ResultAiSource.progress, ResultAiSource.counter)), 0),
+                                      func.coalesce(func.sum(_failed(ResultAiSource.progress, ResultAiSource.counter)), 0))
+                     .filter(ResultAiSource.study_id == study_id).one())
+    if 'image' in needed:
+        pages.append(db.session.query(func.count(ResultImage.id), func.coalesce(func.sum(_finished(ResultImage.progress, ResultImage.counter)), 0),
+                                      func.coalesce(func.sum(_failed(ResultImage.progress, ResultImage.counter)), 0))
+                     .filter(ResultImage.study_id == study_id).one())
     pages_total = sum(int(p[0] or 0) for p in pages)
     pages_done = sum(int(p[1] or 0) for p in pages)
     failed = sum(int(p[2] or 0) for p in pages)
@@ -51,7 +82,7 @@ def collection_progress(study_id):
     return {'total': total, 'finished': finished, 'failed': failed,
             'percent': round(100 * finished / total) if total else 0,
             'serp_total': int(serp_total or 0), 'serp_finished': int(serp_done or 0),
-            'pages_total': pages_total, 'pages_finished': pages_done}
+            'pages_total': pages_total, 'pages_finished': pages_done, 'needed': needed}
 
 
 def study_counts(study):

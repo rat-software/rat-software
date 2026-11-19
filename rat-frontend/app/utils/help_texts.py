@@ -39,6 +39,10 @@ HELP = {
         'Upload the ZIP file(s) from the export of the extension. A large study comes as several part files: '
         'select all of them at once. You see a preview before anything is imported.',
         'upload#upload-a-results-file'),
+    'study.own_data': (
+        'Results that do not come from the extension: your own web addresses or texts. Presenting made-up texts as '
+        'real AI answers is deception: plan a debriefing (e.g. in the text of the last page) and tell your ethics board.',
+        'upload#import-your-own-data'),
     'study.collection_progress': (
         'RAT saves a copy of each result page (screenshot and HTML) in the background. Participants can start '
         'once this is finished, unless you use Live Link mode.',
@@ -78,6 +82,11 @@ HELP = {
         'assessment-settings#rank-filters'),
     'study.assignment': (
         'How the results are shared out among the participants.',
+        'assessment-settings#whole-search-queries'),
+    'study.items_per_query': (
+        'Optional. Each participant gets at most this many results of a search query - the ones with the fewest '
+        'ratings so far, the result types taking turns. So participant A and B get different sets of the same '
+        'query, and all results get rated about equally often.',
         'assessment-settings#whole-search-queries'),
     'study.max_rank': (
         'Optional. Only results up to this rank are assessed, e.g. 10 for the first ten results.',
