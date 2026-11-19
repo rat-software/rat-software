@@ -68,7 +68,7 @@
       </div>
     </nav>
     {% else %}
-    <nav class="navbar fixed-top navbar-expand-lg navbar-dark bg-dark">
+    <nav class="navbar fixed-top navbar-expand-xl navbar-dark bg-dark">
       <div class="container">
         {% if rat_participant_page() %}
         {# participants: no link that leads out of the study #}
@@ -92,9 +92,14 @@
         <div class="collapse navbar-collapse" id="nav">
           <ul class="navbar-nav me-auto mb-2 mb-lg-0">
             {{ nav_link('dashboard', 'Dashboard', 'fa-regular fa-map') }}
-            {{ nav_link('new_study', 'New RAT Study', 'fa-regular fa-square-plus') }}
-            {{ nav_link('new_qs_study_wizard', 'New Query Sampler Study', 'fa-regular fa-square-plus') }}
+            {{ nav_link('new_study', 'New study', 'fa-regular fa-square-plus') }}
+            {{ nav_link('new_qs_study_wizard', 'New Query Sampler', 'fa-regular fa-square-plus') }}
             {{ nav_link('help_page', 'Help', 'fa-solid fa-book-open') }}
+            <li class="nav-item ms-3">
+              <a class="nav-link" href="#" data-bs-toggle="modal" data-bs-target="#feedbackModal">
+                <i class="fa-solid fa-comment-dots me-2"></i> Feedback
+              </a>
+            </li>
           </ul>
           <ul class="navbar-nav ms-auto">
 
