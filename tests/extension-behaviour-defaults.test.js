@@ -1,7 +1,7 @@
 /**
- * Decisions of 2026-11-19 (M22): the extension does not try to pass as a person by default.
+ * Decisions of 2026-11-19 (M22, revised the same day):
  * - Real clicks on the result page stay on (needed to expand AI answers and their sources).
- * - Mouse movement, typing errors and irregular pacing are options, off by default.
+ * - Mouse movement and irregular pacing are on by default; typing errors are a separate option, off.
  * - After a captcha the study waits and retries with the same address; switching the proxy is an option, off.
  * - The export says how the results were collected (export_manifest.json "collection").
  */
@@ -25,17 +25,19 @@ function extractFunction(src, name) {
 
 describe("default behaviour", () => {
     const block = background.slice(background.indexOf("const DEFAULT_BEHAVIOR"), background.indexOf("};", background.indexOf("const DEFAULT_BEHAVIOR")));
-    test("imitating a person is off, real clicks are on", () => {
-        expect(block).toMatch(/humanPacing:\s*false/);
-        expect(block).toMatch(/humanize:\s*false/);
+    test("mouse movement and pacing are on, typing errors off, real clicks on", () => {
+        expect(block).toMatch(/humanPacing:\s*true/);
+        expect(block).toMatch(/humanize:\s*true/);
+        expect(block).toMatch(/typos:\s*false/);
         expect(block).toMatch(/trustedInput:\s*true/);
     });
     test("switching the proxy after a captcha is off", () => {
         expect(background).toMatch(/rotateOnCaptcha:\s*false/);
     });
-    test("new sessions show the options unticked", () => {
-        expect(sidepanel).toContain('id="${p}Humanize">');
-        expect(sidepanel).toContain('id="${p}HumanPacing">');
+    test("new sessions show the defaults", () => {
+        expect(sidepanel).toContain('id="${p}Humanize" checked>');
+        expect(sidepanel).toContain('id="${p}HumanPacing" checked>');
+        expect(sidepanel).toContain('id="${p}Typos">');
         expect(sidepanel).toContain('id="${p}ProxyRotateOnCaptcha">');
         expect(sidepanel).toContain('id="${p}TrustedInput" checked>');
     });
@@ -52,14 +54,14 @@ describe("captcha handling", () => {
     });
 });
 
-describe("mouse movement and typing errors only when imitating a person", () => {
+describe("mouse movement and typing errors follow their options", () => {
     test("every mouse wander is behind the option", () => {
         const calls = background.split("\n").filter(l => l.includes("await cdpWander(") && !l.includes("async function"));
         expect(calls.length).toBeGreaterThan(0);
         calls.forEach(l => expect(background.slice(background.indexOf(l) - 200, background.indexOf(l) + l.length)).toMatch(/behavior\.humanize/));
     });
     test("typing errors depend on the option", () => {
-        expect(background).toContain("typoChance: settings.behavior.humanize ? 0.025 : 0");
+        expect(background).toContain("typoChance: settings.behavior.typos ? 0.025 : 0");
     });
 });
 
@@ -67,16 +69,16 @@ describe("collection settings in the export", () => {
     const collectionSettings = new Function(`${extractFunction(sidepanel, "collectionSettings")}; return collectionSettings;`)();
     test("defaults", () => {
         const c = collectionSettings({ settings: {}, metrics: {}, delays: { min: 5, max: 10 } });
-        expect(c).toMatchObject({ real_clicks: true, imitate_person: false, irregular_pacing: false, proxies: false,
+        expect(c).toMatchObject({ real_clicks: true, mouse_movement: true, irregular_pacing: true, typing_errors: false, proxies: false,
                                   switch_proxy_after_captcha: false, captchas: 0, delays_seconds: { min: 5, max: 10 } });
     });
     test("chosen options and counts are reported", () => {
         const c = collectionSettings({
             settings: { useProxies: true, proxyMode: "gateway", rotateOnCaptcha: true, proxyBudget: 50,
-                        behavior: { humanize: true, humanPacing: true, typedSearch: true } },
+                        behavior: { humanize: false, humanPacing: true, typedSearch: true, typos: true } },
             metrics: { captchas: 3, rotations: 2 }
         });
-        expect(c).toMatchObject({ imitate_person: true, irregular_pacing: true, typed_search: true, proxies: true,
+        expect(c).toMatchObject({ mouse_movement: false, irregular_pacing: true, typed_search: true, typing_errors: true, proxies: true,
                                   proxy_mode: "gateway", switch_proxy_after_captcha: true, switch_proxy_after_requests: 50,
                                   captchas: 3, proxy_switches: 2 });
     });

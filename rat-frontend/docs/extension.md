@@ -35,9 +35,9 @@ Under **Behavior & Unattended Operation**:
 - **Real clicks on the result page** (on by default, recommended): the extension expands AI answers and their
   sources, accepts cookie banners and goes to the next page with real browser clicks. Scripted clicks are often
   ignored, so without this option AI answers may be incomplete.
-- **Imitating a person** (off by default): **Mouse movement and typing errors** and **Irregular pacing**.
-  These options make automatic collection harder for search engines to recognise. Switch them on only if you have
-  decided so for your study.
+- **Imitating a person**: **Mouse movement** and **Irregular pacing** (both on by default) make automatic
+  collection harder for search engines to recognise, so more results can be collected in less time.
+  **Typing errors** (off by default) only matters with typed search.
 - **Typed search** (experimental, off): types the query into the search box instead of opening the result URL.
 
 Under **Advanced Settings**, proxies are optional, e.g. to collect results as seen from another country.

@@ -437,7 +437,7 @@ def test_collection_settings_reach_the_methods_record(app, make_study, tmp_path)
     sid = make_study(queries=0, results=0)
     header = 'query,engine,country,lang,page,type,rank,title,url,snippet,image_url,ai_full_text,source_type\n'
     collection = {'delays_seconds': {'min': 5, 'max': 10}, 'real_clicks': True, 'typed_search': False,
-                  'imitate_person': False, 'irregular_pacing': False, 'shuffled_order': False, 'breaks': None,
+                  'mouse_movement': True, 'irregular_pacing': True, 'typing_errors': False, 'shuffled_order': False, 'breaks': None,
                   'proxies': True, 'proxy_mode': 'list', 'switch_proxy_after_captcha': False,
                   'switch_proxy_after_requests': 0, 'captchas': 2, 'proxy_switches': 0}
     for i in (1, 2):
@@ -454,4 +454,5 @@ def test_collection_settings_reach_the_methods_record(app, make_study, tmp_path)
         from app.utils.methods_record import methods_markdown
         text = methods_markdown(study)
         assert 'pauses of 5-10 s between result pages' in text and 'real browser clicks' in text
-        assert 'proxies (list)' in text and '4 captcha(s)' in text and 'imitation of a person' not in text
+        assert 'proxies (list)' in text and '4 captcha(s)' in text and 'mouse movement imitating a person' in text
+        assert 'irregular (log-normal) pacing' in text and 'typing errors' not in text

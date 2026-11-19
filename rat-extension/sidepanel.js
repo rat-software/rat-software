@@ -88,9 +88,10 @@ function proxyPanelHtml(p) {
 function behaviorPanelHtml(p) {
     return `
     <label class="check-row"><input type="checkbox" id="${p}TrustedInput" checked><span style="text-transform:none; font-weight:normal;">Real clicks on the result page (recommended)<small>Expands AI answers and their sources, accepts cookie banners and goes to the next page with real browser clicks; scripted clicks are often ignored. Needs the "debugger" permission (Chrome shows a debugging banner on the search tab).</small></span></label>
-    <div class="hint" style="margin-top:10px;"><b>Imitating a person</b> - off by default. These options make automatic collection harder for search engines to recognise. Use them only if you have decided so for your study; they are noted in the export.</div>
-    <label class="check-row"><input type="checkbox" id="${p}Humanize"><span style="text-transform:none; font-weight:normal;">Mouse movement and typing errors<small>Moves the mouse over the page and makes (and corrects) occasional typing errors in a typed search.</small></span></label>
-    <label class="check-row"><input type="checkbox" id="${p}HumanPacing"><span style="text-transform:none; font-weight:normal;">Irregular pacing<small>Irregular (log-normal) waiting times instead of evenly random ones.</small></span></label>
+    <div class="hint" style="margin-top:10px;"><b>Imitating a person</b> - these options make automatic collection harder for search engines to recognise, so more results can be collected in less time. They are noted in the export and in the methods record of the study.</div>
+    <label class="check-row"><input type="checkbox" id="${p}Humanize" checked><span style="text-transform:none; font-weight:normal;">Mouse movement<small>Moves the mouse over the result page before scrolling and clicking.</small></span></label>
+    <label class="check-row"><input type="checkbox" id="${p}HumanPacing" checked><span style="text-transform:none; font-weight:normal;">Irregular pacing<small>Irregular (log-normal) waiting times instead of evenly random ones.</small></span></label>
+    <label class="check-row"><input type="checkbox" id="${p}Typos"><span style="text-transform:none; font-weight:normal;">Typing errors<small>Only with "Typed search": makes and corrects occasional typing errors while typing the query.</small></span></label>
     <label class="check-row"><input type="checkbox" id="${p}Shuffle"><span style="text-transform:none; font-weight:normal;">Shuffle task order<small>Avoids hitting the same query across engines/countries in a rigid pattern. Applies to tasks that have not started yet.</small></span></label>
     <label class="check-row"><input type="checkbox" id="${p}TypedSearch"><span style="text-transform:none; font-weight:normal;">Typed search <span class="experimental">experimental</span><small>Open the search engine's start page and type the query like a person instead of opening the result URL directly. Falls back to the direct URL if the field is not found. Not yet verified against live search engines.</small></span></label>
     <label>Break every N tasks <span class="tooltip" data-tip="Take a longer pause (min–max seconds) after this many tasks. 0 = no breaks.">?</span></label>
@@ -144,6 +145,7 @@ function readBehaviorOpts(p) {
         behavior: {
             humanPacing: document.getElementById(p + 'HumanPacing').checked,
             humanize: document.getElementById(p + 'Humanize').checked,
+            typos: document.getElementById(p + 'Typos').checked,
             trustedInput: document.getElementById(p + 'TrustedInput').checked,
             shuffle: document.getElementById(p + 'Shuffle').checked,
             typedSearch: document.getElementById(p + 'TypedSearch').checked,
@@ -170,8 +172,9 @@ function fillProxyOpts(p, st) {
 
 function fillBehaviorOpts(p, st) {
     const b = st.behavior || {};
-    document.getElementById(p + 'HumanPacing').checked = !!b.humanPacing;
-    document.getElementById(p + 'Humanize').checked = !!b.humanize;
+    document.getElementById(p + 'HumanPacing').checked = b.humanPacing !== false;
+    document.getElementById(p + 'Humanize').checked = b.humanize !== false;
+    document.getElementById(p + 'Typos').checked = !!b.typos;
     document.getElementById(p + 'TrustedInput').checked = b.trustedInput !== false;
     document.getElementById(p + 'Shuffle').checked = !!b.shuffle;
     document.getElementById(p + 'TypedSearch').checked = !!b.typedSearch;
@@ -562,8 +565,9 @@ function collectionSettings(session) {
         delays_seconds: session.delays || null,
         real_clicks: b.trustedInput !== false,
         typed_search: !!b.typedSearch,
-        imitate_person: !!b.humanize,
-        irregular_pacing: !!b.humanPacing,
+        mouse_movement: b.humanize !== false,
+        irregular_pacing: b.humanPacing !== false,
+        typing_errors: !!(b.typedSearch && b.typos),
         shuffled_order: !!b.shuffle,
         breaks: b.breakEvery ? { every: b.breakEvery, min_s: b.breakMinSec, max_s: b.breakMaxSec } : null,
         proxies: !!st.useProxies,

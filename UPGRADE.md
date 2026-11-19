@@ -241,10 +241,9 @@ sudo systemctl enable --now rat-export-worker.service
 - **Only needed pages are saved:** the backend saves pages only for the result types participants assess and the
   types the chosen classifiers / LLM tasks need (AI Overviews need none). Nothing chosen yet: nothing is saved.
   Needs the backend update on the scraper servers.
-- **Extension 2.4.0, behaviour:** RAT does not try to pass as a person by default. Real clicks on the result page
-  (expanding AI answers and sources) stay on; mouse movement, typing errors and irregular pacing are an option,
-  off by default; after a captcha the study waits and retries with the same address (switching the proxy is an
-  option, off). Existing study sessions keep their saved settings. Every export records the settings and the
+- **Extension 2.4.0, behaviour:** real clicks on the result page (expanding AI answers and sources), mouse
+  movement and irregular pacing are on by default; typing errors (typed search only) are a separate option, off;
+  after a captcha the study waits and retries with the same address (switching the proxy is an option, off). Existing study sessions keep their saved settings. Every export records the settings and the
   number of captchas; RAT shows them in the methods record. Researchers should install 2.4.0 (RAT shows a hint
   when results come from an older version).
 - **Own data:** "Import your own data instead (CSV)" on the study page with a template (web addresses, AI

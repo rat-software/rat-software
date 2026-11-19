@@ -9,7 +9,7 @@ The **Result Assessment Tool (RAT) Scraper** is a Manifest V3 browser extension 
 * **Multi-Engine Support**: Google, Bing, DuckDuckGo, YouTube, plus custom engines (JSON, editable in the sidepanel).
 * **AI Data Extraction**: Extracts text and citations from Google AI Overviews and Bing Chat where present.
 * **Interaction with the result page**: real (trusted) clicks via the Chrome DevTools protocol to expand AI answers and their sources, accept cookie banners and go to the next page (on by default; scripted clicks are often ignored).
-* **Imitating a person** (off by default, switchable per study, recorded in the export): mouse movement and typing errors, irregular (lognormal) pacing; optional typed search (experimental). RAT does not try to pass as a person unless the researcher decides so.
+* **Imitating a person** (switchable per study, recorded in the export): mouse movement and irregular (lognormal) pacing, on by default; optional typed search (experimental) with optional typing errors (off by default).
 * **Pauses**: waits between result pages, optional longer breaks and random order of tasks.
 * **Proxies** (optional, e.g. to collect results as seen from another country): list mode (IP:Port:User:Pass) and gateway mode, a "Test proxies" button shows the exit IP of each proxy. Switching to another proxy after a captcha is an option, off by default.
 * **Captchas**: the extension never solves a captcha. The study pauses, waits and tries again (or the researcher completes the check in the open tab); after too many captchas in a row it stays paused.

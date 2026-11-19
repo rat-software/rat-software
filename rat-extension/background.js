@@ -21,12 +21,14 @@ const WATCHDOG_ALARM = "rat_watchdog";
 let activeCaptchaListeners = {};
 let db;
 
-// Defaults (decided 2026-11-19): RAT does not try to pass as a person. Real clicks on the result page stay on,
-// because expanding AI answers and their sources needs them; imitating a person (mouse movement, typing
-// errors, irregular pacing) and switching the IP after a captcha are options a researcher must switch on.
+// Defaults (decided 2026-11-19): real clicks on the result page (needed to expand AI answers and their sources),
+// mouse movement and irregular pacing are on - with them, more results could be collected in less time.
+// Typing errors (only in a typed search) and switching the proxy after a captcha are off. Every export records
+// these settings (export_manifest.json "collection"), RAT puts them into the methods record.
 const DEFAULT_BEHAVIOR = {
-    humanPacing: false,
-    humanize: false,
+    humanPacing: true,
+    humanize: true,
+    typos: false,
     shuffle: false,
     typedSearch: false,
     trustedInput: true,
@@ -771,7 +773,7 @@ async function updateSessionBehavior(payload) {
         const st = session.settings;
         st.behavior = Object.assign({}, DEFAULT_BEHAVIOR, st.behavior || {});
         const b = payload.behavior || {};
-        ["humanPacing", "humanize", "shuffle", "typedSearch", "trustedInput"].forEach(k => { if (b[k] !== undefined) st.behavior[k] = !!b[k]; });
+        ["humanPacing", "humanize", "typos", "shuffle", "typedSearch", "trustedInput"].forEach(k => { if (b[k] !== undefined) st.behavior[k] = !!b[k]; });
         ["breakEvery", "breakMinSec", "breakMaxSec"].forEach(k => { if (b[k] !== undefined) st.behavior[k] = Math.max(0, parseInt(b[k], 10) || 0); });
         if (payload.webhookUrl !== undefined) {
             const u = (payload.webhookUrl || "").trim();
@@ -1381,7 +1383,7 @@ async function typedSearch(tabId, task, engineConfig, settings, log) {
             if (settings.behavior.humanize) await cdpWander(tabId, null);
             await cdpClickRect(tabId, found.rect);
             await sleep(rndInt(250, 700));
-            await cdpTypeText(tabId, task.term, { typoChance: settings.behavior.humanize ? 0.025 : 0 });
+            await cdpTypeText(tabId, task.term, { typoChance: settings.behavior.typos ? 0.025 : 0 });
             await sleep(lognormalMs(650, 0.4, 300, 1800));
             await cdpPressSpecial(tabId, "Enter");
         });

@@ -97,10 +97,12 @@ def describe_collection(entry):
                  else 'scripted clicks on the result page')
     if entry.get('typed_search'):
         parts.append('queries typed into the search box')
-    if entry.get('imitate_person'):
-        parts.append('imitation of a person (mouse movement, typing errors)')
+    if entry.get('mouse_movement') or entry.get('imitate_person'):
+        parts.append('mouse movement imitating a person')
     if entry.get('irregular_pacing'):
-        parts.append('irregular pacing')
+        parts.append('irregular (log-normal) pacing')
+    if entry.get('typing_errors'):
+        parts.append('occasional typing errors while typing the query')
     if entry.get('shuffled_order'):
         parts.append('tasks in random order')
     if entry.get('proxies'):
