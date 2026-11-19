@@ -1,0 +1,95 @@
+{% extends "master.html" %}
+
+{% block title %}Edit question{% endblock %}
+
+{% block content %}
+<h1 class="sr-only">RAT</h1>
+<div class="pb-3">
+  <a class="text-dark" href="{{ url_for('questions', id=question.study_id) }}"><i class="fa-solid fa-angle-left me-2"></i> Back to the questions</a>
+</div>
+<div class="row">
+  <div class="col-12 col-lg-8 offset-lg-2">
+    <div class="card shadow-sm">
+      <h2 class="card-header h6 fw-bold">Edit question · {{ question.questiontype.name if question.questiontype else '' }}</h2>
+      <div class="card-body">
+        {% if given %}
+        <div class="alert alert-warning small">
+          <strong>{{ given }} answer(s) already given.</strong> You can change the wording, the position and the labels
+          of the answers. The type, the stored values and the number of answers stay as they are, so the given answers
+          keep their meaning. To ask something different, create a new question.
+        </div>
+        {% endif %}
+        <form method="POST">
+          {{ form.hidden_tag() }}
+          <div class="mb-3">
+            <label class="form-label fw-bold" for="title">Question</label>
+            <input type="text" class="form-control" id="title" name="title" value="{{ question.title }}" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-bold" for="position">Position</label>
+            <input type="number" class="form-control w-auto" id="position" name="position" min="1" value="{{ question.position or 1 }}">
+            <div class="form-text">Order of the questions on the assessment page (1 = first).</div>
+          </div>
+
+          {% if display in ('true_false', 'likert_scale', 'multiple_choice') %}
+          <div class="mb-2 fw-bold">Answer options</div>
+          <div class="form-text mb-2">Label = what participants see. Value = what is stored and exported.</div>
+          <div id="edit-options">
+            {% for o in options %}
+            <div class="row g-2 mb-2 align-items-center">
+              <div class="col-3">
+                {% if given %}
+                <input type="text" class="form-control" value="{{ o.value }}" disabled aria-label="Value (fixed)">
+                {% else %}
+                <input type="text" class="form-control" name="new-value-{{ loop.index0 }}" value="{{ o.value }}" aria-label="Value">
+                {% endif %}
+              </div>
+              <div class="col-9">
+                <input type="text" class="form-control" name="{{ 'label-' ~ o.id if given else 'new-label-' ~ loop.index0 }}"
+                       value="{{ o.label }}" aria-label="Label">
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+          {% if not given %}
+          <button type="button" class="btn btn-outline-success btn-sm mb-3" id="add-option"><i class="fa-solid fa-plus"></i> More options</button>
+          <span class="small text-muted ms-2">Empty rows are left out.</span>
+          {% endif %}
+          {% elif display == 'scale_number' %}
+          {% set names = {'start': 'Starting value', 'stop': 'End value', 'step': 'Steps', 'start_text': 'Start text', 'stop_text': 'Stop text'} %}
+          <div class="row g-2 mb-3">
+            {% for key in slider_keys %}
+            <div class="col-6 col-md-4">
+              <label class="form-label small" for="slider-{{ key }}">{{ names[key] }}</label>
+              <input type="text" class="form-control" id="slider-{{ key }}" name="slider-{{ key }}" value="{{ slider.get(key, '') }}"
+                     {% if given and key not in slider_text_keys %}disabled{% endif %}>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          <div class="d-flex justify-content-end gap-2">
+            <a class="btn btn-outline-secondary" href="{{ url_for('questions', id=question.study_id) }}">Cancel</a>
+            <button type="submit" class="btn btn-primary">Save question</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  (function () {
+    const btn = document.getElementById('add-option');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      const box = document.getElementById('edit-options');
+      const i = box.querySelectorAll('.row').length;
+      const row = document.createElement('div');
+      row.className = 'row g-2 mb-2 align-items-center';
+      row.innerHTML = '<div class="col-3"><input type="text" class="form-control" name="new-value-' + i + '" aria-label="Value"></div>'
+        + '<div class="col-9"><input type="text" class="form-control" name="new-label-' + i + '" aria-label="Label"></div>';
+      box.appendChild(row);
+    });
+  })();
+</script>
+{% endblock %}

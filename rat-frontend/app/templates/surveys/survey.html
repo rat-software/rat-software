@@ -110,7 +110,12 @@
                         {% set s_step = q.step | default('1') %}
                         {% set s_val = ((s_min | float) + (s_max | float)) / 2 %}
                         
-                        <input type="range" class="form-range" name="{{ q.id }}" min="{{ s_min }}" max="{{ s_max }}" step="{{ s_step }}" value="{{ s_val }}" {% if q.mandatory %}required{% endif %}>
+                        {# like on the assessment page: the slider counts as answered only once it was moved;
+                           untouched it sends nothing (before, the middle value was saved without an answer) #}
+                        <input type="range" class="form-range rat-slider rat-slider-untouched" min="{{ s_min }}" max="{{ s_max }}"
+                               step="{{ s_step }}" value="{{ s_val }}" aria-label="{{ q.title }}">
+                        <input type="hidden" name="{{ q.id }}" value="">
+                        <div class="small text-center rat-slider-value text-muted">{{ _t('Move the slider to answer') }}</div>
                         
                         <div class="d-flex justify-content-between text-muted small mt-1 fw-bold">
                             <span>{{ q.min_label | default(s_min) }}</span>
@@ -142,6 +147,16 @@
 // Client-side validation to ensure all mandatory fields are filled out
 document.addEventListener('DOMContentLoaded', function() {
     const form = document.getElementById('dynamic-survey-form');
+    form.querySelectorAll('.rat-slider').forEach(slider => {
+        const hidden = slider.parentElement.querySelector('input[type="hidden"]');
+        const label = slider.parentElement.querySelector('.rat-slider-value');
+        slider.addEventListener('input', () => {
+            hidden.value = slider.value;
+            slider.classList.remove('rat-slider-untouched');
+            label.textContent = slider.value;
+            label.classList.remove('text-muted');
+        });
+    });
     
     form.addEventListener('submit', function(event) {
         let isValid = true;
@@ -158,7 +173,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 if (input.type === 'radio' || input.type === 'checkbox') {
                     if (input.checked) answered = true;
                 } else if (input.type === 'range') {
-                    answered = true; // Range sliders always have a value
+                    // answered only once moved (the hidden field next to it then holds the value)
+                } else if (input.type === 'hidden') {
+                    if (input.value !== '') answered = true;
                 } else {
                     if (input.value.trim() !== '') answered = true;
                 }

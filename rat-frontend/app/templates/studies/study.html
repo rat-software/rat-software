@@ -160,7 +160,7 @@
     <div class="alert alert-info border-info d-flex align-items-center mb-4 shadow-sm" style="background-color: #e9f5ff;">
       <i class="fa-solid fa-lightbulb fs-3 me-3 text-info"></i>
       <div>
-        <h6 class="fw-bold mb-1 text-dark">Need to generate search queries first?</h6>
+        <h4 class="h6 fw-bold mb-1 text-dark">Need to generate search queries first?</h4>
         <span class="text-secondary small">
           Before using the browser extension, you can use our built-in 
           <a href="{{ url_for('new_qs_study_wizard') }}" class="fw-bold text-info text-decoration-underline">Query Sampler</a> 
@@ -178,7 +178,7 @@
       <div class="alert alert-secondary border-secondary d-flex align-items-center mb-4 shadow-sm" style="background-color: #f8f9fa;">
           <i class="fa-solid fa-plug-circle-check fs-3 me-3 text-secondary"></i>
           <div>
-            <h6 class="fw-bold mb-1 text-dark">Standalone Extension Usage</h6>
+            <h4 class="h6 fw-bold mb-1 text-dark">Standalone Extension Usage</h4>
             <span class="text-secondary small">
               The RAT Browser Extension can be used completely independently of any study logic. You can securely store and review your scraped search results here at any time. <strong>If you only need to collect data, simply use the upload field below and ignore the study configurations section.</strong>
             </span>
@@ -191,10 +191,10 @@
               <i class="fa-brands fa-chrome fa-2x"></i>
             </div>
             <div class="flex-grow-1 ms-4">
-              <h6 class="mb-1 fw-bold text-dark">
+              <h4 class="h6 mb-1 fw-bold text-dark">
                   Browser Extension
                   {{ help('study.extension') }}
-              </h6>
+              </h4>
               <div class="text-secondary small">Current Version: <strong>{{ extension_version or 'unknown' }}</strong></div>
               <div class="text-secondary small"><strong>Always back up your session results before updating your browser extension to a new version.</strong></div>
             </div>
@@ -280,10 +280,10 @@
         <div class="py-2">
           <div class="row align-items-end">
             <div class="col-md-8">
-              <h6 class="fw-bold text-dark mb-3">
+              <h4 class="h6 fw-bold text-dark mb-3">
                 Collected Data Summary
                 {{ help('study.data_summary') }}
-              </h6>
+              </h4>
               <div id="results-display" class="text-dark small d-flex flex-wrap gap-4">
                 {% if has_any_data %}
                   {% if results_serp > 0 %}<div><i class="fa-solid fa-image text-secondary me-1"></i><b>SERPs: </b> <span id="results-serp-count">{{ results_serp }}</span></div>{% endif %}
@@ -345,7 +345,7 @@
       </div>
     </div>
 
-    <h5 class="mt-5 mb-3 text-secondary fw-bold" id="study-design-anchor"><i class="fa-solid fa-sliders me-2"></i> Configuration & Design</h5>
+    <h3 class="h5 mt-5 mb-3 text-secondary fw-bold" id="study-design-anchor"><i class="fa-solid fa-sliders me-2"></i> Configuration & Design</h3>
     
     <form id="study-settings-form" action="{{ url_for('update_study_settings', id=study.id) }}" method="POST">
       <input type="hidden" name="next" id="settings-next" value="">
@@ -417,9 +417,9 @@
                       <div class="card mb-4 shadow-sm" id="live-mode-banner-card" style="border: 2px solid #0d6efd; background-color: #f8fbff;">
                         <div class="card-body p-3 d-flex justify-content-between align-items-center">
                           <div>
-                            <h6 class="fw-bold mb-1 text-primary">
+                            <h4 class="h6 fw-bold mb-1 text-primary">
                               <i class="fa-solid fa-bolt text-warning me-2"></i> Live Link Mode (Lightweight Study)
-                            </h6>
+                            </h4>
                             <div class="text-secondary small">
                               Disables background scraping (no screenshots or HTML will be captured). Participants visit live URLs directly. <b>Note: Disables Automated Classifiers and forces URLs to be visible.</b>
                     </div>
@@ -436,10 +436,10 @@
                   <div class="card border-secondary shadow-sm h-100 bg-white">
                     <div class="card-body p-4 d-flex flex-column justify-content-between">
                       <div>
-                        <h6 class="fw-bold text-dark mb-2">
+                        <h4 class="h6 fw-bold text-dark mb-2">
                           <i class="fa-solid fa-list-check me-2 text-secondary"></i> Result types to assess
                           {{ help('study.result_types') }}
-                        </h6>
+                        </h4>
                         <p class="text-secondary small mb-3">
                           Select items to be included in the assessment.
                         </p>
@@ -455,10 +455,10 @@
                   <div class="card border-secondary shadow-sm h-100 bg-white">
                     <div class="card-body p-4 d-flex flex-column justify-content-between">
                       <div>
-                        <h6 class="fw-bold text-dark mb-3">
+                        <h4 class="h6 fw-bold text-dark mb-3">
                           <i class="fa-solid fa-eye me-2 text-secondary"></i> What participants see
                           {{ help('study.what_participants_see') }}
-                        </h6>
+                        </h4>
                         
                         <div class="d-flex flex-column gap-3 mt-2">
                           <div class="form-check form-switch">
@@ -513,10 +513,10 @@
                 <div class="col-md-12">
                   <div class="card h-100 border-secondary shadow-sm bg-white">
                     <div class="card-body p-4 d-flex flex-column">
-                      <h6 class="fw-bold text-dark">
+                      <h4 class="h6 fw-bold text-dark">
                           <i class="fa-solid fa-clipboard-list me-2 text-secondary"></i> Study Questionnaire
                           {{ help('study.questionnaire') }}
-                      </h6>
+                      </h4>
                       <div class="text-secondary mb-3 small">
                         {% if study.questions | length == 0 %} No evaluation questions defined yet. {% else %} <span class="badge bg-primary">{{ study.questions | length }} question(s) defined</span> {% endif %}
                       </div>
@@ -525,7 +525,7 @@
                         <a href="{{ url_for('import_questions_json', id=study.id) }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-file-import"></i> Import</a>
                         {% if study.questions|length > 0 %}
                         <a href="{{ url_for('export_questions_json', id=study.id) }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-file-export"></i> Export</a>
-                        <a href="{{ url_for('questions', id=study.id) }}" class="btn btn-primary btn-sm fw-bold"><i class="fa-solid fa-eye me-1"></i> View questions</a>
+                        <a href="{{ url_for('questions', id=study.id) }}" class="btn btn-primary btn-sm fw-bold"><i class="fa-solid fa-pen me-1"></i> View and edit questions</a>
                         {% endif %}
                       </div>
                     </div>
@@ -541,10 +541,10 @@
                 <div class="col-md-12">
                   <div class="card border-secondary shadow-sm bg-white">
                     <div class="card-body p-4">
-                      <h6 class="fw-bold text-dark mb-3">
+                      <h4 class="h6 fw-bold text-dark mb-3">
                         <i class="fa-solid fa-user-gear me-2 text-secondary"></i> Participant Onboarding & Surveys
                         {{ help('study.onboarding') }}
-                      </h6>
+                      </h4>
                       <div class="mb-3">
                         <label for="participant_title" class="form-label fw-bold text-dark mb-1">Title participants see (optional)</label>
                         <input type="text" class="form-control form-control-sm border-secondary mb-1" name="participant_title" id="participant_title"
@@ -658,10 +658,10 @@
                 <div class="col-md-12">
                   <div class="card border-secondary shadow-sm bg-white">
                     <div class="card-body p-4">
-                      <h6 class="fw-bold text-dark mb-3">
+                      <h4 class="h6 fw-bold text-dark mb-3">
                         <i class="fa-solid fa-list-check me-2 text-secondary"></i> How much each participant assesses
                         {{ help('study.assignment') }}
-                      </h6>                   
+                      </h4>                   
                       
                       <!-- 1. Query Limit -->
                       <div id="adv_workload_group_by_query" class="form-check form-switch mb-2">
@@ -746,10 +746,10 @@
                   <div class="card border-secondary shadow-sm h-100 bg-white">
                     <div class="card-body p-4 d-flex flex-column justify-content-between">
                       <div>
-                        <h6 class="fw-bold text-dark mb-2">
+                        <h4 class="h6 fw-bold text-dark mb-2">
                           <i class="fa-solid fa-filter me-2 text-secondary"></i> URL filters
                           {{ help('study.url_filters') }}
-                        </h6>
+                        </h4>
                         <p class="text-secondary small mb-3">
                           Create logic rules to automatically drop specific result domains (e.g. youtube.com).
                         </p>
@@ -766,10 +766,10 @@
                     <div class="card-body p-4 d-flex flex-column justify-content-between">
                       <div>
                         <div class="d-flex justify-content-between align-items-center mb-3">
-                          <h6 class="fw-bold text-dark mb-0">
+                          <h4 class="h6 fw-bold text-dark mb-0">
                             <i class="fa-solid fa-sliders me-2 text-secondary"></i> Result Ranges / Rank Subsections
                             {{ help('study.rank_ranges') }}
-                          </h6>
+                          </h4>
                           <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" id="add-range-btn">
                             <i class="fa-solid fa-plus me-1"></i> Add Range
                           </button>
@@ -806,7 +806,7 @@
 
       <div id="section-launch" class="card mb-4 shadow border-success" style="border-width: 2px !important; display: none;">
           <div class="card-header bg-white py-3">
-              <h5 class="fw-bold text-success mb-0"><i class="fa-solid fa-rocket me-2"></i> Launch & Invite Participants</h5>
+              <h3 class="h5 fw-bold text-success mb-0"><i class="fa-solid fa-rocket me-2"></i> Launch & Invite Participants</h3>
           </div>
           <div class="card-body p-4 bg-white">
               <p class="text-secondary small mb-3">The options for inviting participants will remain limited until all necessary conditions of the study design, as described below, have been validated.</p>
@@ -814,7 +814,7 @@
               <div id="smart-lock-warnings-container" class="mb-4"></div>
 
               <div class="mb-4 p-3 bg-light border border-info rounded shadow-sm">
-              <h6 class="fw-bold text-info mb-2"><i class="fa-solid fa-flask me-2"></i> Pretest & Preview</h6>
+              <h4 class="h6 fw-bold text-info mb-2"><i class="fa-solid fa-flask me-2"></i> Pretest & Preview</h4>
               <p class="text-muted small mb-3">Go through the whole study as a participant would: welcome page, pre-survey,
                 one assessment page per result type, post-survey and end page. Nothing is saved.</p>
               <a href="{{ url_for('pretest', study_id=study.id) }}" class="btn btn-info fw-bold mb-3" target="_blank">
@@ -831,7 +831,7 @@
 
               <div class="d-flex flex-column flex-md-row gap-3 justify-content-between align-items-md-center p-3 bg-light border rounded shadow-sm">
                   <div>
-                      <h6 class="fw-bold text-dark mb-1">Participant Invitation</h6>
+                      <h4 class="h6 fw-bold text-dark mb-1">Participant Invitation</h4>
                       <span class="text-muted small">Distribute this link to invite participants for this study.</span>
                       <div class="mt-2">
                         <label for="panel_completion_url" class="form-label small fw-bold mb-1">Completion link of a panel (optional)
@@ -959,10 +959,10 @@
                 {% set llm_clf = all_classifiers | selectattr('name', 'equalto', 'universal_llm') | first %}
                 
                 <div class="d-flex justify-content-between align-items-center mb-2">
-                  <h6 class="fw-bold text-dark mb-0 small">
+                  <h4 class="h6 fw-bold text-dark mb-0 small">
                       <i class="fa-solid fa-brain me-2 text-primary"></i> Custom LLM Content Analysis (OpenAI-Compatible API)
                       {{ help('study.llm_tasks') }}
-                  </h6>
+                  </h4>
                   
                   {% if llm_clf and llm_clf.description and llm_clf.description.strip() %}
                   <button type="button" class="btn btn-sm btn-link text-secondary p-0 text-decoration-none" 
@@ -1052,10 +1052,10 @@
                 <div class="text-success mb-3">
                     <i class="fa-solid fa-chart-pie fa-2x"></i>
                 </div>
-                <h6 class="card-title fw-bold text-dark mb-2">
+                <h4 class="h6 card-title fw-bold text-dark mb-2">
                     Analysis Dashboard
                     {{ help('study.analysis') }}
-                </h6>
+                </h4>
                 <p class="card-text text-secondary mb-4 small">View classifier & assessment results, statistics, and result overlap analysis.</p>
                 <a href="{{ url_for('analysis', id=study.id) }}" class="btn btn-outline-success btn-sm w-100 fw-bold">View Analysis</a>
               </div>
@@ -1068,10 +1068,10 @@
                 <div class="text-primary mb-3">
                     <i class="fa-solid fa-file-excel fa-2x"></i>
                 </div>
-                <h6 class="card-title fw-bold text-dark mb-2">
+                <h4 class="h6 card-title fw-bold text-dark mb-2">
                     Export Data
                     {{ help('study.export') }}
-                </h6>
+                </h4>
                 <p class="card-text text-secondary mb-4 small">All collected results and answers as Excel and CSV files in one ZIP, prepared in the background.</p>
                 <a href="{{ url_for('export', id=study.id) }}" class="btn btn-outline-primary btn-sm w-100 fw-bold">Export data …</a>
               </div>
@@ -1089,7 +1089,7 @@
   <div class="modal-dialog modal-xl modal-dialog-scrollable">
     <div class="modal-content border-0 shadow">
       <div class="modal-header">
-        <h6 class="modal-title fw-bold"><i class="fa-solid fa-language me-2"></i> Texts of the participant pages</h6>
+        <h4 class="h6 modal-title fw-bold"><i class="fa-solid fa-language me-2"></i> Texts of the participant pages</h4>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
@@ -1122,7 +1122,7 @@
     <form class="modal-content border-0 shadow" method="POST" action="{{ url_for('copy_study_view', id=study.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="modal-header">
-        <h6 class="modal-title fw-bold"><i class="fa-regular fa-copy me-2"></i> Copy Study Design</h6>
+        <h4 class="h6 modal-title fw-bold"><i class="fa-regular fa-copy me-2"></i> Copy Study Design</h4>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body">
@@ -1149,7 +1149,7 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-0 shadow">
       <div class="modal-header bg-danger text-white">
-        <h6 class="modal-title fw-bold"><i class="fa-solid fa-triangle-exclamation me-2"></i> Archive Study</h6>
+        <h4 class="h6 modal-title fw-bold"><i class="fa-solid fa-triangle-exclamation me-2"></i> Archive Study</h4>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body p-4 text-dark">
@@ -1176,7 +1176,7 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-0 shadow">
       <div class="modal-header">
-        <h6 class="modal-title fw-bold text-dark">Participant Invitation URL</h6>
+        <h4 class="h6 modal-title fw-bold text-dark">Participant Invitation URL</h4>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body text-center p-4">
@@ -1208,9 +1208,9 @@
   <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content shadow border-0">
       <div class="modal-header bg-light">
-        <h6 class="modal-title fw-bold text-dark">
+        <h4 class="h6 modal-title fw-bold text-dark">
             <i class="fa-solid fa-book-open-reader me-2 text-info"></i> LLM Setup & Connection Guide
-        </h6>
+        </h4>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
       <div class="modal-body p-4 text-dark bg-white">
@@ -1235,7 +1235,7 @@
         <div class="tab-content border border-top-0 rounded-bottom p-3 bg-light">
           
         <div class="tab-pane fade show active" id="ollama-guide" role="tabpanel">
-            <h6 class="fw-bold text-dark mb-3">Running free local models via Ollama & ngrok</h6>
+            <h4 class="h6 fw-bold text-dark mb-3">Running free local models via Ollama & ngrok</h4>
             
             <p class="small text-secondary mb-3">Ensure <a href="https://ollama.com" target="_blank">Ollama</a> is installed and running on your machine. You must pull a model first (e.g., run <code>ollama run llama3</code> in your terminal).</p>
             
@@ -1267,7 +1267,7 @@
           </div>
 
 		<div class="tab-pane fade" id="openrouter-guide" role="tabpanel">
-            <h6 class="fw-bold text-dark mb-3">Connecting to Cloud APIs (OpenRouter, Groq, OpenAI, etc.)</h6>
+            <h4 class="h6 fw-bold text-dark mb-3">Connecting to Cloud APIs (OpenRouter, Groq, OpenAI, etc.)</h4>
             <p class="small text-secondary mb-3">The Universal LLM tool supports <strong>any</strong> platform that uses the OpenAI API standard. This includes aggregators like <a href="https://openrouter.ai" target="_blank">OpenRouter</a>, lightning-fast LPUs like <a href="https://groq.com/" target="_blank">Groq</a>, or generic OpenAI/DeepSeek endpoints.</p>
 
             <ul class="list-group list-group-flush border shadow-sm rounded">
@@ -1307,7 +1307,7 @@
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header bg-light">
-        <h5 class="modal-title fw-bold" id="surveyBuilderTitle">Edit questionnaire</h5>
+        <h3 class="h5 modal-title fw-bold" id="surveyBuilderTitle">Edit questionnaire</h3>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body bg-light">
@@ -1332,7 +1332,7 @@
   <div class="modal-dialog modal-md modal-dialog-centered">
     <div class="modal-content border-0 shadow">
       <div class="modal-header bg-light">
-        <h5 class="modal-title fw-bold" id="llmModalTitle">Add LLM Analysis Task</h5>
+        <h3 class="h5 modal-title fw-bold" id="llmModalTitle">Add LLM Analysis Task</h3>
         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
       </div>
 		<div class="modal-body text-dark">
@@ -1483,7 +1483,7 @@
       m = document.createElement('div');
       m.className = 'modal fade'; m.id = 'ratLeaveModal'; m.tabIndex = -1;
       m.innerHTML = `<div class="modal-dialog"><div class="modal-content border-0 shadow">
-        <div class="modal-header"><h6 class="modal-title fw-bold">Save your changes first?</h6>
+        <div class="modal-header"><h4 class="h6 modal-title fw-bold">Save your changes first?</h4>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
         <div class="modal-body small">You have changed study settings that are not saved yet. If you leave this page now, these changes are lost.</div>
         <div class="modal-footer">
@@ -2455,6 +2455,12 @@
       
       if (id) {
           const task = tasks.find(t => t.id === id);
+          // results of an LLM task are stored under its name: a new name starts from scratch
+          if (task && task.display_name !== display_name && !confirm(
+                  'Renaming this task deletes the results it has already produced (when you save the study). '
+                  + 'The task then runs again under the new name, which may cost API fees. Rename anyway?')) {
+              return;
+          }
           if (task) {
               task.active = active;
               task.display_name = display_name;
@@ -2543,7 +2549,8 @@
   }
   
   function deleteLlmTask(id) {
-      if (confirm('Are you sure you want to remove this LLM analysis task from execution?')) {
+      if (confirm('Remove this LLM task? Its results already produced are deleted when you save the study. '
+                  + 'To pause a task and keep its results, edit it and switch off "Active" instead.')) {
           let tasks = getLlmTasks();
           tasks = tasks.filter(t => t.id !== id);
           const hiddenInput = document.getElementById('llm_classifiers_hidden');

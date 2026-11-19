@@ -310,6 +310,7 @@ def assessment(participant_id, study_id):
     # Progress over the whole participation (same numbers as the progress page and the researcher's list)
     progress = assignment.participant_progress(study, participant)
     n = assignment.summary(study, progress, assignment.assessable_totals(study, rules))
+    new_query = False
     if study.group_by_query:
         active_query_id = getattr(task_item, 'query_id', None)
         in_query = [v for v in progress.values() if v['query'] == active_query_id]
@@ -318,6 +319,7 @@ def assessment(participant_id, study_id):
         query_info_text = tr('Search query {current} of {total} · result {item} of {items}', current=current_q,
                              total=max(n['all'], 1), item=min(done_in_query + 1, len(in_query)), items=len(in_query))
         closed_tasks_count, all_tasks_count = n['closed'], max(n['all'], 1)
+        new_query = current_q > 1 and done_in_query == 0         # first result of the next search query
         share = (n['closed'] + (done_in_query / len(in_query) if in_query else 0)) / all_tasks_count
     else:
         closed_tasks_count, all_tasks_count = n['closed'] + n['skipped'], max(n['all'], 1)
@@ -345,9 +347,9 @@ def assessment(participant_id, study_id):
                 db.session.commit()
                 return redirect(url_for('assessment', participant_id=participant_id, study_id=study_id))
             
-            return render_template('assessments/assessment.html', form=form, answers=answers_for_item, task_item=task_item, task_type=task_type, all=all_tasks_count, closed=closed_tasks_count, pct=pct, show_urls=study.show_urls, study=study, errors=errors, submitted_data=request.form, query_info_text=query_info_text)
+            return render_template('assessments/assessment.html', form=form, answers=answers_for_item, task_item=task_item, task_type=task_type, all=all_tasks_count, closed=closed_tasks_count, pct=pct, show_urls=study.show_urls, study=study, errors=errors, submitted_data=request.form, query_info_text=query_info_text, new_query=new_query)
 
-    return render_template('assessments/assessment.html', form=form, answers=answers_for_item, task_item=task_item, task_type=task_type, all=all_tasks_count, closed=closed_tasks_count, pct=pct, show_urls=study.show_urls, study=study, errors={}, submitted_data={}, query_info_text=query_info_text)
+    return render_template('assessments/assessment.html', form=form, answers=answers_for_item, task_item=task_item, task_type=task_type, all=all_tasks_count, closed=closed_tasks_count, pct=pct, show_urls=study.show_urls, study=study, errors={}, submitted_data={}, query_info_text=query_info_text, new_query=new_query)
 
 @app.route('/serp_image/<int:id>')
 @login_required
@@ -372,7 +374,14 @@ def dynamic_survey(study_id, survey_type, participant_id):
         submitted = {
             q['id']: request.form.getlist(q['id']) if q['type'] == 'multiple_choice' else request.form.get(q['id'], '') 
             for q in questions if q.get('type') != 'heading'
-        }        
+        }
+        # required questions must be answered (also checked in the browser; sliders count only once moved)
+        missing = [q['id'] for q in questions if q.get('mandatory') and q.get('type') != 'heading'
+                   and not (submitted.get(q['id']) or '')]
+        if missing:
+            flash(tr('This field is required.'), 'danger')
+            return render_template('surveys/survey.html', title=f"{survey_type.capitalize()}-Survey", questions=questions,
+                                   study=study)
         ans_dict = json.loads(participant.pre_survey_answers if survey_type == 'pre' else participant.post_survey_answers) if (participant.pre_survey_answers if survey_type == 'pre' else participant.post_survey_answers) else {}
         ans_dict[str(study.id)] = submitted
         if survey_type == 'pre': participant.pre_survey_answers = json.dumps(ans_dict)

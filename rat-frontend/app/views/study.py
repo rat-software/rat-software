@@ -952,7 +952,7 @@ def update_study_settings(id):
         if 'panel_completion_url' in request.form:
             url = request.form.get('panel_completion_url', '').strip()
             if url and not re.match(r'^https?://\S+$', url):
-                url_warning = 'The completion link was not saved: it must start with https:// (copy it from the panel).'
+                url_warning = 'The completion link was not saved: it must be a web address starting with https:// or http:// (copy it from the panel).'
             else:
                 study.panel_completion_url = url or None
         if 'consent_text' in request.form:

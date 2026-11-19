@@ -244,7 +244,7 @@ def test_panel_link_and_target_are_saved(app, auth_client, make_study):
     _own(app, sid)
     auth_client.post(f'/study/{sid}/update_settings', data={'study_mode': 'human', 'sections_sent': 'design',
                                                              'panel_completion_url': 'not a link', 'ratings_per_item': '3'})
-    assert 'must start with https://' in ' '.join(_flashes(auth_client))
+    assert 'starting with https:// or http://' in ' '.join(_flashes(auth_client))
     with app.app_context():
         s = db.session.get(Study, sid)
         assert s.panel_completion_url is None and s.ratings_per_item == 3

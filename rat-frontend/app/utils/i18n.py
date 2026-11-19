@@ -138,6 +138,8 @@ GERMAN = {
     'Legal notice': 'Impressum',
     'No Content Available': 'Kein Inhalt verfügbar',
     'Open the page in a new tab, look at it, then come back to this tab and answer the questions.': 'Öffnen Sie die Seite in einem neuen Tab, sehen Sie sie sich an und kehren Sie dann zu diesem Tab zurück, um die Fragen zu beantworten.',
+    'A new search query starts here.': 'Hier beginnt eine neue Suchanfrage.',
+    'Progress': 'Fortschritt',
 }
 
 SOURCE_TEXTS = list(GERMAN)      # all texts that can be translated, in the order of the editor

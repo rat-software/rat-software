@@ -263,3 +263,79 @@ def test_expired_pages_are_counted_and_explained(app, auth_client, make_study):
     assert data['failed_scrape_count'] == 2 and data['expired_count'] == 2
     page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
     assert 'uploaded too long after the search to be saved' in page
+
+
+# --- decisions of 2026-11-19 ------------------------------------------------------------------------------
+
+def _remember(client, pid):
+    from app.utils import participant_session
+    with client.session_transaction() as s:
+        s[participant_session.SESSION_KEY] = [pid]
+
+
+def test_survey_slider_must_be_moved(app, client, make_study):
+    survey = json.dumps([{'id': 'q_pre_a', 'title': 'How often do you search?', 'type': 'scale_number',
+                          'mandatory': True, 'min': '1', 'max': '7', 'step': '1'}])
+    sid = make_study(queries=1, results=1, pre_survey_json=survey)
+    with app.app_context():
+        pid = new_participant(sid, 1).id
+    _remember(client, pid)
+    page = client.get(f'/study/{sid}/survey/pre/{pid}').get_data(as_text=True)
+    assert 'rat-slider-untouched' in page and 'name="q_pre_a" value=""' in page
+    r = client.post(f'/study/{sid}/survey/pre/{pid}', data={'q_pre_a': ''})
+    assert r.status_code == 200                                         # back to the survey: not answered
+    with app.app_context():
+        assert not db.session.get(Participant, pid).pre_survey_answers
+    r = client.post(f'/study/{sid}/survey/pre/{pid}', data={'q_pre_a': '5'})
+    assert r.status_code == 302
+    with app.app_context():
+        assert json.loads(db.session.get(Participant, pid).pre_survey_answers)[str(sid)] == {'q_pre_a': '5'}
+
+
+def test_name_and_code_work_only_in_their_study(app, client, make_study):
+    sid_a = make_study(queries=1, results=1)
+    sid_b = make_study(queries=1, results=1)
+    with app.app_context():
+        p = new_participant(sid_a, 1)
+        name, code, pid = p.name, p.password, p.id
+    r = client.post(f'/returning/{sid_b}', data={'username': name, 'password': str(code)})
+    assert r.status_code == 200 and 'User name or code is incorrect.' in r.get_data(as_text=True)
+    with app.app_context():
+        assert [s.id for s in db.session.get(Participant, pid).studies] == [sid_a]
+    r = client.post(f'/returning/{sid_a}', data={'username': name, 'password': str(code)})
+    assert r.status_code == 302
+
+
+def test_edit_question_before_and_after_answers(app, auth_client, make_study):
+    from app.models import Option
+    sid = make_study(queries=1, results=2, group_by_query=False)
+    _own(app, sid)
+    with app.app_context():
+        q = db.session.query(Question).filter_by(study_id=sid, position=1).first()
+        qid = q.id
+        db.session.add_all([Option(question_id=qid, value='1', label='yes', position=1),
+                            Option(question_id=qid, value='0', label='no', position=2)])
+        db.session.commit()
+    # no answers yet: options can be replaced
+    r = auth_client.post(f'/question/{qid}/edit', data={'title': 'Relevant?', 'position': 1,
+                                                         'new-value-0': '2', 'new-label-0': 'very',
+                                                         'new-value-1': '1', 'new-label-1': 'a bit',
+                                                         'new-value-2': '0', 'new-label-2': 'not'})
+    assert r.status_code == 302
+    with app.app_context():
+        opts = sorted((o.value, o.label) for o in db.session.get(Question, qid).options)
+        assert opts == [('0', 'not'), ('1', 'a bit'), ('2', 'very')]
+        assert db.session.get(Question, qid).title == 'Relevant?'
+        p = new_participant(sid, 1)
+        work(sid, p)                                              # answers given
+        opt_ids = {o.value: o.id for o in db.session.get(Question, qid).options}
+    page = auth_client.get(f'/question/{qid}/edit').get_data(as_text=True)
+    assert 'answer(s) already given' in page and 'Value (fixed)' in page
+    # values and the number of options stay; labels and wording can change
+    data = {'title': 'How relevant?', 'position': 1, 'new-value-0': '9', 'new-label-0': 'x'}
+    data.update({f'label-{i}': f'L{v}' for v, i in opt_ids.items()})
+    auth_client.post(f'/question/{qid}/edit', data=data)
+    with app.app_context():
+        q = db.session.get(Question, qid)
+        assert q.title == 'How relevant?'
+        assert sorted((o.value, o.label) for o in q.options) == [('0', 'L0'), ('1', 'L1'), ('2', 'L2')]

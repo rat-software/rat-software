@@ -12,7 +12,7 @@ without the new settings.
 
 | Area | Change | What you have to do |
 |---|---|---|
-| Database | 10 new migrations (0006–0015): export jobs, login lock, capture method of a source, score version, central log, participant quality and panels, completion e-mails, participant language and consent, own participant texts, title for participants | `flask db upgrade` (step 4) |
+| Database | 11 new migrations (0006–0016): export jobs, login lock, capture method of a source, score version, central log, participant quality and panels, completion e-mails, participant language and consent, own participant texts, title for participants, corrected readability description | `flask db upgrade` (step 4) |
 | Studies | new: panel links (Prolific) with completion link, quality hints and exclusion of participants, target number of ratings per result, agreement (Krippendorff's alpha) on the analysis page and in the export | nothing; see "New for researchers" below |
 | All servers | every frontend and backend process also writes its log lines into the database (table `log_entry`) | restart all processes after the migration; check with `check-setup` (step 8) |
 | Frontend | `SECRET_KEY` and `SECURITY_PASSWORD_SALT` are required, placeholders are refused | check `.env` (step 0) |
@@ -226,6 +226,13 @@ sudo systemctl enable --now rat-export-worker.service
   result. Optional setting in `rat-backend/config/config_sources.ini` on the scraper servers:
   `"save_pages_days": 14`. The study page says how many pages were too old to be saved (they can be recaptured).
   Needs the backend update on the scraper servers.
+- **Edit questions** ("View and edit questions", pencil): everything until the first answer; afterwards the
+  wording, position and labels (values, type and number of answers stay, so given answers keep their meaning).
+- **Sliders in surveys** must be moved before a required question counts as answered (like on the assessment
+  page); an untouched slider no longer stores the middle value.
+- **Name and code belong to one study:** logging in with name and code of another study is refused; a person
+  taking part in several studies gets their own name and code in each.
+- **LLM tasks:** renaming or removing a task asks first, because its results are deleted.
 - **Outdated extension:** when uploaded results come from an older extension than the one RAT offers, the
   import message says so.
 

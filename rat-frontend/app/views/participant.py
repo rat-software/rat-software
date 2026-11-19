@@ -230,16 +230,17 @@ def returning_participant(study_id):
         study = db.get_or_404(Study, study_id)
         # Older data can have two participants with the same name (see join): take the one whose code fits.
         name = ''.join((form.username.data or '').split()).lower()      # phones capitalise and add spaces
-        candidates = Participant.query.filter(func.lower(Participant.name) == name).order_by(Participant.id).all()
+        # name and code belong to one study: only participants of this study can log in here
+        # (someone taking part in another study gets their own name and code there)
+        candidates = (Participant.query.filter(func.lower(Participant.name) == name,
+                                               Participant.studies.any(Study.id == study.id))
+                      .order_by(Participant.id).all())
         code = str(form.password.data or '').strip()
         participant = next((p for p in candidates if str(p.password) == code), candidates[0] if candidates else None)
         result = check_code(participant, form.password.data)
 
         if result == 'ok':
             logout_user()
-            if study not in participant.studies:
-                participant.studies.append(study)
-                db.session.commit()
             remember_participant(participant)
             flash(tr('Welcome back, ') + escape(participant.name), 'success')
             return redirect(url_for('assessments', participant_id=participant.id, study_id=study.id))

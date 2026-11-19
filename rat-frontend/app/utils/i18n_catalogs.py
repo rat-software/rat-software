@@ -98,6 +98,8 @@ SPANISH = [
     'Aviso legal',
     'No hay contenido disponible',
     'Abra la página en una pestaña nueva, mírela y luego vuelva a esta pestaña para responder a las preguntas.',
+    'Aquí empieza una nueva consulta de búsqueda.',
+    'Progreso',
 ]
 
 FRENCH = [
@@ -194,6 +196,8 @@ FRENCH = [
     'Mentions légales',
     'Aucun contenu disponible',
     'Ouvrez la page dans un nouvel onglet, consultez-la, puis revenez à cet onglet pour répondre aux questions.',
+    'Une nouvelle requête de recherche commence ici.',
+    'Progression',
 ]
 
 ITALIAN = [
@@ -290,6 +294,8 @@ ITALIAN = [
     'Note legali',
     'Nessun contenuto disponibile',
     'Apra la pagina in una nuova scheda, la guardi, poi torni a questa scheda e risponda alle domande.',
+    'Qui inizia una nuova ricerca.',
+    'Avanzamento',
 ]
 
 DUTCH = [
@@ -386,6 +392,8 @@ DUTCH = [
     'Colofon',
     'Geen inhoud beschikbaar',
     'Open de pagina in een nieuw tabblad, bekijk hem en kom dan terug naar dit tabblad om de vragen te beantwoorden.',
+    'Hier begint een nieuwe zoekopdracht.',
+    'Voortgang',
 ]
 
 POLISH = [
@@ -482,4 +490,6 @@ POLISH = [
     'Nota prawna',
     'Brak treści',
     'Otwórz stronę w nowej karcie, obejrzyj ją, a potem wróć do tej karty i odpowiedz na pytania.',
+    'Tutaj zaczyna się nowe zapytanie.',
+    'Postęp',
 ]

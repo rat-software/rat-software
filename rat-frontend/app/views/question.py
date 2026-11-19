@@ -328,3 +328,89 @@ def import_questions_json(id):
                   "(study page: Questions, Export).", "danger")
             
     return render_template("questions/import_questions.html", study=study, form=form)
+
+# Edit a question. Without given answers everything can change (text, position, answer options, slider range).
+# Once participants have answered, only the wording, the position and the labels of the answers can change:
+# the stored values must keep their meaning (agreement, export). Another type: create a new question.
+SLIDER_KEYS = ('start', 'stop', 'step', 'start_text', 'stop_text')
+SLIDER_TEXT_KEYS = ('start_text', 'stop_text')
+
+
+@app.route("/question/<id>/edit", methods=["GET", "POST"])
+@login_required
+@study_access_required(resolve=study_id_of_question)
+def edit_question(id):
+    question = Question.query.get_or_404(id)
+    display = question.questiontype.display if question.questiontype else ''
+    given = Answer.query.filter_by(question_id=question.id, status=1).count()
+    options = sorted(question.options, key=lambda o: o.position or 0)
+    form = ConfirmationForm()                       # CSRF only
+
+    if request.method == 'POST' and form.validate_on_submit():
+        problems = []
+        title = (request.form.get('title') or '').strip()
+        if not title:
+            problems.append('Please enter the question.')
+        try:
+            position = int(request.form.get('position') or question.position or 1)
+        except ValueError:
+            position = question.position or 1
+
+        if display in ('true_false', 'likert_scale', 'multiple_choice'):
+            if given:
+                # labels only, matched by option id
+                for o in options:
+                    label = (request.form.get(f'label-{o.id}') or '').strip()
+                    if not label:
+                        problems.append('Every answer option needs a label.')
+                        break
+                    o.label = label
+            else:
+                rows = []
+                i = 0
+                while f'new-value-{i}' in request.form or f'new-label-{i}' in request.form:
+                    v = (request.form.get(f'new-value-{i}') or '').strip()
+                    l = (request.form.get(f'new-label-{i}') or '').strip()
+                    if v or l:
+                        rows.append((v, l))
+                    i += 1
+                if len(rows) < 2:
+                    problems.append('Please give at least two answer options.')
+                if any(not v or not l for v, l in rows):
+                    problems.append('Every answer option needs a label and a value.')
+                if not problems:
+                    for o in options:
+                        db.session.delete(o)
+                    for pos, (v, l) in enumerate(rows, 1):
+                        db.session.add(Option(question_id=question.id, value=v, label=l, position=pos))
+        elif display == 'scale_number':
+            by_label = {o.label: o for o in options}
+            for key in (SLIDER_TEXT_KEYS if given else SLIDER_KEYS):
+                value = (request.form.get(f'slider-{key}') or '').strip()
+                if key not in SLIDER_TEXT_KEYS:
+                    try:
+                        float(value)
+                    except ValueError:
+                        problems.append('Start, end and step of the slider must be numbers.')
+                        break
+                if key in by_label:
+                    by_label[key].value = value
+                elif value:
+                    db.session.add(Option(question_id=question.id, label=key, value=value, position=len(by_label) + 1))
+
+        if problems:
+            db.session.rollback()
+            for p in problems:
+                flash(p, 'danger')
+        else:
+            question.title, question.position = title, position
+            db.session.commit()
+            flash('The question has been saved.' + (
+                ' Participants have already answered it: note the change of wording in your methods section.'
+                if given else ''), 'success')
+            return redirect(url_for('questions', id=question.study_id))
+
+    slider = {o.label: o.value for o in options} if display == 'scale_number' else {}
+    return render_template('questions/edit_question.html', question=question, display=display, given=given,
+                           options=options, slider=slider, form=form,
+                           slider_keys=SLIDER_KEYS, slider_text_keys=SLIDER_TEXT_KEYS)
