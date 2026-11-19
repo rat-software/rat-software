@@ -113,6 +113,37 @@ def get_main_domain(url: str) -> str:
     except Exception:
         return ""
 
+def own_text_html(text):
+    """AI or chatbot answer from the researcher's own file: Markdown (lists, bold, links ...), line breaks kept."""
+    from .. import render_markdown
+    return str(render_markdown(text, line_breaks=True))
+
+
+def dialogue_html(turns, query_text):
+    """A chatbot answer, or a dialogue of several turns [(turn, prompt, answer)], as HTML. No words in it (the
+    participant pages may be in any language): the prompts and answers are told apart by icons and layout."""
+    if len(turns) == 1 and turns[0][1] in ('', query_text):
+        return own_text_html(turns[0][2])
+    parts = ['<div class="rat-dialogue">']
+    for _, prompt, answer in turns:
+        if prompt:
+            parts.append('<div class="rat-turn rat-turn-user"><i class="fa-solid fa-user" aria-hidden="true"></i>'
+                         f'<div>{html.escape(prompt)}</div></div>')
+        parts.append('<div class="rat-turn rat-turn-bot"><i class="fa-solid fa-robot" aria-hidden="true"></i>'
+                     f'<div>{own_text_html(answer)}</div></div>')
+    parts.append('</div>')
+    return ''.join(parts)
+
+
+def read_own_table(filepath):
+    """CSV or Excel (first sheet, or the sheet "results") of the researcher's own data."""
+    if filepath.lower().endswith('.xlsx'):
+        with pd.ExcelFile(filepath) as book:
+            sheet = 'results' if 'results' in book.sheet_names else book.sheet_names[0]
+            return book.parse(sheet)
+    return pd.read_csv(filepath, on_bad_lines='skip')
+
+
 def format_ai_text_to_html(text):
     if not text:
         return ""
@@ -198,8 +229,8 @@ def process_upload_file(study_id, filepath):
             with zip_ref.open('rat_results.csv') as csvfile:
                 df = pd.read_csv(csvfile, on_bad_lines='skip') 
         else:
-            try: df = pd.read_csv(filepath, on_bad_lines='skip')
-            except: return False, "Invalid CSV file."
+            try: df = read_own_table(filepath)
+            except Exception: return False, "Invalid CSV or Excel file."
 
         if 'url' in df.columns and 'query' not in df.columns:
             df['query'] = 'Manual Import'
@@ -222,6 +253,8 @@ def process_upload_file(study_id, filepath):
         ai_parent_cache = {} 
 
         results_added = 0
+        chatbot_added = 0
+        dialogues = {}      # (query id, engine) -> [(turn, prompt, answer)]: chatbot answers, one result per dialogue
         ai_added = 0
         ai_sources_added = 0
         segments_added = 0
@@ -336,7 +369,8 @@ def process_upload_file(study_id, filepath):
                 if ai_text:
                     existing_ai = db.session.query(ResultAi).filter_by(study_id=study.id, query_id=query_id, engine_text=engine_str).first()
                     if not existing_ai:
-                        formatted_html = format_ai_text_to_html(ai_text)
+                        # the extension's text keeps its layout; own texts may use Markdown
+                        formatted_html = format_ai_text_to_html(ai_text) if is_zip else own_text_html(ai_text)
                         new_ai = ResultAi(study_id=study.id, query_id=query_id, answer=ai_text, answer_html=formatted_html, created_at=datetime.now(), result_type_text=res_type, engine_text=engine_str)
                         db.session.add(new_ai)
                         db.session.flush()
@@ -390,6 +424,16 @@ def process_upload_file(study_id, filepath):
                         db.session.add(new_segment)
                         segments_added += 1                        
 
+            elif res_type == 'chatbot':
+                # own chatbot answers; several rows with "turn" 1, 2, ... (and the "prompt" of each turn) form a dialogue
+                answer_text = str(row['ai_full_text']) if 'ai_full_text' in df.columns and pd.notna(row['ai_full_text']) else ''
+                if answer_text.strip():
+                    turn = int(row['turn']) if 'turn' in df.columns and pd.notna(row['turn']) else 1
+                    prompt = str(row['prompt']).strip() if 'prompt' in df.columns and pd.notna(row['prompt']) else ''
+                    if not prompt and turn == 1:
+                        prompt = str(query_text)
+                    dialogues.setdefault((query_id, engine_str, str(query_text)), []).append((turn, prompt, answer_text))
+
             elif res_type == 'image':
                 img_url = str(row['image_url']) if 'image_url' in df.columns and pd.notna(row['image_url']) else ""
                 src_url = str(row['url']) if pd.notna(row['url']) else ""
@@ -412,6 +456,16 @@ def process_upload_file(study_id, filepath):
                         db.session.flush()
                         images_added += 1
 
+        for (query_id, engine_str, query_text), turns in dialogues.items():
+            if db.session.query(ResultChatbot.id).filter_by(study_id=study.id, query_id=query_id, engine_text=engine_str).first():
+                continue
+            turns.sort(key=lambda t: t[0])
+            plain = '\n\n'.join((f'> {p}\n\n' if p else '') + a for _, p, a in turns)
+            db.session.add(ResultChatbot(study_id=study.id, query_id=query_id, answer=plain,
+                                         answer_html=dialogue_html(turns, query_text), created_at=datetime.now(),
+                                         result_type_text='chatbot', engine_text=engine_str))
+            chatbot_added += 1
+
         db.session.commit()
         hint = None
         if zip_ref:
@@ -420,7 +474,8 @@ def process_upload_file(study_id, filepath):
             remember_collection(study, collection_of_upload(zip_ref))
             db.session.commit()
             zip_ref.close()
-        parts = [(results_added, 'organic results'), (ai_added, 'AI Overviews'), (ai_sources_added, 'AI sources'),
+        parts = [(results_added, 'organic results'), (ai_added, 'AI Overviews'), (chatbot_added, 'chatbot answers'),
+                 (ai_sources_added, 'AI sources'),
                  (segments_added, 'AI segments'), (images_added, 'images')]
         added = ', '.join(f'{n} {label}' for n, label in parts if n)
         message = f"Import complete: {added} imported." if added else "Import complete: nothing new (these results were already in the study)."
@@ -439,15 +494,92 @@ def process_upload_file(study_id, filepath):
 def download_manual_template():
     si = StringIO()
     cw = csv.writer(si)
-    header = ['query', 'engine', 'country', 'lang', 'page', 'type', 'rank', 'title', 'url', 'snippet', 'ai_full_text', 'source_type', 'image_url']
-    cw.writerow(header)
-    cw.writerow(['example', 'google', 'de', 'de', '1', 'organic', '1', 'title', 'https://example.de', 'description...', '', '', ''])
-    cw.writerow(['example', 'google', 'de', 'de', '1', 'ai_overview', '', '', '', '', 'Der AI Text...', '', ''])
-    cw.writerow(['example', 'google', 'de', 'de', '1', 'ai_source', '1', 'Wikipedia', 'https://wikipedia.org', '', '', 'inline', ''])
-    cw.writerow(['example', 'google', 'de', 'de', '1', 'image', '1', 'Picture title', 'https://example.de/ursprung', 'Source name', '', '', 'https://example.de/bild.jpg'])
+    cw.writerow(OWN_DATA_COLUMNS)
+    for row in OWN_DATA_EXAMPLES:
+        cw.writerow(row)
     output_string = si.getvalue()
     si.close()
     return Response(output_string.encode('utf-8'), mimetype="text/csv", headers={"Content-disposition": "attachment; filename=rat_results_template.csv"})
+
+OWN_DATA_COLUMNS = ['query', 'engine', 'country', 'lang', 'page', 'type', 'rank', 'title', 'url', 'snippet',
+                    'ai_full_text', 'source_type', 'image_url', 'turn', 'prompt']
+OWN_DATA_EXAMPLES = [
+    ['how does photosynthesis work', 'own', 'us', 'en', 1, 'organic', 1, 'Photosynthesis - Wikipedia',
+     'https://en.wikipedia.org/wiki/Photosynthesis', 'Encyclopedia article on photosynthesis.', '', '', '', '', ''],
+    ['how does photosynthesis work', 'own', 'us', 'en', 1, 'ai_overview', '', '', '', '',
+     '**Photosynthesis** turns light energy into chemical energy.\n\nIt has two stages:\n\n- the light-dependent '
+     'reactions\n- the Calvin cycle', '', '', '', ''],
+    ['how does photosynthesis work', 'own', 'us', 'en', 1, 'ai_source', 1, 'Photosynthesis - Wikipedia',
+     'https://en.wikipedia.org/wiki/Photosynthesis', '', '', 'inline', '', '', ''],
+    ['plan a weekend in Rome', 'chatbot-a', 'us', 'en', 1, 'chatbot', '', '', '', '',
+     'Day 1: the Colosseum and the Forum. Day 2: the Vatican Museums and St. Peter\'s Basilica.', '', '', 1,
+     'Plan a weekend in Rome for me.'],
+    ['plan a weekend in Rome', 'chatbot-a', 'us', 'en', 1, 'chatbot', '', '', '', '',
+     'Then swap the museums for a walk through Trastevere and a picnic in the Villa Borghese gardens.', '', '',
+     2, 'I do not like museums. What else?'],
+    ['photosynthesis', 'own', 'us', 'en', 1, 'image', 1, 'Leaf in sunlight', 'https://example.org/article',
+     'example.org', '', '', 'https://example.org/leaf.jpg', '', ''],
+]
+OWN_DATA_HELP = [
+    ('query', 'required', 'The search query (or the topic of a chatbot dialogue). Participants see it.'),
+    ('engine', 'required', 'Where the result comes from, e.g. own, google, chatgpt. Shown in the export, marked "(own data)".'),
+    ('country', 'required', 'Two letters, e.g. us, de. Use xx if it does not matter.'),
+    ('lang', 'required', 'Two letters, e.g. en, de. Use xx if it does not matter.'),
+    ('page', 'optional', 'Result page number, usually 1.'),
+    ('type', 'required', 'organic = web page; ai_overview = AI answer of a search engine (text in ai_full_text); '
+                         'ai_source = page cited by the AI answer of the same query; chatbot = chatbot answer (text in '
+                         'ai_full_text); image = image result (with image_url).'),
+    ('rank', 'organic, ai_source, image', 'Position in the result list (1 = first).'),
+    ('title', 'organic, ai_source, image', 'Title of the result.'),
+    ('url', 'organic, ai_source', 'Web address. RAT saves the page (not in Live Link mode).'),
+    ('snippet', 'optional', 'Short text under the title (organic); source name (image).'),
+    ('ai_full_text', 'ai_overview, chatbot', 'The answer. Markdown works: **bold**, lists with "- ", links [text](https://...). '
+                                             'Line breaks are kept.'),
+    ('source_type', 'optional', 'For ai_source: inline (cited in the text) or carousel (shown next to the answer).'),
+    ('image_url', 'image', 'Web address of the image file.'),
+    ('turn', 'optional', 'Chatbot dialogues: 1, 2, 3 ... Rows with the same query and engine form one dialogue that '
+                         'participants rate as a whole.'),
+    ('prompt', 'optional', 'Chatbot dialogues: what was asked in this turn. Empty in turn 1 = the query.'),
+]
+
+
+@app.route('/study/download_template/own_data.xlsx')
+@login_required
+def download_own_data_excel():
+    """Excel template for own data: sheet "results" (with examples) and sheet "How to fill in"."""
+    out = BytesIO()
+    import xlsxwriter
+    book = xlsxwriter.Workbook(out, {'in_memory': True})
+    bold = book.add_format({'bold': True, 'bg_color': '#e9ecef'})
+    wrap = book.add_format({'text_wrap': True, 'valign': 'top'})
+    sheet = book.add_worksheet('results')
+    sheet.write_row(0, 0, OWN_DATA_COLUMNS, bold)
+    for i, row in enumerate(OWN_DATA_EXAMPLES, start=1):
+        sheet.write_row(i, 0, row, wrap)
+    sheet.set_column(0, 0, 28)
+    sheet.set_column(1, 9, 14)
+    sheet.set_column(10, 10, 50)
+    sheet.set_column(14, 14, 30)
+    sheet.freeze_panes(1, 0)
+    info = book.add_worksheet('How to fill in')
+    info.write_row(0, 0, ['Column', 'Needed for', 'What to enter'], bold)
+    for i, row in enumerate(OWN_DATA_HELP, start=1):
+        info.write_row(i, 0, row, wrap)
+    n = len(OWN_DATA_HELP) + 2
+    for j, line in enumerate([
+            'One row per result. Delete the example rows and fill in your own; keep the first row (column names).',
+            'Upload the file on the study page under Data Collection & Upload. Check the preview, then confirm.',
+            'Everything from this file is marked "(own data)" in the export and in the methods record.',
+            'Showing your own texts as real AI answers or search results is deception: describe it in your ethics '
+            'application, debrief participants at the end and in your methods section.']):
+        info.write(n + j, 0, line)
+    info.set_column(0, 0, 16)
+    info.set_column(1, 1, 24)
+    info.set_column(2, 2, 100, wrap)
+    book.close()
+    return Response(out.getvalue(), mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    headers={'Content-disposition': 'attachment; filename=rat_own_data_template.xlsx'})
+
 
 @app.route('/study/download_template/<template_type>')
 @login_required
@@ -471,7 +603,7 @@ def download_template(template_type):
 #      the batch folder is removed. Only the batch of this session and study is ever read or deleted.
 #
 BATCH_RE = re.compile(r'^[0-9a-f]{32}$')
-RESULT_EXTENSIONS = ('.zip', '.csv')        # ZIP from the extension, or a CSV with a url column
+RESULT_EXTENSIONS = ('.zip', '.csv', '.xlsx')   # ZIP from the extension, or own data (CSV or Excel)
 
 
 def _is_fetch():
@@ -525,7 +657,7 @@ def _read_results_frame(path):
                 return None
             with z.open('rat_results.csv') as f:
                 return pd.read_csv(f)
-    return pd.read_csv(path)
+    return read_own_table(path)
 
 
 @app.route('/study/<id>/upload_results', methods=['POST'])
@@ -537,7 +669,7 @@ def upload_study_results(id):
     files = [f for f in request.files.getlist('results_file') if f and f.filename]
     bad = [f.filename for f in files if not f.filename.lower().endswith(RESULT_EXTENSIONS)]
     if bad:
-        message = 'ZIP, JSON or CSV files only: ' + ', '.join(bad)
+        message = 'ZIP, Excel or CSV files only: ' + ', '.join(bad)
         if _is_fetch():
             return jsonify({'ok': False, 'error': message}), 400
         flash(message, 'danger')
@@ -600,6 +732,7 @@ def preview_study_upload(id, batch):
         preview_rows.extend(df[types.str.lower() == 'organic'].head(5).to_dict(orient='records'))
         preview_rows.extend(df[types.str.contains('ai_overview', case=False, na=False)].head(3).to_dict(orient='records'))
         preview_rows.extend(df[types.str.contains('ai_source', case=False, na=False)].head(3).to_dict(orient='records'))
+        preview_rows.extend(df[types.str.lower() == 'chatbot'].head(4).to_dict(orient='records'))
         preview_rows.extend(df[types.str.lower() == 'image'].head(3).to_dict(orient='records'))
     else:
         preview_rows = df.head(10).to_dict(orient='records')
@@ -617,6 +750,11 @@ def preview_study_upload(id, batch):
                             ('images', t == 'image')]:
             if int(mask.sum()):
                 summary.append((int(mask.sum()), label))
+        chat = df[t == 'chatbot']
+        if len(chat):                                       # a dialogue (several turns) is one answer
+            keys = [c for c in ('query', 'engine') if c in chat.columns]
+            n = int(chat.drop_duplicates(subset=keys).shape[0]) if keys else len(chat)
+            summary.append((n, 'chatbot answers' + (f' ({len(chat)} turns)' if len(chat) > n else '')))
     for row in preview_rows:                               # 1.0 -> 1
         for k, v in list(row.items()):
             if isinstance(v, float):
@@ -954,6 +1092,8 @@ def update_study_settings(id):
             
 
             study.global_duplicate_filtering = form.global_duplicate_filtering.data
+            if request.form.get('device') in ('desktop', 'mobile', 'mixed'):
+                study.device = request.form['device']
         
             RangeStudy.query.filter_by(study=study.id).delete()
             for r_data in form.ranges.data:

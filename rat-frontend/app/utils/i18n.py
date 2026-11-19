@@ -142,6 +142,7 @@ GERMAN = {
     'A new search query starts here.': 'Hier beginnt eine neue Suchanfrage.',
     'Progress': 'Fortschritt',
     'Tap the picture to see the page at full size. On a larger screen it is easier to read.': 'Tippen Sie auf das Bild, um die Seite in voller Größe zu sehen. Auf einem größeren Bildschirm lässt sie sich leichter lesen.',
+    'This study is made for a computer or tablet. If you can, please take part on a larger screen.': 'Diese Studie ist für einen Computer oder ein Tablet gedacht. Bitte nehmen Sie, wenn möglich, an einem größeren Bildschirm teil.',
 }
 
 SOURCE_TEXTS = list(GERMAN)      # all texts that can be translated, in the order of the editor
@@ -176,6 +177,7 @@ _LATER = {
     'A new search query starts here.': 'Assessment page',
     'Progress': 'Assessment page',
     'Tap the picture to see the page at full size. On a larger screen it is easier to read.': 'Assessment page',
+    'This study is made for a computer or tablet. If you can, please take part on a larger screen.': 'Start page, login and access data',
 }
 
 

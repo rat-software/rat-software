@@ -54,6 +54,7 @@
               <th>Time per result {{ help('participants.time') }}</th>
               <th>Same answer {{ help('participants.same_answer') }}</th>
               <th>Quality</th>
+              <th>Screen {{ help('participants.screen') }}</th>
               <th>Created at</th>
               <th></th>
             </thead>
@@ -77,6 +78,7 @@
                     {% for f in q.get('flags') or [] %}<span class="badge bg-warning text-dark me-1">{{ f }}</span>{% endfor %}
                   {% endif %}
                 </td>
+                <td class="small text-nowrap">{% if p[0].screen_width %}{% if p[0].screen_width < 768 %}<i class="fa-solid fa-mobile-screen me-1" title="phone-sized screen"></i>{% endif %}{{ p[0].screen_width }} px{% else %}–{% endif %}</td>
                 <td>{{ p[0].created_at.strftime('%d.%m.%Y') if p[0].created_at else '–' }}</td>
                 <td class="text-nowrap">
                   <form method="POST" action="{{ url_for('participant_exclusion', id=study.id, participant_id=p[0].id) }}" class="d-inline">

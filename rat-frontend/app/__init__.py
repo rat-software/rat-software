@@ -42,11 +42,12 @@ MARKDOWN_ATTRIBUTES = {
 
 
 @app.template_filter('markdown')
-def render_markdown(text):
-    """Markdown (and simple HTML) -> sanitized HTML: scripts, event handlers and javascript: links are removed."""
+def render_markdown(text, line_breaks=False):
+    """Markdown (and simple HTML) -> sanitized HTML: scripts, event handlers and javascript: links are removed.
+    line_breaks: a single line break is kept (texts written outside Markdown, e.g. AI answers)."""
     if not text:
         return ""
-    html_out = markdown.markdown(str(text), extensions=['tables'])
+    html_out = markdown.markdown(str(text), extensions=['tables'] + (['nl2br'] if line_breaks else []))
     return Markup(nh3.clean(html_out, tags=MARKDOWN_TAGS, attributes=MARKDOWN_ATTRIBUTES,
                             url_schemes={'http', 'https', 'mailto'}, link_rel='noopener noreferrer'))
 

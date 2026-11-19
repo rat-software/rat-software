@@ -38,7 +38,10 @@ A participant is finished when their limit is reached or when no more results ar
 - Excluded participants do not count (see [Follow your study](monitoring.md)).
 - A participant who started a result but has not finished it holds a place for 3 hours. After that, the result can go to someone else.
 
-Plan enough participants: number of results × target ÷ results per participant.
+Plan enough participants: number of results × target ÷ results per participant. The planning line under
+the field does this for you: enter how many results one person rates (filled in from "Results per participant"
+if you set a limit), and it shows about how many participants you need. Plan some more for people who stop
+early.
 
 ## Rank filters
 

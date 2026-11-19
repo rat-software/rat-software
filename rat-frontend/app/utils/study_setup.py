@@ -42,6 +42,15 @@ STEPS = [
          {'value': 'teaching', 'label': 'An exercise for a class',
           'hint': 'A small study students can take part in.'},
      ]},
+    {'id': 'device', 'when': {'goal': HUMAN_GOALS},
+     'ask': 'On which device should participants take part?',
+     'options': [
+         {'value': 'desktop', 'label': 'Computer or tablet',
+          'hint': 'Saved pages are desktop pages. Participants on a phone are asked to use a larger screen.'},
+         {'value': 'mobile', 'label': 'Phone',
+          'hint': 'For studies about mobile search. Today the extension collects desktop results; mobile collection is planned.'},
+         {'value': 'mixed', 'label': 'Both', 'hint': 'Any device. RAT saves the screen width of every participant.'},
+     ]},
     {'id': 'view', 'when': {'goal': ['relevance', 'compare', 'hybrid', 'experiment', 'teaching']},
      'ask': 'When participants open a web result, what should they see?',
      'options': [
@@ -178,6 +187,10 @@ def apply_answers(study, answers, dry_run=False):
                                                                                  and 'organic' not in types)
         if 'organic' in types:
             done.append('Web results are shown ' + ('live' if study.live_link_mode else 'as saved copies'))
+        device = answers.get('device') if answers.get('device') in ('desktop', 'mobile', 'mixed') else 'desktop'
+        study.device = device
+        done.append({'desktop': 'Made for computers and tablets', 'mobile': 'Made for phones',
+                     'mixed': 'Made for any device'}[device])
         whole = answers.get('grouping', 'whole') != 'single'
         study.group_by_query = study.limit_by_query = whole
         study.max_queries_per_participant = 0 if whole else -1

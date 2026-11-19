@@ -58,6 +58,8 @@
                                         {% elif 'ai' in val and 'source' in val %}
                                         <!-- Changed to Green (Success) to match AI Overview -->
                                         <span class="badge bg-success">AI Source</span>
+                                        {% elif val == 'chatbot' %}
+                                        <span class="badge bg-dark">Chatbot</span>
                                         {% else %}
                                         <span class="badge bg-secondary">{{ row[col] }}</span>
                                         {% endif %}

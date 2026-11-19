@@ -58,7 +58,10 @@ def methods_markdown(study):
     out = [f'# Methods record: {study.name}', '',
            f'Study {study.id}, exported {datetime.now():%Y-%m-%d %H:%M} from RAT (Result Assessment Tool). '
            'Generated from the study settings and data; check and adapt it before you use it in a paper.', '',
-           f'Workflow: {MODES.get(study.study_mode or "unselected", study.study_mode)}.', '']
+           f'Workflow: {MODES.get(study.study_mode or "unselected", study.study_mode)}.',
+           'Made for: ' + {'desktop': 'desktop (computer or tablet); participants on a phone were asked to use a larger screen',
+                           'mobile': 'mobile (phone)', 'mixed': 'desktop and mobile'}.get(study.device or 'desktop', study.device) + '.',
+           '']
 
     # data collection
     engines = sorted({e for (e,) in db.session.query(Result.engine_text).filter(Result.study_id == study.id).distinct() if e}
@@ -136,6 +139,11 @@ def methods_markdown(study):
                 reasons = Counter((p.exclusion_reason or 'no reason given') for p in excluded)
                 out.append(f'- Excluded by the researchers: {len(excluded)} (' +
                            '; '.join(f'{r}: {n}' for r, n in reasons.items()) + ')')
+            widths = [p.screen_width for p in participants if p.screen_width]
+            if widths:
+                small = sum(1 for w in widths if w < 768)
+                out.append(f'- Screen width known for {len(widths)} participant(s); {small} of them used a phone-sized '
+                           'screen (narrower than 768 px).')
             if median_time:
                 out.append(f'- Typical time per result (median of the participants\' medians): {median_time} s')
             out.append('')

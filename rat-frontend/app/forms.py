@@ -36,7 +36,7 @@ class UploadResultsForm(FlaskForm):
     results_file = FileField("Upload Scraped Data", 
                              validators=[
                                  InputRequired(), 
-                                 FileAllowed(['zip', 'csv'], 'Please upload the ZIP file(s) from the extension or a CSV file.')
+                                 FileAllowed(['zip', 'csv', 'xlsx'], 'Please upload the ZIP file(s) from the extension, or your own data as Excel or CSV file.')
                              ])
     submit_upload = SubmitField("Upload Data")
 

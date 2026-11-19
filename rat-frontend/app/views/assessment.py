@@ -332,6 +332,10 @@ def assessment(participant_id, study_id):
     pct = max(0, min(100, round(100 * share)))
 
     form = FlaskForm()
+    if request.method == 'POST' and participant.screen_width is None:
+        width = (request.form.get('screen_width') or '').strip()
+        if width.isdigit() and 0 < int(width) < 20000:
+            participant.screen_width = int(width)       # saved with the answers below
     if request.method == 'POST':
         submitted_values = {q.id: (",".join(request.form.getlist(f'question_{q.id}')) if q.questiontype.display == 'multiple_choice' else request.form.get(f'question_{q.id}', '')) for q in study.questions}
         if 'skip' in request.form:

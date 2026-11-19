@@ -239,7 +239,7 @@
                 id="resultsUploadForm">
             {{ upload_form.hidden_tag() }}
             <div class="flex-grow-1">
-              {{ upload_form.results_file(class="form-control", multiple=True, accept=".zip,.csv") }}
+              {{ upload_form.results_file(class="form-control", multiple=True, accept=".zip,.csv,.xlsx") }}
             </div>
             <button type="submit" class="btn btn-success px-4 fw-bold">
               <i class="fa-solid fa-upload me-1"></i> Upload
@@ -247,12 +247,14 @@
           </form>
           <div class="small text-muted mt-1">Several files of one study (e.g. <em>RAT_Export_..._part01.zip</em>, <em>_part02.zip</em> ...): select all of them at once.</div>
           <details class="small mt-2" id="own-data">
-            <summary class="fw-bold">Import your own data instead (CSV) {{ help('study.own_data') }}</summary>
+            <summary class="fw-bold">Import your own data instead (Excel or CSV) {{ help('study.own_data') }}</summary>
             <div class="mt-2">
-              Your own list of web addresses, AI answers, AI sources or images, e.g. for an experiment. Fill in the
-              <a href="{{ url_for('download_manual_template') }}">CSV template</a> (one row per result: search query, type
-              <code>organic</code> / <code>ai_overview</code> / <code>ai_source</code> / <code>image</code>, rank, title, URL,
-              snippet, AI text) and upload it here. A file with only a column <code>url</code> also works.
+              Your own list of web addresses, AI answers, chatbot answers or dialogues, AI sources or images, e.g. for an
+              experiment. Fill in the <a href="{{ url_for('download_own_data_excel') }}">Excel template</a> (with
+              explanations and examples) or the <a href="{{ url_for('download_manual_template') }}">CSV template</a>: one
+              row per result with search query, type <code>organic</code> / <code>ai_overview</code> /
+              <code>chatbot</code> / <code>ai_source</code> / <code>image</code>, rank, title, URL, snippet, answer text
+              (Markdown works). Upload it here. A file with only a column <code>url</code> also works.
               RAT saves the pages of the URLs as usual. Own data is marked "(own data)" in the search engine column of the
               export and in the methods record.
               <a href="{{ url_for('help_page', page='upload', _anchor='import-your-own-data') }}" target="_blank">Help</a>
@@ -454,6 +456,17 @@
               <div class="rat-step-heading mt-2 mb-3">
                 <span class="badge rounded-pill bg-primary me-2">1</span><span class="fw-bold text-dark">What participants assess</span>
                 <div class="small text-muted ms-4 ps-2">Which results, and whether they see saved pages or the live website.</div>
+              </div>
+
+              <div class="mb-4 d-flex flex-wrap align-items-center gap-2" id="device-setting">
+                <label class="form-label fw-bold text-dark mb-0" for="device">Made for {{ help('study.device') }}</label>
+                <select class="form-select form-select-sm w-auto border-secondary" id="device" name="device">
+                  <option value="desktop" {{ 'selected' if (study.device or 'desktop') == 'desktop' }}>Desktop (computer or tablet)</option>
+                  <option value="mobile" {{ 'selected' if study.device == 'mobile' }}>Mobile (phone)</option>
+                  <option value="mixed" {{ 'selected' if study.device == 'mixed' }}>Both, desktop and mobile</option>
+                </select>
+                <span class="small text-muted">Desktop: participants on a phone are asked to use a larger screen. The screen
+                  width of every participant is saved.</span>
               </div>
                       <!-- HIER EINGEFÜGT: Die Live Link Mode Card -->
                       <div class="card mb-4 shadow-sm" id="live-mode-banner-card" style="border: 2px solid #0d6efd; background-color: #f8fbff;">
@@ -769,6 +782,15 @@
                         </label>
                         <input type="number" min="1" max="100" class="form-control form-control-sm border-secondary w-50" id="ratings_per_item"
                                name="ratings_per_item" placeholder="empty = no limit" value="{{ study.ratings_per_item or '' }}">
+                        {# planning help: how many participants are needed (not saved, no name) #}
+                        <div class="small mt-2 d-flex flex-wrap align-items-center gap-1" id="participants-calc">
+                          <i class="fa-solid fa-calculator text-secondary me-1" aria-hidden="true"></i>
+                          <label for="calc-per-person" class="mb-0">Planning: one person rates about</label>
+                          <input type="number" min="1" max="10000" id="calc-per-person" value="30"
+                                 class="form-control form-control-sm d-inline-block" style="width: 5.5em;">
+                          <span>results</span>
+                          <span class="ms-1" id="calc-result" aria-live="polite"></span>
+                        </div>
                       </div>
 
                       <div id="adv_workload_global_dedup" class="form-check form-switch mb-2">
@@ -2186,6 +2208,30 @@
       if (itemLimit) text += `, but no more than ${itemLimit} results in total`;
       const target = parseInt(val('ratings_per_item'), 10) || 0;
       if (target) text += `. Each result is given to ${target} participant${target === 1 ? '' : 's'}, then no longer`;
+      // planning help: results of the chosen types x ratings / results per person
+      const COUNTS = {organic: {{ results or 0 }}, ai_overview: {{ results_ai or 0 }}, ai_source: {{ ai_source_count or 0 }},
+                      chatbot: {{ results_chatbot or 0 }}, image: {{ results_image or 0 }}, serp: {{ results_serp or 0 }}};
+      const chosen = [...form.querySelectorAll('input[name="assessment_result_types"]:checked')].map(c => c.value);
+      const items = chosen.reduce((n, t) => n + (COUNTS[t] || 0), 0);
+      const perInput = document.getElementById('calc-per-person');
+      if (itemLimit && document.activeElement !== perInput) perInput.value = itemLimit;
+      const perPerson = parseInt(perInput.value, 10) || 0;
+      const calc = document.getElementById('calc-result');
+      if (!items) {
+        calc.textContent = '→ choose the result types (and upload results) to see how many participants you need.';
+      } else if (perPerson) {
+        const ratings = target || 1;
+        const per = Math.min(perPerson, items);
+        const people = Math.ceil(items * ratings / per);
+        const many = n => `<strong>${n} participant${n === 1 ? '' : 's'}</strong>`;
+        calc.innerHTML = (perPerson >= items
+          ? `→ one person can rate all ${items} results: ${many(people)} for ${ratings} rating${ratings === 1 ? '' : 's'} per result`
+          : `→ ${items} results × ${ratings} rating${ratings === 1 ? '' : 's'} ÷ ${per} per person ≈ ${many(people)}`)
+          + ', plus some who stop early.'
+          + (depth || rs.length ? ' (Rank filters lower the number of results.)' : '');
+      } else {
+        calc.textContent = '';
+      }
       box.innerHTML = '<i class="fa-solid fa-circle-info me-1"></i> ' + text + '.';
       // settings that exclude each other
       const problems = [];

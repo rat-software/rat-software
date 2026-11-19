@@ -347,3 +347,17 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 .rat-tour-target { outline: 3px solid #0d6efd; outline-offset: 4px; border-radius: 6px; }
 .rat-tour-popover { max-width: 340px; box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .2); }
 .rat-tour-popover .popover-header { font-weight: 700; }
+
+/* shown on phones only (e.g. "please use a larger screen" in desktop studies) */
+.rat-phone-only { display: none; }
+@media (max-width: 767.98px) { .rat-phone-only { display: block; } }
+
+/* chatbot dialogues (own data): prompts right, answers left */
+.rat-dialogue { display: flex; flex-direction: column; gap: .75rem; }
+.rat-turn { display: flex; gap: .6rem; align-items: flex-start; }
+.rat-turn > i { margin-top: .35rem; color: #6c757d; width: 1.1rem; text-align: center; }
+.rat-turn > div { border-radius: 12px; padding: .5rem .8rem; max-width: 90%; }
+.rat-turn > div > p:last-child { margin-bottom: 0; }
+.rat-turn-user { flex-direction: row-reverse; }
+.rat-turn-user > div { background: #e7f1ff; }
+.rat-turn-bot > div { background: #f8f9fa; border: 1px solid #dee2e6; }

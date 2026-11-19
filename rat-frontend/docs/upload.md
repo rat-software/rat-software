@@ -63,21 +63,33 @@ Use a browser profile without personal logins. Recaptured pages are marked in th
 ## Import your own data
 
 Besides the extension's ZIP files, a study can take results you bring yourself, for example a list of web
-addresses or texts for an experiment.
+addresses, AI answers or chatbot dialogues for an experiment.
 
-1. On the study page, open **Import your own data instead (CSV)** and download the **CSV template**.
+1. On the study page, open **Import your own data instead (Excel or CSV)** and download the **Excel template**
+   (recommended: it explains every column and has examples) or the **CSV template**.
 2. Fill in one row per result:
-   - `query`: the search query the result belongs to (participants see it)
-   - `engine`, `country`, `lang`: describe the source, e.g. `own`, `de`, `de`
-   - `type`: `organic` (a web page), `ai_overview` (a text shown as AI answer, in `ai_full_text`),
-     `ai_source` (a page cited by the AI answer above it), `image` (with `image_url`)
+   - `query`: the search query the result belongs to (participants see it), or the topic of a chatbot dialogue
+   - `engine`, `country`, `lang`: describe the source, e.g. `own`, `us`, `en` or `chatgpt`, `xx`, `xx`
+   - `type`: `organic` (a web page), `ai_overview` (an AI answer of a search engine, text in `ai_full_text`),
+     `chatbot` (a chatbot answer, text in `ai_full_text`), `ai_source` (a page cited by the AI answer above it),
+     `image` (with `image_url`)
    - `rank`, `title`, `url`, `snippet`: as in a result list
-3. Save the file as CSV (UTF-8) and upload it like an extension file. Check the preview, then **Confirm Import**.
+   - `ai_full_text`: the answer text. Markdown works (`**bold**`, lists with `- `, links `[text](https://...)`);
+     line breaks are kept.
+3. Save the file (Excel, or CSV in UTF-8) and upload it like an extension file. Check the preview, then
+   **Confirm Import**.
+
+### Chatbot dialogues
+
+A chatbot answer can be one answer or a whole dialogue. For a dialogue, give each turn its own row with the
+same `query` and `engine`, the number of the turn in `turn` (1, 2, 3 ...) and what was asked in `prompt`.
+Participants see the dialogue as one result: questions on the right, answers on the left. In turn 1 an empty
+`prompt` means the query.
 
 A file with only a column `url` also works: every address becomes an organic result of the search query
 "Manual Import".
 
-RAT saves the pages of the addresses as usual (not in Live Link mode). Everything from a CSV file is marked
+RAT saves the pages of the addresses as usual (not in Live Link mode). Everything from a CSV or Excel file is marked
 "(own data)" in the search engine column of the export, and the methods record says how many items were your own.
 
 If you present made-up content as real (e.g. your own text as an AI answer), this is deception: describe it

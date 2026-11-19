@@ -320,6 +320,7 @@ class Participant(db.Model):
     excluded = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     exclusion_reason = db.Column(db.String(255))
     consent_at = db.Column(db.DateTime)                # agreed to the study's consent text
+    screen_width = db.Column(db.Integer)                # width of the browser window (CSS px) at the first answer
 
 
 class Query(db.Model):
@@ -614,7 +615,8 @@ class Study(db.Model):
     classification_notified_at = db.Column(db.DateTime)
     pre_survey_json = db.Column(db.Text, nullable=True)
     post_survey_json = db.Column(db.Text, nullable=True)
-    is_example = db.Column(db.Boolean, default=False)        # the example study of a new account (not counted in statistics)    
+    is_example = db.Column(db.Boolean, default=False)        # the example study of a new account (not counted in statistics)
+    device = db.Column(db.String(10), nullable=False, default='desktop', server_default='desktop')  # desktop / mobile / mixed    
     
 
 

@@ -740,6 +740,7 @@ class StudyReport:
                 'Joined': p.created_at, 'Consent Given': p.consent_at, 'Unit': n['unit'], 'Finished': n['closed'], 'Skipped': n['skipped'],
                 'Open': n['open'], 'Seconds per Result (median)': q.get('seconds_per_item'),
                 'Same Answer Share (max)': q.get('same_answer_share'), 'Quality Hints': ', '.join(q.get('flags', [])),
+                'Screen Width (px)': p.screen_width,
                 'Excluded': 1 if p.excluded else 0, 'Exclusion Reason': p.exclusion_reason or '',
             })
         return pd.DataFrame(rows)

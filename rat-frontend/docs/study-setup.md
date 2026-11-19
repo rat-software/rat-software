@@ -19,6 +19,21 @@ a few questions with answer buttons and sets up the study from your answers:
 The assistant uses fixed rules, not an AI: the same answers always give the same setup. Before the study is made
 it shows a summary; **Change my last answer** goes back. All of it can be changed on the study page.
 
+## Device
+
+**Made for** (step 1 of the study page) says on which device participants should take part:
+
+- **Desktop (computer or tablet)**, the default: participants on a phone see a request to use a larger screen
+  on the start page. They can still take part.
+- **Mobile (phone)** or **Both**: no request.
+
+RAT saves the width of every participant's browser window with the first answer: on the
+[participant list](monitoring.md#screen-width), in the export and in the methods record. In desktop studies,
+participants with a phone-sized screen get the quality hint "small screen".
+
+Today the browser extension collects desktop result pages. Collecting mobile result pages (as Google or Bing
+show them on a phone) is planned.
+
 ## When participants take part
 
 Once the first participant has joined, the study page shows progress, analysis and export first. The setup (data,

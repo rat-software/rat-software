@@ -249,7 +249,7 @@
       <div class="card-header">
         <b>{{ _t('AI Generated Answer') }}</b>
       </div>
-      <div class="card-body" style="white-space: pre-wrap; word-wrap: break-word;">
+      <div class="card-body" style="word-wrap: break-word;{{ '' if task_item.answer_html else ' white-space: pre-wrap;' }}">
         {{ task_item.answer_html | safe if task_item.answer_html else task_item.answer }}
       </div>
     </div>
@@ -287,7 +287,7 @@
       <div class="card-header">
         <b>{{ _t('Chatbot Generated Answer') }}</b>
       </div>
-      <div class="card-body" style="white-space: pre-wrap; word-wrap: break-word;">
+      <div class="card-body" style="word-wrap: break-word;{{ '' if task_item.answer_html else ' white-space: pre-wrap;' }}">
         {{ task_item.answer_html | safe if task_item.answer_html else task_item.answer }}
       </div>
     </div>
@@ -424,6 +424,9 @@
 
     <form method="POST" id="assessment-form" novalidate>
       {{ form.hidden_tag() }}
+      {# width of the browser window: saved once per participant (export, participants page) #}
+      <input type="hidden" name="screen_width" id="rat-screen-width">
+      <script>document.getElementById('rat-screen-width').value = Math.round(window.innerWidth || 0);</script>
 
       {% for answer in answers %}
       {% set question = answer.question %}

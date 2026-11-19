@@ -29,6 +29,9 @@ MIN_ITEMS_FOR_SPEED = 3
 CHOICE_TYPES = ('true_false', 'likert_scale', 'multiple_choice', 'single_choice')
 
 
+SMALL_SCREEN = 768             # px: narrower browser windows are usually phones
+
+
 def _item_key(row):
     for t in ITEM_TYPES:
         value = getattr(row, t.fk)
@@ -82,4 +85,9 @@ def participant_quality(study):
             q['flags'].append('fast')
         if q['same_answer_share'] is not None and q['same_answer_share'] >= SAME_SHARE:
             q['flags'].append('same answer')
+    if (study.device or 'desktop') == 'desktop':
+        small = {pid for (pid,) in db.session.query(Participant.id).join(participant_study)
+                 .filter(participant_study.c.study == study.id, Participant.screen_width < SMALL_SCREEN)}
+        for pid in small & set(out):
+            out[pid]['flags'].append('small screen')
     return out, study_median
