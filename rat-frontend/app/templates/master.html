@@ -94,6 +94,7 @@
             {{ nav_link('dashboard', 'Dashboard', 'fa-regular fa-map') }}
             {{ nav_link('new_study', 'New RAT Study', 'fa-regular fa-square-plus') }}
             {{ nav_link('new_qs_study_wizard', 'New Query Sampler Study', 'fa-regular fa-square-plus') }}
+            {{ nav_link('help_page', 'Help', 'fa-solid fa-book-open') }}
           </ul>
           <ul class="navbar-nav ms-auto">
 
@@ -257,6 +258,24 @@
         }
         return new bootstrap.Tooltip(el, { trigger: 'hover focus' });
       })
+
+      // Help buttons (help() in app/utils/help_texts.py): click or tap opens the text with a
+      // "Learn more" link; a second click, Escape or a click elsewhere closes it; only one is open at a time
+      document.querySelectorAll('.rat-help[data-bs-toggle="popover"]').forEach(el => {
+        const pop = new bootstrap.Popover(el, { trigger: 'manual', html: true, placement: 'auto', container: 'body' });
+        el.addEventListener('click', e => {
+          e.preventDefault(); e.stopPropagation();
+          document.querySelectorAll('.rat-help[aria-describedby]').forEach(o => { if (o !== el) bootstrap.Popover.getInstance(o)?.hide(); });
+          pop.toggle();
+        });
+      });
+      document.addEventListener('click', e => {
+        if (e.target.closest('.popover')) return;
+        document.querySelectorAll('.rat-help[aria-describedby]').forEach(o => bootstrap.Popover.getInstance(o)?.hide());
+      });
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') document.querySelectorAll('.rat-help[aria-describedby]').forEach(o => bootstrap.Popover.getInstance(o)?.hide());
+      });
 
       // Functions for handling loading state
       function loading() {

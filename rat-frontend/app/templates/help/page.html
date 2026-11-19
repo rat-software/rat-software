@@ -1,0 +1,28 @@
+{% extends "master.html" %}
+
+{% block title %}{{ title }} – RAT help{% endblock %}
+
+{% block content %}
+<div class="row">
+  <nav class="col-12 col-lg-3 mb-4" aria-label="Help pages">
+    <div class="card shadow-sm">
+      <div class="card-header fw-bold"><i class="fa-solid fa-book-open me-2"></i>Help</div>
+      <div class="list-group list-group-flush small">
+        {% for t, p in pages %}
+        <a class="list-group-item list-group-item-action {{ 'active' if p == page }}" href="{{ url_for('help_page', page=p) }}"
+           {% if p == page %}aria-current="page"{% endif %}>{{ t }}</a>
+        {% endfor %}
+      </div>
+    </div>
+  </nav>
+  <article class="col-12 col-lg-9">
+    <div class="card shadow-sm">
+      <div class="card-body rat-help-page">
+        {{ html }}
+      </div>
+    </div>
+    <p class="small text-muted mt-2">This help is part of RAT and describes this version. It is also published in the
+      <a href="https://result-assessment-tool-rat.gitbook.io/result-assessment-tool-rat-docs" target="_blank" rel="noopener">RAT knowledge base</a>.</p>
+  </article>
+</div>
+{% endblock %}

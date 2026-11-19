@@ -57,7 +57,7 @@
                     <div class="mt-4">
                          <label for="new_keywords" class="form-label fw-bold">
                             {{ form.new_keywords.label.text }}
-                            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Add additional seed keywords to this study. This will trigger a new background generation process for these specific terms."></i>
+                            {{ help('qs.more_seeds') }}
                         </label>
                         {{ form.new_keywords(class="form-control", rows=5, placeholder="Enter one keyword per line...") }}
                     </div>

@@ -1,0 +1,55 @@
+# For administrators
+
+This page is for super admins who run a RAT server. To open the tools: Dashboard, tab **Analytics & Export**, then **Open logs** or **System status**. Installation and updates are described in `README.md` and `UPGRADE.md` in the repository.
+
+## Logs
+
+Every RAT process (web app, export worker, scraper, classifiers, Query Sampler) writes log lines into a log file on its server and into the RAT database.
+
+To find a problem:
+
+1. Click **Open logs**.
+2. Choose the view:
+   - **Database (all servers)**: lines of all servers together. Use this view first.
+   - **Log files (this server)**: the log files on the frontend server. Use it when the database was not reachable.
+3. Choose the **Day** and filter by **Level (at least)**, **Text**, **From** / **To** (time), **Components**, **Server** or source. Click **Filter**; **Reset** clears the filters.
+4. Click a level badge (e.g. ERROR) to show that level and above. Long messages (e.g. error traces) open with "more line(s)".
+
+You can download a whole day as a file. For today, **Refresh every 30 s** keeps the view up to date.
+
+Good to know:
+
+- The database keeps lines from level INFO up, for 30 days.
+- If the database was unreachable, the missing lines are only in the log file of that server.
+- Sent e-mails are logged with recipient and subject.
+- When you report an error to the RAT team, include the time and the message from the log.
+
+## System status
+
+**System status** gives a quick overview:
+
+- **Servers**: every server and part that wrote into the central log in the last 7 days, with the time of its last line and the warnings and errors of the last 24 hours. **show problems** opens the matching log lines. "quiet" means nothing was logged for more than 30 minutes. That can be normal; if work is waiting at the same time, check that the services on that server are running.
+- **Waiting work**: search result pages to scrape, result pages, AI source pages and images to save, classifier runs, exports and study deletions.
+- **Disk space and e-mail**: free space of the export, storage and log folders ("low" below 5 GB) and whether e-mail is set up.
+
+If many result pages are waiting and the server that saves pages is quiet, researchers see no progress in their studies.
+
+## E-mail
+
+RAT sends e-mails for:
+
+- account confirmation and password reset,
+- finished exports (with the download link),
+- studies whose data collection or classification is finished (once per study, to its researchers).
+
+To set it up, enter the mail settings in `rat-frontend/.env`: `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_SSL`, `MAIL_USERNAME`, `MAIL_PASSWORD` and the sender `SECURITY_EMAIL_SENDER`. Set `RAT_BASE_URL` to the address of your RAT, so links in e-mails work. Restart the web app and the export worker.
+
+To test it, run on the frontend server:
+
+```bash
+flask --app app check-setup --mail-to <your e-mail address>
+```
+
+It sends a test e-mail and checks other settings. Every line should say `OK`.
+
+`MAIL_SIMULATE=true` writes e-mails to the log instead of sending them. Use it only for local tests, never on a server. System status shows "simulated" in this case, and "not set up" if the server or password is missing.

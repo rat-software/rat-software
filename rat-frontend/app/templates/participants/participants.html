@@ -48,11 +48,11 @@
               <th>#</th>
               <th>Name</th>
               {% if has_panel %}<th>Panel ID</th>{% endif %}
-              <th>Finished <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Number of results (or search queries) this participant has finished."></i></th>
-              <th>Open <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Still to do for this participant."></i></th>
-              <th>Skipped <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Results the participant explicitly skipped (e.g. broken link)."></i></th>
-              <th>Time per result <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Median seconds between two finished results (first result and breaks over 30 minutes left out)."></i></th>
-              <th>Same answer <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Highest share of one answer in a choice question (from 8 results on)."></i></th>
+              <th>Finished {{ help('participants.finished') }}</th>
+              <th>Open {{ help('participants.open') }}</th>
+              <th>Skipped {{ help('participants.skipped') }}</th>
+              <th>Time per result {{ help('participants.time') }}</th>
+              <th>Same answer {{ help('participants.same_answer') }}</th>
               <th>Quality</th>
               <th>Created at</th>
               <th></th>
@@ -91,7 +91,6 @@
                               onclick="var r = prompt('Reason for excluding {{ p[0].name }} (goes into the export):', this.form.reason.value); if (r === null) return false; this.form.reason.value = r;">Exclude</button>
                     {% endif %}
                   </form>
-                  <a href="{{url_for('participant', id=p[0].id)}}" class="btn btn-sm btn-outline-primary">View</a>
                   <form method="POST" action="{{ url_for('delete_participant', id=p[0].id) }}" class="d-inline"
                         onsubmit="return confirm('Delete {{ p[0].name }} with all answers and survey answers permanently? Use this for a deletion request. This cannot be undone.');">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -126,8 +126,9 @@ class TestUploadResultsFileAllowed(unittest.TestCase):
     def test_zip_file_is_allowed(self):
         self.assertTrue(self._validate('data.zip').validate())
 
-    def test_json_file_is_allowed(self):
-        self.assertTrue(self._validate('data.json').validate())
+    def test_json_file_is_rejected(self):
+        # results come as ZIP (extension) or CSV; JSON could not be read and is no longer offered
+        self.assertFalse(self._validate('data.json').validate())
 
     def test_csv_file_is_allowed(self):
         self.assertTrue(self._validate('data.csv').validate())

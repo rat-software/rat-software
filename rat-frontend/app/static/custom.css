@@ -314,3 +314,13 @@ button:hover .hover-text {
 
 /* study page: the unsaved-changes bar stays behind open dialogs */
 body.rat-modal-open .floating-save-warning { display: none !important; }
+
+/* help: question-mark buttons and help pages */
+.rat-help { color: #6c7a89; font-size: .9em; line-height: 1; text-decoration: none; vertical-align: baseline; }
+.rat-help:hover, .rat-help:focus-visible { color: #33526d; }
+.popover { max-width: 340px; }
+.rat-help-page h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 1rem; }
+.rat-help-page h2 { font-size: 1.2rem; font-weight: 700; margin-top: 1.8rem; scroll-margin-top: 110px; }
+.rat-help-page h3 { font-size: 1.05rem; font-weight: 700; margin-top: 1.2rem; scroll-margin-top: 110px; }
+.rat-help-page table { margin-bottom: 1rem; }
+.rat-help-page table td, .rat-help-page table th { border: 1px solid #dee2e6; padding: .3rem .5rem; }

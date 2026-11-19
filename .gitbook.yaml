@@ -1,0 +1,7 @@
+# GitBook Git Sync: the knowledge base is built from the help pages that RAT shows at /help.
+# Edit them in the repository (rat-frontend/docs), not in GitBook, so RAT and the knowledge base stay the same.
+root: ./rat-frontend/docs/
+
+structure:
+  readme: README.md
+  summary: SUMMARY.md

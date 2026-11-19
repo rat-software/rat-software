@@ -87,7 +87,7 @@
       <div class="card-body">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Results Statistics
-            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Overview of collected data amounts and processing status."></i>
+            {{ help('analysis.results') }}
         </div>
         <div class="py-2">
           <table class="table table-striped table-borderless">
@@ -106,7 +106,7 @@
       <div class="card-body">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Evaluation Statistics
-            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Summary of human assessment progress and completion rates."></i>
+            {{ help('analysis.assessments') }}
         </div>
         <div class="py-2">
           <table class="table table-striped table-borderless">
@@ -142,8 +142,7 @@
       <div class="card-body">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Agreement between raters
-            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top"
-               title="Krippendorff's alpha over all results rated by at least two participants (excluded participants and skipped results left out). 0.80 or more: reliable; 0.667 to 0.80: only for tentative conclusions; below: not reliable."></i>
+            {{ help('analysis.agreement') }}
         </div>
         {% if agreement.coverage %}
         <p class="small mt-2 mb-2"><strong>{{ agreement.coverage.enough }}</strong> of {{ agreement.coverage.total }} results have
@@ -203,7 +202,7 @@
       <div class="card-body">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Query Evaluation Monitor
-            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="How far each search query is: Items = results of the query that can be assessed; Users Finished = participants who completed the query; Active = participants working on it now; Progress = share of items assessed at least once."></i>
+            {{ help('analysis.queries') }}
         </div>
         
         <div class="table-responsive mt-3">
@@ -253,7 +252,7 @@
       <div class="card-header bg-white border-bottom-0 pt-3">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> {{ question.title }}
-            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Distribution of participant answers for this specific question."></i>
+            {{ help('analysis.answers') }}
         </div>
         <ul class="nav nav-tabs card-header-tabs" id="qTab-{{ question.question_id }}" role="tablist">
           {% for type_name in question.by_type.keys() %}
@@ -341,7 +340,7 @@
       <div class="card-body">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Organic Results Overlap between Search Engines
-            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Measures how many exact same URLs appear in multiple search engines."></i>
+            {{ help('analysis.overlap') }}
         </div>
         <table class="table table-striped table-borderless mt-2 rat-datatable">
           <thead class="table-light"><tr><th>Search Engine Pair</th><th>SE 1 exclusive</th><th>SE 2 exclusive</th><th>Overlap</th><th>Total</th></tr></thead>
@@ -365,7 +364,7 @@
       <div class="card-header bg-white border-bottom-0 pt-3">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Classifier: {{ classifier_name }}
-            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Distribution of scores/labels assigned by this automated algorithm."></i>
+            {{ help('analysis.classifier') }}
         </div>
         <ul class="nav nav-tabs card-header-tabs" id="clfTab-{{ classifier_name | slugify }}" role="tablist">
           {% for source_type in types_bundle.source_types.keys() | sort %}
@@ -454,7 +453,7 @@
       <div class="card-body">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Top Domains (Organic)
-            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Most frequent domains across all organic results."></i>
+            {{ help('analysis.domains') }}
         </div>
         <div class="py-2">
           <table class="table table-striped table-borderless table-sm rat-datatable" style="table-layout: fixed;">
@@ -488,7 +487,7 @@
       <div class="card-body">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Top Domains (AI Sources)
-            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Most frequent domains cited as references within AI Overviews."></i>
+            {{ help('analysis.ai_domains') }}
         </div>
         <div class="py-2">
           <table class="table table-striped table-borderless table-sm rat-datatable" style="table-layout: fixed;">

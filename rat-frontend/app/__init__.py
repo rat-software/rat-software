@@ -81,6 +81,8 @@ mail.init_app(app)
 from app.utils import rat_log as _rat_log  # noqa: E402
 from app.utils import i18n as _i18n  # noqa: E402
 _i18n.init_app(app)
+from app.utils import help_texts as _help_texts  # noqa: E402
+_help_texts.init_app(app)
 _rat_log.setup(app)
 
 from app.models import User, Role
@@ -109,7 +111,7 @@ def internal_server_error(e):
 
 from .views import (dashboard, study, question,
                     assessment, analysis, participant, export, query, query_sampler, url_filters,
-                    recapture, logs)
+                    recapture, logs, help)
 from . import cli  # noqa: E402,F401  (flask schema-check)
 from .utils import extension  # noqa: E402,F401  (extension_version in templates)
 from .utils.access import block_participants_of_deleted_study  # noqa: E402

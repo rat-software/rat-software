@@ -212,6 +212,15 @@ sudo systemctl enable --now rat-export-worker.service
 - **End page:** a standard thank-you if no completion text is set; progress names the unit (search queries
   or results). Login with name and code ignores capitals and spaces (phones).
 - **Account e-mails:** subjects start with "RAT:", HTML and plain text say the same.
+- **Help inside RAT:** "Help" in the menu and a question-mark button next to settings (text plus "Learn more").
+  The help pages are the Markdown files in `rat-frontend/docs` (shown at `/help`). The same files can feed the
+  GitBook knowledge base via GitBook Git Sync (`.gitbook.yaml` at the repository root): edit the help in the
+  repository, not in GitBook. Short help texts: `rat-frontend/app/utils/help_texts.py`.
+- **"Ready to start?"** on the study page: what is required, recommended or optional for the chosen scenario.
+- **Study page in the order participants experience it:** 1 what is assessed, 2 the assessment page, 3 before
+  and after the assessment (title, language, welcome, consent, surveys, last page), 4 how much each participant
+  assesses. Terms follow the glossary (`rat-frontend/docs/glossary.md`).
+- **Survey questions keep their id** when surveys are edited, so stored answers stay with the right question.
 - **Outdated extension:** when uploaded results come from an older extension than the one RAT offers, the
   import message says so.
 

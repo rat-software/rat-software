@@ -450,7 +450,11 @@ def get_answer_stats(study):
 
         if study.participants:
             q_base = q_base.filter(Answer.participant_id.isnot(None))
-            
+        # like agreement and assignment: answers of excluded participants do not count
+        from app.models import Participant as _Participant
+        q_base = q_base.filter(~Answer.participant_id.in_(
+            db.session.query(_Participant.id).filter(_Participant.excluded.is_(True))))
+
         results = q_base.all()
         
         if not results: continue

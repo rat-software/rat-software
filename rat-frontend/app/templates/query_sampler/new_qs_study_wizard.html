@@ -14,12 +14,10 @@
 </style>
 {% endblock %}
 
-{% macro render_field(field, field_class, placeholder="", tooltip="") %}
+{% macro render_field(field, field_class, placeholder="", help_key="") %}
 <label class="form-label fw-bold" for="{{ field.id }}">
   {{ field.label.text }}
-  {% if tooltip %}
-  <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ tooltip }}"></i>
-  {% endif %}
+  {% if help_key %}{{ help(help_key) }}{% endif %}
 </label>
 {{ field(class_=field_class, placeholder=placeholder) }}
 {% if field.errors %}
@@ -44,20 +42,20 @@
         <div class="card-body">
 
           <div class="mb-3">
-            {{ render_field(form.name, "form-control", tooltip="Enter a clear, recognizable name for your query sampling project.") }}
+            {{ render_field(form.name, "form-control", help_key='qs.name') }}
           </div>
           <div class="mb-3">
-            {{ render_field(form.description, "form-control", placeholder="Optional description...", tooltip="Optional. Add notes or context about the goals of this sampling study.") }}
+            {{ render_field(form.description, "form-control", placeholder="Optional description...", help_key='qs.description') }}
           </div>
 
           <hr class="my-4">
 
           <div class="row">
             <div class="col-md-6 mb-3">
-              {{ render_field(form.geotargets, "form-select", placeholder="Select a country...", tooltip="Select the geographic region. This affects search volume and localized keyword suggestions from the API.") }}
+              {{ render_field(form.geotargets, "form-select", placeholder="Select a country...", help_key='qs.country') }}
             </div>
             <div class="col-md-6 mb-3">
-              {{ render_field(form.languages, "form-select", placeholder="Select a language...", tooltip="Select the language setting for the Google Ads API keyword generation.") }}
+              {{ render_field(form.languages, "form-select", placeholder="Select a language...", help_key='qs.language') }}
             </div>
           </div>
 
@@ -72,7 +70,7 @@
             </span>
             <label class="form-label fw-bold" for="{{ form.seed_keywords.id }}">
                 {{ form.seed_keywords.label.text }}
-                <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Enter base keywords that will serve as the starting point for generating new query ideas. Put each keyword on a new line."></i>
+                {{ help('qs.seeds') }}
             </label>
             {{ form.seed_keywords(class_="form-control", rows=6, placeholder="Enter one keyword per line...") }}
             {% if form.seed_keywords.errors %}
@@ -89,7 +87,7 @@
           <div class="mb-3">
             <label class="form-label fw-bold" for="{{ form.query_list.id }}">
                 {{ form.query_list.label.text }}
-                <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Alternatively, you can upload a CSV file containing a 'query' column with your seed keywords."></i>
+                {{ help('qs.csv') }}
             </label>
             {{ form.query_list(class_="form-control") }}
 

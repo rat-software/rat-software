@@ -13,12 +13,10 @@
 
 {% block content %}
 
-{% macro render_create_study_fields(field, field_class, tooltip="") %}
+{% macro render_create_study_fields(field, field_class, help_key="") %}
 <label class="form-label fw-bold" for="{{ field.id }}">
   {{ field.label.text }}
-  {% if tooltip %}
-  <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" data-bs-html="true" title="{{ tooltip }}"></i>
-  {% endif %}
+  {% if help_key %}{{ help(help_key) }}{% endif %}
 </label>
 {{ field(class_=field_class) }}
 
@@ -55,11 +53,11 @@
         <div class="card-body">
 
           <div class="mb-3">
-            {{ render_create_study_fields(form.name, "form-control", tooltip="Enter the title of your study.<br/> Choose a concise name that accurately reflects the focus of your research.") }}
+            {{ render_create_study_fields(form.name, "form-control", help_key='new_study.name') }}
           </div>
 
           <div class="mb-3">
-            {{ render_create_study_fields(form.description, "form-control", tooltip="Provide a brief description of your study. May include the main objectives and any relevant details.") }}
+            {{ render_create_study_fields(form.description, "form-control", help_key='new_study.description') }}
           </div>
 
           <div class="mt-5">

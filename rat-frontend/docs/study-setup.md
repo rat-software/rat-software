@@ -1,0 +1,74 @@
+# Set up a study
+
+After you have [uploaded your results](upload.md), you set up the study in the section **Configuration & Design** of the study page. The box **Ready to start?** at the top of the study page shows what is still missing.
+
+## Choose the scenario
+
+The scenario decides which parts of the study page you see. See also [Which scenario fits my study](README.md#which-scenario-fits-my-study).
+
+1. Open the study page.
+2. Under **Choose the scenario**, open the list **Choose a workflow scenario...**.
+3. Choose one:
+    - **Human Assessment Studies**: participants assess the results with your questions.
+    - **Automatic Classification of Results**: classifiers analyse the results; no participants.
+    - **Hybrid Research (Automated Classifiers + Human Assessment)**: both.
+4. Click **Save Study Configurations**.
+
+With **Human Assessment** and **Hybrid** you get the section **Human Assessment Settings** and the section **Launch & Invite Participants**. With **Automatic Classification** and **Hybrid** you get **Automated Classifiers** (see [Classifiers and LLM tasks](classifiers.md)).
+
+You can switch the scenario later. What is already saved in the hidden sections is kept and comes back when you switch again. Changes you have not saved yet are lost.
+
+Some settings are only shown when you switch on **Enable Advanced Options (Filters, Custom Limits, etc.)**: URL filters, rank filters and most limits. A yellow badge such as "2 advanced setting(s) active" tells you that saved advanced settings still apply while they are hidden.
+
+## Live Link mode
+
+Only in the scenario **Human Assessment**. Optional.
+
+Normally RAT saves a copy of every result page (a [saved page](glossary.md#saved-page)), and participants see this copy. In Live Link mode RAT saves nothing: participants open the current web page instead.
+
+- The study can start at once. You do not wait for the pages to be saved.
+- The pages may have changed since the search. Note this in your methods section.
+- The web address of each result is always shown to participants.
+- Classifiers cannot run. If you switch to **Hybrid** or **Automatic Classification**, Live Link mode is switched off.
+
+To use it: switch on **Live Link Mode (Lightweight Study)** and click **Save Study Configurations**.
+
+## Task description
+
+Optional. The text in **Task Description Instructions** is shown above every result while participants assess it. Say what participants should look at.
+
+- Write `[QUERY]` where the search query should appear. Example: "How relevant is this result for the search query [QUERY]?"
+- You can use Markdown, e.g. `**bold**` or lists.
+
+The questions themselves are set up separately, see [Questions and surveys](questionnaire.md).
+
+## Result types to assess
+
+Needed for human assessment: at least one result type.
+
+1. Go to **Result types to assess** (step 1).
+2. Tick the result types participants should assess, e.g. **Organic Results (Standard Links)**, **AI Overview (Generative AI Answer)**, **AI Sources (Citations / Source Links)**, **Image Search Results** or **SERP (Search Engine Result Page)**.
+3. Click **Save Study Configurations**.
+
+Only the result types found in your uploaded data are listed. If the list is empty, upload results first. Each ticked type gets its own assessment page; the [pretest](pretest.md) shows one example of each.
+
+## What participants see
+
+In the box **What participants see**:
+
+- **Show the web address (URL) of each result**: shows the web address of each result. It can influence judgements (e.g. a well-known brand). Leave it off for a blind assessment. Always on in Live Link mode ("Forced by Live Mode").
+- **Show ai sources used in the ai generated answers**: shows the sources an AI Overview cites below the answer.
+- **Also assess results whose page could not be saved**: see [Pages that could not be saved](assessment-settings.md#pages-that-could-not-be-saved).
+
+The language of buttons and hints and the title participants see are set elsewhere, see [Participants](participants.md#language-and-own-texts).
+
+## Saving settings
+
+Most settings on the study page are kept only after you click **Save Study Configurations** at the bottom of the page.
+
+- When you have unsaved changes, a bar says "You have unsaved changes". Click **Save Now**.
+- If you click a link that leaves the page (e.g. **Add Main Question**), RAT asks first. Choose **Save and continue**, **Leave without saving** or **Stay here**.
+- The pre-survey and post-survey editors and **Edit participant texts** only take over your changes into the page. Click **Save Study Configurations** afterwards.
+- Questions and URL filters are saved on their own pages (**Create question**, **Save Filters**).
+
+If participants have already answered, changes to questions, result types or limits apply only to answers given from now on. Results that no longer fit the new settings are removed from the participants' open work. Note such changes in your methods section.

@@ -113,9 +113,9 @@ def test_join_page_shows_the_study_and_explains_the_code(app, client, study, ope
 def test_next_steps_checklist(app, auth_client, study):
     sid = study(study_mode='human')
     page = text(auth_client.get(f'/study/{sid}').get_data(as_text=True))
-    assert 'Next steps for this study' in page
-    for step in ('Collect search results', 'Choose which results participants assess', 'Write the questions for each result',
-                 'Run the pretest', 'Invite participants'):
+    assert 'Ready to start?' in page and 'required step(s) missing' in page
+    for step in ('Collect search results', 'Choose the result types participants assess', 'Write at least one question',
+                 'Run the pretest', 'Write a consent text', 'Completion link for a panel'):
         assert step in page
 
 

@@ -90,7 +90,7 @@
         <div>
           <h2 class="h4 mb-1 fw-bold text-dark">
             {{ study.name }}
-            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="right" title="This is your main study dashboard. Use the 'Actions' button on the right to edit details or completely delete the study."></i>
+            {{ help('study.header') }}
           </h2>
           <div class="text-secondary fs-6">{{ study.description }}</div>
         </div>
@@ -109,40 +109,35 @@
       </div>
     </div>
 
-    {# --- Next steps: where the study stands, in the order a researcher works --- #}
+    {# --- Ready to start? What the study still needs, by scenario (app/utils/readiness.py) --- #}
     {% set mode = study.study_mode or 'unselected' %}
-    {% set has_data_top = (results or 0) > 0 or (results_ai or 0) > 0 or (results_chatbot or 0) > 0 or (results_serp or 0) > 0
-                          or (ai_source_count or 0) > 0 or (results_image or 0) > 0 %}
-    {% set steps = [
-        ('Collect search results', has_data_top, 'with the RAT browser extension, then upload the file below'),
-        ('Choose the workflow scenario', mode != 'unselected', 'in "Study Configuration" below'),
-    ] %}
-    {% if mode in ('human', 'hybrid') %}
-      {% set steps = steps + [
-          ('Choose which results participants assess', study.assessable_result_types_text not in (None, ''), 'Assessable Result Data Formats'),
-          ('Write the questions for each result', study.questions | length > 0, 'Human Assessment Settings'),
-          ('Run the pretest', none, 'Launch & Invite Participants: Run full pretest (optional, recommended)'),
-          ('Invite participants', study.participants | length > 0, 'Launch & Invite Participants: invitation link'),
-      ] %}
-    {% endif %}
-    {% if mode in ('algorithmic', 'hybrid') %}
-      {% set steps = steps + [('Choose classifiers', study.classifier | length > 0, 'Automated Classifiers')] %}
-    {% endif %}
-    {% set open_steps = steps | rejectattr(1) | rejectattr(1, 'none') | list %}
-    {% if study.status != 4 and open_steps %}
-    <div class="card mb-4 shadow-sm" id="next-steps">
+    {% set ready, missing, can_join = ready_summary %}
+    {% if study.status != 4 and not (mode in ('human', 'hybrid') and study.participants) %}
+    <div class="card mb-4 shadow-sm {{ 'border-success' if ready else 'border-warning' }}" id="next-steps">
       <div class="card-body py-3">
-        <div class="fw-bold mb-2"><i class="fa-solid fa-list-check me-2 text-primary"></i>Next steps for this study</div>
-        <ol class="mb-0 ps-3 small">
-          {% for label, done, where in steps %}
-            <li class="mb-1 {{ 'text-muted' if done else '' }}">
-              {% if done %}<i class="fa-solid fa-check text-success me-1"></i><s>{{ label }}</s>
-              {% elif done is none %}<i class="fa-regular fa-circle text-secondary me-1"></i>{{ label }}
-              {% else %}<i class="fa-regular fa-circle me-1"></i><strong>{{ label }}</strong>{% endif %}
-              <span class="text-muted"> - {{ where }}</span>
-            </li>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <div class="fw-bold"><i class="fa-solid fa-list-check me-2 text-primary"></i>Ready to start?</div>
+          {% if ready and mode in ('human', 'hybrid') %}
+            <span class="badge bg-success">{{ 'Participants can join' if can_join else 'Everything required is done' }}</span>
+          {% elif ready %}<span class="badge bg-success">Everything required is done</span>
+          {% else %}<span class="badge bg-warning text-dark">{{ missing }} required step(s) missing</span>{% endif %}
+          <a class="small ms-auto" href="{{ url_for('help_page', page='README', _anchor='where-to-start') }}" target="_blank">How a study works</a>
+        </div>
+        <ul class="list-unstyled mb-0 small rat-ready-list">
+          {% for label, level, done, where, more in ready_items %}
+          {% set icon = 'fa-solid fa-circle-check text-success' if done
+                        else ('fa-regular fa-circle text-secondary' if done is none or level == 'optional'
+                        else ('fa-solid fa-circle-exclamation text-danger' if level == 'required' else 'fa-solid fa-circle-exclamation text-warning')) %}
+          <li class="mb-1 {{ 'text-muted' if done or level == 'optional' }}">
+            <i class="{{ icon }} me-1" aria-hidden="true"></i>
+            <span class="visually-hidden">{{ 'done' if done else level }}:</span>
+            {% if done %}{{ label }}{% elif level == 'required' %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}
+            <span class="badge {{ 'bg-danger' if level == 'required' else ('bg-warning text-dark' if level == 'recommended' else 'bg-light text-secondary border') }} ms-1">{{ level }}</span>
+            <span class="text-muted"> – {{ where }}</span>
+            <a href="{{ url_for('help_page', page=more.split('#')[0], _anchor=more.split('#')[1] if '#' in more else None) }}" target="_blank" class="ms-1">help</a>
+          </li>
           {% endfor %}
-        </ol>
+        </ul>
       </div>
     </div>
     {% endif %}
@@ -198,7 +193,7 @@
             <div class="flex-grow-1 ms-4">
               <h6 class="mb-1 fw-bold text-dark">
                   Browser Extension
-                  <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Use the RAT Chrome Extension to scrape results from search engines directly from your browser."></i>
+                  {{ help('study.extension') }}
               </h6>
               <div class="text-secondary small">Current Version: <strong>{{ extension_version or 'unknown' }}</strong></div>
               <div class="text-secondary small"><strong>Always back up your session results before updating your browser extension to a new version.</strong></div>
@@ -217,13 +212,13 @@
         <div class="mb-4 mt-4">
           <label class="form-label fw-bold mb-2 text-dark">
               Upload Extension Archive
-              <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Upload the ZIP file(s) generated by the RAT Browser Extension to import your collected search results. Large studies come as several files: select all of them at once."></i>
+              {{ help('study.upload') }}
           </label>
           <form action="{{ url_for('upload_study_results', id=study.id) }}" method="POST" enctype="multipart/form-data" class="d-flex gap-2"
                 id="resultsUploadForm">
             {{ upload_form.hidden_tag() }}
             <div class="flex-grow-1">
-              {{ upload_form.results_file(class="form-control", multiple=True, accept=".zip,.csv,.json") }}
+              {{ upload_form.results_file(class="form-control", multiple=True, accept=".zip,.csv") }}
             </div>
             <button type="submit" class="btn btn-success px-4 fw-bold">
               <i class="fa-solid fa-upload me-1"></i> Upload
@@ -253,7 +248,7 @@
                 <div id="progress-bar-elements" class="{% if not show_progress %}d-none{% endif %}">
                     <label class="fw-bold text-dark mb-1 small">
                         <i class="fa-solid fa-spinner fa-spin text-primary me-1" id="scraping-status-icon"></i> Background Download Progress
-                        <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Shows the background download progress of HTML and screenshots for the uploaded URLs."></i>
+                        {{ help('study.collection_progress') }}
                     </label>
                     <div class="progress mt-1" style="height: 25px; border-radius: 6px;">
                         <div id="progress-bar" 
@@ -281,12 +276,12 @@
             <div class="col-md-8">
               <h6 class="fw-bold text-dark mb-3">
                 Collected Data Summary
-                <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Summary of all successfully imported results, categorized by their type."></i>
+                {{ help('study.data_summary') }}
               </h6>
               <div id="results-display" class="text-dark small d-flex flex-wrap gap-4">
                 {% if has_any_data %}
                   {% if results_serp > 0 %}<div><i class="fa-solid fa-image text-secondary me-1"></i><b>SERPs: </b> <span id="results-serp-count">{{ results_serp }}</span></div>{% endif %}
-                  {% if results > 0 %}<div><i class="fa-solid fa-list text-secondary me-1"></i><b>Standard: </b> <span id="results-count">{{ results }}</span></div>{% endif %}
+                  {% if results > 0 %}<div><i class="fa-solid fa-list text-secondary me-1"></i><b>Organic results: </b> <span id="results-count">{{ results }}</span></div>{% endif %}
                   {% if results_ai > 0 %}<div><i class="fa-solid fa-robot text-secondary me-1"></i><b>AI Overviews: </b> <span id="results-ai-count">{{ results_ai }}</span></div>{% endif %}
                   {% if ai_source_count > 0 %}<div><i class="fa-solid fa-link text-secondary me-1"></i><b>AI Sources: </b> <span id="ai-source-count">{{ ai_source_count }}</span></div>{% endif %}
                   {% if results_chatbot > 0 %}<div><i class="fa-solid fa-message text-secondary me-1"></i><b>Chatbots: </b> <span id="results-chatbot-count">{{ results_chatbot }}</span></div>{% endif %}
@@ -352,7 +347,7 @@
 
       <div class="card mb-4 border-primary shadow-sm bg-white">
         <div class="card-header bg-primary text-white fw-bold py-3">
-          <i class="fa-solid fa-wand-magic-sparkles me-2"></i> Choose Study Preset / Template
+          <i class="fa-solid fa-wand-magic-sparkles me-2"></i> Choose the scenario
         </div>
         <div class="card-body p-4">
           <p class="text-secondary small mb-3">Select a workflow scenario to adapt the workspace. The interface below will adjust automatically.</p>
@@ -379,7 +374,7 @@
           <div class="card-header bg-white py-3 config-section-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseAssessment" aria-expanded="true" aria-controls="collapseAssessment">
             <span class="fw-bold text-dark">
                 <i class="fa-solid fa-users-viewfinder me-2 text-secondary"></i> Human Assessment Settings
-                <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Configure the task environment, layout parameters, and questionnaire surveys for study participants."></i>
+                {{ help('study.human_settings') }}
             </span>
             <i class="fa-solid fa-chevron-down text-secondary"></i>
           </div>
@@ -408,6 +403,10 @@
                           {% endif %}
                       </div>
 
+              <div class="rat-step-heading mt-2 mb-3">
+                <span class="badge rounded-pill bg-primary me-2">1</span><span class="fw-bold text-dark">What participants assess</span>
+                <div class="small text-muted ms-4 ps-2">Which results, and whether they see saved pages or the live website.</div>
+              </div>
                       <!-- HIER EINGEFÜGT: Die Live Link Mode Card -->
                       <div class="card mb-4 shadow-sm" id="live-mode-banner-card" style="border: 2px solid #0d6efd; background-color: #f8fbff;">
                         <div class="card-body p-3 d-flex justify-content-between align-items-center">
@@ -425,12 +424,79 @@
                 </div>
               </div>
               <!-- ENDE der Live Link Mode Card -->
+              <div class="row mb-4 g-3 align-items-stretch">
+                
+                <div class="col-md-6" id="assessable-result-types-card-wrapper">
+                  <div class="card border-secondary shadow-sm h-100 bg-white">
+                    <div class="card-body p-4 d-flex flex-column justify-content-between">
+                      <div>
+                        <h6 class="fw-bold text-dark mb-2">
+                          <i class="fa-solid fa-list-check me-2 text-secondary"></i> Result types to assess
+                          {{ help('study.result_types') }}
+                        </h6>
+                        <p class="text-secondary small mb-3">
+                          Select items to be included in the assessment.
+                        </p>
+                        <div class="p-3 border rounded bg-white" style="max-height: 220px; overflow-y: auto;">
+                          {{ settings_form.assessment_result_types(class="list-unstyled mb-0 text-dark") }}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                <div class="col-md-6" id="interface-visibility-card-wrapper">
+                  <div class="card border-secondary shadow-sm h-100 bg-white">
+                    <div class="card-body p-4 d-flex flex-column justify-content-between">
+                      <div>
+                        <h6 class="fw-bold text-dark mb-3">
+                          <i class="fa-solid fa-eye me-2 text-secondary"></i> What participants see
+                          {{ help('study.what_participants_see') }}
+                        </h6>
+                        
+                        <div class="d-flex flex-column gap-3 mt-2">
+                          <div class="form-check form-switch">
+                            {{ settings_form.show_urls(class="form-check-input border-secondary", id="show_urls_checkbox") }}
+                            <label class="form-check-label text-dark fw-bold" for="show_urls_checkbox">
+                              Show the web address (URL) of each result
+                              {{ help('study.show_urls') }}
+                              <span id="show_urls_badge" class="badge bg-light text-secondary border ms-2 d-none"><i class="fa-solid fa-lock"></i> Forced by Live Mode</span>
+                            </label>
+                          </div>
 
+                          <div class="form-check form-switch">
+                            {{ settings_form.show_ai_sources(class="form-check-input border-secondary", id="show_ai_sources_checkbox") }}
+                            <label class="form-check-label text-dark fw-bold" for="show_ai_sources_checkbox">
+                              Show ai sources used in the ai generated answers
+                              {{ help('study.show_ai_sources') }}
+                            </label>
+                          </div>
+                          
+                          <div class="form-check form-switch">
+                            {{ settings_form.assess_failed(class="form-check-input border-secondary", id="assess_failed_checkbox") }}
+                            <label class="form-check-label text-dark fw-bold" for="assess_failed_checkbox">
+                              Also assess results whose page could not be saved
+                              {{ help('study.assess_failed') }}
+                            </label>
+                          </div>
+                        </div>
+
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              <div class="rat-step-heading mt-2 mb-3">
+                <span class="badge rounded-pill bg-primary me-2">2</span><span class="fw-bold text-dark">The assessment page</span>
+                <div class="small text-muted ms-4 ps-2">What participants read and answer for every result.</div>
+              </div>
               <div class="card border-secondary shadow-sm mb-4 bg-white">
                 <div class="card-body p-4">
                   <label class="form-label fw-bold text-dark">
                       Task Description Instructions
-                      <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="This text is shown prominently at the top of the participant interface screen during the assessment."></i>
+                      {{ help('study.task_description') }}
                   </label>
                   <textarea name="task_description" id="task_description" class="form-control font-monospace text-dark" rows="5" placeholder="e.g. Please evaluate the results for the query [QUERY].">{{ study.task or '' }}</textarea>
                   <div class="form-text mt-1"><i class="fa-brands fa-markdown me-1"></i> Supports Markdown formatting.</div>
@@ -443,7 +509,7 @@
                     <div class="card-body p-4 d-flex flex-column">
                       <h6 class="fw-bold text-dark">
                           <i class="fa-solid fa-clipboard-list me-2 text-secondary"></i> Study Questionnaire
-                          <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Create and manage the questions that participants will submit for every individual search item."></i>
+                          {{ help('study.questionnaire') }}
                       </h6>
                       <div class="text-secondary mb-3 small">
                         {% if study.questions | length == 0 %} No evaluation questions defined yet. {% else %} <span class="badge bg-primary">{{ study.questions | length }} question(s) defined</span> {% endif %}
@@ -453,7 +519,7 @@
                         <a href="{{ url_for('import_questions_json', id=study.id) }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-file-import"></i> Import</a>
                         {% if study.questions|length > 0 %}
                         <a href="{{ url_for('export_questions_json', id=study.id) }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-file-export"></i> Export</a>
-                        <a href="{{ url_for('questions', id=study.id) }}" class="btn btn-primary btn-sm fw-bold"><i class="fa-solid fa-eye me-1"></i> View / Edit Questions</a>
+                        <a href="{{ url_for('questions', id=study.id) }}" class="btn btn-primary btn-sm fw-bold"><i class="fa-solid fa-eye me-1"></i> View questions</a>
                         {% endif %}
                       </div>
                     </div>
@@ -461,14 +527,43 @@
                 </div>
               </div>
                 
+              <div class="rat-step-heading mt-2 mb-3">
+                <span class="badge rounded-pill bg-primary me-2">3</span><span class="fw-bold text-dark">Before and after the assessment</span>
+                <div class="small text-muted ms-4 ps-2">Title, language, welcome, consent, surveys and the last page. All optional.</div>
+              </div>
               <div class="row mb-4">
                 <div class="col-md-12">
                   <div class="card border-secondary shadow-sm bg-white">
                     <div class="card-body p-4">
                       <h6 class="fw-bold text-dark mb-3">
                         <i class="fa-solid fa-user-gear me-2 text-secondary"></i> Participant Onboarding & Surveys
-                        <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Questionnaires presented before evaluation blocks start and surveys at the end of the assessment process."></i>
+                        {{ help('study.onboarding') }}
                       </h6>
+                      <div class="mb-3">
+                        <label for="participant_title" class="form-label fw-bold text-dark mb-1">Title participants see (optional)</label>
+                        <input type="text" class="form-control form-control-sm border-secondary mb-1" name="participant_title" id="participant_title"
+                               maxlength="255" value="{{ study.participant_title or '' }}" placeholder="{{ study.name }}">
+                        <div class="form-text mb-3">Empty: participants see the study name. Use this if the name is internal (e.g. "Pilot group B").</div>
+                        <label for="participant_language" class="form-label fw-bold text-dark mb-1">
+                          Language of the participant pages
+                          {{ help('study.language') }}
+                        </label>
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                          <select class="form-select form-select-sm border-secondary w-auto" id="participant_language" name="participant_language">
+                            {% for code, label in PARTICIPANT_LANGUAGES.items() %}
+                            <option value="{{ code }}" {{ 'selected' if (study.participant_language or 'en') == code }}>{{ label }}</option>
+                            {% endfor %}
+                          </select>
+                          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#participantTextsModal">
+                            <i class="fa-solid fa-language me-1"></i> Edit participant texts</button>
+                          <span class="small text-muted" id="participant-texts-count"></span>
+                        </div>
+                        <input type="hidden" name="participant_texts" id="participant_texts_hidden" value="{{ study.participant_texts or '' }}">
+                        <div class="form-text">For another language or your own wording: choose the closest language, then
+                          change the texts. Built-in languages other than English and German are templates: have them checked
+                          by a native speaker.</div>
+                      </div>
+
 
                       <div class="form-check form-switch mb-3">
                         {{ settings_form.show_description_after_join(class="form-check-input border-secondary", id="show_introduction_checkbox") }}
@@ -486,7 +581,7 @@
                       <div class="mb-4">
                         <label for="consent_text" class="form-label mb-1 fw-bold text-dark">
                           Consent text (optional)
-                          <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="If filled in, participants see this text first and must agree before they answer anything; the time of their consent is in the export. Typical content: purpose of the study, what is stored, voluntariness, withdrawal, contact."></i>
+                          {{ help('study.consent') }}
                         </label>
                         <textarea class="form-control font-monospace text-dark" id="consent_text" name="consent_text" rows="4"
                                   placeholder="Purpose of the study, which data are stored and for how long, participation is voluntary, how to withdraw, contact ...">{{ study.consent_text or '' }}</textarea>
@@ -538,7 +633,7 @@
                       <div class="mb-3">
                         <label class="form-label mb-1 small fw-bold text-dark">
                             Completion Text (Fulfillment / Goodbye Thank-You Message)
-                            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="This page is rendered when all assessments and validation surveys complete successfully. Use this to pass reward codes or something similar."></i>
+                            {{ help('study.completion_text') }}
                         </label>
                         {{ settings_form.completion_text(class="form-control font-monospace text-dark", rows="4", placeholder="Example: Thank you for taking part! (Empty: participants see a short standard thank-you.)") }}
                         <div class="form-text mt-1"><i class="fa-brands fa-markdown me-1"></i> Supports Markdown.</div>
@@ -549,14 +644,105 @@
                 </div>
               </div>
               
+              <div class="rat-step-heading mt-2 mb-3">
+                <span class="badge rounded-pill bg-primary me-2">4</span><span class="fw-bold text-dark">How much each participant assesses</span>
+                <div class="small text-muted ms-4 ps-2">How the results are shared out, and optional filters.</div>
+              </div>
+            <div class="row mb-4">
+                <div class="col-md-12">
+                  <div class="card border-secondary shadow-sm bg-white">
+                    <div class="card-body p-4">
+                      <h6 class="fw-bold text-dark mb-3">
+                        <i class="fa-solid fa-list-check me-2 text-secondary"></i> How much each participant assesses
+                        {{ help('study.assignment') }}
+                      </h6>                   
+                      
+                      <!-- 1. Query Limit -->
+                      <div id="adv_workload_group_by_query" class="form-check form-switch mb-2">
+                        <input class="form-check-input border-secondary" type="checkbox" id="limit_by_query" name="limit_by_query" {% if study.limit_by_query %}checked{% endif %}>
+                        <label class="form-check-label text-dark fw-bold" for="limit_by_query">
+                          Give participants whole search queries (recommended): all results of a query, one query after the other
+                        </label>
+                      </div>
+
+                      <div class="mt-3 mb-4 ps-2 border-start border-3 border-primary" id="query_limit_container" style="display: none;">
+                        <label for="max_queries_per_participant" class="form-label mb-1">
+                          Search queries per participant (0 = no limit)
+                        </label>
+                        <input type="number" class="form-control form-control-sm border-secondary w-50" id="max_queries_per_participant" name="max_queries_per_participant" placeholder="Leave empty for ALL queries" value="{{ study.max_queries_per_participant if study.max_queries_per_participant and study.max_queries_per_participant > 0 else '' }}">
+                      </div>
+
+                      <!-- 2. Search Depth Limit (only visible if Group by Query is active) -->
+                      <div id="adv_workload_search_depth">
+                          <div id="search_depth_wrapper" style="display: none;">
+                            <div class="form-check form-switch mb-2">
+                              <input class="form-check-input border-secondary" type="checkbox" id="limit_search_depth" name="limit_search_depth" {% if study.result_count %}checked{% endif %}>
+                              <label class="form-check-label text-dark fw-bold" for="limit_search_depth">
+                                Only the top results of each search query 
+                                {{ help('study.max_rank') }}
+                              </label>
+                            </div>
+
+                            <div class="mt-2 mb-4 ms-4 ps-2 border-start border-3 border-info" id="search_depth_container" style="display: none;">
+                              <label for="result_count" class="form-label mb-1">
+                                Up to rank (e.g. 10 = first result page)
+                              </label>
+                              <input type="number" class="form-control form-control-sm border-secondary w-50" id="result_count" name="result_count" placeholder="e.g. 10" value="{{ study.result_count if study.result_count else '' }}">
+                            </div>
+                          </div>
+                      </div>
+
+                      <div id="adv_workload_absolute_limit">
+                          <div class="form-check form-switch mb-3">
+                            {{ settings_form.limit_per_participant(class="form-check-input border-secondary", id="limit_checkbox") }}
+                            <label class="form-check-label fw-bold" for="limit_checkbox">
+                              Limit the number of results per participant
+                              {{ help('study.max_results') }}
+                            </label>
+                          </div>
+                          
+                          <div id="item_limit_container" class="ms-4 ps-2 border-start border-3 border-secondary" style="display: none;">
+                            <label for="max_results_per_participant" class="form-label mb-1">
+                              Results per participant
+                            </label>
+                            {{ settings_form.max_results_per_participant(class="form-control form-control-sm border-secondary w-50") }}
+                          </div>
+                      </div>
+
+                      <div class="mb-3">
+                        <label for="ratings_per_item" class="form-label fw-bold text-dark mb-1">
+                          Ratings per result (target)
+                          {{ help('study.ratings_per_result') }}
+                        </label>
+                        <input type="number" min="1" max="100" class="form-control form-control-sm border-secondary w-50" id="ratings_per_item"
+                               name="ratings_per_item" placeholder="empty = no limit" value="{{ study.ratings_per_item or '' }}">
+                      </div>
+
+                      <div id="adv_workload_global_dedup" class="form-check form-switch mb-2">
+                        {{ settings_form.global_duplicate_filtering(class="form-check-input border-secondary", id="global_duplicate_filtering") }}
+                        <label class="form-check-label fw-bold text-dark" for="global_duplicate_filtering">
+                          Evaluate identical URLs only once across the entire study (Global Deduplication)
+                          {{ help('study.duplicates') }}
+                        </label>
+                      </div>
+
+                      {# plain-language summary of the settings above, updated while editing #}
+                      <div id="workload-summary" class="alert alert-light border small mt-3 mb-0" aria-live="polite"></div>
+                      <div id="workload-conflict" class="alert alert-warning small mt-2 mb-0 d-none"></div>
+
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               <div class="row mb-4 g-3 align-items-stretch" id="advanced-filters-row">
                 <div class="col-md-6">
                   <div class="card border-secondary shadow-sm h-100 bg-white">
                     <div class="card-body p-4 d-flex flex-column justify-content-between">
                       <div>
                         <h6 class="fw-bold text-dark mb-2">
-                          <i class="fa-solid fa-filter me-2 text-secondary"></i> Domain URL Exclusions / Filtering
-                          <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Define rules to automatically block specific domains or URLs from appearing in the participant's evaluation queue."></i>
+                          <i class="fa-solid fa-filter me-2 text-secondary"></i> URL filters
+                          {{ help('study.url_filters') }}
                         </h6>
                         <p class="text-secondary small mb-3">
                           Create logic rules to automatically drop specific result domains (e.g. youtube.com).
@@ -576,7 +762,7 @@
                         <div class="d-flex justify-content-between align-items-center mb-3">
                           <h6 class="fw-bold text-dark mb-0">
                             <i class="fa-solid fa-sliders me-2 text-secondary"></i> Result Ranges / Rank Subsections
-                            <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Only results at these ranks are assessed, e.g. 1-3 and 8-10. Leave empty to use all ranks."></i>
+                            {{ help('study.rank_ranges') }}
                           </h6>
                           <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" id="add-range-btn">
                             <i class="fa-solid fa-plus me-1"></i> Add Range
@@ -605,183 +791,6 @@
                     </div>
                   </div>
                 </div>
-              </div>
-
-            <div class="row mb-4">
-                <div class="col-md-12">
-                  <div class="card border-secondary shadow-sm bg-white">
-                    <div class="card-body p-4">
-                      <h6 class="fw-bold text-dark mb-3">
-                        <i class="fa-solid fa-list-check me-2 text-secondary"></i> How much each participant assesses
-                        <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Control task balanced assignments to mitigate fatigue."></i>
-                      </h6>                   
-                      
-                      <!-- 1. Query Limit -->
-                      <div id="adv_workload_group_by_query" class="form-check form-switch mb-2">
-                        <input class="form-check-input border-secondary" type="checkbox" id="limit_by_query" name="limit_by_query" {% if study.limit_by_query %}checked{% endif %}>
-                        <label class="form-check-label text-dark fw-bold" for="limit_by_query">
-                          Give participants whole search queries (recommended): all results of a query, one query after the other
-                        </label>
-                      </div>
-
-                      <div class="mt-3 mb-4 ps-2 border-start border-3 border-primary" id="query_limit_container" style="display: none;">
-                        <label for="max_queries_per_participant" class="form-label mb-1">
-                          Search queries per participant (0 = no limit)
-                        </label>
-                        <input type="number" class="form-control form-control-sm border-secondary w-50" id="max_queries_per_participant" name="max_queries_per_participant" placeholder="Leave empty for ALL queries" value="{{ study.max_queries_per_participant if study.max_queries_per_participant and study.max_queries_per_participant > 0 else '' }}">
-                      </div>
-
-                      <!-- 2. Search Depth Limit (only visible if Group by Query is active) -->
-                      <div id="adv_workload_search_depth">
-                          <div id="search_depth_wrapper" style="display: none;">
-                            <div class="form-check form-switch mb-2">
-                              <input class="form-check-input border-secondary" type="checkbox" id="limit_search_depth" name="limit_search_depth" {% if study.result_count %}checked{% endif %}>
-                              <label class="form-check-label text-dark fw-bold" for="limit_search_depth">
-                                Only the top results of each search query 
-                                <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="Only evaluate items up to this original rank (e.g., 10 to only include Top-10 results)."></i>
-                              </label>
-                            </div>
-
-                            <div class="mt-2 mb-4 ms-4 ps-2 border-start border-3 border-info" id="search_depth_container" style="display: none;">
-                              <label for="result_count" class="form-label mb-1">
-                                Up to rank (e.g. 10 = first result page)
-                              </label>
-                              <input type="number" class="form-control form-control-sm border-secondary w-50" id="result_count" name="result_count" placeholder="e.g. 10" value="{{ study.result_count if study.result_count else '' }}">
-                            </div>
-                          </div>
-                      </div>
-
-                      <div id="adv_workload_absolute_limit">
-                          <div class="form-check form-switch mb-3">
-                            {{ settings_form.limit_per_participant(class="form-check-input border-secondary", id="limit_checkbox") }}
-                            <label class="form-check-label fw-bold" for="limit_checkbox">
-                              Limit the number of results per participant
-                              <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Each participant assesses at most this many results in total (all search queries and result types together), then they are finished."></i>
-                            </label>
-                          </div>
-                          
-                          <div id="item_limit_container" class="ms-4 ps-2 border-start border-3 border-secondary" style="display: none;">
-                            <label for="max_results_per_participant" class="form-label mb-1">
-                              Results per participant
-                            </label>
-                            {{ settings_form.max_results_per_participant(class="form-control form-control-sm border-secondary w-50") }}
-                          </div>
-                      </div>
-
-                      <div class="mb-3">
-                        <label for="participant_title" class="form-label fw-bold text-dark mb-1">Title participants see (optional)</label>
-                        <input type="text" class="form-control form-control-sm border-secondary mb-1" name="participant_title" id="participant_title"
-                               maxlength="255" value="{{ study.participant_title or '' }}" placeholder="{{ study.name }}">
-                        <div class="form-text mb-3">Empty: participants see the study name. Use this if the name is internal (e.g. "Pilot group B").</div>
-                        <label for="participant_language" class="form-label fw-bold text-dark mb-1">
-                          Language of the participant pages
-                          <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="Buttons, hints and messages participants see (join page, progress, assessment page). Your own texts (questions, welcome text, surveys) are shown as you write them."></i>
-                        </label>
-                        <div class="d-flex flex-wrap gap-2 align-items-center">
-                          <select class="form-select form-select-sm border-secondary w-auto" id="participant_language" name="participant_language">
-                            {% for code, label in PARTICIPANT_LANGUAGES.items() %}
-                            <option value="{{ code }}" {{ 'selected' if (study.participant_language or 'en') == code }}>{{ label }}</option>
-                            {% endfor %}
-                          </select>
-                          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#participantTextsModal">
-                            <i class="fa-solid fa-language me-1"></i> Edit participant texts</button>
-                          <span class="small text-muted" id="participant-texts-count"></span>
-                        </div>
-                        <input type="hidden" name="participant_texts" id="participant_texts_hidden" value="{{ study.participant_texts or '' }}">
-                        <div class="form-text">For another language or your own wording: choose the closest language, then
-                          change the texts. Built-in languages other than English and German are templates: have them checked
-                          by a native speaker.</div>
-                      </div>
-
-                      <div class="mb-3">
-                        <label for="ratings_per_item" class="form-label fw-bold text-dark mb-1">
-                          Ratings per result (target)
-                          <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="A result is no longer given to new participants once this many participants have rated it (excluded participants do not count). Needed for agreement between raters: e.g. 2 or 3. Empty = no limit."></i>
-                        </label>
-                        <input type="number" min="1" max="100" class="form-control form-control-sm border-secondary w-50" id="ratings_per_item"
-                               name="ratings_per_item" placeholder="empty = no limit" value="{{ study.ratings_per_item or '' }}">
-                      </div>
-
-                      <div id="adv_workload_global_dedup" class="form-check form-switch mb-2">
-                        {{ settings_form.global_duplicate_filtering(class="form-check-input border-secondary", id="global_duplicate_filtering") }}
-                        <label class="form-check-label fw-bold text-dark" for="global_duplicate_filtering">
-                          Evaluate identical URLs only once across the entire study (Global Deduplication)
-                          <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="If checked, assessing a URL will automatically complete it for ALL queries. If unchecked, identical URLs must be evaluated again if they appear in a different Search Query context."></i>
-                        </label>
-                      </div>
-
-                      {# plain-language summary of the settings above, updated while editing #}
-                      <div id="workload-summary" class="alert alert-light border small mt-3 mb-0" aria-live="polite"></div>
-                      <div id="workload-conflict" class="alert alert-warning small mt-2 mb-0 d-none"></div>
-
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="row g-3 align-items-stretch">
-                
-                <div class="col-md-6" id="assessable-result-types-card-wrapper">
-                  <div class="card border-secondary shadow-sm h-100 bg-white">
-                    <div class="card-body p-4 d-flex flex-column justify-content-between">
-                      <div>
-                        <h6 class="fw-bold text-dark mb-2">
-                          <i class="fa-solid fa-list-check me-2 text-secondary"></i> Assessable Result Data Formats
-                          <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Select the result data types to be included in the assessment, e. g. Organic, Images, AI, etc."></i>
-                        </h6>
-                        <p class="text-secondary small mb-3">
-                          Select items to be included in the assessment.
-                        </p>
-                        <div class="p-3 border rounded bg-white" style="max-height: 220px; overflow-y: auto;">
-                          {{ settings_form.assessment_result_types(class="list-unstyled mb-0 text-dark") }}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                
-                <div class="col-md-6" id="interface-visibility-card-wrapper">
-                  <div class="card border-secondary shadow-sm h-100 bg-white">
-                    <div class="card-body p-4 d-flex flex-column justify-content-between">
-                      <div>
-                        <h6 class="fw-bold text-dark mb-3">
-                          <i class="fa-solid fa-eye me-2 text-secondary"></i> What participants see
-                          <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Control specific source attributes visible to participants."></i>
-                        </h6>
-                        
-                        <div class="d-flex flex-column gap-3 mt-2">
-                          <div class="form-check form-switch">
-                            {{ settings_form.show_urls(class="form-check-input border-secondary", id="show_urls_checkbox") }}
-                            <label class="form-check-label text-dark fw-bold" for="show_urls_checkbox">
-                              Show live original URLs / domains to participants
-                              <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Toggles the visibility of live original URLs and domains to participants."></i>
-                              <span id="show_urls_badge" class="badge bg-light text-secondary border ms-2 d-none"><i class="fa-solid fa-lock"></i> Forced by Live Mode</span>
-                            </label>
-                          </div>
-
-                          <div class="form-check form-switch">
-                            {{ settings_form.show_ai_sources(class="form-check-input border-secondary", id="show_ai_sources_checkbox") }}
-                            <label class="form-check-label text-dark fw-bold" for="show_ai_sources_checkbox">
-                              Show ai sources used in the ai generated answers
-                              <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Decide if you want to show the sources used in the ai generated answers to participants.
-                              "></i>
-                            </label>
-                          </div>
-                          
-                          <div class="form-check form-switch">
-                            {{ settings_form.assess_failed(class="form-check-input border-secondary", id="assess_failed_checkbox") }}
-                            <label class="form-check-label text-dark fw-bold" for="assess_failed_checkbox">
-                              Also assess results whose page could not be saved
-                              <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Participants then open the live website instead of the saved copy. The page may have changed since the search, or participants may click on to other pages."></i>
-                            </label>
-                          </div>
-                        </div>
-
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
               </div>
 
             </div>
@@ -820,7 +829,7 @@
                       <span class="text-muted small">Distribute this link to invite participants for this study.</span>
                       <div class="mt-2">
                         <label for="panel_completion_url" class="form-label small fw-bold mb-1">Completion link of a panel (optional)
-                          <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="E.g. the Prolific completion URL (https://app.prolific.com/submissions/complete?cc=...). Participants who have finished everything are sent there automatically."></i></label>
+                          {{ help('study.completion_url') }}</label>
                         <input type="url" class="form-control form-control-sm" id="panel_completion_url" name="panel_completion_url"
                                placeholder="https://app.prolific.com/submissions/complete?cc=..." value="{{ study.panel_completion_url or '' }}">
                       </div>
@@ -844,7 +853,7 @@
         <div class="card-header bg-white py-3 config-section-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseClassifiers" aria-expanded="true" aria-controls="collapseClassifiers">
           <span class="fw-bold text-dark">
               <i class="fa-solid fa-robot me-2 text-secondary"></i> Automated Classifiers
-              <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Select classifiers to evaluate scraped source HTML automatically."></i>
+              {{ help('study.classifiers') }}
           </span>
           <i class="fa-solid fa-chevron-down text-secondary"></i>
         </div>
@@ -861,14 +870,14 @@
                 </div>
                 {% if study.llm_classifiers_json and study.llm_classifiers_json.strip() not in ('', '[]') %}
                 <span class="badge rounded-pill bg-warning text-dark" id="adv-llm-active" data-bs-toggle="tooltip"
-                      title="LLM analysis tasks are configured and run when the study is classified (API costs may apply).">LLM tasks configured</span>
+                      title="{{ help_text('study.llm') }}">LLM tasks configured</span>
                 {% endif %}
             </div>
 
             <div id="classifier-progress-wrapper" class="d-none mb-4 p-3 bg-white border rounded shadow-sm">
                 <label class="fw-bold text-dark mb-1 small">
                     <i class="fa-solid fa-spinner fa-spin text-primary me-1" id="clf-status-icon"></i> Classifier Processing Status
-                    <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Total progress of all classifiers selected."></i>
+                    {{ help('study.classifier_progress') }}
                 </label>
                 <div class="progress mt-1" style="height: 22px; border-radius: 6px;">
                     <div id="clf-progress-bar" 
@@ -946,7 +955,7 @@
                 <div class="d-flex justify-content-between align-items-center mb-2">
                   <h6 class="fw-bold text-dark mb-0 small">
                       <i class="fa-solid fa-brain me-2 text-primary"></i> Custom LLM Content Analysis (OpenAI-Compatible API)
-                      <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Deploy dynamic generative AI prompt instructions onto your scraped web pages using any OpenAI-compliant API endpoint (e.g., local Ollama instance or cloud routers)."></i>
+                      {{ help('study.llm_tasks') }}
                   </h6>
                   
                   {% if llm_clf and llm_clf.description and llm_clf.description.strip() %}
@@ -1039,7 +1048,7 @@
                 </div>
                 <h6 class="card-title fw-bold text-dark mb-2">
                     Analysis Dashboard
-                    <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="View interactive charts and statistical breakdowns of your collected data and participant answers."></i>
+                    {{ help('study.analysis') }}
                 </h6>
                 <p class="card-text text-secondary mb-4 small">View classifier & assessment results, statistics, and result overlap analysis.</p>
                 <a href="{{ url_for('analysis', id=study.id) }}" class="btn btn-outline-success btn-sm w-100 fw-bold">View Analysis</a>
@@ -1055,7 +1064,7 @@
                 </div>
                 <h6 class="card-title fw-bold text-dark mb-2">
                     Export Data
-                    <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" data-bs-placement="top" title="Download raw data as Excel files for external analysis in SPSS, R, or Excel."></i>
+                    {{ help('study.export') }}
                 </h6>
                 <p class="card-text text-secondary mb-4 small">All collected results and answers as Excel and CSV files in one ZIP, prepared in the background.</p>
                 <a href="{{ url_for('export', id=study.id) }}" class="btn btn-outline-primary btn-sm w-100 fw-bold">Export data …</a>
@@ -1333,7 +1342,7 @@
               <div class="form-text small text-muted mt-1">
                 <i class="fa-solid fa-scale-balanced me-1"></i> An LLM codes fast but not without errors. Before you use the
                 results, check a sample by hand (e.g. 100 pages coded by two people) and report the agreement
-                (e.g. Cohen's kappa). Adjust the category definitions if the model misunderstands them.
+                (RAT shows Krippendorff's alpha between the LLM and your participants on the analysis page). Adjust the category definitions if the model misunderstands them.
               </div>
             </div>
             
@@ -1382,7 +1391,7 @@
               </div>
               <div class="col-6">
                 <label class="form-label fw-bold small">Max. answer length (tokens)
-                  <i class="fa-solid fa-circle-question tooltip-icon" data-bs-toggle="tooltip" title="Length of the model's answer, about 0.75 words per token. Too low: the answer is cut off and cannot be read; 250 is enough for a label and a short reasoning."></i></label>
+                  {{ help('llm.max_tokens') }}</label>
                 <input type="number" id="llm_max_tokens" class="form-control form-control-sm border-secondary" value="250" min="1">
               </div>
               <div class="col-12">
@@ -1645,7 +1654,7 @@
 
     // Load saved template mode
     const savedMode = localStorage.getItem('rat_study_mode_' + studyId);
-    if (savedMode && modeSelector.querySelector(`option[value="${savedMode}"]`)) {
+    if (modeSelector.value === 'unselected' && savedMode && modeSelector.querySelector(`option[value="${savedMode}"]`)) {
         modeSelector.value = savedMode;
     }
 
@@ -1769,7 +1778,7 @@
             isLocked = true;
             warningsContainer.innerHTML += `
                 <div class="p-2.5 mb-2 border-0 border-start border-4 border-warning small shadow-sm rounded" style="background-color: #fff3cd; color: #856404;">
-                    <i class="fa-solid fa-triangle-exclamation me-2"></i> <strong>Choose what to assess:</strong> tick at least one result type under <strong>Assessable Result Data Formats</strong> and save. (No types listed there? Upload or collect results first.)
+                    <i class="fa-solid fa-triangle-exclamation me-2"></i> <strong>Choose what to assess:</strong> tick at least one result type under <strong>Result types to assess</strong> (step 1) and save. (No types listed there? Upload or collect results first.)
                 </div>`;
         }
 
@@ -1789,7 +1798,7 @@
         if (!isLiveModeActive && currentScrapingProgress < 100 && requiresScraping && studyTemplates[selectedMode].showHuman) {
             isLocked = true;
             warningsContainer.innerHTML += `
-                <div class="text-secondary fw-bold small mb-2"><i class="fa-solid fa-hourglass-half me-1"></i> <strong>Scraping Incomplete:</strong> Waiting for system to finish scraping result items (100%) before you can invite participants.</div>`;
+                <div class="text-secondary fw-bold small mb-2"><i class="fa-solid fa-hourglass-half me-1"></i> <strong>Pages are still being saved:</strong> the invitation opens when RAT has saved all result pages (100%), or switch on Live Link mode.</div>`;
         }
 
         if (isLocked) {
@@ -2691,7 +2700,9 @@ function saveSurveyBuilder() {
     cards.forEach((card, index) => {
         const title = card.querySelector('.q-title').value.trim();
         if (!title) return; 
-        let qObj = { id: 'q_' + currentSurveyType + '_' + index, title: title, type: card.querySelector('.q-type').value, mandatory: card.querySelector('.q-mandatory').checked };
+        // each question keeps its id (old surveys: q_pre_0 ...), so stored answers stay with the right question
+        // when questions are reordered or deleted; new questions get a random id when their card is created
+        let qObj = { id: card.dataset.id || ('q_' + currentSurveyType + '_' + Date.now().toString(36) + index), title: title, type: card.querySelector('.q-type').value, mandatory: card.querySelector('.q-mandatory').checked };
         
         if (['single_choice', 'multiple_choice', 'likert_scale'].includes(qObj.type)) {
             const rows = card.querySelectorAll('.option-row');

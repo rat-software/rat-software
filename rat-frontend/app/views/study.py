@@ -462,7 +462,7 @@ def download_template(template_type):
 #      the batch folder is removed. Only the batch of this session and study is ever read or deleted.
 #
 BATCH_RE = re.compile(r'^[0-9a-f]{32}$')
-RESULT_EXTENSIONS = ('.zip', '.csv', '.json')
+RESULT_EXTENSIONS = ('.zip', '.csv')        # ZIP from the extension, or a CSV with a url column
 
 
 def _is_fetch():
@@ -813,7 +813,11 @@ def study(id):
     all_classifiers = Classifier.query.options(joinedload(Classifier.resulttypes)).filter_by(display=True).order_by(Classifier.display_name.asc()).all()
 
     from ..utils.i18n import CATALOGS as participant_text_catalogs, SOURCE_TEXTS as participant_text_sources
+    from ..utils.readiness import readiness, summary as readiness_summary
+    has_data = any((results, results_ai, ai_source_count, results_image, results_chatbot, results_serp))
+    ready_items = readiness(study, has_data, progress_percent)
     return render_template('studies/study.html', study=study, participant_text_sources=participant_text_sources,
+                           ready_items=ready_items, ready_summary=readiness_summary(study, ready_items),
                            participant_text_catalogs=participant_text_catalogs, 
                            progress_percent=progress_percent,
                            results=results, results_ai=results_ai, ai_source_count=ai_source_count,
@@ -1108,6 +1112,7 @@ def edit_study(id):
 def delete_study(id):
     study = Study.query.get_or_404(id)
     form = ConfirmationForm()
+    form.submit.label.text = 'Delete study'
     
     if form.validate_on_submit():
         from ..utils.study_deletion import (delete_study_completely, deletion_state, count_study_rows,
