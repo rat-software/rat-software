@@ -429,3 +429,29 @@ def test_csv_upload_is_marked_as_own_data(app, make_study, tmp_path):
         assert db.session.query(Result).filter_by(study_id=sid).one().engine_text == 'own_de_de (own data)'
         from app.utils.methods_record import methods_markdown
         assert 'Own data: 1 item(s)' in methods_markdown(db.session.get(Study, sid))
+
+
+def test_collection_settings_reach_the_methods_record(app, make_study, tmp_path):
+    import zipfile as _zip
+    import app.views.study as sv
+    sid = make_study(queries=0, results=0)
+    header = 'query,engine,country,lang,page,type,rank,title,url,snippet,image_url,ai_full_text,source_type\n'
+    collection = {'delays_seconds': {'min': 5, 'max': 10}, 'real_clicks': True, 'typed_search': False,
+                  'imitate_person': False, 'irregular_pacing': False, 'shuffled_order': False, 'breaks': None,
+                  'proxies': True, 'proxy_mode': 'list', 'switch_proxy_after_captcha': False,
+                  'switch_proxy_after_requests': 0, 'captchas': 2, 'proxy_switches': 0}
+    for i in (1, 2):
+        path = tmp_path / f'part{i}.zip'
+        with _zip.ZipFile(path, 'w') as z:
+            z.writestr('rat_results.csv', '﻿' + header + f'"q","Google","de","de",1,organic,{i},"T","https://s.org/{i}","s",,,\n')
+            z.writestr('export_manifest.json', json.dumps({'extension_version': '9.9.9', 'collection': collection}))
+        with app.app_context():
+            assert sv.process_upload_file(sid, str(path))[0]
+    with app.app_context():
+        study = db.session.get(Study, sid)
+        [entry] = json.loads(study.collection_settings)                 # same settings: one entry, counts added
+        assert entry['uploads'] == 2 and entry['captchas'] == 4
+        from app.utils.methods_record import methods_markdown
+        text = methods_markdown(study)
+        assert 'pauses of 5-10 s between result pages' in text and 'real browser clicks' in text
+        assert 'proxies (list)' in text and '4 captcha(s)' in text and 'imitation of a person' not in text

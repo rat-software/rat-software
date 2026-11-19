@@ -56,6 +56,65 @@ def version_of_upload(zip_ref):
     return None
 
 
+def collection_of_upload(zip_ref):
+    """The "collection" part of export_manifest.json (how the extension collected these results), or None."""
+    if 'export_manifest.json' not in set(zip_ref.namelist()):
+        return None
+    try:
+        data = json.loads(zip_ref.read('export_manifest.json')).get('collection')
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def remember_collection(study, collection):
+    """Adds the settings of an upload to study.collection_settings (each different setting once)."""
+    if not collection:
+        return
+    try:
+        known = json.loads(study.collection_settings or '[]')
+    except ValueError:
+        known = []
+    key = {k: v for k, v in collection.items() if k not in ('captchas', 'proxy_switches')}
+    for entry in known:
+        if {k: v for k, v in entry.items() if k not in ('captchas', 'proxy_switches', 'uploads')} == key:
+            entry['captchas'] = entry.get('captchas', 0) + (collection.get('captchas') or 0)
+            entry['proxy_switches'] = entry.get('proxy_switches', 0) + (collection.get('proxy_switches') or 0)
+            entry['uploads'] = entry.get('uploads', 1) + 1
+            break
+    else:
+        known.append(dict(collection, uploads=1))
+    study.collection_settings = json.dumps(known)
+
+
+def describe_collection(entry):
+    """One sentence for the methods record."""
+    parts = []
+    d = entry.get('delays_seconds') or {}
+    if d.get('min') is not None:
+        parts.append(f"pauses of {d.get('min')}-{d.get('max')} s between result pages")
+    parts.append('real browser clicks on the result page (to expand AI answers and sources)' if entry.get('real_clicks')
+                 else 'scripted clicks on the result page')
+    if entry.get('typed_search'):
+        parts.append('queries typed into the search box')
+    if entry.get('imitate_person'):
+        parts.append('imitation of a person (mouse movement, typing errors)')
+    if entry.get('irregular_pacing'):
+        parts.append('irregular pacing')
+    if entry.get('shuffled_order'):
+        parts.append('tasks in random order')
+    if entry.get('proxies'):
+        p = f"proxies ({entry.get('proxy_mode') or 'list'})"
+        if entry.get('switch_proxy_after_captcha'):
+            p += ', switched to another proxy after a captcha'
+        if entry.get('switch_proxy_after_requests'):
+            p += f", switched after every {entry['switch_proxy_after_requests']} requests"
+        parts.append(p)
+    parts.append(f"{entry.get('captchas', 0)} captcha(s)" + (f", {entry.get('proxy_switches')} proxy switch(es)"
+                                                          if entry.get('proxy_switches') else ''))
+    return '; '.join(parts)
+
+
 def outdated_hint(version):
     """A hint for the researcher when results come from an older extension than the one RAT offers."""
     offered = extension_version()

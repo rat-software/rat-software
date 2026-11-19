@@ -88,6 +88,16 @@ def methods_markdown(study):
                    'the RAT browser extension (marked "(own data)" in the search engine column). Describe their source; '
                    'if participants were shown made-up content (e.g. texts presented as AI answers), describe the '
                    'deception and the debriefing.')
+    if study.collection_settings:
+        from .extension import describe_collection
+        try:
+            entries = json.loads(study.collection_settings)
+        except ValueError:
+            entries = []
+        for entry in entries:
+            out.append('- Collection with the RAT browser extension'
+                       + (f" ({entry.get('uploads', 1)} upload(s))" if len(entries) > 1 else '') + ': '
+                       + describe_collection(entry) + '.')
     if study.live_link_mode:
         out.append('- Live link mode: participants assessed the live web pages (no saved copies).')
     out.append('')

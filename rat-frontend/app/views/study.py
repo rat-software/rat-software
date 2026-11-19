@@ -415,8 +415,10 @@ def process_upload_file(study_id, filepath):
         db.session.commit()
         hint = None
         if zip_ref:
-            from ..utils.extension import outdated_hint, version_of_upload
+            from ..utils.extension import collection_of_upload, outdated_hint, remember_collection, version_of_upload
             hint = outdated_hint(version_of_upload(zip_ref))
+            remember_collection(study, collection_of_upload(zip_ref))
+            db.session.commit()
             zip_ref.close()
         parts = [(results_added, 'organic results'), (ai_added, 'AI Overviews'), (ai_sources_added, 'AI sources'),
                  (segments_added, 'AI segments'), (images_added, 'images')]

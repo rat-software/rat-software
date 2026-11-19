@@ -8,13 +8,11 @@ The **Result Assessment Tool (RAT) Scraper** is a Manifest V3 browser extension 
 
 * **Multi-Engine Support**: Google, Bing, DuckDuckGo, YouTube, plus custom engines (JSON, editable in the sidepanel).
 * **AI Data Extraction**: Extracts text and citations from Google AI Overviews and Bing Chat where present.
-* **Human-like Behaviour** (all switchable per study, see *Behaviour options*):
-  * Lognormal pacing instead of uniform random waits.
-  * Real (trusted) mouse movement, wheel scrolling and clicks on the "next page" link via the Chrome DevTools protocol.
-  * Optional typed search: the query is typed key by key (with rare typos that are corrected) into the real search box.
-  * Optional random order of tasks and regular longer breaks.
-* **Proxies**: list mode (IP:Port:User:Pass, e.g. Webshare) and gateway mode (residential providers with one endpoint and a session in the user name). Per-IP cooldown, optional request budget per IP, cookies are cleared on every rotation, a "Test proxies" button shows the exit IP of each proxy.
-* **CAPTCHA recovery**: rotates to the next usable IP, otherwise waits for the earliest cooldown and resumes automatically. The proxy is released while a study is paused or finished.
+* **Interaction with the result page**: real (trusted) clicks via the Chrome DevTools protocol to expand AI answers and their sources, accept cookie banners and go to the next page (on by default; scripted clicks are often ignored).
+* **Imitating a person** (off by default, switchable per study, recorded in the export): mouse movement and typing errors, irregular (lognormal) pacing; optional typed search (experimental). RAT does not try to pass as a person unless the researcher decides so.
+* **Pauses**: waits between result pages, optional longer breaks and random order of tasks.
+* **Proxies** (optional, e.g. to collect results as seen from another country): list mode (IP:Port:User:Pass) and gateway mode, a "Test proxies" button shows the exit IP of each proxy. Switching to another proxy after a captcha is an option, off by default.
+* **Captchas**: the extension never solves a captcha. The study pauses, waits and tries again (or the researcher completes the check in the open tab); after too many captchas in a row it stays paused.
 * **Unattended operation**: studies survive service-worker and browser restarts; several studies can be queued (one runs at a time); studies can repeat on a schedule; an optional webhook (JSON POST, events `finished`, `captcha`, `attention`) reports the status.
 * **Live metrics** per study: pages, results, zero-result pages, captchas, rotations, per-engine/country breakdown. A streak of empty result pages pauses the study instead of silently collecting nothing.
 * **IndexedDB persistence**: sessions, results and logs are stored locally.

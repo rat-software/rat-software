@@ -73,11 +73,12 @@ function proxyPanelHtml(p) {
         <div class="hint">Placeholders: <code>{user}</code> = username from the line, <code>{session}</code> = new random token on every rotation, <code>{rand}</code> = random value. The exact syntax depends on your provider (see its docs).</div>
     </div>
     <div class="row" style="margin-top:8px;">
-        <div style="flex:1"><label style="margin-top:0">Rotate after N requests <span class="tooltip" data-tip="Switch to the next IP after this many page loads. 0 = only rotate on captcha or errors.">?</span></label>
+        <div style="flex:1"><label style="margin-top:0">Rotate after N requests <span class="tooltip" data-tip="Switch to the next proxy after this many page loads (spreads the requests over several addresses). 0 = keep the address.">?</span></label>
             <input type="number" id="${p}ProxyBudget" min="0" value="0"></div>
-        <div style="flex:1"><label style="margin-top:0">IP cooldown (min) <span class="tooltip" data-tip="After a captcha an IP is not reused for this long.">?</span></label>
+        <div style="flex:1"><label style="margin-top:0">IP cooldown (min) <span class="tooltip" data-tip="Only with switching after a captcha: an address that got a captcha is not used again for this long.">?</span></label>
             <input type="number" id="${p}ProxyCooldown" min="1" value="120"></div>
     </div>
+    <label class="check-row"><input type="checkbox" id="${p}ProxyRotateOnCaptcha"><span style="text-transform:none; font-weight:normal;">Switch to another proxy after a captcha<small>Off (default): after a captcha the study pauses, waits and tries again with the same address, or you continue it later. On: it continues at once with the next proxy - this works around the search engine's block; it is noted in the export.</small></span></label>
     <label class="check-row"><input type="checkbox" id="${p}ProxyClearCookies" checked><span style="text-transform:none; font-weight:normal;">Clear search-engine cookies when the IP changes<small>Recommended: a new IP with the old cookies is easy to link.</small></span></label>
     <div class="hint">Accepted formats: <code>IP:Port:User:Pass</code> (Webshare), <code>User:Pass@IP:Port</code>, <code>http://User:Pass@IP:Port</code>, <code>IP:Port</code>. Lines starting with # are ignored. Only HTTP(S) proxies work with login in Chrome.</div>
     <button type="button" id="${p}ProxyTestBtn" class="btn-secondary btn-sm" style="margin-top:8px;">Test proxies</button>
@@ -86,8 +87,10 @@ function proxyPanelHtml(p) {
 
 function behaviorPanelHtml(p) {
     return `
-    <label class="check-row"><input type="checkbox" id="${p}HumanPacing" checked><span style="text-transform:none; font-weight:normal;">Human-like pacing<small>Irregular waiting times (log-normal) instead of uniform random delays.</small></span></label>
-    <label class="check-row"><input type="checkbox" id="${p}TrustedInput" checked><span style="text-transform:none; font-weight:normal;">Real mouse &amp; keyboard events<small>Clicks, scrolling and typing are sent as trusted browser input (needs the "debugger" permission; Chrome shows a debugging banner on the search tab).</small></span></label>
+    <label class="check-row"><input type="checkbox" id="${p}TrustedInput" checked><span style="text-transform:none; font-weight:normal;">Real clicks on the result page (recommended)<small>Expands AI answers and their sources, accepts cookie banners and goes to the next page with real browser clicks; scripted clicks are often ignored. Needs the "debugger" permission (Chrome shows a debugging banner on the search tab).</small></span></label>
+    <div class="hint" style="margin-top:10px;"><b>Imitating a person</b> - off by default. These options make automatic collection harder for search engines to recognise. Use them only if you have decided so for your study; they are noted in the export.</div>
+    <label class="check-row"><input type="checkbox" id="${p}Humanize"><span style="text-transform:none; font-weight:normal;">Mouse movement and typing errors<small>Moves the mouse over the page and makes (and corrects) occasional typing errors in a typed search.</small></span></label>
+    <label class="check-row"><input type="checkbox" id="${p}HumanPacing"><span style="text-transform:none; font-weight:normal;">Irregular pacing<small>Irregular (log-normal) waiting times instead of evenly random ones.</small></span></label>
     <label class="check-row"><input type="checkbox" id="${p}Shuffle"><span style="text-transform:none; font-weight:normal;">Shuffle task order<small>Avoids hitting the same query across engines/countries in a rigid pattern. Applies to tasks that have not started yet.</small></span></label>
     <label class="check-row"><input type="checkbox" id="${p}TypedSearch"><span style="text-transform:none; font-weight:normal;">Typed search <span class="experimental">experimental</span><small>Open the search engine's start page and type the query like a person instead of opening the result URL directly. Falls back to the direct URL if the field is not found. Not yet verified against live search engines.</small></span></label>
     <label>Break every N tasks <span class="tooltip" data-tip="Take a longer pause (min–max seconds) after this many tasks. 0 = no breaks.">?</span></label>
@@ -130,7 +133,8 @@ function readProxyOpts(p) {
         proxyUsernameTemplate: document.getElementById(p + 'ProxyTpl').value.trim(),
         proxyBudget: parseInt(document.getElementById(p + 'ProxyBudget').value, 10) || 0,
         proxyCooldownMin: parseInt(document.getElementById(p + 'ProxyCooldown').value, 10) || 120,
-        clearCookiesOnRotate: document.getElementById(p + 'ProxyClearCookies').checked
+        clearCookiesOnRotate: document.getElementById(p + 'ProxyClearCookies').checked,
+        rotateOnCaptcha: document.getElementById(p + 'ProxyRotateOnCaptcha').checked
     };
 }
 
@@ -139,6 +143,7 @@ function readBehaviorOpts(p) {
     return {
         behavior: {
             humanPacing: document.getElementById(p + 'HumanPacing').checked,
+            humanize: document.getElementById(p + 'Humanize').checked,
             trustedInput: document.getElementById(p + 'TrustedInput').checked,
             shuffle: document.getElementById(p + 'Shuffle').checked,
             typedSearch: document.getElementById(p + 'TypedSearch').checked,
@@ -159,12 +164,14 @@ function fillProxyOpts(p, st) {
     document.getElementById(p + 'ProxyBudget').value = st.proxyBudget || 0;
     document.getElementById(p + 'ProxyCooldown').value = st.proxyCooldownMin || 120;
     document.getElementById(p + 'ProxyClearCookies').checked = st.clearCookiesOnRotate !== false;
+    document.getElementById(p + 'ProxyRotateOnCaptcha').checked = !!st.rotateOnCaptcha;
     document.getElementById(p + 'ProxyTplRow').style.display = st.proxyMode === 'gateway' ? 'block' : 'none';
 }
 
 function fillBehaviorOpts(p, st) {
     const b = st.behavior || {};
-    document.getElementById(p + 'HumanPacing').checked = b.humanPacing !== false;
+    document.getElementById(p + 'HumanPacing').checked = !!b.humanPacing;
+    document.getElementById(p + 'Humanize').checked = !!b.humanize;
     document.getElementById(p + 'TrustedInput').checked = b.trustedInput !== false;
     document.getElementById(p + 'Shuffle').checked = !!b.shuffle;
     document.getElementById(p + 'TypedSearch').checked = !!b.typedSearch;
@@ -546,6 +553,28 @@ async function performImportStudyDesign(file) {
  * files can be imported into RAT together (select all) or one by one. Pages are never split across files.
  * Text (HTML, CSV) is compressed; the file size refers to the data before compression.
  */
+/** How a study session collected its results: settings and counts that matter for a methods section. */
+function collectionSettings(session) {
+    const st = (session && session.settings) || {};
+    const b = st.behavior || {};
+    const m = session.metrics || {};
+    return {
+        delays_seconds: session.delays || null,
+        real_clicks: b.trustedInput !== false,
+        typed_search: !!b.typedSearch,
+        imitate_person: !!b.humanize,
+        irregular_pacing: !!b.humanPacing,
+        shuffled_order: !!b.shuffle,
+        breaks: b.breakEvery ? { every: b.breakEvery, min_s: b.breakMinSec, max_s: b.breakMaxSec } : null,
+        proxies: !!st.useProxies,
+        proxy_mode: st.useProxies ? (st.proxyMode || "list") : null,
+        switch_proxy_after_captcha: !!(st.useProxies && st.rotateOnCaptcha),
+        switch_proxy_after_requests: st.useProxies ? (st.proxyBudget || 0) : 0,
+        captchas: m.captchas || 0,
+        proxy_switches: m.rotations || 0
+    };
+}
+
 async function performExportDataAsZip(sessionId) {
     await initLocalDB();
     const ui = busyButton(document.getElementById('downloadBtn'), "⏳ Generating...");
@@ -571,7 +600,8 @@ async function performExportDataAsZip(sessionId) {
             startPart: (zip, number) => {
                 // lets RAT tell the researcher when results come from an outdated extension
                 zip.file("export_manifest.json", JSON.stringify({ format: "rat-extension-export", part: number,
-                    extension_version: chrome.runtime.getManifest().version, created_at: new Date().toISOString() }));
+                    extension_version: chrome.runtime.getManifest().version, created_at: new Date().toISOString(),
+                    collection: collectionSettings(session) }));
                 if (number === 1 && logs && logs.length) {
                     zip.file("activity_log.txt", logs.map(l => `[${l.ts}] [${l.level || 'INFO'}] ${l.msg}`).join("\n"), RAT_ZIP_TEXT);
                 }

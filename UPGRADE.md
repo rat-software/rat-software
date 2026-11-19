@@ -12,7 +12,7 @@ without the new settings.
 
 | Area | Change | What you have to do |
 |---|---|---|
-| Database | 12 new migrations (0006–0017): export jobs, login lock, capture method of a source, score version, central log, participant quality and panels, completion e-mails, participant language and consent, own participant texts, title for participants, corrected readability description, results per search query | `flask db upgrade` (step 4) |
+| Database | 13 new migrations (0006–0018): export jobs, login lock, capture method of a source, score version, central log, participant quality and panels, completion e-mails, participant language and consent, own participant texts, title for participants, corrected readability description, results per search query, collection settings | `flask db upgrade` (step 4) |
 | Studies | new: panel links (Prolific) with completion link, quality hints and exclusion of participants, target number of ratings per result, agreement (Krippendorff's alpha) on the analysis page and in the export | nothing; see "New for researchers" below |
 | All servers | every frontend and backend process also writes its log lines into the database (table `log_entry`) | restart all processes after the migration; check with `check-setup` (step 8) |
 | Frontend | `SECRET_KEY` and `SECURITY_PASSWORD_SALT` are required, placeholders are refused | check `.env` (step 0) |
@@ -241,6 +241,12 @@ sudo systemctl enable --now rat-export-worker.service
 - **Only needed pages are saved:** the backend saves pages only for the result types participants assess and the
   types the chosen classifiers / LLM tasks need (AI Overviews need none). Nothing chosen yet: nothing is saved.
   Needs the backend update on the scraper servers.
+- **Extension 2.4.0, behaviour:** RAT does not try to pass as a person by default. Real clicks on the result page
+  (expanding AI answers and sources) stay on; mouse movement, typing errors and irregular pacing are an option,
+  off by default; after a captcha the study waits and retries with the same address (switching the proxy is an
+  option, off). Existing study sessions keep their saved settings. Every export records the settings and the
+  number of captchas; RAT shows them in the methods record. Researchers should install 2.4.0 (RAT shows a hint
+  when results come from an older version).
 - **Own data:** "Import your own data instead (CSV)" on the study page with a template (web addresses, AI
   answers, AI sources, images); marked "(own data)" in the export and in the methods record.
 - **Outdated extension:** when uploaded results come from an older extension than the one RAT offers, the

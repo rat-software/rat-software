@@ -28,6 +28,27 @@ The **Guide** button in RAT shows these steps; `INSTALL.md` in the folder has mo
 
 The status, the counters and the **Activity Log** show the progress. **Pause** stops the study session; **Resume / Start** continues it. Several study sessions can be queued; one runs at a time.
 
+### Behaviour and proxies
+
+Under **Behavior & Unattended Operation**:
+
+- **Real clicks on the result page** (on by default, recommended): the extension expands AI answers and their
+  sources, accepts cookie banners and goes to the next page with real browser clicks. Scripted clicks are often
+  ignored, so without this option AI answers may be incomplete.
+- **Imitating a person** (off by default): **Mouse movement and typing errors** and **Irregular pacing**.
+  These options make automatic collection harder for search engines to recognise. Switch them on only if you have
+  decided so for your study.
+- **Typed search** (experimental, off): types the query into the search box instead of opening the result URL.
+
+Under **Advanced Settings**, proxies are optional, e.g. to collect results as seen from another country.
+**Switch to another proxy after a captcha** is off by default: after a captcha the study session waits and tries
+again with the same address. Switching continues at once with another address and so works around the search
+engine's block.
+
+The export of a study session records these settings and the number of captchas. RAT shows them in the methods
+record of the study (see [Export](export.md#methods-record)), so your methods section can say how the results were
+collected.
+
 ## Export the results
 
 1. Open the study session (in "Your Sessions").

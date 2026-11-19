@@ -21,8 +21,12 @@ const WATCHDOG_ALARM = "rat_watchdog";
 let activeCaptchaListeners = {};
 let db;
 
+// Defaults (decided 2026-11-19): RAT does not try to pass as a person. Real clicks on the result page stay on,
+// because expanding AI answers and their sources needs them; imitating a person (mouse movement, typing
+// errors, irregular pacing) and switching the IP after a captcha are options a researcher must switch on.
 const DEFAULT_BEHAVIOR = {
-    humanPacing: true,
+    humanPacing: false,
+    humanize: false,
     shuffle: false,
     typedSearch: false,
     trustedInput: true,
@@ -36,7 +40,7 @@ function getSettings(session) {
     const s = Object.assign({
         saveSerp: false, serpLimit: 100,
         useProxies: false, proxyList: [], proxyMode: "list", proxyUsernameTemplate: "",
-        proxyBudget: 0, proxyCooldownMin: 120, clearCookiesOnRotate: true,
+        proxyBudget: 0, proxyCooldownMin: 120, clearCookiesOnRotate: true, rotateOnCaptcha: false,
         webhookUrl: "", repeatEveryHours: 0, repeatTimes: 0, maxCaptchaRounds: 10
     }, raw);
     s.behavior = Object.assign({}, DEFAULT_BEHAVIOR, raw.behavior || {});
@@ -503,7 +507,7 @@ async function handleCaptchaEvent(sessionId, tabId, taskInfo) {
     }
 
     const hasProxies = settings.useProxies && parseProxyList(settings.proxyList).entries.length > 0;
-    if (hasProxies) {
+    if (hasProxies && settings.rotateOnCaptcha) {
         const r = await proxyRotate({ sessionId, settings, reason: "captcha", log, cookieDomains: await sessionCookieDomains(s0) });
         if (r.rotated) {
             await updateSession(sessionId, s => { const m = s.metrics = ensureMetrics(s.metrics); m.rotations++; });
@@ -515,7 +519,7 @@ async function handleCaptchaEvent(sessionId, tabId, taskInfo) {
     }
 
     let waitMin = RETRY_DELAYS[Math.min(rounds - 1, RETRY_DELAYS.length - 1)];
-    if (hasProxies) {
+    if (hasProxies && settings.rotateOnCaptcha) {
         const until = await proxyMinutesUntilAvailable(sessionId, settings);
         if (until > 0) waitMin = Math.max(waitMin, until);
     }
@@ -734,6 +738,7 @@ function applyProxySettingsToObject(settings, payload) {
     if (payload.proxyBudget !== undefined) settings.proxyBudget = Math.max(0, parseInt(payload.proxyBudget, 10) || 0);
     if (payload.proxyCooldownMin !== undefined) settings.proxyCooldownMin = Math.max(1, parseInt(payload.proxyCooldownMin, 10) || 120);
     if (payload.clearCookiesOnRotate !== undefined) settings.clearCookiesOnRotate = !!payload.clearCookiesOnRotate;
+    if (payload.rotateOnCaptcha !== undefined) settings.rotateOnCaptcha = !!payload.rotateOnCaptcha;
 }
 
 async function updateSessionProxies(payload) {
@@ -766,7 +771,7 @@ async function updateSessionBehavior(payload) {
         const st = session.settings;
         st.behavior = Object.assign({}, DEFAULT_BEHAVIOR, st.behavior || {});
         const b = payload.behavior || {};
-        ["humanPacing", "shuffle", "typedSearch", "trustedInput"].forEach(k => { if (b[k] !== undefined) st.behavior[k] = !!b[k]; });
+        ["humanPacing", "humanize", "shuffle", "typedSearch", "trustedInput"].forEach(k => { if (b[k] !== undefined) st.behavior[k] = !!b[k]; });
         ["breakEvery", "breakMinSec", "breakMaxSec"].forEach(k => { if (b[k] !== undefined) st.behavior[k] = Math.max(0, parseInt(b[k], 10) || 0); });
         if (payload.webhookUrl !== undefined) {
             const u = (payload.webhookUrl || "").trim();
@@ -1373,10 +1378,10 @@ async function typedSearch(tabId, task, engineConfig, settings, log) {
         const before = (await chrome.tabs.get(tabId)).url;
         log("⌨️ Typed search: search box found, typing query...", "INFO");
         await withCdp(tabId, async () => {
-            await cdpWander(tabId, null);
+            if (settings.behavior.humanize) await cdpWander(tabId, null);
             await cdpClickRect(tabId, found.rect);
             await sleep(rndInt(250, 700));
-            await cdpTypeText(tabId, task.term, { typoChance: settings.behavior.humanPacing ? 0.025 : 0 });
+            await cdpTypeText(tabId, task.term, { typoChance: settings.behavior.humanize ? 0.025 : 0 });
             await sleep(lognormalMs(650, 0.4, 300, 1800));
             await cdpPressSpecial(tabId, "Enter");
         });
@@ -1502,8 +1507,10 @@ async function preparePage(tabId, engineConfig, settings, log) {
             log("🖱️ Step: overlays.", "INFO");
             await dismissOverlays(tabId, engineConfig, guard, log);
             const vp = await sendToTab(tabId, { action: "GET_METRICS" }, 5000);
-            log("🖱️ Step: mouse movement.", "INFO");
-            await cdpWander(tabId, vp ? { w: vp.innerWidth, h: vp.innerHeight } : null);
+            if (settings.behavior.humanize) {
+                log("🖱️ Step: mouse movement.", "INFO");
+                await cdpWander(tabId, vp ? { w: vp.innerWidth, h: vp.innerHeight } : null);
+            }
             log("🖱️ Step: scrolling.", "INFO");
             if (!infinite) await trustedScroll(tabId);
             log("🖱️ Step: expand.", "INFO");
