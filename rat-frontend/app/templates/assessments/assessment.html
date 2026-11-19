@@ -301,15 +301,18 @@
       </div>
       <div class="card-body bg-light p-0">
         {% if task_item.file_path %}
+        {% set serp_device = task_item.device or 'desktop' %}
+        <div class="rat-capture{% if serp_device == 'mobile' %} rat-phone-capture{% endif %}" data-device="{{ serp_device }}">
         <div class="image-preview-wrapper shadow-sm m-3">
           <img src="{{ get_storage_url(task_item.file_path, 'screenshot') }}"
               class="img-fluid zoomable-img"
               loading="lazy"
               style="opacity: 0;"
               onload="this.style.opacity=''"
-              onclick="openImageModal(this.src)" 
+              onclick="openImageModal(this.src)"
               alt="SERP Screenshot"
               onerror="retryImage(this)">
+        </div>
         </div>
         <div class="text-center text-muted small mt-2 mb-3"><i class="fa-solid fa-magnifying-glass-plus"></i> {{ _t('Click image to enlarge') }}</div>
         {% else %}

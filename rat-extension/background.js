@@ -602,6 +602,47 @@ async function pauseForAttention(sessionId, text) {
     await notify(sessionId, "attention", text);
 }
 
+// --- PHONE EMULATION (engines with "device": {"type": "mobile"}, e.g. google_mobile.json) ---
+// The tab looks like a phone before the search page is loaded: screen size, touch, user agent and client
+// hints (with the version of this browser). The debugger stays attached until the tab is closed, because
+// detaching ends the emulation; Chrome shows its "is debugging this browser" bar meanwhile.
+function engineDevice(engineConfig) {
+    const d = engineConfig && engineConfig.device;
+    return d && d.type === "mobile" ? d : null;
+}
+
+function phoneUserAgent(device) {
+    const major = ((self.navigator && navigator.userAgent || "").match(/Chrome\/(\d+)/) || [])[1] || "131";
+    const ua = `Mozilla/5.0 (Linux; Android ${device.platformVersion || "14"}; ${device.model || "Pixel 7"}) ` +
+        `AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Mobile Safari/537.36`;
+    return { ua, major };
+}
+
+async function emulatePhone(tabId, device) {
+    await cdpAttach(tabId);
+    const { ua, major } = phoneUserAgent(device);
+    await cdpSend(tabId, "Emulation.setDeviceMetricsOverride", {
+        width: device.width || 412, height: device.height || 915, deviceScaleFactor: device.scale || 2, mobile: true });
+    await cdpSend(tabId, "Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+    await cdpSend(tabId, "Emulation.setUserAgentOverride", {
+        userAgent: ua, platform: "Android",
+        userAgentMetadata: {
+            brands: [{ brand: "Chromium", version: major }, { brand: "Google Chrome", version: major }, { brand: "Not=A?Brand", version: "24" }],
+            fullVersion: `${major}.0.0.0`, platform: "Android", platformVersion: `${device.platformVersion || "14"}.0.0`,
+            architecture: "", model: device.model || "Pixel 7", mobile: true
+        }
+    });
+}
+
+/** True if the page in the tab still sees a phone (the emulation ends when the debugging bar is closed). */
+async function tabIsPhone(tabId) {
+    try {
+        const [r] = await chrome.scripting.executeScript({ target: { tabId },
+            func: () => !!(navigator.userAgentData && navigator.userAgentData.mobile) && window.innerWidth < 600 });
+        return !!(r && r.result);
+    } catch (e) { return false; }
+}
+
 async function closeTab(tabId) {
     if (!tabId) return;
     try { await chrome.tabs.remove(tabId); } catch (e) { }
@@ -1028,9 +1069,16 @@ async function processNextTask(sessionId) {
         const entryUrl = useTyped ? buildHomeUrl(task.config, engineConfig) : startUrl;
         log(`🔗 INITIALIZING: ${entryUrl}`);
 
-        const tab = await new Promise(r => chrome.tabs.create({ url: entryUrl, active: true }, r));
+        const phone = engineDevice(engineConfig);
+        const tab = await new Promise(r => chrome.tabs.create({ url: phone ? "about:blank" : entryUrl, active: true }, r));
         tabId = tab.id;
         await updateSession(sessionId, s => { s.activeTabId = tabId; });
+        if (phone) {
+            // before the first request: the search engine must see a phone from the start
+            await emulatePhone(tabId, phone);
+            log(`📱 PHONE: ${phone.model || "phone"}, ${phone.width || 412} px wide. Keep the debugging bar open.`);
+            await chrome.tabs.update(tabId, { url: entryUrl });
+        }
 
         if (useTyped) {
             const ok = await typedSearch(tabId, task, engineConfig, settings, log);
@@ -1067,6 +1115,10 @@ async function processNextTask(sessionId) {
                 await persistTask(sessionId, idx, task);
                 outcome = (await handleCaptchaEvent(sessionId, tabId, { idx })) === "rotated" ? "fast" : "stop";
                 return outcome;
+            }
+
+            if (engineDevice(engineConfig) && !(await tabIsPhone(tabId))) {
+                throw new Error("Phone emulation ended (was the debugging bar closed?). The page was not saved.");
             }
 
             log(`📜 BEHAVIOR: Executing human logic (Page ${currentPage})...`);

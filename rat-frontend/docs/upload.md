@@ -79,6 +79,9 @@ addresses, AI answers or chatbot dialogues for an experiment.
 3. Save the file (Excel, or CSV in UTF-8) and upload it like an extension file. Check the preview, then
    **Confirm Import**.
 
+The extension's own files have one more column, `device` (`desktop` or `mobile`): the device the search page
+was collected for (engine "Google (mobile)").
+
 ### Chatbot dialogues
 
 A chatbot answer can be one answer or a whole dialogue. For a dialogue, give each turn its own row with the

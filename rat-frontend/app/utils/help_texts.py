@@ -44,8 +44,8 @@ HELP = {
                             'monitoring#screen-width'),
     'study.device': ('The device the study is made for. Desktop: participants on a phone are asked to use a larger '
                      'screen. Mobile: result pages are saved as a phone shows them. Both: both versions are saved, '
-                     'and every participant sees the one that fits the screen. RAT saves the screen width of '
-                     'every participant.', 'study-setup#device'),
+                     'and every participant sees the one that fits the screen. For phone result pages, collect '
+                     'with the extension engine "Google (mobile)".', 'study-setup#device'),
     'study.own_data': (
         'Results that do not come from the extension: your own web addresses or texts. Presenting made-up texts as '
         'real AI answers is deception: plan a debriefing (e.g. in the text of the last page) and tell your ethics board.',

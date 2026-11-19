@@ -44,8 +44,16 @@ The backend saves the pages of the search results (and the pages an AI answer ci
 
 Set the device before the pages are saved: pages saved earlier keep their version.
 
-The search result pages (SERPs) from the browser extension are desktop pages for now. Collecting them as a phone
-sees them (Google first) is planned.
+### Search results as a phone sees them
+
+In the browser extension, choose the engine **Google (mobile)** (a prototype). The extension then opens Google
+as an Android phone (412 px wide, touch, phone user agent), so Google sends its mobile result page, and saves
+that page. Keep Chrome's bar "RAT started debugging this browser" open while it collects: closing it ends the
+phone view, and the extension then does not save the page. Further pages are loaded by their address
+(Google shows no "next" button on phones).
+
+Pages collected this way are marked as phone pages when you import them (column `device`) and are shown in
+phone size. Other search engines collect desktop pages for now.
 
 ## When participants take part
 

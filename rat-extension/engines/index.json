@@ -1,5 +1,6 @@
 [
   "google.json",
+  "google_mobile.json",
   "bing.json",
   "bing_images.json",
   "duckduckgo.json",

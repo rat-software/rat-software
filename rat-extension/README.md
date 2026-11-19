@@ -60,6 +60,11 @@ operation on a second PC or with Docker): [INSTALL.md](INSTALL.md).** Short vers
 * **Limit**: target number of results or pages per task.
 * **Delays**: min/max seconds between requests (this is the median range for the lognormal pacing).
 * **Proxies**: tick "Use proxies" and paste one proxy per line.
+* **Google (mobile)** (prototype): Google Search as an Android phone sees it (412 px wide, touch, phone user agent
+  and client hints). The tab is set up as a phone before Google is opened, so Google sends its mobile result page;
+  screenshots are phone-sized. Keep Chrome's bar "RAT started debugging this browser" open: closing it ends the
+  phone view, and the page is then not saved. Google shows no "next" button on phones, so further pages are
+  loaded by their address (`start=10`, `20`, ...). The export marks these pages with `device` = `mobile`.
 
 Accepted proxy formats:
 
@@ -164,6 +169,8 @@ volume/profile directory or use Backup All.
 * The extension cannot be validated against live Google/Bing behaviour automatically; captcha rates depend on IP quality, query volume and region. Datacenter proxies are flagged far more often than residential ones.
 * Typed search and trusted input have only been tested against a local mock server, not against live search engines.
 * There is no remote coordinator/worker mode; each browser runs its own studies.
+* Google (mobile) is a prototype: its rules were written against the mobile Google page of November 2026 and only
+  organic results are adapted; AI overviews, videos and ads use the desktop rules and may be missed.
 * No bandwidth/volume counter for metered residential proxies (the request budget per IP counts requests, not bytes).
 * A study set to run only in certain hours ("active hours") is not implemented.
 

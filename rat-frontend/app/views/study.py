@@ -325,6 +325,9 @@ def process_upload_file(study_id, filepath):
                         serp = Serp(study_id=study.id, query_id=query_id, page=page_num, created_at=datetime.now(), progress=0, engine_text=engine_str, result_type_text="serp")
                         db.session.add(serp)
                         db.session.flush()
+                    # extension 2.5+: column "device" (desktop / mobile) of the collected page
+                    if 'device' in df.columns and str(row['device']).strip().lower() == 'mobile':
+                        serp.device = 'mobile'
                     
                     if not serp.file_path:
                         serp_zip_buffer = io.BytesIO()

@@ -521,6 +521,8 @@ class Serp(db.Model):
     answers = db.relationship('Answer', back_populates='result_serp', lazy='select')
     result_type_text = db.Column(db.String(50), nullable=True)
     engine_text = db.Column(db.String(100), nullable=True)
+    # device the extension emulated for this page: desktop / mobile (engine "Google (mobile)")
+    device = db.Column(db.String(10), nullable=False, default='desktop', server_default='desktop')
 
 
 class Source(db.Model):

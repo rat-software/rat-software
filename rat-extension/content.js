@@ -182,6 +182,19 @@ if (!window.ratListenerAdded) {
         return { ok: true, rect: { x: cx - dx, y: cy - dy, w: dx * 2, h: dy * 2 } };
     }
 
+    /** URL of the next page for engines with selectors.pagination.nextUrlParam, or null. */
+    function nextPageUrl(config, href) {
+        const pg = config.selectors && config.selectors.pagination;
+        if (!pg || !pg.nextUrlParam) return null;
+        try {
+            const u = new URL(href);
+            const step = pg.nextUrlStep || 10;
+            const current = parseInt(u.searchParams.get(pg.nextUrlParam) || "0", 10) || 0;
+            u.searchParams.set(pg.nextUrlParam, String(current + step));
+            return u.toString();
+        } catch (e) { return null; }
+    }
+
     function findNextButton(config) {
         const pg = config.selectors && config.selectors.pagination;
         if (!pg || pg.type === "infinite_scroll") return null;
@@ -1324,8 +1337,15 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
 
         if (nextBtn) {
             nextBtn.scrollIntoView({ block: "center", behavior: "smooth" });
-            await wait(1000); 
+            await wait(1000);
             nextBtn.click();
+            return { success: true };
+        }
+        // pages without a "next" link (e.g. Google on phones loads more results while scrolling):
+        // the next page by its URL parameter, e.g. start=10, 20, ...
+        const next = nextPageUrl(config, window.location.href);
+        if (next) {
+            window.location.href = next;
             return { success: true };
         }
         return { success: false };

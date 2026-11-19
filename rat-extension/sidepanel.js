@@ -595,7 +595,7 @@ async function performExportDataAsZip(sessionId) {
         const session = await localGetSession(sessionId);
         const logs = await localGetLogs(sessionId);
         const safeName = session.name.replace(/\W/g, '_');
-        const CSV_HEADER = "﻿query,engine,country,lang,page,type,rank,title,url,snippet,image_url,ai_full_text,source_type\n";
+        const CSV_HEADER = "﻿query,engine,country,lang,page,type,rank,title,url,snippet,image_url,ai_full_text,source_type,device\n";
         let csvRows = [];
         const writer = new RatPartWriter({
             folder: `RAT-Export/${safeName}_${ratTimestamp()}`,
@@ -626,6 +626,8 @@ async function performExportDataAsZip(sessionId) {
             const engineName = q.config.engineName || "Unknown Engine";
             const langStr = q.config.langCode ? q.config.langCode : "Auto";
             const meta = `${esc(q.term)},${esc(engineName)},${esc(q.config.countryName)},${esc(langStr)}`;
+            // device the page was collected for (desktop / mobile): last column of every row
+            const dev = q.config.device === "mobile" || /\(mobile\)/i.test(engineName) ? "mobile" : "desktop";
 
             const engineSafe = engineName.replace(/[^a-zA-Z0-9]/g, '');
             const termSafe = q.term.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 30);
@@ -648,13 +650,13 @@ async function performExportDataAsZip(sessionId) {
 
                 if (results.ai_overview?.found) {
                     if (exportAiOverview) {
-                        csv += `${meta},${p.pageNumber},ai_overview,1,"AI Overview",,,,${esc(results.ai_overview.text_full)},\n`;
+                        csv += `${meta},${p.pageNumber},ai_overview,1,"AI Overview",,,,${esc(results.ai_overview.text_full)},,${dev}\n`;
                     }
 
                     if (exportAiSources && results.ai_overview.sources) {
                         results.ai_overview.sources.forEach((src, idx) => {
                             let srcType = src.type || "carousel";
-                            csv += `${meta},${p.pageNumber},ai_source,${idx + 1},${esc(src.title)},${esc(src.url)},,,,${esc(srcType)}\n`;
+                            csv += `${meta},${p.pageNumber},ai_source,${idx + 1},${esc(src.title)},${esc(src.url)},,,,${esc(srcType)},${dev}\n`;
                         });
                     }
 
@@ -668,7 +670,7 @@ async function performExportDataAsZip(sessionId) {
                                 }).filter(u => u !== "").join(" | ");
                             }
 
-                            csv += `${meta},${p.pageNumber},ai_segment,${idx + 1},"AI Segment ${idx + 1}",${esc(citedUrls)},${esc(seg.text)},,,\n`;
+                            csv += `${meta},${p.pageNumber},ai_segment,${idx + 1},"AI Segment ${idx + 1}",${esc(citedUrls)},${esc(seg.text)},,,,${dev}\n`;
                         });
                     }
                 }
@@ -676,28 +678,28 @@ async function performExportDataAsZip(sessionId) {
                 // Organic Results
                 if (exportOrganic && results.organic) {
                     results.organic.forEach(r => {
-                        csv += `${meta},${p.pageNumber},organic,${r.rank},${esc(r.title)},${esc(r.url)},${esc(r.snippet)},${esc(r.imageUrl)},,\n`;
+                        csv += `${meta},${p.pageNumber},organic,${r.rank},${esc(r.title)},${esc(r.url)},${esc(r.snippet)},${esc(r.imageUrl)},,,${dev}\n`;
                     });
                 }
 
                 // Image Results
                 if (exportImages && results.images) {
                     results.images.forEach(r => {
-                        csv += `${meta},${p.pageNumber},image,${r.rank},${esc(r.title)},${esc(r.url)},${esc(r.snippet)},${esc(r.imageUrl)},,\n`;
+                        csv += `${meta},${p.pageNumber},image,${r.rank},${esc(r.title)},${esc(r.url)},${esc(r.snippet)},${esc(r.imageUrl)},,,${dev}\n`;
                     });
                 }
 
                 // Video Results
                 if (exportVideos && results.videos) {
                     results.videos.forEach(v => {
-                        csv += `${meta},${p.pageNumber},video,${v.rank},${esc(v.title)},${esc(v.url)},${esc(v.snippet)},${esc(v.imageUrl)},,\n`;
+                        csv += `${meta},${p.pageNumber},video,${v.rank},${esc(v.title)},${esc(v.url)},${esc(v.snippet)},${esc(v.imageUrl)},,,${dev}\n`;
                     });
                 }
 
                 // Ads Results
                 if (exportAds && results.ads) {
                     results.ads.forEach(ad => {
-                        csv += `${meta},${p.pageNumber},ad,${ad.rank},${esc(ad.title)},${esc(ad.url)},${esc(ad.snippet)},${esc(ad.imageUrl)},,\n`;
+                        csv += `${meta},${p.pageNumber},ad,${ad.rank},${esc(ad.title)},${esc(ad.url)},${esc(ad.snippet)},${esc(ad.imageUrl)},,,${dev}\n`;
                     });
                 }
 
@@ -855,7 +857,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 countryCode: countryData.code,
                 domain: countryData.domain || "",
                 langCode: langCode || "", 
-                location: finalLocation
+                location: finalLocation,
+                device: engine.device && engine.device.type === "mobile" ? "mobile" : "desktop"
             });
             document.getElementById('engineFormContainer').style.display = 'none';
             document.getElementById('showEngineFormBtn').style.display = 'block';
@@ -1018,7 +1021,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 countryCode: countryData.code, 
                 domain: countryData.domain || "",
                 langCode: langCode || "", 
-                location: finalLocation
+                location: finalLocation,
+                device: engine.device && engine.device.type === "mobile" ? "mobile" : "desktop"
             };
             
             if(confirm(`Add ${engine.engine.name} ${countryData.name} and generate tasks for ALL existing keywords?`)) {

@@ -49,7 +49,7 @@ STEPS = [
           'hint': 'Saved pages are desktop pages. Participants on a phone are asked to use a larger screen.'},
          {'value': 'mobile', 'label': 'Phone',
           'hint': 'For studies about mobile search. Result pages are saved as a phone shows them. '
-                  'Search result pages from the extension are desktop pages for now.'},
+                  'Collect the search results with the extension engine "Google (mobile)".'},
          {'value': 'mixed', 'label': 'Both', 'hint': 'Any device. Result pages are saved for desktop and phone; '
                                                      'every participant sees the version that fits the screen.'},
      ]},
