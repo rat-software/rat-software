@@ -23,6 +23,11 @@ import inspect
 from psycopg2.extras import DictCursor, RealDictCursor
 
 def load_db_config(config_path):
+    from rat_settings import with_overrides
+    return with_overrides(config_path, _load_db_config(config_path))
+
+
+def _load_db_config(config_path):
     """
     Load the database configuration from a JSON file.
 

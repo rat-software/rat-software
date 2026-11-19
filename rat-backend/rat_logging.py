@@ -406,6 +406,8 @@ def _db_connector(dsn=None):
             cfg = json.load(f)
     except (OSError, ValueError):
         return None
+    from rat_settings import with_overrides
+    cfg = with_overrides(CONFIG_DB_FILE, cfg)
     if not cfg.get("database") or str(cfg.get("database")).startswith("your_"):
         return None
     return lambda: psycopg2.connect(**cfg, connect_timeout=5, application_name="rat-log")

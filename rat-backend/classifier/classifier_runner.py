@@ -149,6 +149,8 @@ def main():
     with open(path_sources_cnf, encoding="utf-8") as f:
         # Load the configuration content into a dictionary
         data = json.load(f)
+    from rat_settings import with_overrides
+    data = with_overrides(path_sources_cnf, data)
     
     # Extract operational configurations from the file
     job_server = data.get('job_server', 'unknown_server')

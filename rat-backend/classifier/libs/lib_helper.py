@@ -122,7 +122,10 @@ class Helper:
 
     def file_to_dict(self, path):
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f)
+        # environment variables can point a test run to another database / storage (rat_settings.py)
+        from rat_settings import with_overrides
+        return with_overrides(path, data)
 
     def to_camel_case(self, snake_str):
         return "".join(x.capitalize() for x in snake_str.lower().split("_"))

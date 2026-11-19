@@ -38,6 +38,9 @@ class Helper:
         with open(path, encoding="utf-8") as f:
             # Load the JSON content into a dictionary
             data = json.load(f)
+        # environment variables can point a test run to another database / storage (rat_settings.py)
+        from rat_settings import with_overrides
+        data = with_overrides(path, data)
         
         return data
 

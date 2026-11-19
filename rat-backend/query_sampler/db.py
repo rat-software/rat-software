@@ -26,6 +26,14 @@ with open(path_db_cnf, encoding="utf-8") as f:
     # Load the content of the file as JSON and return it as a dictionary
     db_cred = json.load(f)
 
+# environment variables can point a test run to another database (rat_settings.py)
+import sys as _sys
+_backend = str((currentdir / "..").resolve())
+if _backend not in _sys.path:
+    _sys.path.insert(0, _backend)
+from rat_settings import with_overrides
+db_cred = with_overrides(path_db_cnf, db_cred)
+
 database = db_cred["database"]
 user = db_cred["user"]
 password = db_cred["password"]
