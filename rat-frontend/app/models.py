@@ -435,7 +435,10 @@ class ResultSource(db.Model):
     progress = db.Column(db.Integer, default=0, nullable=False)
     counter = db.Column(db.Integer, default=0, nullable=False)
 
-    source = db.relationship("Source")
+    source = db.relationship("Source", foreign_keys=[source_id])
+    # studies made for both devices: the phone capture next to the desktop one
+    source_mobile_id = db.Column('source_mobile', db.Integer, db.ForeignKey('source.id', ondelete='SET NULL'), nullable=True)
+    source_mobile = db.relationship("Source", foreign_keys=[source_mobile_id])
 
 class ResultType(db.Model):
     __tablename__ = 'resulttype'
@@ -536,6 +539,7 @@ class Source(db.Model):
     # status complete (HTML + screenshot) | partial (HTML only) | blocked (anti-bot page) | failed
     capture_method = db.Column(db.String(30))
     capture_status = db.Column(db.String(20))
+    device = db.Column(db.String(10), nullable=False, default='desktop', server_default='desktop')  # emulated device
     status_code = db.Column(db.Integer)
     created_at = db.Column(db.DateTime)
 
@@ -716,7 +720,9 @@ class ResultAiSource(db.Model):
     result_ai_id = db.Column('result_ai', db.Integer, db.ForeignKey('result_ai.id'))
     result_ai = db.relationship('ResultAi', back_populates='sources')
     source_id = db.Column('source', db.Integer, db.ForeignKey('source.id'))
-    source = db.relationship('Source', backref=db.backref('result_ai_sources', lazy=True))
+    source = db.relationship('Source', foreign_keys=[source_id], backref=db.backref('result_ai_sources', lazy=True))
+    source_mobile_id = db.Column('source_mobile', db.Integer, db.ForeignKey('source.id', ondelete='SET NULL'), nullable=True)
+    source_mobile = db.relationship('Source', foreign_keys=[source_mobile_id])
     study_id = db.Column('study', db.Integer, db.ForeignKey('study.id', ondelete='CASCADE'), index=True)
     study = db.relationship('Study', backref=db.backref('result_ai_sources', lazy=True, cascade="all, delete-orphan"))
     scraper_id = db.Column('scraper', db.Integer, db.ForeignKey('scraper.id'))

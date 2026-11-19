@@ -69,6 +69,19 @@ def capture_failed(result):
             or not result.get('file_path') or bool(result.get('blocked')))
 
 
+def capture_ok(result):
+    """True if a capture can be shown to participants (same rules as the main capture)."""
+    error_code = str(result.get('error_codes') or '').lower()
+    browser_trouble = (any(i in error_code for i in ("timeout", "timed out", "partial content")) or
+                       any(i in error_code for i in ("invalid session id", "content processing failed", "webdriverexception",
+                                                     "sessionnotcreated", "chrome not reachable")))
+    if (result.get('capture') or {}).get('method') == 'http':
+        browser_trouble = False
+    request = result.get('request') or {}
+    return (request.get('status_code', -1) == 200 and request.get('content_type', 'error') != 'error'
+            and result.get('file_path') is not None and not result.get('blocked') and not browser_trouble)
+
+
 def error_result(url, message):
     """Result of a failed scrape, same structure as a successful one."""
     return {
@@ -118,7 +131,7 @@ class SourcesScraper:
 
 
 
-    def scrape_url(self, url, proxy, country_code, timeout=450, is_image_task=False):
+    def scrape_url(self, url, proxy, country_code, timeout=450, is_image_task=False, device='desktop'):
         """
         Scrape one URL within ``timeout`` seconds and return the result dict (each call gets its
         own result; before, a global variable was shared, so a scrape that finished late could
@@ -130,7 +143,7 @@ class SourcesScraper:
             if is_image_task:
                 result = run_with_timeout(self.sources.save_image_robust, 35, url, proxy, timeout=30)
             else:
-                result = run_with_timeout(self.sources.save_code, timeout, url, proxy, country_code)
+                result = run_with_timeout(self.sources.save_code, timeout, url, proxy, country_code, device=device)
             rat_log.info(f"Download finished ({time.time() - start_time:.2f}s): {url[:80]}...")
         except TimeoutError:
             rat_log.error(f"TIMEOUT: {url[:80]}...")
@@ -144,7 +157,7 @@ class SourcesScraper:
         if not is_image_task and capture_failed(result):
             # Fallback: a simple HTTP request often still gives the HTML (no screenshot)
             try:
-                fallback = run_with_timeout(self.sources.fetch_http_fallback, 40, url, proxy)
+                fallback = run_with_timeout(self.sources.fetch_http_fallback, 40, url, proxy, device=device)
             except Exception as e:
                 rat_log.info(f"HTTP fallback not possible for {url[:80]}: {mask_credentials(str(e))}")
                 fallback = None
@@ -154,6 +167,34 @@ class SourcesScraper:
                 fallback["blocked_in_browser"] = result.get("blocked")
                 return fallback
         return result
+
+    def capture_mobile_copy(self, result_id, url, proxy, country_proxy, country_code):
+        """
+        Studies made for both devices (study.device 'mixed'): after the desktop capture, save the page once
+        more as a phone sees it and link it to the result (source_mobile). A failed phone capture does not
+        change the result: participants on a phone then see the desktop capture.
+        """
+        existing = self.db.get_source_check(url, country_proxy, 'mobile')
+        if existing:
+            self.db.set_source_mobile(result_id, existing)
+            return True
+        created_at = datetime.now()
+        source_id = self.db.insert_source(url, 2, created_at, self.job_server, country_proxy, 'mobile')[0]
+        result = self.scrape_url(url, proxy, country_code, 300, False, device='mobile')
+        ok = capture_ok(result)
+        request = result.get('request') or {}
+        try:
+            content_dict = str(result.get('content_dict', {"": ""}))
+        except Exception:
+            content_dict = "{'': ''}"
+        self.db.update_source(source_id, result.get('file_path'), 1 if ok else -1, request.get('content_type', 'error'),
+                              result.get('error_codes', ''), request.get('status_code', -1), datetime.now(), content_dict)
+        capture = result.get('capture') or {}
+        status = capture.get('status', 'complete') if ok else ('blocked' if result.get('blocked') else 'failed')
+        self.db.update_source_capture(source_id, capture.get('method', 'browser'), status)
+        self.db.set_source_mobile(result_id, source_id)
+        rat_log.info(f"Phone capture {'saved' if ok else 'failed'} for {result_id}: {url[:80]}")
+        return ok
 
     def scrape(self):
         """
@@ -178,6 +219,10 @@ class SourcesScraper:
             url = source_to_scrape[1] 
             country_proxy = source_to_scrape[2] 
             country_code = source_to_scrape[3]
+            # device of the study: desktop / mobile / mixed (both: desktop capture, then a phone capture)
+            study_device = source_to_scrape[4] if len(source_to_scrape) > 4 else 'desktop'
+            device = 'mobile' if study_device == 'mobile' else 'desktop'
+            primary_ok = False
 
             is_image_task = isinstance(result_id, str) and result_id.startswith('result_image:') 
             
@@ -239,7 +284,7 @@ class SourcesScraper:
             else:
                 try:
                     # Deduplication check: Has this exact URL already been scraped with this proxy setup?
-                    source_id_check = self.db.get_source_check(url, country_proxy) 
+                    source_id_check = self.db.get_source_check(url, country_proxy, device) 
 
                     if source_id_check:
                         rat_log.info(f"♻️ Deduplication: URL already scraped -> Mapping Source ID {source_id_check}")
@@ -254,6 +299,7 @@ class SourcesScraper:
 
                         # Link the existing scraped source data to the current search result ID
                         self.db.update_result_source(result_id, source_id_check, 1, counter, created_at, self.job_server)
+                        primary_ok = True
 
                         try:
                             if self.db.get_result_content(source_id_check):
@@ -276,7 +322,7 @@ class SourcesScraper:
                                 source_id = self.db.get_result_source_source(result_id)
                                 counter = self.db.get_source_counter_result(result_id)
                             else:
-                                source_id = self.db.insert_source(url, progress, created_at, self.job_server, country_proxy)
+                                source_id = self.db.insert_source(url, progress, created_at, self.job_server, country_proxy, device)
                                 source_id = source_id[0]
                                 counter = 1
                             created_at = datetime.now()
@@ -307,7 +353,7 @@ class SourcesScraper:
                                     continue
 
                                 max_scrape_time = 450
-                                result_dict = self.scrape_url(url, proxy, country_code, max_scrape_time, is_image_task)
+                                result_dict = self.scrape_url(url, proxy, country_code, max_scrape_time, is_image_task, device=device)
 
                                 file_path = result_dict.get('file_path')
                                 content_type = result_dict.get('request', {}).get('content_type', "error") 
@@ -391,6 +437,7 @@ class SourcesScraper:
                                     else:
                                         capture_status = 'blocked' if result_dict.get('blocked') else 'failed'
                                     self.db.update_source_capture(source_id, capture.get('method', 'browser'), capture_status)
+                                    primary_ok = progress == 1
                                     
                                     # The second update to the Result table, in case the URL/domain changed due to a website redirect
                                     self.db.update_result(result_id, ip, main, final_url)
@@ -456,6 +503,12 @@ class SourcesScraper:
                     else:
                         # BUGFIX for missing DB entry if generation crashes earlier
                         self.db.update_result_source_result(result_id, -1, counter, created_at)
+
+            if primary_ok and study_device == 'mixed' and not is_image_task:
+                try:
+                    self.capture_mobile_copy(result_id, url, proxy, country_proxy, country_code)
+                except Exception as e:
+                    rat_log.error(f"Phone capture failed for {result_id}: {mask_credentials(str(e))}")
 
 if __name__ == "__main__":
     """

@@ -146,10 +146,13 @@ class TestInsertSource(unittest.TestCase):
         self.assertNotIn(url, sql)
         self.assertIn(url, params)
 
-    def test_five_params_passed(self):
+    def test_six_params_passed_with_the_device(self):
         self.db.insert_source('http://x.com', 2, datetime.now(), _JOB_SERVER, 'DE')
         _, params = self.cur.execute.call_args[0]
-        self.assertEqual(len(params), 5)
+        self.assertEqual(len(params), 6)
+        self.assertEqual(params[-1], 'desktop')
+        self.db.insert_source('http://x.com', 2, datetime.now(), _JOB_SERVER, 'DE', 'mobile')
+        self.assertEqual(self.cur.execute.call_args[0][1][-1], 'mobile')
 
     def test_commit_and_close_called(self):
         self.db.insert_source('http://x.com', 2, datetime.now(), _JOB_SERVER, 'US')

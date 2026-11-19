@@ -161,6 +161,55 @@ HTTP_FALLBACK_HEADERS = {
 }
 
 
+# Phone the backend emulates for studies made for phones (study.device 'mobile' / 'mixed'):
+# CSS size and pixel ratio of a common Android phone (Pixel 7 class). Pages see a phone: narrow
+# viewport, touch, a mobile user agent and the client hints (Sec-CH-UA-Mobile: ?1) Google and Bing look at.
+MOBILE_DEVICE = {'width': 412, 'height': 915, 'scale': 2, 'model': 'Pixel 7', 'android': '14'}
+
+
+def mobile_user_agent(chrome_version='131.0.0.0'):
+    major = str(chrome_version or '131').split('.')[0]
+    return (f"Mozilla/5.0 (Linux; Android {MOBILE_DEVICE['android']}; {MOBILE_DEVICE['model']}) "
+            f"AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{major}.0.0.0 Mobile Safari/537.36")
+
+
+def capture_device(device):
+    """The device to emulate for one capture: 'mobile' or 'desktop' (anything else)."""
+    return 'mobile' if device == 'mobile' else 'desktop'
+
+
+def emulate_device(driver, device):
+    """
+    Make the browser look like a phone (device 'mobile') before the page is loaded: screen size, touch,
+    user agent and client hints, all with the version of the real browser. The settings stay for all pages
+    this driver loads. The device is noted on the driver (rat_device) for the screenshot.
+    """
+    driver.rat_device = capture_device(device)
+    if driver.rat_device != 'mobile':
+        return
+    version = (getattr(driver, 'capabilities', None) or {}).get('browserVersion') or '131.0.0.0'
+    major = version.split('.')[0]
+    driver.execute_cdp_cmd('Emulation.setDeviceMetricsOverride', {
+        'width': MOBILE_DEVICE['width'], 'height': MOBILE_DEVICE['height'],
+        'deviceScaleFactor': MOBILE_DEVICE['scale'], 'mobile': True})
+    driver.execute_cdp_cmd('Emulation.setTouchEmulationEnabled', {'enabled': True, 'maxTouchPoints': 5})
+    driver.execute_cdp_cmd('Network.setUserAgentOverride', {
+        'userAgent': mobile_user_agent(version), 'platform': 'Android',
+        'userAgentMetadata': {
+            'brands': [{'brand': 'Chromium', 'version': major}, {'brand': 'Google Chrome', 'version': major},
+                       {'brand': 'Not=A?Brand', 'version': '24'}],
+            'fullVersion': version, 'platform': 'Android', 'platformVersion': MOBILE_DEVICE['android'] + '.0.0',
+            'architecture': '', 'model': MOBILE_DEVICE['model'], 'mobile': True}})
+
+
+def http_headers(device='desktop'):
+    """Headers of the simple HTTP request, as a phone for mobile captures."""
+    if capture_device(device) != 'mobile':
+        return HTTP_FALLBACK_HEADERS
+    return dict(HTTP_FALLBACK_HEADERS, **{'User-Agent': mobile_user_agent(), 'Sec-CH-UA-Mobile': '?1',
+                                          'Sec-CH-UA-Platform': '"Android"'})
+
+
 def is_lost_window_error(text):
     text = str(text or "").lower()
     return any(marker in text for marker in LOST_WINDOW_MARKERS)
@@ -1146,8 +1195,9 @@ class Sources:
         temp_png = screenshot_file + ".png"
         temp_jpg = screenshot_file + ".jpg"
 
-        # 1. Set desktop standard
-        target_w = sources_cnf.get('max-width', 1280)
+        # 1. Width of the page: desktop standard, or the width of the emulated phone
+        mobile = getattr(driver, 'rat_device', 'desktop') == 'mobile'
+        target_w = MOBILE_DEVICE['width'] if mobile else sources_cnf.get('max-width', 1280)
 
         driver.maximize_window()  # Maximize browser window for screenshot
 
@@ -1243,9 +1293,12 @@ class Sources:
                 rat_log.warning("%s", str(e))
 
             
-            rat_log.info(f"Change Viewport Size ({target_w}x900)")
-            driver.set_window_size(target_w, 900)
-            time.sleep(10)
+            if mobile:
+                time.sleep(3)           # the emulated screen keeps its size: no resize, less waiting
+            else:
+                rat_log.info(f"Change Viewport Size ({target_w}x900)")
+                driver.set_window_size(target_w, 900)
+                time.sleep(10)
 
             # Dynamic Altitude Measurement
             total_height = driver.execute_script('return document.body.parentNode.scrollHeight')
@@ -1358,7 +1411,7 @@ class Sources:
 
 
 
-    def fetch_http_fallback(self, url, proxy=None, timeout=25):
+    def fetch_http_fallback(self, url, proxy=None, timeout=25, device='desktop'):
         """
         Simple HTTP request (no browser) when the browser capture failed: gives the HTML of many
         pages, but no screenshot. Returns a result dict like save_code (capture status
@@ -1369,7 +1422,7 @@ class Sources:
             proxy_url = proxy if '://' in str(proxy) else f'http://{proxy}'
             proxies = {'http': proxy_url, 'https': proxy_url}
         try:
-            r = requests.get(url, headers=HTTP_FALLBACK_HEADERS, proxies=proxies, timeout=timeout, allow_redirects=True)
+            r = requests.get(url, headers=http_headers(device), proxies=proxies, timeout=timeout, allow_redirects=True)
         except Exception as e:
             rat_log.info(f"HTTP fallback failed for {url}: {mask_credentials(str(e))}")
             return None
@@ -1403,7 +1456,7 @@ class Sources:
             "content_dict": {"": ""},
         }
 
-    def save_code(self, url, proxy=None, country_code=None, timeout=None):
+    def save_code(self, url, proxy=None, country_code=None, timeout=None, device='desktop'):
         """
         Save the content of a URL. If the browser window is lost during the scrape
         (see LOST_WINDOW_MARKERS), the page is loaded once more with a fresh
@@ -1411,13 +1464,13 @@ class Sources:
         """
         actual_timeout = timeout if timeout is not None else GLOBAL_TIMEOUT
         started = time.time()
-        result = self._save_code_once(url, proxy, country_code, actual_timeout)
+        result = self._save_code_once(url, proxy, country_code, actual_timeout, device)
         if _scrape_failed(result) and is_lost_window_error(result.get("error_codes")):
             remaining = actual_timeout - (time.time() - started)
             if remaining >= max(60, actual_timeout / 3):
                 rat_log.warning("Browser window lost while scraping %s; retrying once with a fresh browser "
                                 "(%.0f s left)", url, remaining)
-                retry = self._save_code_once(url, proxy, country_code, remaining)
+                retry = self._save_code_once(url, proxy, country_code, remaining, device)
                 retry["execution_time"] = time.time() - started
                 rat_log.info("Retry after lost browser window %s for %s",
                              "failed" if _scrape_failed(retry) else "succeeded", url)
@@ -1425,7 +1478,7 @@ class Sources:
             rat_log.warning("Browser window lost while scraping %s; no retry, only %.0f s left", url, remaining)
         return result
 
-    def _save_code_once(self, url, proxy=None, country_code=None, timeout=None):
+    def _save_code_once(self, url, proxy=None, country_code=None, timeout=None, device='desktop'):
         """
         Main method to save the content from a URL with a global timeout.
         Modified with improved process termination for Debian.
@@ -1471,7 +1524,7 @@ class Sources:
         # Use ThreadPoolExecutor with timeout for the entire function
         with NonBlockingExecutor(max_workers=1) as executor:
             # Create a managed thread for execution
-            future = executor.submit(self._save_code_worker, url, proxy, country_code, start_time, actual_timeout)
+            future = executor.submit(self._save_code_worker, url, proxy, country_code, start_time, actual_timeout, device)
             
             # Get the thread's ID - useful in case we need to manage it
             worker_thread = None
@@ -1528,7 +1581,7 @@ class Sources:
                     "execution_time": elapsed_time
                 }
         
-    def _save_code_worker(self, url, proxy=None, country_code=None, start_time=None, timeout=GLOBAL_TIMEOUT):
+    def _save_code_worker(self, url, proxy=None, country_code=None, start_time=None, timeout=GLOBAL_TIMEOUT, device='desktop'):
         """
         Worker method that performs the actual scraping within the timeout boundary.
         
@@ -1695,7 +1748,8 @@ class Sources:
                 "uc": True,
                 "headless2": headless,
                 "incognito": False,
-                "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36",
+                "agent": (mobile_user_agent() if capture_device(device) == 'mobile' else
+                          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36"),
                 "do_not_track": True,
                 "undetectable": True,
                 "no_sandbox": True
@@ -1748,6 +1802,17 @@ class Sources:
                     rat_log.info(f"Using proxy {mask_credentials(proxy)} for scraping {url}")
                 else:
                     rat_log.info(f"Direct connection (no proxy) for scraping {url}")
+
+                # Phone studies: look like a phone before the first page is loaded
+                try:
+                    emulate_device(driver, device)
+                except Exception as e:
+                    # never save a desktop page as a phone page
+                    error_codes += f"Phone emulation failed: {e}; "
+                    self._cleanup_driver(driver)
+                    driver_instance["driver"] = None
+                    return {"code": "error", "bin_data": "error", "request": dict_request, "final_url": url,
+                            "meta": meta, "error_codes": error_codes, "content_dict": content_dict}
 
                 # Set timeouts aggressively to prevent hanging
                 driver.set_page_load_timeout(page_load_timeout)

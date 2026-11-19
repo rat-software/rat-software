@@ -41,7 +41,8 @@ def _definitions(path, names, namespace, cls=None):
     return namespace
 
 
-NS = _definitions(_LIB, {'STRONG_BLOCK_MARKERS', 'WEAK_BLOCK_MARKERS', 'detect_block_page', 'HTTP_FALLBACK_HEADERS'},
+NS = _definitions(_LIB, {'STRONG_BLOCK_MARKERS', 'WEAK_BLOCK_MARKERS', 'detect_block_page', 'HTTP_FALLBACK_HEADERS',
+                        'MOBILE_DEVICE', 'mobile_user_agent', 'capture_device', 'http_headers'},
                   {'BeautifulSoup': BeautifulSoup, 're': re})
 detect = NS['detect_block_page']
 
@@ -74,7 +75,8 @@ class TestHttpFallback(unittest.TestCase):
         self.ns = _definitions(_LIB, {'fetch_http_fallback'},
                                {'requests': MagicMock(), 'detect_block_page': detect, 'rat_log': MagicMock(),
                                 'mask_credentials': mask_credentials,
-                                'HTTP_FALLBACK_HEADERS': NS['HTTP_FALLBACK_HEADERS']}, cls='Sources')
+                                'HTTP_FALLBACK_HEADERS': NS['HTTP_FALLBACK_HEADERS'],
+                                'http_headers': NS['http_headers']}, cls='Sources')
         self.sources = MagicMock()
         self.sources._evaluate_content_quality.return_value = (1, 'ok')
         self.sources.upload_to_storage.return_value = 'abc.zip'

@@ -246,13 +246,14 @@ class DB:
         finally:
             conn.close()
 
-    def get_source_check(self, url, country):
+    def get_source_check(self, url, country, device='desktop'):
         """
-        Read a scraped source by URL
+        Read a scraped source by URL (same country and the same emulated device: desktop / mobile)
         """
         conn = DB.connect_to_db(self)
         cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
-        cur.execute("SELECT id, created_at from source where progress = 1 and url=%s and country=%s ORDER by created_at DESC",(url, country))
+        cur.execute("SELECT id, created_at from source where progress = 1 and url=%s and country=%s "
+                    "and COALESCE(device, 'desktop') = %s ORDER by created_at DESC", (url, country, device))
         conn.commit()
         sc = cur.fetchone()
         conn.close()
@@ -300,13 +301,14 @@ class DB:
         conn.close()
         return rc
 
-    def insert_source(self, url, progress, created_at, job_server, country):
+    def insert_source(self, url, progress, created_at, job_server, country, device='desktop'):
         """
-        Insert a new source to the database
+        Insert a new source to the database (device: the emulated device, desktop / mobile)
         """
         conn = DB.connect_to_db(self)
         cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
-        cur.execute("INSERT INTO source (url, progress, created_at, job_server, country) VALUES (%s, %s, %s, %s, %s) RETURNING id;", (url, progress, created_at, job_server, country))
+        cur.execute("INSERT INTO source (url, progress, created_at, job_server, country, device) "
+                    "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id;", (url, progress, created_at, job_server, country, device))
         lastrowid = cur.fetchone()
         conn.commit()
         conn.close()
@@ -360,6 +362,30 @@ class DB:
             # e.g. database not migrated yet (frontend migration 0008): never fail the scrape for this
             conn.rollback()
             rat_log.warning(f"Could not record the capture of source {source_id}: {e}")
+        finally:
+            conn.close()
+
+    def set_source_mobile(self, result_id, source_id):
+        """
+        Studies made for both devices: link the phone capture of a result (organic result or AI source)
+        next to its desktop capture. Participants on a phone see it.
+        """
+        fk_column, real_id = self._parse_id(result_id)
+        if fk_column == 'result':
+            sql = "UPDATE result_source SET source_mobile = %s WHERE result = %s"
+        elif fk_column == 'result_ai_source':
+            sql = "UPDATE result_ai_source SET source_mobile = %s WHERE id = %s"
+        else:
+            return
+        conn = self.connect_to_db()
+        cur = conn.cursor()
+        try:
+            cur.execute(sql, (source_id, real_id))
+            conn.commit()
+        except psycopg2.Error as e:
+            # database not migrated yet (frontend migration 0021): the desktop capture is enough
+            conn.rollback()
+            rat_log.warning(f"Could not link the phone capture of {result_id}: {e}")
         finally:
             conn.close()
 
@@ -559,7 +585,7 @@ class DB:
             WITH RankedSources AS (
                 -- 1. Organic results
                 SELECT 
-                    'result:' || r.id AS composite_id, r.url, c.name AS country_name, c.code, s.created_at as study_date,
+                    'result:' || r.id AS composite_id, r.url, c.name AS country_name, c.code, s.device, s.created_at as study_date,
                     ROW_NUMBER() OVER(PARTITION BY r.study ORDER BY r.id ASC) as rank_within_study
                 FROM result r 
                 JOIN study s ON r.study = s.id 
@@ -577,7 +603,7 @@ class DB:
                 
                 -- 2. AI Sources
                 SELECT 
-                    'result_ai_source:' || ras.id AS composite_id, ras.url, c.name AS country_name, c.code, s.created_at as study_date,
+                    'result_ai_source:' || ras.id AS composite_id, ras.url, c.name AS country_name, c.code, s.device, s.created_at as study_date,
                     ROW_NUMBER() OVER(PARTITION BY ras.study ORDER BY ras.id ASC) as rank_within_study
                 FROM result_ai_source ras
                 JOIN study s ON ras.study = s.id
@@ -595,7 +621,7 @@ class DB:
                 
                 -- 3. Image results (Direct download)
                 SELECT 
-                    'result_image:' || ri.id AS composite_id, ri.image_url as url, c.name AS country_name, c.code, s.created_at as study_date,
+                    'result_image:' || ri.id AS composite_id, ri.image_url as url, c.name AS country_name, c.code, 'desktop' AS device, s.created_at as study_date,
                     ROW_NUMBER() OVER(PARTITION BY ri.study ORDER BY ri.id ASC) as rank_within_study
                 FROM result_image ri
                 JOIN study s ON ri.study = s.id
@@ -608,7 +634,7 @@ class DB:
                                 WHERE cs.study = s.id AND lower(rt.name) = 'image'))
                 AND COALESCE(ri.created_at, s.created_at) >= now() - %(days)s * INTERVAL '1 day'
             )
-            SELECT composite_id, url, country_name, code
+            SELECT composite_id, url, country_name, code, device
             FROM RankedSources
             ORDER BY rank_within_study ASC, study_date DESC
             LIMIT 20;
@@ -619,9 +645,11 @@ class DB:
             # one claimer at a time (all processes, all servers); released at commit
             cur.execute("SELECT pg_advisory_xact_lock(%s)", (CLAIM_LOCK_ID,))
             cur.execute(sql, {'days': self.save_pages_days})
-            for composite_id, url, country_name, code in cur.fetchall():
+            for row in cur.fetchall():
+                composite_id, url, country_name, code = row[:4]
+                device = (row[4] if len(row) > 4 else None) or 'desktop'      # study.device: desktop / mobile / mixed
                 if self._claim(cur, composite_id, claimed_at, job_server):
-                    claimed.append([composite_id, url, country_name, code])
+                    claimed.append([composite_id, url, country_name, code, device])
             conn.commit()
         except Exception:
             conn.rollback()
