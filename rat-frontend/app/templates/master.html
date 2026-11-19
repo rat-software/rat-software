@@ -37,7 +37,7 @@
     <nav class="navbar fixed-top navbar-expand-lg navbar-light bg-white">
       <div class="container">
         <a class="navbar-brand d-flex align-items-center" href="{{ url_for('dashboard') }}">
-          <img src="{{ url_for('static', filename='img/rat_icon_weiss.png') }}" width="48"
+          <img src="{{ url_for('static', filename='img/rat_icon_weiss_192.png') }}" width="48"
               class="d-inline-block" alt="RAT Logo">
           <span class="ms-2">Result Assessment Tool</span>
         </a>
@@ -73,13 +73,13 @@
         {% if rat_participant_page() %}
         {# participants: no link that leads out of the study #}
         <span class="navbar-brand d-flex align-items-center">
-          <img src="{{ url_for('static', filename='img/rat_icon_weiss.png') }}" height="80px"
+          <img src="{{ url_for('static', filename='img/rat_icon_weiss_192.png') }}" height="80px"
               class="d-inline-block" alt="">
           <span class="ms-2">Result Assessment Tool</span>
         </span>
         {% else %}
         <a class="navbar-brand d-flex align-items-center" href="{{ url_for('main') }}">
-          <img src="{{ url_for('static', filename='img/rat_icon_weiss.png') }}" height="80px"
+          <img src="{{ url_for('static', filename='img/rat_icon_weiss_192.png') }}" height="80px"
               class="d-inline-block" alt="">
           <span class="ms-2">Result Assessment Tool</span>
         </a>

@@ -68,8 +68,12 @@ def test_no_german_or_jargon_left_in_participant_pages():
 
 def test_phone_layout_puts_content_first():
     page = read('assessments/assessment.html')
-    assert 'class="col-12 col-lg-3 order-2 order-lg-1"' in page      # questions below on phones
-    assert 'class="col-12 col-lg-9 order-1 order-lg-2 mb-3"' in page  # the result first
+    content = page.index('class="col-12 col-lg-9 order-lg-2 mb-3"')
+    questions = page.index('class="col-12 col-lg-3 order-lg-1"')
+    # the result comes first in the page source (phones, keyboard, screen readers); questions on the left on wide screens
+    assert content < questions
+    assert 'max-width: 100% !important;' in page                        # the screenshot fits the column
+    assert 'rat-small-screen-hint' in page and "_t('Tap the picture to see the page at full size." in page
 
 
 def test_delete_dialog_names_what_is_lost(app, auth_client, study):

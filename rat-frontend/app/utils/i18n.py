@@ -141,6 +141,7 @@ GERMAN = {
     'Open the page in a new tab, look at it, then come back to this tab and answer the questions.': 'Öffnen Sie die Seite in einem neuen Tab, sehen Sie sie sich an und kehren Sie dann zu diesem Tab zurück, um die Fragen zu beantworten.',
     'A new search query starts here.': 'Hier beginnt eine neue Suchanfrage.',
     'Progress': 'Fortschritt',
+    'Tap the picture to see the page at full size. On a larger screen it is easier to read.': 'Tippen Sie auf das Bild, um die Seite in voller Größe zu sehen. Auf einem größeren Bildschirm lässt sie sich leichter lesen.',
 }
 
 SOURCE_TEXTS = list(GERMAN)      # all texts that can be translated, in the order of the editor
@@ -174,6 +175,7 @@ _LATER = {
     'Open the page in a new tab, look at it, then come back to this tab and answer the questions.': 'Assessment page',
     'A new search query starts here.': 'Assessment page',
     'Progress': 'Assessment page',
+    'Tap the picture to see the page at full size. On a larger screen it is easier to read.': 'Assessment page',
 }
 
 

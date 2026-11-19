@@ -100,6 +100,7 @@ SPANISH = [
     'Abra la página en una pestaña nueva, mírela y luego vuelva a esta pestaña para responder a las preguntas.',
     'Aquí empieza una nueva consulta de búsqueda.',
     'Progreso',
+    'Toque la imagen para ver la página a tamaño completo. En una pantalla más grande es más fácil de leer.',
 ]
 
 FRENCH = [
@@ -198,6 +199,7 @@ FRENCH = [
     'Ouvrez la page dans un nouvel onglet, consultez-la, puis revenez à cet onglet pour répondre aux questions.',
     'Une nouvelle requête de recherche commence ici.',
     'Progression',
+    "Touchez l'image pour voir la page en taille réelle. Sur un écran plus grand, elle est plus facile à lire.",
 ]
 
 ITALIAN = [
@@ -296,6 +298,7 @@ ITALIAN = [
     'Apra la pagina in una nuova scheda, la guardi, poi torni a questa scheda e risponda alle domande.',
     'Qui inizia una nuova ricerca.',
     'Avanzamento',
+    "Tocchi l'immagine per vedere la pagina a grandezza intera. Su uno schermo più grande è più facile da leggere.",
 ]
 
 DUTCH = [
@@ -394,6 +397,7 @@ DUTCH = [
     'Open de pagina in een nieuw tabblad, bekijk hem en kom dan terug naar dit tabblad om de vragen te beantwoorden.',
     'Hier begint een nieuwe zoekopdracht.',
     'Voortgang',
+    'Tik op de afbeelding om de pagina op volledige grootte te zien. Op een groter scherm is die makkelijker te lezen.',
 ]
 
 POLISH = [
@@ -492,4 +496,5 @@ POLISH = [
     'Otwórz stronę w nowej karcie, obejrzyj ją, a potem wróć do tej karty i odpowiedz na pytania.',
     'Tutaj zaczyna się nowe zapytanie.',
     'Postęp',
+    'Dotknij obrazu, aby zobaczyć stronę w pełnym rozmiarze. Na większym ekranie łatwiej ją przeczytać.',
 ]
