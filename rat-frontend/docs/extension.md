@@ -55,6 +55,9 @@ collected.
 2. Under **Export Types (CSV)**, tick the result types you need (all are ticked by default).
 3. Click **Download Results (ZIP)**.
 
+The side panel has its own **Help** button: a short guide from the first study to the upload in RAT, with
+troubleshooting. A tour shows the main buttons the first time.
+
 Chrome saves the files directly in `Downloads/RAT-Export/`, named after the study and the time, e.g.
 `RAT_Export_My_study_2026-11-20_1125.zip`. Large exports are split into `..._part01.zip`, `..._part02.zip` ...
 [Upload them](upload.md) to a RAT study (all parts at once).

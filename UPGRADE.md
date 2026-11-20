@@ -244,7 +244,7 @@ sudo systemctl enable --now rat-export-worker.service
 - **Extension 2.4.0, behaviour:** real clicks on the result page (expanding AI answers and sources), mouse
   movement and irregular pacing are on by default; typing errors (typed search only) are a separate option, off;
   after a captcha the study waits and retries with the same address (switching the proxy is an option, off). Existing study sessions keep their saved settings. Every export records the settings and the
-  number of captchas; RAT shows them in the methods record. Researchers should install 2.4.1 (RAT shows a hint
+  number of captchas; RAT shows them in the methods record. Researchers should install 2.4.2 (RAT shows a hint
   when results come from an older version).
 - **Phone pages (extension 2.5.0):** studies made for phones ("Made for: Mobile") get their result pages saved as
   a phone shows them; studies for both devices get both versions, and every participant sees the one that fits
