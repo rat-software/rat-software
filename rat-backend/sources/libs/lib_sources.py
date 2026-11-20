@@ -250,6 +250,17 @@ def driver_diagnostics(driver):
     return ", ".join(parts)
 
 
+def cdp_log_failure(what, error, driver):
+    """
+    A failed CDP call. A lost browser window is only a warning: save_code loads the page once more with a fresh
+    browser and logs whether that worked. Anything else is an error.
+    """
+    if is_lost_window_error(error):
+        rat_log.warning(f"{what}: {error} [{driver_diagnostics(driver)}]; the page is loaded once more")
+    else:
+        rat_log.error(f"{what}: {error}")
+
+
 # Initialize the Helper instance
 helper = Helper()
 
@@ -304,6 +315,27 @@ class Sources:
             self.screenshot_folder = os.path.join(os.getcwd(), "tmp")
             os.makedirs(self.screenshot_folder, exist_ok=True)
             rat_log.warning(f"Using alternative screenshot folder: {self.screenshot_folder}")
+
+    def delete_from_storage(self, filename):
+        """
+        Deletes a file this scraper uploaded but does not use (e.g. the capture of an attempt that is repeated).
+        Only for files in the storage service; best effort, clean_orphans.py of the storage removes leftovers.
+        """
+        name = str(filename or "")
+        if not (STORAGE_URL and "http" in STORAGE_URL and name.endswith(".zip")) or "/" in name or "\\" in name:
+            return False
+        delete_url = STORAGE_URL[:-len("/upload")] + "/delete" if STORAGE_URL.endswith("/upload") else None
+        if not delete_url:
+            return False
+        try:
+            r = requests.post(delete_url, headers={"X-API-Key": API_KEY}, json={"filenames": [name]}, timeout=15)
+            if r.status_code == 200:
+                rat_log.info(f"Deleted unused file {name} from the storage")
+                return True
+            rat_log.warning(f"Could not delete unused file {name} from the storage: {r.status_code}")
+        except Exception as e:
+            rat_log.warning(f"Could not delete unused file {name} from the storage: {e}")
+        return False
 
     def upload_to_storage(self, html_content, bin_data, content_type):
         zip_filename = f"{uuid.uuid4()}.zip"
@@ -473,7 +505,7 @@ class Sources:
                 })
                 rat_log.info("CDP: Cookie consent provider successfully blocked.")
             except Exception as e:
-                rat_log.error(f"CDP Network enable/block failed: {e}" + (f" [{driver_diagnostics(driver)}]" if is_lost_window_error(e) else ""))
+                cdp_log_failure("CDP Network enable/block failed", e, driver)
 
             driver.execute_script("""
                 window._networkResponses = [];
@@ -556,7 +588,7 @@ class Sources:
                     content_type = "text/html"
 
         except Exception as e:
-            rat_log.error(f"CDP header detection failed: {e}" + (f" [{driver_diagnostics(driver)}]" if is_lost_window_error(e) else ""))
+            cdp_log_failure("CDP header detection failed", e, driver)
             # Fallback to the original get_url_header method
             pass
 
@@ -1470,6 +1502,8 @@ class Sources:
             if remaining >= max(60, actual_timeout / 3):
                 rat_log.warning("Browser window lost while scraping %s; retrying once with a fresh browser "
                                 "(%.0f s left)", url, remaining)
+                # the first attempt may have uploaded an incomplete capture; it is replaced by the retry
+                self.delete_from_storage(result.get("file_path"))
                 retry = self._save_code_once(url, proxy, country_code, remaining, device)
                 retry["execution_time"] = time.time() - started
                 rat_log.info("Retry after lost browser window %s for %s",
@@ -1840,7 +1874,7 @@ class Sources:
                     # -------------------------------------------------------------------
                     
                 except Exception as e:
-                    rat_log.error(f"CDP Network enable failed: {e}" + (f" [{driver_diagnostics(driver)}]" if is_lost_window_error(e) else ""))
+                    cdp_log_failure("CDP Network enable failed", e, driver)
                     
             except Exception as e:
                 error_codes += f"Driver initialization failed: {e}; "
