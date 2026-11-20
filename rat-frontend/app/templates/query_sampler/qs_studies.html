@@ -35,7 +35,7 @@
                   <a href="{{ url_for('show_qs_study', id=s.id) }}" class="btn btn-sm btn-outline-primary" data-bs-toggle="tooltip" data-bs-title="View">
                     <i class="fa-solid fa-eye"></i>
                   </a>
-                  {# Hier können später Edit/Delete-Buttons für QS Studien hinzugefügt werden #}
+                  {# room for edit / delete buttons for query sampler studies #}
                 </div>
               </td>
             </tr>
@@ -47,8 +47,8 @@
           </tbody>
         </table>
 
-        {# Füge hier deine Pagination-Logik ein, falls du eine hast. #}
-        {# Beispiel-Pagination, die du anpassen kannst: #}
+        {# pagination, if needed #}
+        {# example pagination: #}
         {% if pagination.pages > 1 %}
         <nav aria-label="Page navigation">
           <ul class="pagination pagination-sm justify-content-center">

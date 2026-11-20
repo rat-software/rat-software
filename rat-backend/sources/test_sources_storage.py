@@ -33,7 +33,7 @@ except FileNotFoundError:
     STORAGE_BASE_URL = None
     
 def generate_test_ticket(filename):
-    """Generiert ein Ticket, um den geschützten Download zu testen"""
+    """Creates a ticket to test the protected download"""
     serializer = URLSafeTimedSerializer(API_UPLOAD_KEY)
     return serializer.dumps({'filename': filename}, salt='source-view')
 
@@ -41,7 +41,7 @@ if __name__ == "__main__":
     url = "https://www.example.com/" # Replace with the URL you want to scrape
     print(f"--- 1. Start scraping and upload to storage: {url} ---")
     
-    # Scraper initialisieren und ausführen
+    # initialize and run the scraper
     sources = Sources()
     result = sources.save_code(url) 
     

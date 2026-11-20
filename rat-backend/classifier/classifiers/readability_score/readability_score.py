@@ -28,7 +28,7 @@ class ReadabilityScore(Classifier):
 
     def get_indicators(self, result, helper):
         """
-        Lagert die Extraktion komplett an die Basisklasse aus.
+        Leaves the text extraction entirely to the base class.
         """
         clean_text, error_reason = self.extract_clean_text(result, helper)
         
@@ -63,7 +63,7 @@ class ReadabilityScore(Classifier):
             else:
                 rat_log.info(f"Non-numerical output: {analysis_output}")
                 
-                # Prüfen, ob es einer unserer vordefinierten Abbrüche ist
+                # check whether it is one of our predefined aborts
                 if "too_short" in str(analysis_output) or "not supported" in str(analysis_output):
                     classification_result = "skipped_incompatible"
                     self.insert_indicator("exclusion_reason", str(analysis_output), result_id)
@@ -74,7 +74,7 @@ class ReadabilityScore(Classifier):
             error_msg = str(e)
             rat_log.error(f"Analyzer exception: {error_msg}")
             
-            # Wenn es an der Sprache/Mathe liegt, vergeben wir "N/A" statt eines harten Fehlers
+            # if the language or the formula is the cause, store "N/A" instead of a hard error
             if "division by zero" in error_msg.lower() or "syllable" in error_msg.lower():
                 classification_result = "language_not_supported"
                 self.insert_indicator("Reading Ease", "N/A", result_id)

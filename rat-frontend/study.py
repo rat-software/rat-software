@@ -125,7 +125,7 @@ def check_and_update_status(study):
     from sqlalchemy import or_, and_
     status_changed = False
 
-    # 1. Echten, globalen Fortschritt berechnen (unabhängig von den Checkboxen!)
+    # 1. real overall progress (independent of the checkboxes)
     total_tasks = db.session.query(ResultSource.result_id)\
         .join(Result, ResultSource.result_id == Result.id)\
         .filter(Result.study_id == study.id).count()
@@ -548,7 +548,7 @@ def study(id):
             settings_form.ranges.append_entry(data={'start_range': r.range_start, 'end_range': r.range_end})
 
     return render_template('studies/study.html', study=study, 
-                           progress_percent=progress_percent, # Verhindert das 0% Flackern beim Laden
+                           progress_percent=progress_percent, # prevents a 0 % flicker while loading
                            results=results, results_ai=results_ai, ai_source_count=ai_source_count, 
                            results_chatbot=results_chatbot, results_serp=results_serp,
                            recent_queries=recent_queries, total_queries=total_queries, imported_engines=imported_engines,
@@ -642,12 +642,12 @@ def update_study_settings(id):
         
         flash('Configuration saved.', 'success')
     else:
-        # Fehler ausgeben, damit wir wissen, was kaputt ist!
+        # print the errors, so we know what is broken
         error_msg = 'There was an error with saving the configuration.'
         if form.errors:
             error_msg += f" Errors: {form.errors}"
         flash(error_msg, 'danger')
-        print(f"FORM ERRORS: {form.errors}") # Wird in der Konsole angezeigt
+        print(f"FORM ERRORS: {form.errors}") # shown in the console
         
     return redirect(url_for('study', id=id))
 

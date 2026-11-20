@@ -249,7 +249,7 @@ def update_keyword_status(status, keyword_id):
     """
     conn = psycopg2.connect(database=database, user=user, password=password, host=host, port=port)
     cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
-    # Neu: updated_at wird auf die aktuelle Zeit gesetzt
+    # updated_at is set to the current time
     cur.execute("UPDATE qs_keyword SET status=%s, updated_at=NOW() WHERE qs_keyword.id = %s", (status, keyword_id))
     conn.commit()
     conn.close()
@@ -303,11 +303,11 @@ def reset_hanging_qs_jobs():
     conn = psycopg2.connect(database=database, user=user, password=password, host=host, port=port)
     cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
     
-    # Neu: Prüft ob der Job seit mehr als 30 Minuten auf Status 2 steht
+    # checks whether the job has been in status 2 for more than 30 minutes
     cur.execute("UPDATE qs_keyword SET status = 0 WHERE status = 2 AND updated_at < NOW() - INTERVAL '30 minutes';")
     
-    # Reset hanging studies (falls relevant)
-    cur.execute("UPDATE qs_study SET status = 0 WHERE status = 2;") # Hier evtl. das Gleiche machen, falls Studien auch hängen können
+    # reset hanging studies (if relevant)
+    cur.execute("UPDATE qs_study SET status = 0 WHERE status = 2;") # possibly the same check here if studies can hang too
     
     conn.commit()
     conn.close()

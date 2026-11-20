@@ -57,7 +57,7 @@ if __name__ == "__main__":
 
     # Determines the current directory of the script
     currentdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))
-    # Ermittelt das übergeordnete Verzeichnis
+    # parent directory
     parentdir = os.path.dirname(currentdir)
 
     # Sets the working directory. It is assumed that the script is located in the root directory

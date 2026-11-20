@@ -324,7 +324,7 @@ if (!window.ratListenerAdded) {
         // 2. Multi-Container Scroll Simulation (Fixed state for Infinite Scroll)
         const getDocHeight = () => Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
         
-        // Starte Scroll dort, wo wir zuletzt waren (wichtig für nachladende Ergebnisse!)
+        // start scrolling where we stopped last time (important for results loaded later)
         let currentY = window.scrollY || 0;
         let maxScrollSteps = opts.skipScroll ? 0 : 10;
 
@@ -344,7 +344,7 @@ if (!window.ratListenerAdded) {
 
         await wait(1200);
 
-        // Zurück zum Anfang scrollen nur, wenn es KEIN Infinite Scroll ist!
+        // scroll back to the top only if it is NOT infinite scroll
         if (!opts.skipScroll && (!config.selectors.pagination || config.selectors.pagination.type !== "infinite_scroll")) {
             window.scrollTo({ top: 0, behavior: 'smooth' });
             await wait(1500);
@@ -352,19 +352,19 @@ if (!window.ratListenerAdded) {
 
 if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
             for (let sel of config.behavior.aiExpandSelectors) {
-                // Finde ALLE potenziellen Buttons, statt nur den ersten (wichtig bei generischen Selektoren)
+                // find ALL possible buttons, not only the first (important with generic selectors)
                 let buttons = document.querySelectorAll(`${sel}:not([data-rat-clicked])`);
                 
                 for (let btn of buttons) {
                     btn.setAttribute('data-rat-clicked', 'true'); 
-                    if (btn.offsetParent === null) continue; // Überspringen, wenn unsichtbar
+                    if (btn.offsetParent === null) continue; // skip if invisible
 
                     if (config.behavior.aiExpandKeywords && config.behavior.aiExpandKeywords.length > 0) {
                         let text = (btn.innerText || btn.getAttribute('aria-label') || btn.title || "").toLowerCase().trim();
                         
                         // --- NEUER SCHUTZ: Keine riesigen Container anklicken ---
-                        // Ein Button-Text sollte nicht länger als 80 Zeichen sein. 
-                        // Verhindert, dass z.B. ein ganzes Suchergebnis geklickt wird, nur weil "mehr anzeigen" darin vorkommt.
+                        // a button text should not be longer than 80 characters. 
+                        // Prevents clicking e.g. a whole search result only because it contains "show more".
                         if (text.length > 80) continue; 
 
                         if (!matchesExpandKeyword(text, config.behavior.aiExpandKeywords)) continue;
@@ -380,15 +380,15 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                             anchor.removeAttribute('href');
                         }
                         
-                        // --- ROBUSTER KLICK FÜR MODERNE GOOGLE-STRUKTUREN ---
+                        // --- robust click for current Google page structures ---
                         // 1. Nativer Klick
                         btn.click();
-                        // 2. Simulierte Maus-Events (für jsaction-Listener)
+                        // 2. simulated mouse events (for jsaction listeners)
                         btn.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true, view: window }));
                         btn.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, view: window }));
                         btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
                         
-                        // 3. Fallback: Manchmal liegt der Event-Listener auf einem inneren <span>
+                        // 3. fallback: sometimes the event listener is on an inner <span>
                         if (btn.firstElementChild) {
                             btn.firstElementChild.click();
                         }
@@ -1103,13 +1103,13 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
 					const titleEl = rule.title ? querySelectorByPriority(item, rule.title) : null;
 					let linkEl = null;
 
-					// 1. Link aus Titel extrahieren (mit fallback auf das umschließende <a> Element)
+					// 1. link from the title (falls back to the enclosing <a> element)
 					if (titleEl) {
 						if (titleEl.tagName === 'A') linkEl = titleEl;
 						else linkEl = titleEl.querySelector('a') || titleEl.closest('a');
 					}
 
-					// 2. Link aus URL-Selektor extrahieren (falls Titel kein Link war)
+					// 2. link from the URL selector (if the title was no link)
 					if (!linkEl && rule.url) {
 						let temp = item.querySelector(rule.url);
 						if (temp) {
@@ -1122,11 +1122,11 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
 					if (!linkEl) linkEl = item.querySelector('a');
 					if (!linkEl) continue;
 
-					// 4. Sicherheits-Check: Hat das gefundene Element WIRKLICH ein href-Attribut?
+					// 4. safety check: does the element REALLY have an href attribute?
 					if (!linkEl.href && !linkEl.getAttribute('href')) {
 						let fallback = item.querySelector('a[href]');
 						if (fallback) linkEl = fallback;
-						else continue; // Wenn wirklich kein Link existiert, überspringen
+						else continue; // no link at all: skip
 }
                     
                     const url = decodeUrl(linkEl.href || linkEl.getAttribute('href'), decodeMethod);
@@ -1166,8 +1166,8 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                     try { finalUrl = new URL(finalUrl, window.location.origin).toString(); } catch(e) {}
                     
                     // --- NEUER AD-FILTER (Doppelter Boden) ---
-                    // Wenn der originale Link ein Google Ad-Link ist, zwingen wir den Typ auf "ad".
-                    // So landet er nie in "organic", selbst wenn YouTube neue Container-Namen erfindet.
+                    // if the original link is a Google ad link, the type is forced to "ad".
+                    // So it never ends up in "organic", even if YouTube invents new container names.
                     if (finalUrl.includes('googleadservices.com') || finalUrl.includes('doubleclick.net')) {
                         type = "ad";
                     }
@@ -1176,11 +1176,11 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
 					if (finalUrl.includes('googleadservices.com') || finalUrl.includes('doubleclick.net')) {
 						try {
 							const u = new URL(finalUrl);
-							// Wenn es ein YouTube-Video ist:
+							// a YouTube video:
 							if (u.searchParams.has('video_id')) {
 								finalUrl = 'https://www.youtube.com/watch?v=' + u.searchParams.get('video_id');
 							} 
-							// Für generelle Google Ads (greift auch bei der google.json):
+							// general Google ads (also applies to google.json):
 							else if (u.searchParams.has('adurl')) {
 								finalUrl = u.searchParams.get('adurl');
 							}
@@ -1234,8 +1234,8 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
 					snippet = snippet.replace(/\s+/g, " ").trim();
                     
                     // --- VERBESSERTER FILTER ---
-                    // Schließt Shorts nur aus, wenn die URL auch wirklich zu YouTube gehört
-                    // (Verhindert false positives bei Suchmaschinen, z.B. bei der Suche nach Kleidung)
+                    // excludes Shorts only if the URL really belongs to YouTube
+                    // (prevents false positives on search engines, e.g. when searching for clothes)
                     if (finalUrl.includes('/shorts/') && finalUrl.includes('youtube.')) {
                         continue;
                     }
@@ -1306,7 +1306,7 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
             
             if (config.selectors.pagination.nextButton) {
                 let btn = document.querySelector(config.selectors.pagination.nextButton);
-                // offsetParent check entfernt, da Web Components wie ytd-continuation-item oft null zurückgeben
+                // no offsetParent check: web components such as ytd-continuation-item often return null
                 if (btn) {
                     try {
                         btn.scrollIntoView({ block: "end", behavior: "smooth" });

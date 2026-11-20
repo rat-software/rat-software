@@ -124,7 +124,7 @@ def get_daily_analytics(target_date, super_ids=None):
     # Safely fallback to confirmed_at or last_login_at if create_datetime is NULL
     user_date = func.coalesce(User.create_datetime, User.confirmed_at, User.last_login_at)
 
-    # 1. Base counts for this day (Tägliche Deltas)
+    # 1. Base counts for this day (daily deltas)
     new_users = User.query.filter(user_date >= start_of_day, user_date < end_of_day).count()
 
     # 2. Studies created this day, split by Regular Users / Super Admins
@@ -142,7 +142,7 @@ def get_daily_analytics(target_date, super_ids=None):
     qs_reg, qs_sa = count_studies(Qs_Study, qs_super)
     human_reg, human_sa = count_studies(Study, rat_super, or_(
         Study.study_mode.in_(['human', 'hybrid']),
-        Study.answers.any()  # Fallback: Studie hat echte Antworten von Probanden
+        Study.answers.any()  # fallback: the study has real answers of participants
     ))
     survey_reg, survey_sa = count_studies(Study, rat_super, Study.pre_survey_json != None)
     clf_reg, clf_sa = count_studies(Study, rat_super, or_(
@@ -151,7 +151,7 @@ def get_daily_analytics(target_date, super_ids=None):
         Study.classifier_indicators.any()   # Fallback: Hat LLM-Indikator-Ergebnisse
     ))
 
-    # 3. Events for this day (Tägliche Deltas), split by the acting user.
+    # 3. Events for this day (daily deltas), split by the acting user.
     #    Events of deleted users (user_id NULL) count as regular usage.
     def count_event(e_type):
         base = AnalyticsEvent.query.filter(
@@ -491,11 +491,11 @@ def perform_google_sheets_sync():
     creds = ServiceAccountCredentials.from_json_keyfile_name('google-service-account.json', scope)
     client = gspread.authorize(creds)
     
-    # Öffne das Google Sheet Dokument
+    # open the Google Sheet
     spreadsheet = client.open("RAT Analytics Dashboard")
     
     # ---------------------------------------------------------
-    # TEIL 1: Tägliche Statistik (auf dem ersten Tab)
+    # PART 1: daily statistics (first tab)
     # ---------------------------------------------------------
     sheet = spreadsheet.sheet1
 
@@ -528,8 +528,8 @@ def perform_google_sheets_sync():
         action = "added"
         
     # ---------------------------------------------------------
-    # TEIL 2: Newsletter Liste (nach Anmeldedatum sortiert) und
-    #         Monthly Unique Users auf eigenen Tabs (Überschreiben)
+    # PART 2: newsletter list (sorted by sign-up date) and
+    #         monthly unique users on their own tabs (overwritten)
     # ---------------------------------------------------------
     _write_side_sheets(spreadsheet, get_analytics_start_date(), yesterday, super_ids, list(stats.keys()))
 
@@ -634,9 +634,9 @@ def sync_google_sheets():
 @app.cli.command("sync-analytics-full")
 def sync_analytics_full_cli():
     """
-    Einmaliger Befehl, um die KOMPLETTE Historie (Tag 1 bis heute) 
-    in das Google Sheet zu schreiben. 
-    Im Terminal ausführen mit: flask sync-analytics-full
+    One-off command that writes the COMPLETE history (day 1 to today) 
+    to the Google Sheet. 
+    Run in the terminal: flask sync-analytics-full
     """
     import sys
     try:
@@ -653,8 +653,8 @@ def sync_analytics_full_cli():
         end_date = (datetime.utcnow() - timedelta(days=1)).date()
         super_ids = get_super_admin_ids()
 
-        # 2. Datenmatrix aufbauen (Header kommen direkt aus get_daily_analytics,
-        #    damit Spalten und Werte nie auseinanderlaufen)
+        # 2. build the data matrix (headers come from get_daily_analytics,
+        #    so columns and values always match)
         data_matrix = []
 
         delta = end_date - start_date
@@ -665,7 +665,7 @@ def sync_analytics_full_cli():
         
         for i in range(total_days):
             target_day = start_date + timedelta(days=i)
-            # Terminal Output aktualisieren, flush=True pusht es direkt in die Konsole
+            # terminal output; flush=True prints it at once
             print(f"[{i+1}/{total_days}] Computing {target_day}... ", end="", flush=True)
             
             stats = get_daily_analytics(target_day, super_ids)
@@ -678,11 +678,11 @@ def sync_analytics_full_cli():
         print("-" * 50)
         print("Writing to Google Sheets... (this can take a few seconds)")
             
-        # 3. Komplettes Sheet leeren und mit allen historischen Daten füllen
+        # 3. clear the sheet and fill it with the complete history
         sheet.clear()
         sheet.update(values=data_matrix, range_name="A1")
         
-        # 4. Newsletter Liste (sortiert) und Monthly Unique Users aktualisieren
+        # 4. update the newsletter list (sorted) and monthly unique users
         _write_side_sheets(spreadsheet, start_date, end_date, super_ids, data_matrix[0])
 
         print(f"✅ Done: {len(data_matrix)-1} days of history written to the Google Sheet.")

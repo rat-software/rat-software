@@ -83,7 +83,7 @@ class DB:
                 LEFT JOIN study ON classifier_study.study = study.id
                 WHERE (
                 
-                -- === 1. ALTE LOGIK FÜR NORMALE CLASSIFIER (mit erweitertem Limit-Check) ===
+                -- === 1. regular classifiers (with the extended limit check) ===
                 (classifier.name != 'universal_llm' AND (
                     EXISTS (
                         SELECT 1 
@@ -121,7 +121,7 @@ class DB:
                     )
                 ))
 
-                -- === 2. NEUE LOGIK FÜR DEN UNIVERSAL LLM ===
+                -- === 2. universal LLM classifier ===
                 OR (classifier.name = 'universal_llm' AND (
                     (
                         EXISTS (SELECT 1 FROM json_array_elements(CASE WHEN study.llm_classifiers_json IS NULL OR study.llm_classifiers_json = '' THEN '[]' ELSE study.llm_classifiers_json END::json) AS j WHERE (j->>'target_type' IN ('all', 'organic') OR j->>'target_type' IS NULL) AND COALESCE((j->>'active')::boolean, true) = true)
@@ -663,8 +663,8 @@ class DB:
             
     def get_study_llm_config(self, study_id):
             """
-            Lädt die LLM JSON-Konfiguration für eine spezifische Studie aus der Datenbank.
-            Wird von universal_llm.py benötigt, um die Tasks und Prompts zu kennen.
+            Loads the LLM JSON configuration of a study from the database.
+            Used by universal_llm.py to know the tasks and prompts.
             """
             from psycopg2.extras import DictCursor
             try:
@@ -691,7 +691,7 @@ class DB:
 
     def get_ai_segment_text_for_source(self, source_id):
             """
-            Lädt den Text des AI-Segments, das mit dieser Quelle verknüpft ist.
+            Loads the text of the AI segment linked to this source.
             """
             fk_column, real_id = self._parse_id(source_id)
             
@@ -713,8 +713,8 @@ class DB:
 
     def get_sibling_sources_for_segment(self, source_id):
         """
-        Sucht andere AI-Quellen (Siblings), die mit demselben Text-Segment verknüpft sind.
-        Gibt deren IDs und den Dateipfad zum HTML-Quellcode zurück.
+        Finds other AI sources (siblings) linked to the same text segment.
+        Returns their IDs and the file path of their HTML.
         """
         fk_column, real_id = self._parse_id(source_id)
         
@@ -739,9 +739,9 @@ class DB:
 
     def lock_llm_indicator(self, indicator, classifier_id, result_id, job_server):
             """
-            Versucht einen LLM-Task atomar (kugelsicher gegen andere Server) zu reservieren.
-            Gibt True zurück, wenn dieser Server den Task gewonnen hat.
-            Gibt False zurück, wenn ein anderer Server schneller war.
+            Tries to claim an LLM task atomically (safe against other servers).
+            Returns True if this server got the task,
+            False if another server was faster.
             """
             fk_column, real_id = self._parse_id(result_id)
             try:
