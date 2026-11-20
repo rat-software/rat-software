@@ -401,7 +401,7 @@ async function performFullBackup() {
         const created = new Date();
         const name = `RAT_FULL_BACKUP_${ratTimestamp(created)}`;
         const writer = new RatPartWriter({
-            folder: `RAT-Backup/${name}`,
+            folder: "RAT-Backup",            // RAT_FULL_BACKUP_<date>_<time>.zip (_part01 ... if large)
             base: name,
             limitBytes: partLimitBytes(),
             startPart: (zip, number) => {
@@ -469,10 +469,14 @@ function sanitizeStudyDesign(src, newId) {
     return d;
 }
 
+/** A study name as part of a file name: letters and digits of any language, everything else "_". */
+function ratSafeName(name) {
+    return String(name || "").normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "study";
+}
+
 /** File name of a study design (job file): name of the study and date, e.g. RAT_Study_Design_Kaffee_Studie_2026-11-20_1105.zip */
 function studyDesignFileName(name, date) {
-    const safe = String(name || "").normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "").slice(0, 60);
-    return `RAT_Study_Design_${safe || "study"}_${ratTimestamp(date)}.zip`;
+    return `RAT_Study_Design_${ratSafeName(name)}_${ratTimestamp(date)}.zip`;
 }
 
 async function performExportStudyDesign(sessionId) {
@@ -600,12 +604,13 @@ async function performExportDataAsZip(sessionId) {
     try {
         const session = await localGetSession(sessionId);
         const logs = await localGetLogs(sessionId);
-        const safeName = session.name.replace(/\W/g, '_');
+        const safeName = ratSafeName(session.name);
         const CSV_HEADER = "﻿query,engine,country,lang,page,type,rank,title,url,snippet,image_url,ai_full_text,source_type,device\n";
         let csvRows = [];
         const writer = new RatPartWriter({
-            folder: `RAT-Export/${safeName}_${ratTimestamp()}`,
-            base: `RAT_Export_${safeName}`,
+            // directly in Downloads/RAT-Export: RAT_Export_<study>_<date>_<time>.zip (_part01, _part02 ... if large)
+            folder: "RAT-Export",
+            base: `RAT_Export_${safeName}_${ratTimestamp()}`,
             limitBytes: partLimitBytes(),
             startPart: (zip, number) => {
                 // lets RAT tell the researcher when results come from an outdated extension

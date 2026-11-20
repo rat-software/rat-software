@@ -55,7 +55,9 @@ collected.
 2. Under **Export Types (CSV)**, tick the result types you need (all are ticked by default).
 3. Click **Download Results (ZIP)**.
 
-The files are saved in `Downloads/RAT-Export/<session>_<date>/`. [Upload them](upload.md) to a RAT study.
+Chrome saves the files directly in `Downloads/RAT-Export/`, named after the study and the time, e.g.
+`RAT_Export_My_study_2026-11-20_1125.zip`. Large exports are split into `..._part01.zip`, `..._part02.zip` ...
+[Upload them](upload.md) to a RAT study (all parts at once).
 
 **Export Study Design (Job File)** saves only the set-up (search queries, search engines, options), not the results. Colleagues load it with **Import**.
 

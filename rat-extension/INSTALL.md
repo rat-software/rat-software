@@ -70,9 +70,9 @@ In the side panel:
 
 | Button | What it does |
 | --- | --- |
-| **Backup All** | All studies with their results, screenshots and HTML, plus scraping templates and logs. Saved in `Downloads/RAT-Backup/RAT_FULL_BACKUP_<date>/`. |
+| **Backup All** | All studies with their results, screenshots and HTML, plus scraping templates and logs. Saved in `Downloads/RAT-Backup/` as `RAT_FULL_BACKUP_<date>_<time>.zip`. |
 | **Restore** | Select **all ZIP files of one backup at once**. Studies with the same ID are replaced, other studies stay. Backups of older versions (one ZIP) can be restored too. |
-| Download Results (per study) | CSV, screenshots, HTML and log of one study for upload into RAT. Saved in `Downloads/RAT-Export/<study>_<date>/`. |
+| Download Results (per study) | CSV, screenshots, HTML and log of one study for upload into RAT. Saved in `Downloads/RAT-Export/` as `RAT_Export_<study>_<date>_<time>.zip`. |
 | Export Study Design | Only the study set-up (queries, engines, options), without results, proxies or webhook. |
 
 **Large studies are split into several ZIP files.** Below the backup buttons you set the file size

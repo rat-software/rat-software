@@ -42,7 +42,7 @@ describe('recapture panel', () => {
   test('result files are saved by size, without dialog, and remembered for a later run', () => {
     expect(panel).toMatch(/partBytes >= partLimitBytes\(\)\) await savePart\(\)/);
     expect(panel).toMatch(/saveAs: false/);
-    expect(panel).toMatch(/RAT-Recapture\/study\$\{task\.study_id\}\//);
+    expect(panel).toMatch(/RAT-Recapture\/RAT_Recapture_study\$\{task\.study_id\}_/);
     expect(panel).toMatch(/chrome\.storage\.local\.set/);
     // pages only count as done after the file was written completely
     expect(panel.indexOf("await downloadFinished(id)")).toBeLessThan(panel.indexOf("items.forEach(i => saved.add(i.key))"));
