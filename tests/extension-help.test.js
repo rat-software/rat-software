@@ -30,7 +30,8 @@ test('help is loaded after the side panel script and reachable from every main v
     expect(html.indexOf('<script src="help.js"></script>')).toBeGreaterThan(html.indexOf('<script src="sidepanel.js"></script>'));
     expect(html).toContain('id="helpBtn"');
     expect((html.match(/help-open-btn/g) || []).length).toBeGreaterThanOrEqual(3);      // start page, create, study
-    expect(JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version).toBe('2.4.2');
+    const [major, minor, patch] = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8')).version.split('.').map(Number);
+    expect(major * 10000 + minor * 100 + patch).toBeGreaterThanOrEqual(20402);           // help since 2.4.2
 });
 
 test('the help says that RAT never solves captchas', () => {
