@@ -79,8 +79,8 @@ class GeoScore(Classifier):
         if not is_html or is_pdf:
             exclusion_reason = f'Content type {content_type} excluded from GEO scoring'
             code = ""
-        elif status_code != 200 or error_code:
-            exclusion_reason = f'Skipped due to status code {status_code} or error {error_code}'
+        elif self.page_skip_reason(result):
+            exclusion_reason = self.page_skip_reason(result)
             code = ""
 
         if exclusion_reason:

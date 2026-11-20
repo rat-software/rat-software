@@ -227,8 +227,9 @@ class DB:
             else:
                 # 'source_failed': the page could not be captured when the classifier last looked; the
                 # queries below only return captured sources (progress 1), so it has been captured since
-                # (e.g. recaptured with the browser extension) and is classified now.
-                filter_r = filter_ras = filter_rai = filter_rcb = f"AND (cr.id IS NULL OR cr.value = 'source_failed' OR (cr.value IN ('error', 'skipped_timeout', 'classifier_error') AND COALESCE(cr.retry_count, 0) < {self.max_counter}))"
+                # (e.g. recaptured with the browser extension) and is classified now. A NULL value was left by
+                # an older version when a classifier returned nothing; it is classified again.
+                filter_r = filter_ras = filter_rai = filter_rcb = f"AND (cr.id IS NULL OR cr.value IS NULL OR cr.value = 'source_failed' OR (cr.value IN ('error', 'skipped_timeout', 'classifier_error') AND COALESCE(cr.retry_count, 0) < {self.max_counter}))"
                 
                 check_organic = "AND EXISTS (SELECT 1 FROM allowed_types WHERE type_name = 'organic')"
                 check_source  = "AND EXISTS (SELECT 1 FROM allowed_types WHERE type_name = 'ai sources')"
