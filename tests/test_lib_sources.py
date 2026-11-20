@@ -553,3 +553,55 @@ class TestLostWindowHelpers(unittest.TestCase):
         type(driver).window_handles = property(lambda self: (_ for _ in ()).throw(RuntimeError('gone')))
         text = _mod.driver_diagnostics(driver)
         self.assertIn('windows=unavailable', text)
+
+
+class TestLostWindowCleanup(unittest.TestCase):
+    """The capture of the failed first attempt is deleted from the storage; CDP messages are only warnings."""
+
+    def test_file_of_the_first_attempt_is_deleted_before_the_retry(self):
+        src = Sources.__new__(Sources)
+        src._save_code_once = MagicMock(side_effect=[dict(_LOST, file_path='first.zip'), dict(_OK, file_path='second.zip')])
+        src.delete_from_storage = MagicMock(return_value=True)
+        result = src.save_code('https://example.org', timeout=300)
+        src.delete_from_storage.assert_called_once_with('first.zip')
+        self.assertEqual(result['file_path'], 'second.zip')
+
+    def test_delete_posts_the_file_name_with_the_key(self):
+        src = Sources.__new__(Sources)
+        resp = MagicMock(status_code=200)
+        with patch.object(_mod, 'STORAGE_URL', 'http://127.0.0.1:5001/upload'), \
+                patch.object(_mod, 'API_KEY', 'k'), \
+                patch.object(_mod.requests, 'post', return_value=resp) as post:
+            self.assertTrue(src.delete_from_storage('abc.zip'))
+        post.assert_called_once()
+        self.assertEqual(post.call_args[0][0], 'http://127.0.0.1:5001/delete')
+        self.assertEqual(post.call_args[1]['json'], {'filenames': ['abc.zip']})
+        self.assertEqual(post.call_args[1]['headers'], {'X-API-Key': 'k'})
+
+    def test_delete_ignores_local_paths_and_missing_names(self):
+        src = Sources.__new__(Sources)
+        with patch.object(_mod, 'STORAGE_URL', 'http://127.0.0.1:5001/upload'), \
+                patch.object(_mod.requests, 'post') as post:
+            for name in (None, '', 'error', r'C:\tmp\abc.zip', '/tmp/abc.zip'):
+                self.assertFalse(src.delete_from_storage(name))
+        post.assert_not_called()
+
+    def test_delete_without_storage_service_does_nothing(self):
+        src = Sources.__new__(Sources)
+        with patch.object(_mod, 'STORAGE_URL', None), patch.object(_mod.requests, 'post') as post:
+            self.assertFalse(src.delete_from_storage('abc.zip'))
+        post.assert_not_called()
+
+    def test_delete_failure_never_raises(self):
+        src = Sources.__new__(Sources)
+        with patch.object(_mod, 'STORAGE_URL', 'http://127.0.0.1:5001/upload'), \
+                patch.object(_mod.requests, 'post', side_effect=OSError('down')):
+            self.assertFalse(src.delete_from_storage('abc.zip'))
+
+    def test_lost_window_in_cdp_is_a_warning(self):
+        driver = MagicMock()
+        with patch.object(_mod, 'rat_log') as log:
+            _mod.cdp_log_failure('CDP header detection failed', Exception('no such window: target window already closed'), driver)
+            _mod.cdp_log_failure('CDP header detection failed', Exception('something else'), driver)
+        log.warning.assert_called_once()
+        log.error.assert_called_once()
