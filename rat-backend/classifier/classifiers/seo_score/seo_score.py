@@ -56,8 +56,17 @@ currentdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentfram
 sys.path.append(currentdir + "/libs/")
 sys.path.append(currentdir + "/../")
 
-# Import everything from the indicators module
-from indicators import *
+# Import everything from this classifier's own indicators module. Loaded from its file under its own name:
+# geo_score/libs/ also has an indicators.py, and with both libs folders on sys.path a plain
+# "from indicators import *" got that one when geo_score ran first (no identify_plugins there).
+_SEO_INDICATORS = "seo_score_indicators"
+if _SEO_INDICATORS not in sys.modules:
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location(_SEO_INDICATORS, os.path.join(currentdir, "libs", "indicators.py"))
+    _module = importlib.util.module_from_spec(_spec)
+    sys.modules[_SEO_INDICATORS] = _module
+    _spec.loader.exec_module(_module)
+from seo_score_indicators import *
 from seo_indicators import *
 
 from classifier import *

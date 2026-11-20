@@ -28,7 +28,11 @@ class Helper:
         try:
             with open(config_path, 'r', encoding='utf-8') as f:
                 config_data = json.load(f)
-            
+            # environment variables can point a test run to the local storage (rat_settings.py); without them
+            # the tickets would be signed with the key of config_sources.ini and the storage answers 403
+            from rat_settings import with_overrides
+            config_data = with_overrides(config_path, config_data)
+
             self.api_key = config_data.get("api-key", "default_key_if_missing")
             raw_url = server_side_url(config_data.get("storage-url", "default_url_if_missing"))
             self.base_url = raw_url.removesuffix('/upload').removesuffix('/upload/')

@@ -20,9 +20,9 @@ _SEO_DIR = os.path.join(
 sys.path.insert(0, _SEO_DIR)
 
 # Inject a stub for the `indicators` module so the module-level
-# `from indicators import *` in seo_score.py does not require
+# `from seo_score_indicators import *` in seo_score.py does not require
 # Selenium or any network access.
-sys.modules.setdefault('indicators', types.ModuleType('indicators'))
+sys.modules.setdefault('seo_score_indicators', types.ModuleType('seo_score_indicators'))
 
 from seo_score import (
     SeoScore,

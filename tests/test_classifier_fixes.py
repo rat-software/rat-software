@@ -129,7 +129,7 @@ class TestSeoRules(unittest.TestCase):
     def setUpClass(cls):
         seo_dir = os.path.join(_CLF, 'classifiers', 'seo_score')
         sys.path.insert(0, seo_dir)
-        sys.modules.setdefault('indicators', type(sys)('indicators'))
+        sys.modules.setdefault('seo_score_indicators', type(sys)('seo_score_indicators'))
         from seo_score import SeoScore
         cls.scorer = SeoScore()
         source = open(os.path.join(seo_dir, 'libs', 'indicators.py'), encoding='utf-8').read()
