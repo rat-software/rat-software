@@ -469,7 +469,7 @@
                 <span class="small text-muted">Desktop: participants on a phone are asked to use a larger screen. The screen
                   width of every participant is saved.</span>
               </div>
-                      <!-- HIER EINGEFÜGT: Die Live Link Mode Card -->
+                      <!-- Live link mode card -->
                       <div class="card mb-4 shadow-sm" id="live-mode-banner-card" style="border: 2px solid #0d6efd; background-color: #f8fbff;">
                         <div class="card-body p-3 d-flex justify-content-between align-items-center">
                           <div>
@@ -1795,7 +1795,7 @@
             }
             liveToggle.checked = false;
             liveToggle.disabled = true;
-            if (liveCard) liveCard.style.display = 'none'; // Versteckt die Karte in allen nicht-Human Modi komplett
+            if (liveCard) liveCard.style.display = 'none'; // hides the card completely in all modes except human assessment
         } else if (liveToggle) {
             liveToggle.disabled = false;
             if (liveCard) liveCard.style.display = 'block'; // Zeigt sie exklusiv bei Human Assessment an

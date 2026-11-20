@@ -191,7 +191,7 @@ $(document).ready(function() {
                 updateUI(data);
             },
             error: function(jqXHR, textStatus, errorThrown) {
-                console.error("Fehler bei der Abfrage des Status:", textStatus, errorThrown);
+                console.error("Status request failed:", textStatus, errorThrown);
                 if (pollingInterval) {
                     clearInterval(pollingInterval);
                 }

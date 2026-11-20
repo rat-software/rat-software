@@ -27,6 +27,20 @@ class Classifier:
         self.db = db
         self.job_server = job_server
 
+    def page_skip_reason(self, result):
+        """
+        Why the saved page of a result cannot be classified, or None if it can.
+
+        The classifier only gets pages the sources step accepted (progress 1). Their status_code and error_code
+        are no reason to skip: error_code also holds notes such as "Captured manually in the browser with the
+        RAT extension" or "Content found despite status code 403", and the page was saved all the same.
+        """
+        if result.get("fk_column", "result") in ('result', 'result_ai_source'):
+            file_path = result.get("file_path")
+            if not file_path or file_path == "error":
+                return "No saved page"
+        return None
+
     def extract_clean_text(self, result, helper):
         """
         Dynamically extracts and cleans text content based on the result type.
@@ -39,14 +53,10 @@ class Classifier:
         clean_text = ""
 
         if fk_column in ['result', 'result_ai_source']:
-            status_code = result.get("status_code", 200)
-            error_code = result.get("error_code")
             file_path = result.get("file_path")
-            
-            if status_code != 200:
-                return None, f"HTTP error {status_code}"
-            if error_code:
-                return None, f"Error code {error_code}"
+            skip = self.page_skip_reason(result)
+            if skip:
+                return None, skip
 
             raw_code = helper.decode_code(file_path) if file_path else None
             if not raw_code:
@@ -90,21 +100,7 @@ class Classifier:
     def classify_results(self, results, helper):
         """Classify results and update database with scores and indicators"""
         
-        # ==========================================
-        # 🐛 GLOBAL Debug
-        # ==========================================
-        rat_log.info(f"\n{'='*50}")
-        rat_log.info(f"🔍 [GLOBAL DEBUG] Classifier ID {self.classifier_id} gestartet!")
-        rat_log.info(f"📦 Empfangene Datensätze von der DB: {len(results)}")
-        
-        for r in results:
-            r_id = r.get('id')
-            fk_col = r.get('fk_column')
-            f_path = r.get('file_path', 'NULL')
-            source = r.get('source', 'NULL')
-            #print(f"  -> ID: {r_id} | Typ: {fk_col} | Source-ID: {source} | File: {f_path}")
-        #print(f"{'='*50}\n")
-        # ==========================================
+        rat_log.debug(f"Classifier {self.classifier_id}: {len(results)} item(s) from the database")
 
         result_counter = len(results)
 
@@ -117,10 +113,10 @@ class Classifier:
 
             try:
                 try:
-                    # 🐛 Debugging für die Text-Extraktion
+                    # text extraction, only to report problems; each classifier reads the page itself
                     clean_text, extraction_error = self.extract_clean_text(data, helper)
                     if extraction_error:
-                        rat_log.warning(f"⚠️ [DEBUG] Extraktions-Warnung für {result_id}: {extraction_error}")
+                        rat_log.warning(f"Text extraction for {result_id}: {extraction_error}")
                 
                     indicators = self.get_indicators(data, helper)
 
@@ -139,6 +135,10 @@ class Classifier:
                             continue
                             
                     classification_value = self.process_result(result, indicators)
+                    if classification_value is None:
+                        # never store NULL: it counts neither as finished nor as to be retried (stuck at 99 %)
+                        rat_log.warning(f"No classification result for {result_id}; stored as error and retried")
+                        classification_value = 'error'
                     rat_log.info(f"✅ Classification result for {result_id}: {classification_value}")
                     self.db.update_classification_result(classification_value, result_id, self.classifier_id)
 

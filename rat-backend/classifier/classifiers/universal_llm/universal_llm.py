@@ -170,7 +170,7 @@ class UniversalLlm(Classifier):
                             master_key = os.environ.get('LLM_SECRET_KEY')
                             
                             if not master_key:
-                                rat_log.warning("⚠️ WARNUNG: LLM_SECRET_KEY fehlt in der .env auf dem Worker-Server!")
+                                rat_log.warning("LLM_SECRET_KEY is missing in the .env of this worker server")
                             else:
                                 key_bytes = hashlib.sha256(master_key.encode('utf-8')).digest()
                                 fernet_key = base64.urlsafe_b64encode(key_bytes)
@@ -179,14 +179,14 @@ class UniversalLlm(Classifier):
                                 api_key = f.decrypt(raw_key.encode('utf-8')).decode('utf-8')
                             
                         except Exception as e:
-                            rat_log.warning(f"Standalone Entschlüsselungs-Fehler: {e}")
+                            rat_log.warning(f"Standalone worker: decrypting the API key failed: {e}")
                             api_key = raw_key
                     else:
                         api_key = raw_key
                         
                 if api_key and api_key.startswith('gAAAA'):
-                    rat_log.error(f"❌ KRITISCHER FEHLER: Standalone-Worker konnte den API-Key nicht entschlüsseln!")
-                    api_key = "FEHLER_ENTSCHLUESSELUNG_FEHLGESCHLAGEN"
+                    rat_log.error("Standalone worker could not decrypt the API key (check LLM_SECRET_KEY)")
+                    api_key = "API_KEY_DECRYPTION_FAILED"
 
                 if not api_key:
                     api_key = "ollama-dummy-key" if is_ollama else "FEHLER_KEY_FEHLT"
@@ -285,7 +285,7 @@ class UniversalLlm(Classifier):
                                 raise ValueError("Empty response")
 
                         except (openai.BadRequestError, openai.APIConnectionError, openai.InternalServerError, ValueError) as e:
-                            rat_log.warning(f"[Fallback] API Error oder leere Antwort. Versuche Standard-Request... ({type(e).__name__}: {str(e)[:300]})")
+                            rat_log.warning(f"[Fallback] API error or empty answer; trying a plain request ({type(e).__name__}: {str(e)[:300]})")
                             if "response_format" in api_kwargs: del api_kwargs["response_format"]
                             try:
                                 response = client.chat.completions.create(**api_kwargs)
@@ -293,13 +293,13 @@ class UniversalLlm(Classifier):
                                 finish_reason = response.choices[0].finish_reason
                                 answer = raw_content.strip() if raw_content else ""
                             except Exception as fallback_error:
-                                rat_log.warning(f"   ↳ Fallback fehlgeschlagen: {type(fallback_error).__name__}: {str(fallback_error)[:300]}")
+                                rat_log.warning(f"   ↳ Fallback failed: {type(fallback_error).__name__}: {str(fallback_error)[:300]}")
                                 answer = "error_api"
                                 
                         except openai.APITimeoutError:
                             answer = "error_timeout"
                         except Exception as e:
-                            rat_log.error(f"   ↳ API-Fehler: {type(e).__name__}: {str(e)[:300]}")
+                            rat_log.error(f"   ↳ API error: {type(e).__name__}: {str(e)[:300]}")
                             answer = "error_api"
                         
                         if not answer or answer in ["error_api", "error_timeout"]:
@@ -340,7 +340,7 @@ class UniversalLlm(Classifier):
                             # Das Modell hat Quatsch geantwortet (z.B. "1.1" oder fehlende Klammern)
                             rat_log.warning(f"[JSON Error] Attempt {attempt+1}/{max_retries} failed. Output invalid (finish_reason={finish_reason}) -> {answer[:50].replace(chr(10), ' ')}...")
                             if finish_reason == 'length':
-                                rat_log.info(f"   ↳ Antwort wurde abgeschnitten: max_tokens ({max_tokens}) ist zu klein für dieses Modell.")
+                                rat_log.info(f"   ↳ Answer was cut off: max_tokens ({max_tokens}) is too small for this model.")
                             final_answer = "error_invalid_json"
                             continue # Zwingt das Skript in den nächsten API-Versuch!
                     

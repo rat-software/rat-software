@@ -227,8 +227,9 @@ class DB:
             else:
                 # 'source_failed': the page could not be captured when the classifier last looked; the
                 # queries below only return captured sources (progress 1), so it has been captured since
-                # (e.g. recaptured with the browser extension) and is classified now.
-                filter_r = filter_ras = filter_rai = filter_rcb = f"AND (cr.id IS NULL OR cr.value = 'source_failed' OR (cr.value IN ('error', 'skipped_timeout', 'classifier_error') AND COALESCE(cr.retry_count, 0) < {self.max_counter}))"
+                # (e.g. recaptured with the browser extension) and is classified now. A NULL value was left by
+                # an older version when a classifier returned nothing; it is classified again.
+                filter_r = filter_ras = filter_rai = filter_rcb = f"AND (cr.id IS NULL OR cr.value IS NULL OR cr.value = 'source_failed' OR (cr.value IN ('error', 'skipped_timeout', 'classifier_error') AND COALESCE(cr.retry_count, 0) < {self.max_counter}))"
                 
                 check_organic = "AND EXISTS (SELECT 1 FROM allowed_types WHERE type_name = 'organic')"
                 check_source  = "AND EXISTS (SELECT 1 FROM allowed_types WHERE type_name = 'ai sources')"
@@ -472,9 +473,9 @@ class DB:
                 """)
                 
                 conn.commit()
-                rat_log.info(f"🧹 Datenbank-Reset erfolgreich durchgeführt. Tote 'in process' Tasks wurden entfernt.")
+                rat_log.info("Classifier reset done: stale 'in process' tasks removed.")
         except Exception as e:
-            rat_log.error(f"❌ Fehler beim Datenbank-Reset: {e}")
+            rat_log.error(f"Classifier reset failed: {e}")
 
     def check_classification_result(self, classifier, result):
         fk_column, real_id = self._parse_id(result)

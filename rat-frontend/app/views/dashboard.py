@@ -640,7 +640,7 @@ def sync_analytics_full_cli():
     """
     import sys
     try:
-        print("Starte vollständigen historischen Sync. Baue Google Sheets Verbindung auf...")
+        print("Starting the full history sync. Connecting to Google Sheets...")
         scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
         creds = ServiceAccountCredentials.from_json_keyfile_name('google-service-account.json', scope)
         client = gspread.authorize(creds)
@@ -660,13 +660,13 @@ def sync_analytics_full_cli():
         delta = end_date - start_date
         total_days = delta.days + 1
         
-        print(f"Insgesamt zu berechnende Tage: {total_days} (von {start_date} bis {end_date})")
+        print(f"Days to compute: {total_days} (from {start_date} to {end_date})")
         print("-" * 50)
         
         for i in range(total_days):
             target_day = start_date + timedelta(days=i)
             # Terminal Output aktualisieren, flush=True pusht es direkt in die Konsole
-            print(f"[{i+1}/{total_days}] Berechne Daten für {target_day}... ", end="", flush=True)
+            print(f"[{i+1}/{total_days}] Computing {target_day}... ", end="", flush=True)
             
             stats = get_daily_analytics(target_day, super_ids)
             if not data_matrix:
@@ -676,7 +676,7 @@ def sync_analytics_full_cli():
             print("Erledigt.")
             
         print("-" * 50)
-        print("Schreibe Daten in Google Sheets... (Das kann einige Sekunden dauern)")
+        print("Writing to Google Sheets... (this can take a few seconds)")
             
         # 3. Komplettes Sheet leeren und mit allen historischen Daten füllen
         sheet.clear()
@@ -685,7 +685,7 @@ def sync_analytics_full_cli():
         # 4. Newsletter Liste (sortiert) und Monthly Unique Users aktualisieren
         _write_side_sheets(spreadsheet, start_date, end_date, super_ids, data_matrix[0])
 
-        print(f"✅ ERFOLG! {len(data_matrix)-1} Tage an Historie wurden ins Google Sheet übertragen.")
+        print(f"✅ Done: {len(data_matrix)-1} days of history written to the Google Sheet.")
         
     except Exception as e:
-        print(f"\n❌ Fehler beim Full Sync: {str(e)}")
+        print(f"\n❌ Full sync failed: {str(e)}")

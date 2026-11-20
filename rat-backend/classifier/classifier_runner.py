@@ -84,9 +84,7 @@ class ClassifierRunner:
         # Iterate over each classifier in the list
         for c in classifiers:
             import time
-            import traceback  # Zwingt Python, die Fehlergründe preiszugeben!
-            rat_log.info("%s", "\n" + "="*40)
-            rat_log.info(f"Starte Verarbeitung für Studie {c['study']} (Classifier: {c['name']})")
+            import traceback  # full stack trace of a crash in the log
 
             loaded = load_classifier_class(c['name'], helper)
             if loaded is None:
@@ -96,9 +94,9 @@ class ClassifierRunner:
             t0 = time.time()
             try:
                 db.flag_dead_sources(c['id'], c['study'], job_server)
-                rat_log.info(f"⏱️ Zeit für 'flag_dead_sources': {time.time() - t0:.2f} Sekunden")
+                rat_log.debug(f"Study {c['study']}, {c['name']}: flag_dead_sources took {time.time() - t0:.2f} s")
             except Exception as e:
-                rat_log.error(f"❌ Fehler in flag_dead_sources: {e}")
+                rat_log.error(f"Study {c['study']}, {c['name']}: flag_dead_sources failed: {e}")
                 
             try:
                 classifier = classifier_class(classifier_id=c['id'], db=db, job_server=job_server)
@@ -107,16 +105,20 @@ class ClassifierRunner:
                 
                 t1 = time.time()
                 results = db.get_results(c['id'], c['study'])
-                rat_log.info(f"⏱️ Zeit für 'get_results' ({len(results)} gefunden): {time.time() - t1:.2f} Sekunden")
-                
+                if not results:
+                    # checked every few seconds: only a debug line, so the log is not flooded
+                    rat_log.debug(f"Study {c['study']}, {c['name']}: nothing to classify")
+                    continue
+                rat_log.info(f"Study {c['study']}, {c['name']}: classifying {len(results)} item(s) "
+                             f"(found in {time.time() - t1:.2f} s)")
+
                 t2 = time.time()
-                rat_log.info(f"🚀 Starte eigentliche Klassifizierung...")
                 classifier.classify_results(results, helper)
-                rat_log.info(f"⏱️ Zeit für Klassifizierung: {time.time() - t2:.2f} Sekunden")
+                rat_log.info(f"Study {c['study']}, {c['name']}: done in {time.time() - t2:.2f} s")
                 
             except Exception as e:
-                rat_log.error(f"\n❌ KRITISCHER ABSTURZ BEI {c['name']}:")
-                # Dies druckt den ECHTEN Grund (z.B. SyntaxError in Zeile XY) in dein Log!
+                rat_log.error(f"Classifier {c['name']} crashed (study {c['study']}):")
+                # the real cause (e.g. a SyntaxError in line XY)
                 rat_log.error("%s", traceback.format_exc())
 
 def main():

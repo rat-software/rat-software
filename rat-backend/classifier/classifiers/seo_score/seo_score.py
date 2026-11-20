@@ -118,13 +118,13 @@ class SeoScore(Classifier):
     def process_result(self, result, indicators):
         """Process a single result and return indicators"""
         try:
-            error_code = result["error_code"]
-            status_code = result["status_code"]
             result_id = result["id"]
 
-            if status_code != 200 or error_code:
-                rat_log.error(f"Skipping result with status code {status_code} or error code {error_code}")
-                return None
+            skip = self.page_skip_reason(result)
+            if skip:
+                rat_log.info(f"Not classified ({skip}): {result_id}")
+                self.insert_indicator('exclusion_reason', skip, result_id)
+                return 'excluded'
             # Calculate score
             score_results = self.calculate_score(indicators)
 
@@ -143,7 +143,7 @@ class SeoScore(Classifier):
 
         except Exception as e:
             rat_log.error(f"Error processing result: {str(e)}")
-            return None
+            return 'error'
         
     def get_indicators(self, result, helper):
             # Collect all indicators
