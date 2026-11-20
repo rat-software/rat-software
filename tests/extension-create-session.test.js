@@ -24,3 +24,18 @@ test('Create & Queue reports a failed or missing answer of the background', () =
     expect(after).toContain('fail(');
     expect(before).toContain("errorDiv.style.display = 'block'");
 });
+
+test('the study design (job file) is named after the study and the date', () => {
+    const lib = fs.readFileSync(path.resolve(__dirname, '../rat-extension/lib/storage.js'), 'utf8');
+    const grab = (src, name) => {
+        const start = src.indexOf(`function ${name}(`);
+        let depth = 0, i = src.indexOf('{', start);
+        for (; i < src.length; i++) { if (src[i] === '{') depth++; else if (src[i] === '}' && --depth === 0) break; }
+        return src.slice(start, i + 1);
+    };
+    const fileName = new Function(`${grab(lib, 'ratTimestamp')}\n${grab(sp, 'studyDesignFileName')}\nreturn studyDesignFileName;`)();
+    const date = new Date(2026, 10, 20, 11, 5);
+    expect(fileName('Kaffee Studie: Bäcker/Öl', date)).toBe('RAT_Study_Design_Kaffee_Studie_Bäcker_Öl_2026-11-20_1105.zip');
+    expect(fileName('', date)).toBe('RAT_Study_Design_study_2026-11-20_1105.zip');
+    expect(sp).not.toContain('rat_job_${sessionId}');
+});

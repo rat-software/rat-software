@@ -469,6 +469,12 @@ function sanitizeStudyDesign(src, newId) {
     return d;
 }
 
+/** File name of a study design (job file): name of the study and date, e.g. RAT_Study_Design_Kaffee_Studie_2026-11-20_1105.zip */
+function studyDesignFileName(name, date) {
+    const safe = String(name || "").normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "").slice(0, 60);
+    return `RAT_Study_Design_${safe || "study"}_${ratTimestamp(date)}.zip`;
+}
+
 async function performExportStudyDesign(sessionId) {
     if (!dbLocal) await initLocalDB();
     try {
@@ -493,7 +499,7 @@ async function performExportStudyDesign(sessionId) {
             
             chrome.downloads.download({
                 url: url,
-                filename: `rat_job_${sessionId}.zip`,
+                filename: studyDesignFileName(sessionData.name),
                 saveAs: true
             });
         };
