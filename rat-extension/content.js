@@ -655,6 +655,20 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
         return t.length > 2 ? t : null;
     }
 
+    /**
+     * Punctuation at the start of a text that follows a citation marker ("Kräfte [1]. Allgemeine ..."):
+     * it ends the cited sentence, so it belongs to the segment before the marker.
+     */
+    function leadingPunctuation(text) {
+        const m = (text || "").match(/^\s*[.,;:!?…)\]»”]+/);
+        return m ? m[0] : "";
+    }
+
+    /** "daran ." -> "daran." (a removed citation marker leaves a space before the full stop or comma). */
+    function tidyPunctuationSpaces(text) {
+        return (text || "").replace(/[ \t\u00a0]+([.,])(?=\s|$)/g, "$1");
+    }
+
     function extractSegmentedText(rawHtml, inlineConfig, config) {
         if (!rawHtml) return [];
         const parser = new DOMParser();
@@ -668,6 +682,9 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
             if (node.nodeType === Node.TEXT_NODE) {
                 let textFragment = node.textContent.replace(/\s+/g, ' ');
                 if (textFragment.trim().length > 0 && currentCitations.length > 0) {
+                    const lead = leadingPunctuation(textFragment);
+                    currentText += lead.trim();
+                    textFragment = textFragment.slice(lead.length);
                     segments.push({ text: currentText, citations: [...currentCitations] });
                     currentText = ""; currentCitations = [];
                 }
@@ -750,7 +767,7 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
         }
         
         segments.forEach(seg => {
-            seg.text = seg.text.replace(/•[ \t]*(?=\n|$)/g, '').replace(/\n{3,}/g, '\n\n').trim();
+            seg.text = tidyPunctuationSpaces(seg.text.replace(/•[ \t]*(?=\n|$)/g, '').replace(/\n{3,}/g, '\n\n')).trim();
             // A video embedded in the overview leaves only its duration ("13:54") as text:
             // name the video instead.
             const media = seg.citations.find(c => c.isMedia);
@@ -955,7 +972,12 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                     let textNode = (aiContainer.matches(textConfig.selector) ? aiContainer : aiContainer.querySelector(textConfig.selector))
                         || document.querySelector(textConfig.selector) || aiContainer;
                     let clone = textNode.cloneNode(true);
-                    
+                    // Interface of the answer (disclaimer, copy / share / feedback buttons and form): removed
+                    // before segmenting, so it is neither in a segment nor in the full text.
+                    if (textConfig.uiElements && textConfig.uiElements.length > 0) {
+                        clone.querySelectorAll(textConfig.uiElements.join(', ')).forEach(e => e.remove());
+                    }
+                                        
                     let inlineConfig = selConfig.ai_overview.inline_citations || { selector: selConfig.ai_overview.inlineCitationSelector };
                     result.ai_overview.segments = extractSegmentedText(clone.innerHTML, inlineConfig, config);
 
@@ -963,7 +985,7 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                         clone.querySelectorAll(textConfig.elementsToRemove.join(', ')).forEach(e => e.remove());
                     }
                     
-                    let textFull = extractFormattedPlainText(clone.innerHTML);
+                    let textFull = tidyPunctuationSpaces(extractFormattedPlainText(clone.innerHTML));
                     if (textConfig.regexClean) {
                         textFull = textFull.replace(new RegExp(textConfig.regexClean, 'g'), '').trim();
                     }

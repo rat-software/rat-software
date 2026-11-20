@@ -409,6 +409,7 @@
       ],
       "text": {
         "selector": ".pWvJNd",
+        "uiElements": [".DBd2Wb"],
         "elementsToRemove": [
           ".wDa0n",
           ".MFrAxb",

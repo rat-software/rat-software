@@ -176,6 +176,7 @@
       "excludeSourcesWithin": [ "[data-q]" ],
       "text": {
         "selector": ".pWvJNd",
+        "uiElements": [".DBd2Wb"],
         "elementsToRemove": [
           ".wDa0n", ".MFrAxb", ".bTFeG", ".Q2WBBe", ".agYtEe", ".fG8Fp",
           "script", "style", "svg", "img",

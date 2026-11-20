@@ -100,6 +100,6 @@ describe('export', () => {
     });
 
     test('version and download package', () => {
-        expect(JSON.parse(read('manifest.json')).version).toBe('2.5.0');
+        { const [a, b, c] = JSON.parse(read('manifest.json')).version.split('.').map(Number); expect(a * 10000 + b * 100 + c).toBeGreaterThanOrEqual(20500); }   // phone emulation since 2.5.0
     });
 });
