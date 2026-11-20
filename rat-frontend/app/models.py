@@ -767,10 +767,10 @@ class ResultAiSegment(db.Model):
     text = db.Column(db.Text)          # Der Text des Segments
     position = db.Column(db.Integer)   # Die Reihenfolge im Gesamttext
 
-    # Verbindung zum Haupt-KI-Ergebnis (One-to-Many)
+    # link to the main AI result (one-to-many)
     result_ai_id = db.Column('result_ai', db.Integer, db.ForeignKey('result_ai.id', ondelete='CASCADE'))
     
-    # Many-to-Many Verbindung zu den bereits existierenden AI-Sources
+    # many-to-many link to the existing AI sources
     sources = db.relationship('ResultAiSource', secondary=ai_segment_source, lazy='subquery',
         backref=db.backref('segments', lazy=True))
 

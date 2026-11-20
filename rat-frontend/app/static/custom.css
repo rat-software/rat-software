@@ -249,7 +249,7 @@ ul#result_types, ul#search_engines, ul.cols {
   font-weight: bold;
 }
 
-/* KORRIGIERT: Die Box-Header sind jetzt viel lesbarer */
+/* more readable box headers */
 .crd-header {
   font-weight: 700;
   font-size: 1rem; /* KORRIGIERT: Vorher 0.7rem! */

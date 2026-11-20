@@ -19,8 +19,8 @@ def clean_filter_string(url_filter: str) -> str:
 
 def configure_form_options(form_instance, question):
     """
-    Konfiguriert eine bereits existierende Formular-Instanz mit den
-    passenden Optionen für eine gegebene Frage.
+    Configures an existing form instance with the
+    options of a given question.
     """
     display = question.questiontype.display
     choices = []
@@ -44,14 +44,14 @@ def configure_form_options(form_instance, question):
 
 def get_options(question):
     """
-    Erstellt, konfiguriert und gibt eine neue AnswerForm-Instanz zurück.
-    Wird von anderen Teilen der Anwendung (z.B. question.py) benötigt.
+    Creates, configures and returns a new AnswerForm instance.
+    Used by other parts of the application (e.g. question.py).
     """
-    # Erstelle eine neue Instanz
+    # new instance
     form = AnswerForm()
-    # Benutze unsere neue Funktion, um sie zu konfigurieren
+    # configure it
     configure_form_options(form, question)
-    # Gib die fertig konfigurierte Instanz zurück
+    # return the configured instance
     return form
 
 def create_monitoring(id, form):

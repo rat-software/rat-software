@@ -485,7 +485,7 @@
                   </div>
                 </div>
               </div>
-              <!-- ENDE der Live Link Mode Card -->
+              <!-- end of the live link mode card -->
               <div class="row mb-4 g-3 align-items-stretch">
                 
                 <div class="col-md-6" id="assessable-result-types-card-wrapper">
@@ -1663,27 +1663,27 @@
     function updateLimitUI() {
         if (!limitByQueryCheckbox || !limitCheckbox) return;
 
-        // 1. Logik, wenn "Group by Query" aktiv ist:
+        // 1. "Group by Query" is on:
         if (limitByQueryCheckbox.checked) {
-            // Absolute Item-Limit Checkbox MUSS deaktiviert und auf "aus" gezwungen werden
+            // the absolute item limit checkbox MUST be disabled and unchecked
             limitCheckbox.checked = false;
             limitCheckbox.disabled = true;
             
-            // Zeige die passenden Menüs für Query-Gruppierung
+            // show the menus for grouping by query
             if (queryLimitContainer) queryLimitContainer.style.display = 'block';
             if (searchDepthWrapper) searchDepthWrapper.style.display = 'block';
             if (itemLimitContainer) itemLimitContainer.style.display = 'none';
         } 
-        // 2. Logik, wenn "Group by Query" AUS ist:
+        // 2. "Group by Query" is off:
         else {
-            // Gebe die absolute Item-Limit Checkbox frei!
+            // enable the absolute item limit checkbox
             limitCheckbox.disabled = false;
             
-            // Verstecke die Query-Menüs
+            // hide the query menus
             if (queryLimitContainer) queryLimitContainer.style.display = 'none';
             if (searchDepthWrapper) searchDepthWrapper.style.display = 'none';
             
-            // Zeige das absolute Item-Limit Menü NUR DANN, wenn die Checkbox aktiv ist
+            // show the absolute item limit menu ONLY if the checkbox is checked
             if (itemLimitContainer) {
                 itemLimitContainer.style.display = limitCheckbox.checked ? 'block' : 'none';
             }
@@ -1691,11 +1691,11 @@
     }
 
     if (limitByQueryCheckbox && limitCheckbox) {
-        // Event-Listener anhängen, um auf JEDEN Klick zu reagieren
+        // react to EVERY click
         limitByQueryCheckbox.addEventListener('change', updateLimitUI);
         limitCheckbox.addEventListener('change', updateLimitUI);
         
-        // Initialer Aufruf beim Laden der Seite
+        // first call when the page loads
         updateLimitUI();
     }
 
@@ -1798,7 +1798,7 @@
             if (liveCard) liveCard.style.display = 'none'; // hides the card completely in all modes except human assessment
         } else if (liveToggle) {
             liveToggle.disabled = false;
-            if (liveCard) liveCard.style.display = 'block'; // Zeigt sie exklusiv bei Human Assessment an
+            if (liveCard) liveCard.style.display = 'block'; // shown only for human assessment
         }
 
         updateLiveModeDependentUI();

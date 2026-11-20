@@ -40,8 +40,8 @@ class UniversalLlm(Classifier):
     def __init__(self, classifier_id: int = None, db=None, job_server: str = None):
         super().__init__(classifier_id, db, job_server)
         self.cached_configs = {}
-        # HINWEIS: Der Datenbank-Reset für abgestürzte Tasks findet jetzt zentral 
-        # im classifier_runner.py statt, um Deadlocks zu verhindern!
+        # NOTE: the reset of crashed tasks happens centrally 
+        # in classifier_runner.py, to avoid deadlocks.
 
     def get_study_id(self, result_id):
         """Helper to extract the study_id dynamically based on the parsed composite ID."""
@@ -88,7 +88,7 @@ class UniversalLlm(Classifier):
                 if ras: existing_indicators.add((f"result_ai_source:{ras}", ind))
                 if r: existing_indicators.add((str(r), ind))
 
-        # Gruppiere Results nach Studie, um die LLM-Modelle effizient zu batchen
+        # group results by study to batch the LLM models
         results_by_study = {}
         for result in results:
             result_id = str(result['id'])
@@ -135,9 +135,9 @@ class UniversalLlm(Classifier):
                     if (result_id, indicator_name) in existing_indicators or (str(self.to_int_id(result_id)), indicator_name) in existing_indicators:
                         continue
                         
-                    # === NEUER ATOMIC LOCK (Kugelsicher für Multi-Server Architektur) ===
+                    # === atomic lock (safe with several servers) ===
                     if not self.db.lock_llm_indicator(indicator_name, self.classifier_id, result_id, self.job_server):
-                        # Ein anderer Server (oder Prozess) hat diesen Task in derselben Millisekunde übernommen!
+                        # another server (or process) took this task in the same millisecond
                         continue
                         
                     existing_indicators.add((result_id, indicator_name))
@@ -232,7 +232,7 @@ class UniversalLlm(Classifier):
                     # Execute LLM API Call
                     max_tokens = int(task.get('max_tokens', 250))
                     custom_system = task.get('system_prompt', '').strip()
-                    # 1. Strengere System-Anweisung für störrische Modelle
+                    # 1. stricter system instruction for stubborn models
                     
                     technical_guardrail = (
                         "You are a strict API data processor. You MUST output ONLY a valid JSON object. "
@@ -316,18 +316,18 @@ class UniversalLlm(Classifier):
                         is_valid = False
                         clean_json_string = ""
                         
-                        # 1. Alles ignorieren außer dem Bereich zwischen { und }
+                        # 1. ignore everything outside { and }
                         match = re.search(r'\{.*\}', answer, re.DOTALL)
                         
                         if match:
-                            json_candidate = match.group(0) # Zieht das {...} exakt heraus
+                            json_candidate = match.group(0) # exactly the {...} part
                             try:
-                                # 2. Prüfen, ob es echtes JSON ist
+                                # 2. is it valid JSON?
                                 parsed_dict = json.loads(json_candidate)
                                 
-                                # 3. Prüfen, ob es wirklich ein Dictionary/Objekt ist (verbietet Zahlen/Arrays)
+                                # 3. is it really an object (no numbers or arrays)?
                                 if isinstance(parsed_dict, dict):
-                                    # 4. Magie: Wir generieren das JSON komplett neu und fehlerfrei!
+                                    # 4. write the JSON anew, so it is always well-formed
                                     clean_json_string = json.dumps(parsed_dict)
                                     is_valid = True
                             except json.JSONDecodeError:
@@ -335,20 +335,20 @@ class UniversalLlm(Classifier):
                                 
                         if is_valid:
                             final_answer = clean_json_string
-                            break # ERFOLG! Wir verlassen die Retry-Schleife.
+                            break # success (or a final error): leave the retry loop
                         else:
-                            # Das Modell hat Quatsch geantwortet (z.B. "1.1" oder fehlende Klammern)
+                            # the model answered nonsense (e.g. "1.1" or missing brackets)
                             rat_log.warning(f"[JSON Error] Attempt {attempt+1}/{max_retries} failed. Output invalid (finish_reason={finish_reason}) -> {answer[:50].replace(chr(10), ' ')}...")
                             if finish_reason == 'length':
                                 rat_log.info(f"   ↳ Answer was cut off: max_tokens ({max_tokens}) is too small for this model.")
                             final_answer = "error_invalid_json"
-                            continue # Zwingt das Skript in den nächsten API-Versuch!
+                            continue # next API attempt
                     
-                    # Speichern in der DB (Hier landet GARANTIERT nur noch fehlerfreies JSON oder ein Error-Code)
+                    # store in the database (only valid JSON or an error code gets here)
                     self.insert_indicator(indicator_name, final_answer, result_id)
                     rat_log.info(f"  └ {model_name} -> {result_id}: {final_answer[:50]}...")
 
-                # Schließt die Verbindung sofort nach den 10 Items ab (Verhindert das Einfrieren)
+                # closes the connection right after the 10 items (prevents hanging)
                 try:
                     client.close()
                 except:

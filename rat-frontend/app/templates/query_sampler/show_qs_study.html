@@ -118,7 +118,7 @@
                     </div>
                     
                     <div class="col-md-6 text-end" id="action-buttons">
-                        {# Dieser Bereich wird durch JavaScript dynamisch befüllt #}
+                        {# filled by JavaScript #}
                     </div>
                 </div>
             </div>
@@ -199,7 +199,7 @@ $(document).ready(function() {
         });
     }
 
-    // Initiale Statusprüfung und Start des Pollings
+    // first status check and start of polling
     fetchStatus();
     pollingInterval = setInterval(fetchStatus, 5000);
 });

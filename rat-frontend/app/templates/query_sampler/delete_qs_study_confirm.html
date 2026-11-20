@@ -19,7 +19,7 @@
                 </div>
 
                 <form method="POST" action="{{ url_for('delete_qs_study', id=study.id) }}" class="mt-4">
-                    {# +++ HINZUGEFÜGT: CSRF-Token für Sicherheit +++ #}
+                    {# CSRF token #}
                     {{ form.hidden_tag() }}
                     
                     <a href="{{ url_for('qs_studies') }}" class="btn btn-secondary">

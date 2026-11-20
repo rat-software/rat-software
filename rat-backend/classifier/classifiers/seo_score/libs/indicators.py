@@ -91,20 +91,20 @@ def save_robot_txt(main):
 
 def calculate_loading_time(url):
     driver = create_webdriver()
-    driver.set_page_load_timeout(10) # Bricht nach 10 Sekunden gnadenlos ab[cite: 13]
+    driver.set_page_load_timeout(10) # gives up after 10 seconds
     loading_time = -1
 
     try:
         driver.get(url)
-        # HINWEIS: Das time.sleep(1) wurde hier entfernt, da driver.get() ohnehin blockiert, 
-        # bis die Seite geladen ist. Wir sparen uns 1 Sekunde Wartezeit pro URL!
+        # NOTE: no time.sleep(1) here: driver.get() blocks anyway 
+        # until the page is loaded, which saves 1 second per URL
         
         navigationStart = driver.execute_script("return window.performance.timing.navigationStart")
-        # FIX: Wir nutzen domContentLoadedEventEnd statt loadEventEnd. 
-        # Das misst die Zeit, bis der reine Text/HTML-Code da ist!
+        # domContentLoadedEventEnd instead of loadEventEnd: 
+        # measures the time until the text / HTML is there
         domComplete = driver.execute_script("return window.performance.timing.domContentLoadedEventEnd")
         
-        # Sicherheits-Check: Falls der DOM noch nicht da ist (z.B. bei Blockaden), ist der Wert 0
+        # safety check: if the DOM is not there yet (e.g. blocked), the value is 0
         if domComplete > 0:
             loadingTime = domComplete - navigationStart
             loading_time = loadingTime / 1000
@@ -527,8 +527,8 @@ def identify_keyword_density(source, search_query):
         for script in soup(["script", "style"]):
             script.extract()
 
-        # 1. Text und Query bereinigen 
-        # (Wandelt alles in Kleinbuchstaben um und normalisiert Zeilenumbrüche/mehrfache Leerzeichen zu einem)
+        # 1. clean text and query 
+        # (lower case; line breaks and repeated spaces become one space)
         raw_text = soup.get_text(separator=' ', strip=True).lower()
         text = ' '.join(raw_text.split())
         query_lower = ' '.join(search_query.lower().split())
@@ -536,26 +536,26 @@ def identify_keyword_density(source, search_query):
         if not query_lower or not text:
             return 0.0
 
-        # 2. Gesamtwörter im Text zählen 
-        # Wir nutzen \w+ (Wortzeichen), das unterstützt automatisch alle Unicode-Schriftzeichen 
+        # 2. count all words of the text 
+        # \w+ (word characters) covers all Unicode scripts 
         # (inklusive japanischer Kanji/Kana, kyrillisch, etc.)
         import re
         source_words = re.findall(r'\w+', text)
         w_counter = len(source_words)
 
-        # Fallback für Sonderfälle (z.B. extrem exotische Zeichen ohne regex-Treffer)
+        # fallback for special cases (e.g. very unusual characters without a regex match)
         if w_counter == 0:
             w_counter = max(1, len(text))
             query_words_len = len(query_lower)
         else:
             query_words_len = max(1, len(re.findall(r'\w+', query_lower)))
 
-        # 3. EXAKTES Phrase-Matching (Sprachenunabhängig!)
-        # Wir suchen nach der genauen Phrase im Fließtext. 
+        # 3. EXACT phrase matching (independent of the language)
+        # looks for the exact phrase in the running text 
         kw_counter = text.count(query_lower)
 
-        # 4. Berechnung der Dichte 
-        # (Anzahl der Phrasen-Treffer * Wörter in der Phrase) / Gesamtwörter des Textes
+        # 4. density 
+        # (phrase matches * words in the phrase) / words of the text
         kw_density = (kw_counter * query_words_len) / w_counter * 100
             
         decimals = 2
