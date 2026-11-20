@@ -164,7 +164,7 @@
             status(`Saving file ${number} (${items.length} page(s))...`);
             const blob = await partZip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 3 } });
             const url = URL.createObjectURL(blob);
-            const name = `RAT-Recapture/study${task.study_id}/study${task.study_id}_part${task.part || 1}_file${String(number).padStart(2, '0')}.zip`;
+            const name = `RAT-Recapture/RAT_Recapture_study${task.study_id}_part${task.part || 1}_file${String(number).padStart(2, '0')}.zip`;
             try {
                 const id = await chrome.downloads.download({ url, filename: name, saveAs: false, conflictAction: 'uniquify' });
                 await downloadFinished(id);
