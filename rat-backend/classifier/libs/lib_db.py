@@ -473,9 +473,9 @@ class DB:
                 """)
                 
                 conn.commit()
-                rat_log.info(f"🧹 Datenbank-Reset erfolgreich durchgeführt. Tote 'in process' Tasks wurden entfernt.")
+                rat_log.info("Classifier reset done: stale 'in process' tasks removed.")
         except Exception as e:
-            rat_log.error(f"❌ Fehler beim Datenbank-Reset: {e}")
+            rat_log.error(f"Classifier reset failed: {e}")
 
     def check_classification_result(self, classifier, result):
         fk_column, real_id = self._parse_id(result)

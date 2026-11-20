@@ -100,21 +100,7 @@ class Classifier:
     def classify_results(self, results, helper):
         """Classify results and update database with scores and indicators"""
         
-        # ==========================================
-        # 🐛 GLOBAL Debug
-        # ==========================================
-        rat_log.info(f"\n{'='*50}")
-        rat_log.info(f"🔍 [GLOBAL DEBUG] Classifier ID {self.classifier_id} gestartet!")
-        rat_log.info(f"📦 Empfangene Datensätze von der DB: {len(results)}")
-        
-        for r in results:
-            r_id = r.get('id')
-            fk_col = r.get('fk_column')
-            f_path = r.get('file_path', 'NULL')
-            source = r.get('source', 'NULL')
-            #print(f"  -> ID: {r_id} | Typ: {fk_col} | Source-ID: {source} | File: {f_path}")
-        #print(f"{'='*50}\n")
-        # ==========================================
+        rat_log.debug(f"Classifier {self.classifier_id}: {len(results)} item(s) from the database")
 
         result_counter = len(results)
 
@@ -127,10 +113,10 @@ class Classifier:
 
             try:
                 try:
-                    # 🐛 Debugging für die Text-Extraktion
+                    # text extraction, only to report problems; each classifier reads the page itself
                     clean_text, extraction_error = self.extract_clean_text(data, helper)
                     if extraction_error:
-                        rat_log.warning(f"⚠️ [DEBUG] Extraktions-Warnung für {result_id}: {extraction_error}")
+                        rat_log.warning(f"Text extraction for {result_id}: {extraction_error}")
                 
                     indicators = self.get_indicators(data, helper)
 

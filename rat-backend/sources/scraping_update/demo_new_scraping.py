@@ -60,7 +60,7 @@ def evaluate_success(status_code, text_sample, text_len):
 # ---------------------------------------------------------------------------
 def _selenium_attempt_sync(url: str) -> dict:
     if not SELENIUM_AVAILABLE:
-        return {"error": "seleniumbase nicht installiert"}
+        return {"error": "seleniumbase is not installed"}
     driver = None
     try:
         driver = Driver(browser="chrome", uc=True, headless2=True, no_sandbox=True, agent=UA)
@@ -182,7 +182,7 @@ async def main(input_file, output_file):
             res = await coro
             results_by_url[res["url"]] = res
             if i % 10 == 0:
-                print(f"{i}/{len(urls)} verarbeitet...")
+                print(f"{i}/{len(urls)} processed...")
         await browser.close()
 
     with open(output_file, "w", newline="", encoding="utf-8") as f:

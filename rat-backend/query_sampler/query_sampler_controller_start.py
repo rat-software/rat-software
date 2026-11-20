@@ -29,7 +29,7 @@ class KeywordController:
             """
             # Ensures that the path to the job script is correct
             job_path = os.path.join(workingdir, "jobs", 'job_qs.py')
-            print(f"Starte Job: python {job_path}")
+            print(f"Starting job: python {job_path}")
             os.system(f'python {job_path}')
 
 
@@ -40,7 +40,7 @@ class KeywordController:
             """
             # Ensures that the path to the job script is correct
             job_path = os.path.join(workingdir, "jobs", 'job_reset_qs.py')
-            print(f"Starte Job: python {job_path}")
+            print(f"Starting job: python {job_path}")
             os.system(f'python {job_path}')            
 
         # Creates a new thread for the start_job function and starts it
