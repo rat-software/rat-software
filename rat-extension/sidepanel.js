@@ -788,8 +788,12 @@ document.addEventListener('DOMContentLoaded', () => {
 		const engineObj = availableEngines.find(eng => eng.engine.id === e.target.value);
 		
 		if (engineObj && engineObj.selectors && engineObj.selectors.pagination && engineObj.selectors.pagination.type === "infinite_scroll") {
-			limitTypeSelect.value = 'RESULTS';
-			document.getElementById('sessLimit').value = 10;
+			// switch "Pages" to "Results" (with the default of 10) only once; a number already entered for
+			// results stays, also when a second engine of this kind is added
+			if (limitTypeSelect.value !== 'RESULTS') {
+				limitTypeSelect.value = 'RESULTS';
+				document.getElementById('sessLimit').value = 10;
+			}
 			limitTypeSelect.style.border = '2px solid #17a2b8'; 
 			limitTypeSelect.title = "For infinite scroll (like YouTube), filtering by 'Results' instead of 'Pages' is highly recommended!";
 			const warningDiv = document.getElementById('infiniteScrollWarning');
@@ -906,9 +910,28 @@ document.addEventListener('DOMContentLoaded', () => {
                 ...readProxyOpts('c'),
                 ...beh
             };
+            const btn = document.getElementById('startScrapeBtn');
+            const label = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = "Creating...";
+            const fail = (text) => {
+                btn.disabled = false;
+                btn.innerText = label;
+                errorDiv.innerText = "⚠️ The session could not be created: " + text;
+                errorDiv.style.display = 'block';
+            };
+            // the background answers within seconds; without an answer the service worker did not react
+            const timer = setTimeout(() => fail("no answer from the extension. Reload it (chrome://extensions) and try again."), 15000);
             chrome.runtime.sendMessage({ action: "CREATE_SESSION", payload }, (res) => {
-                void chrome.runtime.lastError;
-                const msg = formatProxyErrors(res && res.proxy);
+                clearTimeout(timer);
+                const lastError = chrome.runtime.lastError;
+                if (lastError || !res || res.error || !res.sessionId) {
+                    fail((lastError && lastError.message) || (res && res.error) || "unknown error.");
+                    return;
+                }
+                btn.disabled = false;
+                btn.innerText = label;
+                const msg = formatProxyErrors(res.proxy);
                 if (msg) alert("Some proxy lines were ignored:\n\n" + msg);
             });
         }
