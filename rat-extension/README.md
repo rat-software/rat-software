@@ -53,6 +53,10 @@ operation on a second PC or with Docker): [INSTALL.md](INSTALL.md).** Short vers
 
 ### Configuration & Usage
 
+The side panel has its own **Help** (button at the top): getting started, running a study, captchas, export and
+upload to RAT, backups and troubleshooting. A short tour starts the first time the side panel is opened without
+any studies; *Help → Show the tour again* repeats it.
+
 #### 1. Creating a Study
 
 * **Queries**: keywords, one per line.

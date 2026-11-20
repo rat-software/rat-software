@@ -925,7 +925,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const fail = (text) => {
                 btn.disabled = false;
                 btn.innerText = label;
-                errorDiv.innerText = "⚠️ The session could not be created: " + text;
+                errorDiv.innerHTML = "⚠️ The session could not be created: " + esc(text) +
+                    ' <a href="#" class="help-link" data-help="trouble">What to do</a>';
                 errorDiv.style.display = 'block';
             };
             // the background answers within seconds; without an answer the service worker did not react
@@ -1727,6 +1728,7 @@ function renderList(sessions) {
         el.onclick = () => openSession(s.id);
         div.appendChild(el);
     });
+    if (typeof maybeStartTour === 'function') maybeStartTour(sessions);   // help.js: first start only
 }
 
 function openSession(id) { 
@@ -1762,6 +1764,7 @@ function updateStatus(data) {
     else { statusEl.style.color = "black"; }
 
     document.getElementById('currentQuery').innerText = data.currentQuery || "-";
+    if (typeof renderNextStep === 'function') renderNextStep(data);          // help.js
     document.getElementById('progressBar').style.width = (data.progress.total ? data.progress.done / data.progress.total * 100 : 0) + "%";
     document.getElementById('progressText').innerText = `${data.progress.done}/${data.progress.total} Tasks`;
     renderMetrics(data.metrics);

@@ -335,6 +335,29 @@
         font-weight: bold;
     }
 
+
+    /* --- 12. HELP VIEW AND TOUR (help.js) --- */
+    .help-btn { width: auto; margin: 0; padding: 2px 8px; font-size: 12px; font-weight: bold; }
+    .help-intro { font-size: 12px; color: #444; line-height: 1.5; margin: 0 0 8px 0; }
+    .help-toc { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11px; }
+    .help-toc a, .help-section a, .help-link { color: #007bff; text-decoration: none; }
+    .help-toc a:hover, .help-section a:hover, .help-link:hover { text-decoration: underline; }
+    .help-section { background: #fff; border: 1px solid #dee2e6; border-radius: 4px; margin-top: 8px; padding: 6px 10px; font-size: 12px; line-height: 1.5; }
+    .help-section summary { font-weight: bold; cursor: pointer; color: #2c3e50; }
+    .help-section ol, .help-section ul { padding-left: 18px; margin: 6px 0; }
+    .help-section li { margin-bottom: 4px; }
+    .help-section p { margin: 6px 0; }
+    .help-section dt { font-weight: bold; margin-top: 6px; }
+    .help-section dd { margin: 2px 0 4px 0; }
+    .help-section code { background: #f1f3f5; padding: 0 3px; border-radius: 3px; font-size: 11px; word-break: break-all; }
+    .help-tip { background: #e8f4fd; border-left: 3px solid #17a2b8; padding: 4px 8px; }
+    .next-step { display: none; font-size: 11px; margin-top: 6px; padding: 6px; background: #e8f4fd; border: 1px solid #b8daff; border-radius: 4px; color: #004085; line-height: 1.5; }
+    .tour-target { outline: 3px solid #ffc107 !important; outline-offset: 2px; position: relative; z-index: 999; }
+    .tour-card { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 1000; background: #2c3e50; color: #fff; border-radius: 6px; padding: 10px 12px; font-size: 12px; line-height: 1.5; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
+    .tour-actions { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+    .tour-actions button { width: auto; margin: 0; }
+    .tour-count { flex: 1; font-size: 10px; opacity: .8; }
+
     /* --- 11. TOOLTIP SYSTEM --- */
     .tooltip {
       position: relative;
@@ -421,6 +444,7 @@
       <h2>RAT Dashboard</h2>
       
       <div style="display:flex; align-items:center; gap: 5px;">
+        <button id="helpBtn" class="btn-info help-btn help-open-btn" title="How to use the extension">❓ Help</button>
         <label style="margin: 0;">Zoom</label>
         <button id="zoomOutBtn" class="btn-secondary btn-sm zoom-out-btn" style="padding: 2px 8px; margin: 0; font-size: 14px; font-weight: bold;" title="Zoom out">-</button>
         <button id="zoomInBtn" class="btn-secondary btn-sm zoom-in-btn" style="padding: 2px 8px; margin: 0; font-size: 14px; font-weight: bold;" title="Zoom in">+</button>
@@ -456,11 +480,13 @@
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 2px solid #e9ecef; margin-bottom: 10px; padding-bottom: 8px;">
         <h2 style="margin-bottom:0; border-bottom:none; padding-bottom:0;">Create RAT Session</h2>
         <div style="display:flex; align-items:center; gap: 5px;">
+            <button class="btn-info help-btn help-open-btn" title="How to use the extension">❓</button>
             <label style="margin: 0;">Zoom</label>
             <button class="btn-secondary btn-sm zoom-out-btn" style="padding: 2px 8px; margin: 0; font-size: 14px; font-weight: bold;" title="Zoom out">-</button>
             <button class="btn-secondary btn-sm zoom-in-btn" style="padding: 2px 8px; margin: 0; font-size: 14px; font-weight: bold;" title="Zoom in">+</button>
         </div>
     </div>
+    <p class="help-intro">New here? <a href="#" class="help-link" data-help="start">Getting started</a> walks you through your first study.</p>
     
     <label>Session Name</label>
     <input type="text" id="sessName" placeholder="e.g. Research Study 1">
@@ -557,6 +583,7 @@
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 2px solid #e9ecef; margin-bottom: 10px; padding-bottom: 8px;">
         <h2 id="statusTitle" style="margin-bottom:0; border-bottom:none; padding-bottom:0;">Session Name</h2>
         <div style="display:flex; align-items:center; gap: 5px;">
+            <button class="btn-info help-btn help-open-btn" title="How to use the extension">❓</button>
             <label style="margin: 0;">Zoom</label>
             <button class="btn-secondary btn-sm zoom-out-btn" style="padding: 2px 8px; margin: 0; font-size: 14px; font-weight: bold;" title="Zoom out">-</button>
             <button class="btn-secondary btn-sm zoom-in-btn" style="padding: 2px 8px; margin: 0; font-size: 14px; font-weight: bold;" title="Zoom in">+</button>
@@ -570,6 +597,7 @@
             <div id="progressBar" class="progress-bar"></div>
         </div>
         <div id="progressText" style="font-size: 10px; text-align: right; color: #666; font-weight: bold;"></div>
+        <div id="nextStepHint" class="next-step"></div>
         <div id="retryInfo" style="display:none; font-size:11px; margin-top:6px; padding:6px; background:#fff3cd; border:1px solid #ffeeba; border-radius:4px; color:#856404;"></div>
         <div id="metricsBox" style="font-size:10px; color:#555; margin-top:6px; line-height:1.5;"></div>
     </div>
@@ -930,6 +958,156 @@
   </div>
 
 
+  <div id="helpView" class="view">
+    <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 2px solid #e9ecef; margin-bottom: 10px; padding-bottom: 8px;">
+      <h2 style="margin-bottom:0; border-bottom:none; padding-bottom:0;">Help</h2>
+      <button id="backFromHelpBtn" class="btn-secondary btn-sm" style="width:auto; margin:0; padding:4px 8px;">Back</button>
+    </div>
+
+    <p class="help-intro">The RAT extension collects search results (and, if you like, screenshots of the result pages) in this
+      browser. You then upload them to your study in RAT, where participants assess them.</p>
+
+    <div class="help-toc">
+      <a href="#help-start">Getting started</a>
+      <a href="#help-running">While a study runs</a>
+      <a href="#help-captchas">Captchas</a>
+      <a href="#help-export">Export and upload to RAT</a>
+      <a href="#help-backup">Backups and updates</a>
+      <a href="#help-recapture">Recapture failed pages</a>
+      <a href="#help-options">Options</a>
+      <a href="#help-trouble">Troubleshooting</a>
+    </div>
+    <button id="helpTourBtn" class="btn-secondary btn-sm" style="margin-top:8px;">Show the tour again</button>
+
+    <details id="help-start" class="help-section" open>
+      <summary>Getting started</summary>
+      <ol>
+        <li><b>+ New Study Session</b>: give the study a name and enter your search queries, one per line.</li>
+        <li><b>+ Add Search Engine</b>: choose the engine, the country and (optional) the language, then <b>Save</b>.
+          Add as many as you need: every query is collected from every engine.</li>
+        <li><b>Scrape Limit</b>: how many organic results (or result pages) to collect per query and engine.</li>
+        <li><b>SERPs &amp; Storage</b>: tick it if you want screenshots and HTML of the result pages, e.g. when
+          participants should assess whole result pages in RAT. It needs much more space.</li>
+        <li><b>Create &amp; Queue</b>: the study starts. If another study is running, it waits in the queue.</li>
+        <li>When the status is <b>DONE</b>: <b>Download Results (ZIP)</b> and upload the file to your study in RAT
+          (<a href="#" data-help="export">how</a>).</li>
+      </ol>
+      <p class="help-tip">Start small: two or three queries and one engine show you within minutes what the results look like.</p>
+    </details>
+
+    <details id="help-running" class="help-section">
+      <summary>While a study runs</summary>
+      <ul>
+        <li>The extension opens the search engine in a tab, collects the results and closes the tab again. Leave that
+          tab alone; you can work in another window.</li>
+        <li><b>Keep the Chrome window open and visible.</b> In a minimized or hidden window Chrome slows the
+          extension down and screenshots can fail.</li>
+        <li>Chrome shows a bar <i>"… started debugging this browser"</i>. That is expected: the extension uses it for
+          screenshots and clicks. Do not close it while a study runs.</li>
+        <li><b>Pause</b> / <b>Start</b> at any time; a paused study continues where it stopped. <b>Delete</b> removes
+          the study and its results from this browser.</li>
+        <li>In the study you can add queries or engines and retry failed tasks (↻).</li>
+        <li>Your computer must not go to sleep. For long studies, a second computer or a virtual machine is a good idea
+          (see the guide INSTALL.md).</li>
+      </ul>
+    </details>
+
+    <details id="help-captchas" class="help-section">
+      <summary>Captchas</summary>
+      <p>Search engines sometimes ask "Are you a robot?". <b>RAT never solves captchas.</b> Instead:</p>
+      <ul>
+        <li>The study pauses (status <b>PAUSED (CAPTCHA)</b>), waits and then tries the same page again. The status box
+          shows when.</li>
+        <li>You can solve the captcha yourself in the open tab; the study then continues.</li>
+        <li>After <i>Max. captcha rounds</i> (Behavior options) the study stays paused until you press Start.</li>
+      </ul>
+      <p>Fewer captchas: longer delays, fewer queries per day, breaks (Behavior options) and good proxies.
+        With proxies you can let the study switch to the next address after a captcha (Advanced Settings).</p>
+    </details>
+
+    <details id="help-export" class="help-section">
+      <summary>Export and upload to RAT</summary>
+      <ol>
+        <li>Open the study and click <b>Download Results (ZIP)</b>. Chrome saves the file in
+          <code>Downloads/RAT-Export/</code>, named after the study and the time, e.g.
+          <code>RAT_Export_My_study_2026-11-20_1125.zip</code>.</li>
+        <li>Large studies are saved as several files (<code>_part01</code>, <code>_part02</code> …). Each file is
+          complete in itself.</li>
+        <li>In RAT, open your study and choose the file(s) under <b>Upload Extension Archive</b>. Select all parts
+          at once. RAT shows a preview before anything is imported.</li>
+      </ol>
+      <p><b>Export Study Design (Job File)</b> saves only the set-up (queries, engines, options), without results,
+        proxies or webhook, e.g. to share it or to run it on another computer (<b>Import</b> on the start page).</p>
+    </details>
+
+    <details id="help-backup" class="help-section">
+      <summary>Backups and updates</summary>
+      <ul>
+        <li>Your studies and results are stored <b>only in this browser profile</b>, not in RAT. Removing the extension
+          or the profile deletes them.</li>
+        <li><b>Backup All</b> saves everything in <code>Downloads/RAT-Backup/</code>. Do it regularly and before every
+          update. <b>Restore</b>: select all files of one backup at once.</li>
+        <li><b>Update</b>: make a backup, unzip the new version <b>into the same folder</b> (overwrite the files),
+          then reload the extension on <code>chrome://extensions</code>. Loaded from another folder, Chrome treats it as
+          a new extension and your studies are not visible there.</li>
+        <li>Below the list of studies you see how much space your data needs. Download and then delete finished
+          studies to free space.</li>
+      </ul>
+    </details>
+
+    <details id="help-recapture" class="help-section">
+      <summary>Recapture failed pages</summary>
+      <p>Some web pages cannot be saved automatically by the RAT server. In RAT (study page → Recapture), download a
+        task file, open <b>Recapture failed pages</b> here and load it. The extension opens the pages one by one and
+        saves them; you can help where a page needs it (e.g. a cookie banner). Upload the result files in RAT.</p>
+    </details>
+
+    <details id="help-options" class="help-section">
+      <summary>Options</summary>
+      <ul>
+        <li><b>Advanced Settings</b>: delays between pages and proxies (list of addresses or a rotating gateway).
+          <i>Test proxies</i> shows whether they work.</li>
+        <li><b>Behavior &amp; Unattended Operation</b>: human-like pacing and mouse movement, breaks, a webhook that
+          reports when the study is finished or needs you, and repeating a study every few hours.</li>
+        <li><b>Scrapers</b>: the rules for each search engine. Search engines change their pages; <i>Test Scraper</i>
+          shows what the rules find right now.</li>
+        <li>The <b>?</b> next to a field explains it.</li>
+      </ul>
+    </details>
+
+    <details id="help-trouble" class="help-section">
+      <summary>Troubleshooting</summary>
+      <dl>
+        <dt>"The session could not be created"</dt>
+        <dd>Reload the extension on <code>chrome://extensions</code> and try again. If it happens again, click
+          <i>Service worker</i> on the extension's card there: the console shows the cause.</dd>
+        <dt>No or very few results</dt>
+        <dd>Open the study and check the log. Try the engine with <b>Scrapers → Test Scraper</b>; if it finds nothing,
+          the search engine has probably changed its page.</dd>
+        <dt>The study stops again and again</dt>
+        <dd>Most likely captchas (<a href="#" data-help="captchas">see Captchas</a>), or the window was minimized or the
+          computer went to sleep.</dd>
+        <dt>My studies are gone after an update</dt>
+        <dd>The new version was loaded from another folder. Load it from the old folder again, or restore your backup
+          (<a href="#" data-help="backup">Backups</a>).</dd>
+        <dt>Where are my files?</dt>
+        <dd>In your Downloads folder: <code>RAT-Export</code> (results), <code>RAT-Backup</code> (backups),
+          <code>RAT-Recapture</code> (recaptured pages).</dd>
+      </dl>
+      <p>More help: the help pages in RAT (Help → Browser extension) and
+        <a href="https://rat-software.org" target="_blank">rat-software.org</a>.</p>
+    </details>
+  </div>
+
+  <div id="tourCard" class="tour-card" style="display:none;" role="dialog" aria-live="polite">
+    <div id="tourText"></div>
+    <div class="tour-actions">
+      <span id="tourCount" class="tour-count"></span>
+      <button id="tourSkipBtn" class="btn-secondary btn-sm">Skip</button>
+      <button id="tourNextBtn" class="btn-primary btn-sm">Next</button>
+    </div>
+  </div>
+
   <footer style="margin-top: auto; padding-top: 15px; border-top: 1px solid #dee2e6; font-size: 10px; color: #6c757d; text-align: center; line-height: 1.6;">
     Copyright &copy; 2026 <a href="https://rat-software.org" target="_blank" style="color: #007bff; text-decoration: none;">Result Assessment Tool</a>.<br>
     Developed by <a href="https://searchstudies.org" target="_blank" style="color: #007bff; text-decoration: none;">Search Studies</a> (HAW Hamburg).<br>
@@ -941,5 +1119,6 @@
   <script src="lib/storage.js"></script>
   <script src="sidepanel.js"></script>
   <script src="recapture-panel.js"></script>
+  <script src="help.js"></script>
 </body>
 </html>

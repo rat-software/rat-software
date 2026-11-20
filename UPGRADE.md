@@ -244,7 +244,7 @@ sudo systemctl enable --now rat-export-worker.service
 - **Extension 2.4.0, behaviour:** real clicks on the result page (expanding AI answers and sources), mouse
   movement and irregular pacing are on by default; typing errors (typed search only) are a separate option, off;
   after a captcha the study waits and retries with the same address (switching the proxy is an option, off). Existing study sessions keep their saved settings. Every export records the settings and the
-  number of captchas; RAT shows them in the methods record. Researchers should install 2.4.1 (RAT shows a hint
+  number of captchas; RAT shows them in the methods record. Researchers should install 2.4.2 (RAT shows a hint
   when results come from an older version).
 - **Python packages:** all requirement files (frontend, storage, backend and its parts) now pin the same,
   newer versions of aiohttp 3.14.5, cryptography 50.0.2, lxml 6.1.3, pillow 12.3.0, pyasn1 0.6.5,
