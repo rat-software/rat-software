@@ -176,7 +176,8 @@
       "excludeSourcesWithin": [ "[data-q]" ],
       "text": {
         "selector": ".pWvJNd",
-        "uiElements": [".DBd2Wb"],
+        "followUpQuestion": "^\\s*[¿]?(Möchtest du|Möchten Sie|Willst du|Wollen Sie|Soll ich|Sollen wir|Brauchst du|Benötigen Sie|Interessierst du dich|Interessieren Sie sich|Darf ich|Would you like|Do you want|Want me to|Shall I|Should I|Are you interested|Can I help|Voulez-vous|Veux-tu|Souhaitez-vous|Souhaites-tu|Aimeriez-vous|Dois-je|Quieres|Te gustaría|Desea|Le gustaría|Necesitas|Vuoi|Vorresti|Desideri|Ti piacerebbe|Desidera|Wil je|Wilt u|Zal ik|Moet ik|Czy chcesz|Chcesz)\\b[^\\n]{0,300}\\?\\s*$",
+        "uiElements": [".DBd2Wb", ".AHmQrc"],
         "elementsToRemove": [
           ".wDa0n", ".MFrAxb", ".bTFeG", ".Q2WBBe", ".agYtEe", ".fG8Fp",
           "script", "style", "svg", "img",

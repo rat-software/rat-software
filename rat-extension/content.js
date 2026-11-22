@@ -669,6 +669,20 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
         return (text || "").replace(/[ \t\u00a0]+([.,])(?=\s|$)/g, "$1");
     }
 
+    /**
+     * The answer without a closing offer of more help ("Möchtest du mehr über ... erfahren?"): such phrases are
+     * typical of one provider and could reveal it to participants. Only the LAST paragraph is checked, and only
+     * against the engine's pattern (text.followUpQuestion, case-insensitive).
+     */
+    function dropFollowUpQuestion(text, pattern) {
+        if (!text || !pattern) return text || "";
+        let re;
+        try { re = new RegExp(pattern, "i"); } catch (e) { return text; }
+        const cut = text.lastIndexOf("\n");
+        const last = text.slice(cut + 1);
+        return re.test(last) ? text.slice(0, cut + 1).trimEnd() : text;
+    }
+
     function extractSegmentedText(rawHtml, inlineConfig, config) {
         if (!rawHtml) return [];
         const parser = new DOMParser();
@@ -986,6 +1000,15 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                     }
                     
                     let textFull = tidyPunctuationSpaces(extractFormattedPlainText(clone.innerHTML));
+                    if (textConfig.followUpQuestion) {
+                        textFull = dropFollowUpQuestion(textFull, textConfig.followUpQuestion);
+                        const segs = result.ai_overview.segments;
+                        const lastSeg = segs[segs.length - 1];
+                        if (lastSeg) {
+                            lastSeg.text = dropFollowUpQuestion(lastSeg.text, textConfig.followUpQuestion);
+                            if (!lastSeg.text && lastSeg.citations.length === 0) segs.pop();
+                        }
+                    }
                     if (textConfig.regexClean) {
                         textFull = textFull.replace(new RegExp(textConfig.regexClean, 'g'), '').trim();
                     }

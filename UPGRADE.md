@@ -253,7 +253,9 @@ sudo systemctl enable --now rat-export-worker.service
   Needs the backend update on the scraper servers and the new extension.
 - **Extension 2.4.3 / 2.5.1, AI answers:** the text of Google's AI Overview no longer includes the interface below the
   answer (disclaimer, copy / share / feedback buttons and the feedback form); on Bing a full stop after a
-  source marker stays with its sentence (before, segments started with "."). Only new collections change.
+  source marker stays with its sentence (before, segments started with "."). A closing offer of more help
+  ("Möchtest du mehr über ... erfahren?", "Would you like ...?") is removed as well: such phrases can reveal
+  the provider to participants. Only new collections change.
 - **Python packages:** all requirement files (frontend, storage, backend and its parts) now pin the same,
   newer versions of aiohttp 3.14.5, cryptography 50.0.2, lxml 6.1.3, pillow 12.3.0, pyasn1 0.6.5,
   pyOpenSSL 26.4.0, urllib3 2.8.0 and yarl 1.25.1 (before, the files disagreed). Run `pip install -r` for each

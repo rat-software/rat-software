@@ -264,6 +264,7 @@
       "container": "li.b_ans.b_top:has(.cht_mdroot), #copans_container, .answer_container",
       "text": {
         "selector": ".cht_mdroot, .l_genaibdy .l_wptnewdescov",
+        "followUpQuestion": "^\\s*[¿]?(Möchtest du|Möchten Sie|Willst du|Wollen Sie|Soll ich|Sollen wir|Brauchst du|Benötigen Sie|Interessierst du dich|Interessieren Sie sich|Darf ich|Would you like|Do you want|Want me to|Shall I|Should I|Are you interested|Can I help|Voulez-vous|Veux-tu|Souhaitez-vous|Souhaites-tu|Aimeriez-vous|Dois-je|Quieres|Te gustaría|Desea|Le gustaría|Necesitas|Vuoi|Vorresti|Desideri|Ti piacerebbe|Desidera|Wil je|Wilt u|Zal ik|Moet ik|Czy chcesz|Chcesz)\\b[^\\n]{0,300}\\?\\s*$",
         "regexClean": "^((Bilder|Videos|Images|Vidéos|Imágenes|Immagini|Video|Imagens|Vídeos|Afbeeldingen|Video's|Videor|Videoer|Billeder|Kuvat|Videot|Obrazy|Wideo|Картинки|Изображения|Видео|画像|ビデオ)\\s*)+",
         "elementsToRemove": [
           "style",
