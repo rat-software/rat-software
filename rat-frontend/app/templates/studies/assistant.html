@@ -33,8 +33,8 @@
 <div class="pb-3">
   <a class="text-secondary fw-bold" href="{{ url_for('dashboard') }}"><i class="fa-solid fa-angle-left me-2"></i> Back to Dashboard</a>
 </div>
-<div class="card shadow-sm">
-  <h2 class="card-header h6 fw-bold d-flex flex-wrap align-items-center gap-2">
+<div class="card">
+  <h2 class="card-header h6 d-flex flex-wrap align-items-center gap-2">
     <span><i class="fa-solid fa-comments me-2 text-primary"></i>Set up a new study</span>
     <a class="ms-auto small fw-normal" href="{{ url_for('new_study', start='empty') }}">Start empty instead (just a name)</a>
   </h2>
@@ -144,7 +144,7 @@
       `<ul class="rat-summary small mt-2 mb-1">${data.done.map(d => `<li>${esc(d)}</li>`).join('')}</ul>`
       + (data.next ? `<div class="small"><strong>${esc(data.next)}</strong></div>` : ''));
     area.innerHTML = `<div class="d-flex flex-wrap gap-2 ms-sm-5">
-        <button type="button" class="btn btn-success" id="create-study"><i class="fa-solid fa-check me-1"></i> Create the study</button></div>`;
+        <button type="button" class="btn btn-primary" id="create-study"><i class="fa-solid fa-check me-1"></i> Create the study</button></div>`;
     document.getElementById('create-study').addEventListener('click', () => {
       document.getElementById('assistant-answers').value = JSON.stringify(answers);
       document.getElementById('assistant-form').submit();

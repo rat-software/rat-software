@@ -15,9 +15,9 @@
     </div>
 
     <div class="col-12">
-        <div class="card shadow-sm">
+        <div class="card">
             <div class="card-body">
-                <h3 class="border-bottom pb-3 mb-3">Study: {{ study.name }}</h3>
+                <h3 class="rat-card-title border-bottom pb-3">Study: {{ study.name }}</h3>
 
                 <div class="mb-4">
                     <h4 class="crd-header mb-3">Seed Keywords & Targeting</h4>
@@ -55,11 +55,11 @@
                         </p>
                         
                         {% if keyword_ideas_count > 0 %}
-                        <a href="{{ url_for('export_keyword_ideas', id=study.id) }}" class="btn btn-success btn-sm" id="download_button">
+                        <a href="{{ url_for('export_keyword_ideas', id=study.id) }}" class="btn btn-primary btn-sm" id="download_button">
                             <i class="fa-solid fa-download me-2"></i>Download Keyword Ideas
                         </a>
                         {% else %}
-                        <button class="btn btn-secondary btn-sm" disabled>Download Keyword Ideas</button>
+                        <button class="btn btn-outline-secondary btn-sm" disabled>Download Keyword Ideas</button>
                         {% endif %}
                     </div>
 
@@ -68,7 +68,7 @@
                         {% if status %}
                         
                         {% else %}
-                            <button class="btn btn-info" disabled>
+                            <button class="btn btn-outline-secondary" disabled>
                                 <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
                                 Generation in Progress...
                             </button>

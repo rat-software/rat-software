@@ -5,8 +5,8 @@
 {% block content %}
 <div class="row">
   <nav class="col-12 col-lg-3 mb-4" aria-label="Help pages">
-    <div class="card shadow-sm">
-      <div class="card-header fw-bold"><i class="fa-solid fa-book-open me-2"></i>Help</div>
+    <div class="card">
+      <div class="card-header"><i class="fa-solid fa-book-open me-2"></i>Help</div>
       <div class="list-group list-group-flush small">
         {% for t, p in pages %}
         <a class="list-group-item list-group-item-action {{ 'active' if p == page }}" href="{{ url_for('help_page', page=p) }}"
@@ -16,7 +16,7 @@
     </div>
   </nav>
   <article class="col-12 col-lg-9">
-    <div class="card shadow-sm">
+    <div class="card">
       <div class="card-body rat-help-page">
         {{ html }}
       </div>
