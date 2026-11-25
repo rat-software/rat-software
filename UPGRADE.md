@@ -255,6 +255,9 @@ sudo systemctl enable --now rat-export-worker.service
   status, the log page and the export page can be collapsed (click or Enter on its heading; "Expand all" /
   "Collapse all" at the top). The state is remembered in the browser per kind of page. Participant pages are
   unchanged.
+- **One hover style:** clickable study rows (dashboard, study lists) are highlighted with a bar and an arrow and
+  open with a click anywhere on the row; text links are underlined on hover; collapsible headings and help icons
+  react the same way everywhere. The colours are variables at the end of `static/custom.css`.
 - **Account forms:** a wrong password or another form error is shown clearly (red box above the form, red frame
   and message at the field). `RECAPTCHA_DISABLED=true` switches reCAPTCHA off for **local tests only** (the
   keys belong to the server's domain); `check-setup` fails if it is set on a server.

@@ -28,9 +28,15 @@ body {
 }
 
 a {
-  color: #0055A1;
-  text-decoration: none;
+  color: var(--rat-link, #0055A1);
+  /* pattern 2 (hover system below): the underline shows on hover; buttons, tabs and menus set their own */
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+  transition: text-decoration-color var(--rat-dur, .15s), color var(--rat-dur, .15s);
 }
+a:hover { text-decoration-color: currentColor; }
 
 ul {
   border: none;
@@ -317,7 +323,7 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 
 /* help: question-mark buttons and help pages */
 .rat-help { color: #6c7a89; font-size: .9em; line-height: 1; text-decoration: none; vertical-align: baseline; }
-.rat-help:hover, .rat-help:focus-visible { color: #33526d; }
+
 .popover { max-width: 340px; }
 .rat-help-page h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 1rem; }
 .rat-help-page h2 { font-size: 1.2rem; font-weight: 700; margin-top: 1.8rem; scroll-margin-top: 110px; }
@@ -364,7 +370,6 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 
 /* Collapsible cards on researcher pages (static/rat-cards.js) */
 .rat-card-toggle { cursor: pointer; position: relative; padding-right: 1.75rem; }
-.rat-card-toggle:focus-visible { outline: 2px solid #0d6efd; outline-offset: 2px; }
 .rat-card-chevron { position: absolute; right: .25rem; top: 50%; transform: translateY(-50%); color: inherit; opacity: .7; font-size: .8rem; transition: transform .15s; }
 .rat-card-closed .rat-card-chevron { transform: translateY(-50%) rotate(-90deg); }
 .card-header.rat-card-toggle:not(.d-flex) { display: flex; align-items: center; }
@@ -385,11 +390,47 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 .fs-div .invalid-feedback.fs-error-msg { color: #b02a37; font-size: .95rem; font-weight: 600; }
 #fs-form-errors, .rat-login-failed { border-left: 4px solid #dc3545; }
 
-/* Links must look like links: study names in lists (dashboard, study lists) and dark text links */
-.rat-list-link { color: #0055A1; font-weight: 700; text-decoration: none; text-underline-offset: 3px; }
-.rat-list-link:hover, .rat-list-link:focus-visible { color: #003d73; text-decoration: underline; }
-.rat-list-link:focus-visible { outline: 2px solid #0d6efd; outline-offset: 2px; border-radius: 2px; }
-.rat-list-row { transition: background-color .12s; border-radius: 4px; }
-.rat-list-row:hover { background-color: #f1f5f9; }
-tr:hover .stretched-link.rat-list-link { text-decoration: underline; }
-a.text-dark:not(.btn):not(.page-link):not(.nav-link):not(.dropdown-item):hover { text-decoration: underline; text-underline-offset: 3px; }
+/* ---------------------------------------------------------------------------------------------------------
+   Hover and focus: one system for the whole app. One colour family, one speed, four patterns:
+   1 clickable rows (study lists; static/rat-rows.js)   2 text links (rule "a" at the top)
+   3 collapsible headings (cards)                       4 icons and help buttons
+   Change the look here, not in the pages.
+   --------------------------------------------------------------------------------------------------------- */
+:root {
+  --rat-primary: #33526D;          /* RAT blue: accents, bars, icons on hover */
+  --rat-link: #0055A1;             /* links */
+  --rat-hover-bg: rgba(51, 82, 109, .07);   /* soft tint behind rows and headings */
+  --rat-icon: #6c7a89;             /* icons at rest */
+  --rat-dur: .15s;
+  --rat-focus: 2px solid #0055A1;  /* keyboard focus, everywhere the same */
+}
+
+/* 1 clickable rows: tint, a bar on the left and an arrow on the right; the name is not underlined */
+.rat-list-link { color: var(--rat-link); font-weight: 600; text-decoration: none; }
+.rat-list-row { border-left: 3px solid transparent; transition: background-color var(--rat-dur), border-color var(--rat-dur); }
+.rat-list-row.rat-row-clickable { cursor: pointer; }
+.rat-list-row.rat-row-clickable:hover { background-color: var(--rat-hover-bg); border-left-color: var(--rat-primary); }
+.rat-row-go { color: var(--rat-primary); opacity: 0; transition: opacity var(--rat-dur); }
+.rat-row-clickable:hover .rat-row-go { opacity: 1; }
+.rat-list-table > tbody > tr.rat-row-clickable { cursor: pointer; }
+.rat-list-table.table-hover > tbody > tr:hover > * { --bs-table-accent-bg: var(--rat-hover-bg); }
+.rat-list-table > tbody > tr.rat-row-clickable:hover > :first-child { box-shadow: inset 3px 0 0 var(--rat-primary), inset 0 0 0 9999px var(--bs-table-accent-bg); }
+
+/* 3 collapsible headings: the same tint (as a shadow, so it also shows on headers with .bg-white) */
+.rat-card-toggle, .config-section-header { transition: box-shadow var(--rat-dur); }
+.rat-card-toggle:not(.card-header) { border-radius: 6px; }
+.rat-card-toggle:hover, .config-section-header:hover { box-shadow: inset 0 0 0 9999px var(--rat-hover-bg); }
+.rat-card-toggle .rat-card-chevron, .config-section-header > .fa-chevron-down { color: var(--rat-icon); opacity: 1; }
+.rat-card-toggle:hover .rat-card-chevron, .config-section-header:hover > .fa-chevron-down { color: var(--rat-primary); }
+.card > .card-header.admin-collapse-header { transition: background-color var(--rat-dur); }
+
+/* 4 icons and help buttons */
+.rat-help, .tooltip-icon { transition: color var(--rat-dur); }
+.rat-help:hover, .rat-help:focus-visible, .tooltip-icon:hover { color: var(--rat-primary); }
+
+/* keyboard focus */
+a:focus-visible, .rat-card-toggle:focus-visible, .config-section-header:focus-visible, .rat-help:focus-visible { outline: var(--rat-focus); outline-offset: 2px; border-radius: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  a, .rat-list-row, .rat-row-go, .rat-card-toggle, .config-section-header, .rat-help, .tooltip-icon, .rat-list-table > tbody > tr > * { transition: none; }
+}

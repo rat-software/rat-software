@@ -19,7 +19,8 @@
   .rat-choices { display: grid; gap: .5rem; margin-left: 42px; }
   @media (min-width: 768px) { .rat-choices.two { grid-template-columns: 1fr 1fr; } }
   .rat-choice { text-align: left; border: 1px solid #ced4da; background: #fff; border-radius: 10px; padding: .6rem .8rem; }
-  .rat-choice:hover, .rat-choice:focus-visible { border-color: #0d6efd; background: #f3f8ff; }
+  .rat-choice { transition: border-color var(--rat-dur), box-shadow var(--rat-dur); }
+  .rat-choice:hover, .rat-choice:focus-visible { border-color: var(--rat-primary); box-shadow: inset 0 0 0 9999px var(--rat-hover-bg); }
   .rat-choice strong { display: block; color: #212529; }
   .rat-choice span { font-size: .875rem; color: #495057; }
   .rat-summary li { margin-bottom: .2rem; }
