@@ -271,6 +271,16 @@ def _check_results(mail_to=None, timeout=10):
         db.session.rollback()
         add('warn', 'central log', f'table log_entry not readable: {str(e).splitlines()[0][:200]}')
 
+    # reCAPTCHA switched off: fine for a local test, never on a server
+    if app.config.get('RECAPTCHA_DISABLED'):
+        from urllib.parse import urlparse
+        host = urlparse(app.config.get('RAT_BASE_URL') or '').hostname or ''
+        if host in ('127.0.0.1', 'localhost'):
+            add('warn', 'recaptcha', 'RECAPTCHA_DISABLED is on: forms are not protected (local tests only)')
+        else:
+            add('fail', 'recaptcha', 'RECAPTCHA_DISABLED is on: registration and password reset are not protected; '
+                'remove it from the environment / .env of this server')
+
     # mail
     if app.config.get('MAIL_SIMULATE'):
         add('warn', 'mail', 'MAIL_SIMULATE is on: e-mails are not sent but written to the log (local tests only)')

@@ -379,3 +379,8 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 /* the older Bootstrap-collapsed cards point their arrow the same way */
 [data-bs-toggle="collapse"] > .fa-chevron-down { transition: transform .15s; }
 [data-bs-toggle="collapse"].collapsed > .fa-chevron-down { transform: rotate(-90deg); }
+
+/* Account forms (templates/security/_macros.html): errors must stand out */
+.fs-div .form-control.is-invalid, .fs-div .form-check-input.is-invalid { border-color: #dc3545; border-width: 2px; box-shadow: 0 0 0 .2rem rgba(220, 53, 69, .2); }
+.fs-div .invalid-feedback.fs-error-msg { color: #b02a37; font-size: .95rem; font-weight: 600; }
+#fs-form-errors, .rat-login-failed { border-left: 4px solid #dc3545; }

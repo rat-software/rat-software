@@ -1,4 +1,8 @@
+from flask import current_app
+from markupsafe import Markup
 from flask_wtf import FlaskForm, RecaptchaField
+from flask_wtf.recaptcha.validators import Recaptcha
+from flask_wtf.recaptcha.widgets import RecaptchaWidget
 from wtforms import (StringField, SubmitField, SelectField, TextAreaField,
                      BooleanField, SelectMultipleField, widgets, FieldList,
                      FormField, RadioField, IntegerField, DecimalField,
@@ -8,19 +12,46 @@ from wtforms.validators import InputRequired, Optional, NumberRange, URL
 from flask_wtf.file import FileField, FileAllowed, FileRequired
 from flask_security.forms import RegisterForm, SendConfirmationForm, ForgotPasswordForm
 
+def recaptcha_disabled():
+    """reCAPTCHA switched off for local tests (RECAPTCHA_DISABLED, config.py)."""
+    return bool(current_app.config.get('RECAPTCHA_DISABLED'))
+
+
+class _RatRecaptchaWidget(RecaptchaWidget):
+    def __call__(self, field, error=None, **kwargs):
+        if recaptcha_disabled():
+            return Markup('<p class="small text-muted mb-0">reCAPTCHA is switched off (local test).</p>')
+        return super().__call__(field, error=error, **kwargs)
+
+
+class _RatRecaptcha(Recaptcha):
+    def __call__(self, form, field):
+        if recaptcha_disabled():
+            return True
+        return super().__call__(form, field)
+
+
+class RatRecaptchaField(RecaptchaField):
+    """reCAPTCHA of the public forms (registration, password reset, confirmation, contact); off for local tests."""
+    widget = _RatRecaptchaWidget()
+
+    def __init__(self, label='', validators=None, **kwargs):
+        super().__init__(label, validators or [_RatRecaptcha()], **kwargs)
+
+
 class MultiCheckboxField(SelectMultipleField):
     widget = widgets.ListWidget(prefix_label=False)
     option_widget = widgets.CheckboxInput()
 
 class ExtendedRegisterForm(RegisterForm):
-    recaptcha = RecaptchaField()
+    recaptcha = RatRecaptchaField()
     newsletter_opt_in = BooleanField('Newsletter')
 
 class ExtendedSendConfirmationForm(SendConfirmationForm):
-    recaptcha = RecaptchaField()
+    recaptcha = RatRecaptchaField()
 
 class ExtendedForgotPasswordForm(ForgotPasswordForm):
-    recaptcha = RecaptchaField()
+    recaptcha = RatRecaptchaField()
 
 class RangeForm(FlaskForm):
     start_range = IntegerField("Start", validators=[Optional(), NumberRange(min=1)])
@@ -136,7 +167,7 @@ class ContactForm(FlaskForm):
     name = StringField("Name")
     email = EmailField("E-Mail")
     message = TextAreaField("Message")
-    recaptcha = RecaptchaField()
+    recaptcha = RatRecaptchaField()
     submit = SubmitField("Send")
 
 class KeywordsForm(FlaskForm):
