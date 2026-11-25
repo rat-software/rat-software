@@ -34,6 +34,9 @@ class Config(object):
     # when items are balanced between participants (drop-outs do not block it); see app/utils/assignment.py
     ASSESSMENT_HOLD_HOURS = float(os.environ.get('ASSESSMENT_HOLD_HOURS', 3))
     EXPORT_MIN_FREE_MB = int(os.environ.get('EXPORT_MIN_FREE_MB', 1024))
+    # Days after the upload in which the backend saves result pages: the same value as "save_pages_days" in
+    # rat-backend/config/config_sources.ini (default 14). Only used to tell researchers the deadline.
+    SAVE_PAGES_DAYS = int(os.environ.get('SAVE_PAGES_DAYS', 14))
     # Public address of RAT for the link in the "export ready" mail, e.g. https://rat-software.org
     RAT_BASE_URL = os.environ.get('RAT_BASE_URL') or (
         f"https://{os.environ['SERVER_NAME']}" if os.environ.get('SERVER_NAME') else '')

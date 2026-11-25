@@ -228,6 +228,9 @@ sudo systemctl enable --now rat-export-worker.service
   so results uploaded later to an older study were never saved. Now the limit counts from the upload of each
   result. Optional setting in `rat-backend/config/config_sources.ini` on the scraper servers:
   `"save_pages_days": 14`. The study page says how many pages were too old to be saved (they can be recaptured).
+  While pages are open, the study page shows until when they can be saved; set `SAVE_PAGES_DAYS` in
+  `rat-frontend/.env` to the same value if you change it. When no result type or classifier needs pages, the study
+  page warns that nothing is being saved yet.
   Needs the backend update on the scraper servers.
 - **Edit questions** ("View and edit questions", pencil): everything until the first answer; afterwards the
   wording, position and labels (values, type and number of answers stay, so given answers keep their meaning).

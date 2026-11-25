@@ -232,10 +232,28 @@
                 </div>
                 
                 {% if ((results or 0) + (results_ai or 0) + (ai_source_count or 0) + (results_image or 0)) > 0 and not study.live_link_mode and not needed_types %}
-                <div class="alert alert-info small mt-2 mb-0" id="pages-wait-note">
-                  <i class="fa-solid fa-circle-info me-1"></i> RAT saves only the result pages your study needs. It starts once
-                  you have chosen the result types to assess (step 1) or classifiers that need pages, and saved the settings.
-                  AI Overviews need no saved pages.
+                <div class="alert alert-warning d-flex align-items-start mt-2 mb-0" id="pages-wait-note" role="status">
+                  <i class="fa-solid fa-triangle-exclamation me-2 mt-1"></i>
+                  <div>
+                    <strong>No result pages are being saved yet.</strong>
+                    RAT saves only the pages your study needs: choose the result types participants assess (step 1) or
+                    classifiers that need pages, then save the settings. AI Overviews need no saved pages.
+                    <div class="mt-2"><a class="btn btn-sm btn-outline-secondary" href="#step-what-participants-assess">
+                      <i class="fa-solid fa-arrow-down me-1"></i> Choose result types (step 1)</a></div>
+                  </div>
+                </div>
+                {% endif %}
+                {% if save_deadline and not study.live_link_mode %}
+                {% set deadline, open_pages = save_deadline %}
+                <div class="small mt-2 {{ 'text-danger fw-bold' if deadline < now else 'text-muted' }}" id="save-deadline-note">
+                  <i class="fa-regular fa-clock me-1"></i>
+                  {% if deadline < now %}
+                  The time for saving {{ open_pages }} open page(s) has passed ({{ save_pages_days }} days after the upload,
+                  {{ deadline.strftime('%Y-%m-%d %H:%M') }}): they will be marked as too old; recapture them with the extension.
+                  {% else %}
+                  {{ open_pages }} page(s) can still be saved until {{ deadline.strftime('%Y-%m-%d %H:%M') }}
+                  ({{ save_pages_days }} days after the upload); later only the extension can recapture them.
+                  {% endif %}
                 </div>
                 {% endif %}
                 <div id="failed-scrape-warning" class="text-danger small mt-2 fw-bold d-none">
@@ -388,7 +406,7 @@
                           {% endif %}
                       </div>
 
-              <div class="rat-step-heading mt-2 mb-3">
+              <div class="rat-step-heading mt-2 mb-3" id="step-what-participants-assess">
                 <span class="badge rounded-pill bg-primary me-2">1</span><span class="fw-bold text-dark">What participants assess</span>
                 <div class="small text-muted ms-4 ps-2">Which results, and whether they see saved pages or the live website.</div>
               </div>

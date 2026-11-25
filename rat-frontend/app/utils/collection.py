@@ -85,6 +85,43 @@ def collection_progress(study_id, only=None):
             'pages_total': pages_total, 'pages_finished': pages_done, 'needed': needed}
 
 
+def save_deadline(study, days=None):
+    """
+    (deadline, open pages) for the result pages of a study that are still to be saved, or None if none is open.
+    The backend saves a page only up to `days` (SAVE_PAGES_DAYS, default 14) after its result was uploaded; the
+    deadline is that of the earliest open result. Counts all page types, also those the study does not need yet,
+    because choosing them later only helps before the deadline.
+    """
+    from datetime import timedelta
+    from flask import current_app
+    if study is None or study.live_link_mode:
+        return None
+    days = days if days is not None else current_app.config.get('SAVE_PAGES_DAYS', 14)
+
+    def still_open(progress, counter):
+        return or_(progress.is_(None), and_(progress.in_((0, 2)), func.coalesce(counter, 0) < MAX_ATTEMPTS))
+
+    earliest, total = None, 0
+    queries = [
+        db.session.query(func.min(Result.created_at), func.count(func.distinct(Result.id)))
+        .outerjoin(ResultSource, ResultSource.result_id == Result.id)
+        .filter(Result.study_id == study.id, still_open(ResultSource.progress, ResultSource.counter)),
+        db.session.query(func.min(ResultAiSource.created_at), func.count(ResultAiSource.id))
+        .filter(ResultAiSource.study_id == study.id, still_open(ResultAiSource.progress, ResultAiSource.counter)),
+        db.session.query(func.min(ResultImage.created_at), func.count(ResultImage.id))
+        .filter(ResultImage.study_id == study.id, still_open(ResultImage.progress, ResultImage.counter)),
+    ]
+    for first, count in (q.one() for q in queries):
+        if count:
+            total += count
+            first = first or study.created_at
+            if first and (earliest is None or first < earliest):
+                earliest = first
+    if not total or earliest is None:
+        return None
+    return earliest + timedelta(days=days), total
+
+
 def study_counts(study):
     """Number of items per type and of pages that failed for good (study page, classification progress)."""
     from ..models import ResultAi, ResultChatbot, Serp

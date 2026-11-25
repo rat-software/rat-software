@@ -964,14 +964,15 @@ def study(id):
     from ..utils.i18n import text_sections
     participant_text_groups = [(page, [participant_text_sources.index(t) for t in texts]) for page, texts in text_sections()]
     from ..utils.readiness import readiness, summary as readiness_summary
-    from ..utils.collection import collection_progress, needed_page_types
+    from ..utils.collection import collection_progress, needed_page_types, save_deadline
     has_data = any((results, results_ai, ai_source_count, results_image, results_chatbot, results_serp))
     needed_types = needed_page_types(study)
     assess_pages = collection_progress(study.id, only=needed_page_types(study, for_assessment_only=True))
     ready_items = readiness(study, has_data, progress_percent)
     return render_template('studies/study.html', study=study, participant_text_sources=participant_text_sources,
                            ready_items=ready_items, ready_summary=readiness_summary(study, ready_items),
-                           needed_types=needed_types, assess_pages=assess_pages,
+                           needed_types=needed_types, assess_pages=assess_pages, save_deadline=save_deadline(study),
+                           save_pages_days=app.config.get('SAVE_PAGES_DAYS', 14), now=datetime.now(),
                            participant_text_catalogs=participant_text_catalogs,
                            participant_text_groups=participant_text_groups,  
                            progress_percent=progress_percent,

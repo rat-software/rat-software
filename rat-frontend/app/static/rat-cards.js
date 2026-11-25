@@ -177,10 +177,13 @@
     toolbar();
     // a form field the browser rejects must be visible
     document.addEventListener('invalid', e => reveal(e.target), true);
-    if (location.hash) {
-      const target = document.getElementById(location.hash.slice(1));
-      if (target) reveal(target);
-    }
+    // the address points into a collapsed card (also after a click on a link within the page)
+    const revealHash = () => {
+      const target = location.hash && document.getElementById(location.hash.slice(1));
+      if (target && reveal(target)) setTimeout(() => target.scrollIntoView({ block: 'start' }), 360);
+    };
+    revealHash();
+    window.addEventListener('hashchange', revealHash);
     window.ratCards = { reveal, count: () => cards.length };
   }
 

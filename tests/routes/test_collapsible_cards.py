@@ -60,3 +60,8 @@ def test_opening_a_card_does_not_highlight_its_content():
     assert 'e.detail > 1' in js                                           # no word / line selection by multi-click
     css = open(os.path.join(STATIC, 'custom.css'), encoding='utf-8').read()
     assert '.rat-card-toggle, .card-header[data-bs-toggle="collapse"] { user-select: none;' in css
+
+
+def test_a_link_into_a_collapsed_card_opens_it():
+    js = open(os.path.join(STATIC, 'rat-cards.js'), encoding='utf-8').read()
+    assert "window.addEventListener('hashchange', revealHash);" in js
