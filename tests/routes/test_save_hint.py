@@ -61,3 +61,37 @@ def test_no_deadline_in_live_link_mode(app, study_id):
         s = db.session.get(Study, study_id)
         assert s.live_link_mode is True                                # fixture default
         assert save_deadline(s) is None
+
+
+def _area_and_bar(html):
+    import re
+    area = re.search(r'<div id="download-progress-area" class="([^"]*)"', html).group(1)
+    bar = re.search(r'<div id="progress-bar-elements" class="([^"]*)"', html).group(1)
+    needs = re.search(r'data-needs-pages="(\d)"', html).group(1)
+    return 'd-none' not in area, 'd-none' not in bar, needs
+
+
+def test_nothing_needed_shows_the_warning_but_no_progress_bar(auth_client, study_with_open_results):
+    study_id, _ = study_with_open_results
+    html = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
+    assert _area_and_bar(html) == (True, False, '0')
+    assert 'No result pages are being saved yet.' in html
+
+
+def test_needed_pages_show_the_progress_bar(app, auth_client, study_with_open_results):
+    from app.models import Study
+    study_id, _ = study_with_open_results
+    with app.app_context():
+        db.session.get(Study, study_id).assessable_result_types_text = 'organic'
+        db.session.commit()
+    html = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
+    assert _area_and_bar(html) == (True, True, '1')
+    assert 'No result pages are being saved yet.' not in html
+
+
+def test_script_follows_the_same_rule():
+    import os
+    src = open(os.path.join(os.path.dirname(__file__), '..', '..', 'rat-frontend', 'app', 'templates', 'studies',
+                            'study.html'), encoding='utf-8').read()
+    assert src.count('const showProgress = showArea && studyNeedsPages();') == 2     # scenario switch and status poll
+    assert 'if (!showArea && !showFailed)' in src and 'if (!showArea && !hasVisibleFailedWarning)' in src

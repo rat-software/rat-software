@@ -209,12 +209,16 @@
 
         {% set has_any_data = (results > 0 or results_ai > 0 or results_chatbot > 0 or results_serp > 0 or ai_source_count > 0 or results_image > 0) %}
         {% set has_scrapeable_data = (results > 0 or ai_source_count > 0 or results_image > 0) %}
-		{% set show_progress = has_scrapeable_data and study.study_mode != 'unselected' and not study.live_link_mode %}
+		{# The area shows when pages could be saved (results with pages, a scenario, no Live Link); the progress bar
+		   only when the study actually needs saved pages (result types in step 1 or classifiers), otherwise the
+		   area holds the warning that nothing is saved yet. #}
+		{% set show_area = has_scrapeable_data and study.study_mode != 'unselected' and not study.live_link_mode %}
+		{% set show_progress = show_area and needed_types %}
 
 
-		<div id="progress-container" class="{% if not has_scrapeable_data %}d-none{% endif %}">
-            <div id="download-progress-area" class="bg-light p-3 rounded border mb-4 {% if not show_progress %}d-none{% endif %}">
-                
+		<div id="progress-container" class="{% if not has_scrapeable_data %}d-none{% endif %}" data-needs-pages="{{ 1 if needed_types else 0 }}">
+            <div id="download-progress-area" class="bg-light p-3 rounded border mb-4 {% if not show_area %}d-none{% endif %}">
+
                 <div id="progress-bar-elements" class="{% if not show_progress %}d-none{% endif %}">
                     <label class="fw-bold text-dark mb-1 small">
                         <i class="fa-solid fa-spinner fa-spin text-primary me-1" id="scraping-status-icon"></i> Background Download Progress
@@ -1774,6 +1778,12 @@
         updateUIState();
     }
 
+	/** Saved settings need pages (result types in step 1 or classifiers): the server decides, see #progress-container. */
+	function studyNeedsPages() {
+        const c = document.getElementById('progress-container');
+        return !!c && c.dataset.needsPages === '1';
+    }
+
 	function updateLiveModeDependentUI() {
         if (!liveToggle) return;
         const isLive = liveToggle.checked;
@@ -1782,7 +1792,8 @@
         
         const modeSelector = document.getElementById('study-mode-selector');
         const selectedMode = modeSelector ? modeSelector.value : 'unselected';
-        const showProgress = (selectedMode !== 'unselected' && !isLive);
+        const showArea = (selectedMode !== 'unselected' && !isLive);
+        const showProgress = showArea && studyNeedsPages();      // bar only when pages are saved at all
 
         if (urlCheck) {
             if (isLive) {
@@ -1806,7 +1817,7 @@
         const downloadProgressArea = document.getElementById('download-progress-area');
         
         if (downloadProgressArea) {
-            if (!showProgress && !hasVisibleFailedWarning) {
+            if (!showArea && !hasVisibleFailedWarning) {
                 downloadProgressArea.classList.add('d-none');
             } else {
                 downloadProgressArea.classList.remove('d-none');
@@ -1982,7 +1993,8 @@
       if (data.ai_source_count > 0 && uiElements.aiSourceCount) uiElements.aiSourceCount.textContent = data.ai_source_count;
 
       const progressBarElements = document.getElementById('progress-bar-elements');
-      const showProgress = (selectedMode !== 'unselected' && !isLiveModeActive);
+      const showArea = (selectedMode !== 'unselected' && !isLiveModeActive);
+      const showProgress = showArea && studyNeedsPages();
       
       if (progressBarElements) {
           if (showProgress) progressBarElements.classList.remove('d-none');
@@ -2055,7 +2067,7 @@
 
       const downloadProgressArea = document.getElementById('download-progress-area');
       if (downloadProgressArea) {
-          if (!showProgress && !showFailed) {
+          if (!showArea && !showFailed) {
               downloadProgressArea.classList.add('d-none');
           } else {
               downloadProgressArea.classList.remove('d-none');
