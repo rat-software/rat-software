@@ -53,7 +53,7 @@ You can save these pages in your own browser:
 2. The page lists why pages are missing. Click **Task file** to download a task file (it contains only result IDs and URLs).
 3. In the extension's side panel, click **Recapture failed pages**, load the task file and click **Start**.
 4. When a page shows a check, complete it yourself and click **Continue**, or click **Skip page**.
-5. The extension saves ZIP files in `Downloads/RAT-Recapture/study<id>/`.
+5. The extension saves ZIP files in `Downloads/RAT-Recapture/` (`RAT_Recapture_study<id>_part<n>_file<nn>.zip`).
 6. Back on the recapture page in RAT, select all these files at once and click **Import**.
 
 Pages that were not saved because the result was uploaded too long ago (see above) can be recaptured the same way; note in your methods section that these pages were saved later than the search.

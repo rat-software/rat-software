@@ -138,7 +138,7 @@ captured again in your own browser:
    one after another; screenshot and HTML are saved. When a page shows a check, the extension
    **waits for you** to complete it and click *Continue* (or *Skip page*). It never tries to solve
    or get around a check itself.
-3. The results are saved automatically as ZIP files in `Downloads/RAT-Recapture/study<id>/`: whenever
+3. The results are saved automatically as ZIP files in `Downloads/RAT-Recapture/` (`RAT_Recapture_study<id>_part<n>_file<nn>.zip`): whenever
    the captured pages reach the file size set in the panel (default 150 MB), one file is written and the
    memory is freed. Upload **all files at once** on the same page in RAT (select them together in the file
    dialog); the order does not matter, and pages that are already imported are skipped. The pages are
