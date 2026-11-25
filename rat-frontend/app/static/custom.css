@@ -575,3 +575,5 @@ a:focus-visible, .rat-card-toggle:focus-visible, .config-section-header:focus-vi
 /* style guide (admin/styleguide.html): colour samples */
 .rat-swatch { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 2.5rem; width: 2.5rem; height: 2.5rem; border-radius: 8px; border: 1px solid var(--rat-border); }
 .rat-swatch-none { background: var(--rat-surface-2); color: var(--rat-icon); }
+/* card headings that open and close are not selected as text by a quick double click */
+.rat-card-toggle, .card-header[data-bs-toggle="collapse"] { user-select: none; -webkit-user-select: none; }

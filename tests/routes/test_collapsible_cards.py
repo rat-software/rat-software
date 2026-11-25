@@ -49,3 +49,14 @@ def test_script_rules():
     assert '.rat-card-closed > :not(.rat-card-path):not(.rat-card-toggle)' in css
     tour = open(os.path.join(STATIC, 'rat-tour.js'), encoding='utf-8').read()
     assert 'window.ratCards.reveal' in tour                         # the tour opens a collapsed card
+
+
+def test_opening_a_card_does_not_highlight_its_content():
+    """A quick double click on a heading selected text, and the opened content showed up highlighted."""
+    js = open(os.path.join(STATIC, 'rat-cards.js'), encoding='utf-8').read()
+    assert 'function clearSelectionIn(card)' in js
+    assert js.index('clearSelectionIn(entry.card);') < js.index("entry.card.classList.toggle('rat-card-closed', closed);")
+    assert "addEventListener('show.bs.collapse'" in js                  # Bootstrap cards too
+    assert 'e.detail > 1' in js                                           # no word / line selection by multi-click
+    css = open(os.path.join(STATIC, 'custom.css'), encoding='utf-8').read()
+    assert '.rat-card-toggle, .card-header[data-bs-toggle="collapse"] { user-select: none;' in css

@@ -60,7 +60,17 @@
     return null;
   }
 
+  /** A text selection in the card (e.g. from a quick double click on the heading) is cleared: otherwise the opened
+   *  content shows up highlighted. */
+  function clearSelectionIn(card) {
+    const sel = window.getSelection && window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    if (card.contains(range.commonAncestorContainer) || range.intersectsNode(card)) sel.removeAllRanges();
+  }
+
   function setClosed(entry, closed, remember) {
+    clearSelectionIn(entry.card);
     if (entry.bootstrap) {
       const inst = bootstrap.Collapse.getOrCreateInstance(entry.target, { toggle: false });
       closed ? inst.hide() : inst.show();
@@ -93,6 +103,8 @@
         toggle.classList.toggle('collapsed', closed);
         toggle.setAttribute('aria-expanded', closed ? 'false' : 'true');
       }
+      bsTarget.addEventListener('show.bs.collapse', e => { if (e.target === bsTarget) clearSelectionIn(card); });
+      bsTarget.addEventListener('hide.bs.collapse', e => { if (e.target === bsTarget) clearSelectionIn(card); });
       bsTarget.addEventListener('shown.bs.collapse', e => { if (e.target === bsTarget) { save(key, false); window.dispatchEvent(new Event('resize')); } });
       bsTarget.addEventListener('hidden.bs.collapse', e => { if (e.target === bsTarget) save(key, true); });
       cards.push(entry);
@@ -113,6 +125,8 @@
     const entry = { card, toggle, key, bootstrap: false };
     let down = null;      // a drag (analysis widgets are moved by their title) is not a click
     toggle.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+    // a double or triple click on the heading would select text (and the hidden content with it)
+    toggle.addEventListener('mousedown', e => { if (e.detail > 1 && !e.target.closest(INTERACTIVE)) e.preventDefault(); });
     toggle.addEventListener('click', e => {
       if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
       if (e.target.closest(INTERACTIVE) && e.target.closest(INTERACTIVE) !== toggle) return;   // buttons in the heading
