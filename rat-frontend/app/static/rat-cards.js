@@ -143,10 +143,12 @@
     const main = document.getElementById('main');
     if (!main) return;
     const bar = document.createElement('div');
-    bar.className = 'rat-cards-toolbar small text-end mb-2';
-    bar.innerHTML = '<button type="button" class="btn btn-link btn-sm p-0" data-rat-cards="open">Expand all</button>' +
-      '<span class="text-muted mx-2" aria-hidden="true">·</span>' +
-      '<button type="button" class="btn btn-link btn-sm p-0" data-rat-cards="close">Collapse all</button>';
+    bar.className = 'rat-cards-toolbar d-flex justify-content-end gap-2 mb-2';
+    bar.innerHTML =
+      '<button type="button" class="btn btn-sm btn-outline-secondary" data-rat-cards="open">' +
+      '<i class="fa-solid fa-angles-down me-1" aria-hidden="true"></i>Expand all</button>' +
+      '<button type="button" class="btn btn-sm btn-outline-secondary" data-rat-cards="close">' +
+      '<i class="fa-solid fa-angles-up me-1" aria-hidden="true"></i>Collapse all</button>';
     bar.addEventListener('click', e => {
       const btn = e.target.closest('[data-rat-cards]');
       if (!btn) return;
