@@ -8,9 +8,9 @@
 <div class="container mt-4">
     <div class="row justify-content-center">
         <div class="col-12">
-            <div class="card shadow-sm">
-                <div class="card-header bg-light">
-                    <h4 class="mb-0">Import Preview</h4>
+            <div class="card">
+                <div class="card-header">
+                    <h4 class="rat-card-title">Import Preview</h4>
                 </div>
                 <div class="card-body">
                     <p class="lead">
@@ -75,7 +75,7 @@
                     </div>
 
                     <div class="d-flex justify-content-end gap-2">
-                        <a href="{{ url_for('study', id=study.id) }}" class="btn btn-secondary">Cancel</a>
+                        <a href="{{ url_for('study', id=study.id) }}" class="btn btn-outline-secondary">Cancel</a>
 
                         <form action="{{ url_for('confirm_study_upload', id=study.id) }}" method="POST" id="confirmImportForm">
                             {{ confirm_form.hidden_tag() }}

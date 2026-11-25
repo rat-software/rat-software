@@ -49,7 +49,7 @@
           </p>
           <div class="d-flex flex-wrap gap-2 mb-3">
             {% for part in range(1, parts + 1) %}
-            <a class="btn btn-outline-primary btn-sm" href="{{ url_for('recapture_tasks', id=study.id, part=part) }}">
+            <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('recapture_tasks', id=study.id, part=part) }}">
               <i class="fa-solid fa-file-arrow-down me-1"></i> Task file {{ part }}{% if parts > 1 %} of {{ parts }}{% endif %}
             </a>
             {% endfor %}
@@ -70,7 +70,7 @@
               class="d-flex gap-2" id="recaptureImportForm">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input class="form-control" type="file" name="recapture_file" accept=".zip" multiple required>
-          <button type="submit" class="btn btn-success px-4 fw-bold">
+          <button type="submit" class="btn btn-primary px-4">
             <i class="fa-solid fa-upload me-1"></i> Import
           </button>
         </form>

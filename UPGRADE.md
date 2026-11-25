@@ -255,6 +255,10 @@ sudo systemctl enable --now rat-export-worker.service
   status, the log page and the export page can be collapsed (click or Enter on its heading; "Expand all" /
   "Collapse all" at the top). The state is remembered in the browser per kind of page. Participant pages are
   unchanged.
+- **One look for buttons and cards:** researcher pages use four kinds of buttons (dark blue = main action, grey frame
+  = any other action, red = delete, green only for "invite participants" once ready), one card frame (coloured only
+  with a meaning: green ready, yellow missing, red deleting) and two sizes of card titles. Rules at the end of
+  `static/custom.css`; participant pages are unchanged.
 - **One hover style:** clickable study rows (dashboard, study lists) are highlighted with a bar and an arrow and
   open with a click anywhere on the row; text links are underlined on hover; collapsible headings and help icons
   react the same way everywhere. The colours are variables at the end of `static/custom.css`.

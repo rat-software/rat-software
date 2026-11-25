@@ -14,11 +14,8 @@
     padding-bottom: 0 !important;
     border-bottom: 1px solid #dee2e6;
   }
-  .crd-header-title {
-    font-size: 1.1rem;
-    font-weight: 600;
+  .crd-header-title {   /* size, weight and colour: custom.css (card titles) */
     margin-bottom: 1rem;
-    color: #333;
     display: flex;
     align-items: center;
   }
@@ -32,7 +29,8 @@
     color: #000; font-weight: 600; background-color: #fff;
     border-color: #dee2e6 #dee2e6 #fff;
   }
-  .drag-handle { cursor: grab; color: #adb5bd; margin-right: 10px; }
+  .drag-handle { cursor: grab; }
+  .drag-handle > .fa-grip-vertical { color: #adb5bd; margin-right: 10px; }   /* only the grip is light, the title is dark */
   .drag-handle:active { cursor: grabbing; }
   .sortable-ghost { opacity: 0.4; border: 2px dashed #007bff; background-color: #f8f9fa; }
   .tooltip-icon { color: #6c757d; margin-left: 8px; font-size: 0.9rem; cursor: help; }
@@ -56,7 +54,7 @@
   
   <div>
     <div class="dropdown d-inline-block me-2">
-      <button class="btn btn-outline-secondary dropdown-toggle fw-bold" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-bs-auto-close="outside">
+      <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" data-bs-auto-close="outside">
         <i class="fa-solid fa-sliders me-1"></i> Customize Dashboard
       </button>
       <ul class="dropdown-menu dropdown-menu-end shadow" style="min-width: 250px;">
@@ -69,12 +67,12 @@
 	{% if has_classifier_errors %}
     <form action="{{ url_for('retry_classifier_errors', id=study.id) }}" method="POST" class="d-inline-block me-2" onsubmit="return confirm('Do you want to retry all failed AI and classifier tasks?\n\nTip: If you encountered invalid JSON errors, make sure you increased the Max Tokens limit in the Study Settings before retrying.');">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-      <button type="submit" class="btn btn-warning fw-bold text-dark shadow-sm">
+      <button type="submit" class="btn btn-primary text-dark shadow-sm">
         <i class="fa-solid fa-rotate-right me-2"></i> Retry Errors
       </button>
     </form>
     {% endif %}
-    <a href="{{ url_for('export', id=study.id) }}" class="btn btn-primary fw-bold">
+    <a href="{{ url_for('export', id=study.id) }}" class="btn btn-primary">
       <i class="fa-solid fa-file-export me-2"></i> Export Report
     </a>
   </div>
@@ -83,7 +81,7 @@
 <div class="row" id="dashboard-widgets-container">
 
   <div class="col-md-6 pb-4 dashboard-widget" data-widget-id="w-result-stats" data-widget-title="Results Statistics">
-    <div class="card h-100 shadow-sm border-0">
+    <div class="card h-100">
       <div class="card-body">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Results Statistics
@@ -102,7 +100,7 @@
 
   {% if evaluation_stats %}
   <div class="col-md-6 pb-4 dashboard-widget" data-widget-id="w-eval-stats" data-widget-title="Evaluation Statistics">
-    <div class="card h-100 shadow-sm border-0">
+    <div class="card h-100">
       <div class="card-body">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Evaluation Statistics
@@ -138,7 +136,7 @@
   
   {% if agreement and (agreement.questions or agreement.llm or agreement.coverage) %}
   <div class="col-12 pb-4 dashboard-widget" data-widget-id="w-agreement" data-widget-title="Agreement">
-    <div class="card h-100 shadow-sm border-0">
+    <div class="card h-100">
       <div class="card-body">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Agreement between raters
@@ -198,7 +196,7 @@
 
   {% if query_eval_stats %}
   <div class="col-12 pb-4 dashboard-widget" data-widget-id="w-query-eval" data-widget-title="Query Evaluation Monitor">
-    <div class="card h-100 shadow-sm border-0">
+    <div class="card h-100">
       <div class="card-body">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Query Evaluation Monitor
@@ -248,8 +246,8 @@
   {% if answer_stats %}
   {% for question in answer_stats %}
   <div class="col-md-6 pb-4 dashboard-widget" data-widget-id="w-question-{{ question.question_id }}" data-widget-title="Q: {{ question.title | truncate(30) }}">
-    <div class="card h-100 shadow-sm border-0">
-      <div class="card-header bg-white border-bottom-0 pt-3">
+    <div class="card h-100">
+      <div class="card-header">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> {{ question.title }}
             {{ help('analysis.answers') }}
@@ -336,7 +334,7 @@
 
   {% if overlap_list %}
   <div class="col-12 pb-4 dashboard-widget" data-widget-id="w-overlap" data-widget-title="Organic Results Overlap">
-    <div class="card h-100 shadow-sm border-0">
+    <div class="card h-100">
       <div class="card-body">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Organic Results Overlap between Search Engines
@@ -360,9 +358,9 @@
   {% for classifier_name, types_bundle in classifier_stats.items() %}
   {% set clf_idx = loop.index0 %}
   <div class="col-md-6 pb-4 dashboard-widget" data-widget-id="w-class-{{ classifier_name | slugify }}" data-widget-title="Class: {{ classifier_name }}">
-    <div class="card h-100 shadow-sm border-0">
+    <div class="card h-100">
       
-      <div class="card-header bg-white border-bottom-0 pt-3">
+      <div class="card-header">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Classifier: {{ classifier_name }}
             {{ help('analysis.classifier') }}
@@ -453,7 +451,7 @@
   {% if top_domains %}
   {% if top_domains.standard_results %}
   <div class="col-md-6 pb-4 dashboard-widget" data-widget-id="w-dom-org" data-widget-title="Top Domains (Organic)">
-    <div class="card h-100 shadow-sm border-0">
+    <div class="card h-100">
       <div class="card-body">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Top Domains (Organic)
@@ -487,7 +485,7 @@
 
   {% if top_domains.ai_sources %}
   <div class="col-md-6 pb-4 dashboard-widget" data-widget-id="w-dom-ai" data-widget-title="Top Domains (AI Sources)">
-    <div class="card h-100 shadow-sm border-0">
+    <div class="card h-100">
       <div class="card-body">
         <div class="crd-header-title drag-handle">
             <i class="fa-solid fa-grip-vertical"></i> Top Domains (AI Sources)

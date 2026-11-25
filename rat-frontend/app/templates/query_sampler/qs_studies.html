@@ -9,7 +9,7 @@
 {% block content %}
 <div class="row">
   <div class="col-12">
-    <div class="card shadow-sm">
+    <div class="card">
       <h2 class="card-header crd-header">Query Sampler Studies</h2>
       <div class="card-body">
         <a href="{{ url_for('new_qs_study_wizard') }}" class="btn btn-primary mb-3">
@@ -32,7 +32,7 @@
               <td>{{ s.created_at.strftime('%d.%m.%Y') }}</td>
               <td class="text-end">
                 <div class="btn-group" role="group">
-                  <a href="{{ url_for('show_qs_study', id=s.id) }}" class="btn btn-sm btn-outline-primary" data-bs-toggle="tooltip" data-bs-title="View">
+                  <a href="{{ url_for('show_qs_study', id=s.id) }}" class="btn btn-sm btn-outline-secondary" data-bs-toggle="tooltip" data-bs-title="View">
                     <i class="fa-solid fa-eye"></i>
                   </a>
                   {# room for edit / delete buttons for query sampler studies #}

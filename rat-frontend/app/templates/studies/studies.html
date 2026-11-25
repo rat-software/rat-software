@@ -19,7 +19,7 @@
   {# Create a row for layout #}
   <div class="col-12">
     {# Define a column that spans 10 out of 12 columns with an offset of 1 column #}
-    <div class="card shadow-sm">
+    <div class="card">
       {# Create a card with shadow effect #}
       <h2 class="card-header crd-header">Studies</h2>
       {# Card header with the title "Studies" #}
@@ -63,20 +63,20 @@
                 {# Actions column aligned to the end #}
                 <div class="btn-group" role="group" aria-label="Basic example">
                   {# Button group for actions #}
-                  <a href="{{ url_for('study', id=s.id) }}" class="btn btn-sm btn-outline-primary"
+                  <a href="{{ url_for('study', id=s.id) }}" class="btn btn-sm btn-outline-secondary"
                     data-bs-toggle="tooltip" data-bs-title="View">
                     <i class="fa-solid fa-eye"></i>
                   </a>
                   {# View button with tooltip #}
                   {% if s.status == 0 %}
                   {# Show edit button only if status is 0 #}
-                  <a href="{{ url_for('edit_study', id=s.id) }}" class="btn btn-sm btn-outline-primary"
+                  <a href="{{ url_for('edit_study', id=s.id) }}" class="btn btn-sm btn-outline-secondary"
                     data-bs-toggle="tooltip" data-bs-title="Edit">
                     <i class="fa-solid fa-pen"></i>
                   </a>
                   {% endif %}
                   {# Edit button with tooltip #}
-                  <a href="{{ url_for('delete_study', id=s.id) }}" class="btn btn-sm btn-outline-primary"
+                  <a href="{{ url_for('delete_study', id=s.id) }}" class="btn btn-sm btn-outline-danger"
                     data-bs-toggle="tooltip" data-bs-title="Delete">
                     <i class="fa-solid fa-trash"></i>
                   </a>

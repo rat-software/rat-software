@@ -6,8 +6,8 @@
 {% block content %}
 <div class="row justify-content-center mt-4">
     <div class="col-md-8">
-        <div class="card shadow-sm border-danger">
-            <h3 class="card-header bg-danger text-white">
+        <div class="card border-danger">
+            <h3 class="card-header bg-danger">
                 <i class="fa-solid fa-triangle-exclamation me-2"></i> Confirm Deletion
             </h3>
             <div class="card-body">
@@ -22,7 +22,7 @@
                     {# CSRF token #}
                     {{ form.hidden_tag() }}
                     
-                    <a href="{{ url_for('qs_studies') }}" class="btn btn-secondary">
+                    <a href="{{ url_for('qs_studies') }}" class="btn btn-outline-secondary">
                         <i class="fa-solid fa-ban me-2"></i>Cancel
                     </a>
                     <button type="submit" class="btn btn-danger float-end">

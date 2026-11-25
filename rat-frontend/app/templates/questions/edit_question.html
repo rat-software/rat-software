@@ -11,8 +11,8 @@
 </div>
 <div class="row">
   <div class="col-12">
-    <div class="card shadow-sm">
-      <h2 class="card-header h6 fw-bold">Edit question · {{ question.questiontype.name if question.questiontype else '' }}</h2>
+    <div class="card">
+      <h2 class="card-header h6">Edit question · {{ question.questiontype.name if question.questiontype else '' }}</h2>
       <div class="card-body">
         {% if given %}
         <div class="alert alert-warning small">
@@ -54,7 +54,7 @@
             {% endfor %}
           </div>
           {% if not given %}
-          <button type="button" class="btn btn-outline-success btn-sm mb-3" id="add-option"><i class="fa-solid fa-plus"></i> More options</button>
+          <button type="button" class="btn btn-outline-secondary btn-sm mb-3" id="add-option"><i class="fa-solid fa-plus"></i> More options</button>
           <span class="small text-muted ms-2">Empty rows are left out.</span>
           {% endif %}
           {% elif display == 'scale_number' %}

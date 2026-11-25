@@ -85,7 +85,7 @@
       </a>
     </div>
 
-    <div class="card shadow-sm mb-4 border-secondary" data-rat-no-collapse>{# title and actions stay visible #}
+    <div class="card mb-4" data-rat-no-collapse>{# title and actions stay visible #}
       <div class="card-body d-flex justify-content-between align-items-start p-4 bg-white rounded">
         <div>
           <h2 class="h4 mb-1 fw-bold text-dark">
@@ -115,7 +115,7 @@
     {% set mode = study.study_mode or 'unselected' %}
     {% set ready, missing, can_join = ready_summary %}
     {% if study.status != 4 and not (mode in ('human', 'hybrid') and study.participants) %}
-    <div class="card mb-4 shadow-sm {{ 'border-success' if ready else 'border-warning' }}" id="next-steps">
+    <div class="card mb-4 {{ 'border-success' if ready else 'border-warning' }}" id="next-steps">
       <div class="card-body py-3">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
           <div class="fw-bold"><i class="fa-solid fa-list-check me-2 text-primary"></i>Ready to start?</div>
@@ -145,12 +145,12 @@
     {% endif %}
 
     {% if mode in ('human', 'hybrid') and study.participants %}
-    <div class="card mb-4 shadow-sm border-success" id="study-running">
+    <div class="card mb-4 border-success" id="study-running">
       <div class="card-body py-3 d-flex flex-wrap align-items-center gap-2">
         <div class="me-auto"><i class="fa-solid fa-users me-2 text-success"></i>
           <strong>{{ study.participants | length }} participant(s)</strong> have joined this study.
           {% if study.status == 4 %}<span class="badge bg-secondary ms-1">archived</span>{% endif %}</div>
-        <a class="btn btn-sm btn-outline-success" href="{{ url_for('participants', id=study.id) }}"><i class="fa-solid fa-user-check me-1"></i> Participants and progress</a>
+        <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('participants', id=study.id) }}"><i class="fa-solid fa-user-check me-1"></i> Participants and progress</a>
         <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('analysis', id=study.id) }}"><i class="fa-solid fa-chart-pie me-1"></i> Analysis</a>
         <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('export', id=study.id) }}"><i class="fa-solid fa-file-export me-1"></i> Export</a>
       </div>
@@ -186,8 +186,8 @@
     </div>
     {% endif %}
 
-    <div class="card mb-4 border-secondary shadow-sm" id="data-collection-card">
-      <div class="card-header bg-white border-bottom text-dark fw-bold d-flex align-items-center py-3">
+    <div class="card mb-4" id="data-collection-card">
+      <div class="card-header d-flex align-items-center">
         <i class="fa-solid fa-cloud-arrow-up me-2 text-secondary"></i> Data Collection & Upload
       </div>
       <div class="card-body p-4">
@@ -196,7 +196,7 @@
       <div class="alert alert-secondary border-secondary d-flex align-items-center mb-4 shadow-sm" style="background-color: #f8f9fa;">
           <i class="fa-solid fa-plug-circle-check fs-3 me-3 text-secondary"></i>
           <div>
-            <h4 class="h6 fw-bold mb-1 text-dark">Standalone Extension Usage</h4>
+            <h4 class="rat-subcard-title">Standalone Extension Usage</h4>
             <span class="text-secondary small">
               The RAT Browser Extension can be used completely independently of any study logic. You can securely store and review your scraped search results here at any time. <strong>If you only need to collect data, simply use the upload field below and ignore the study configurations section.</strong>
             </span>
@@ -218,10 +218,10 @@
               <div class="text-secondary small"><strong>Always back up your session results before updating your browser extension to a new version.</strong></div>
             </div>
             <div>
-              <a href="#" class="btn btn-outline-primary btn-sm me-2 fw-bold" data-bs-toggle="modal" data-bs-target="#installGuideModal">
+              <a href="#" class="btn btn-outline-secondary btn-sm me-2" data-bs-toggle="modal" data-bs-target="#installGuideModal">
                 <i class="fa-solid fa-circle-question me-1"></i> Guide
               </a>
-              <a href="{{ url_for('download_extension') }}" class="btn btn-primary btn-sm fw-bold">
+              <a href="{{ url_for('download_extension') }}" class="btn btn-primary btn-sm">
                 <i class="fa-solid fa-download me-1"></i> Download
               </a>
             </div>
@@ -239,7 +239,7 @@
             <div class="flex-grow-1">
               {{ upload_form.results_file(class="form-control", multiple=True, accept=".zip,.csv,.xlsx") }}
             </div>
-            <button type="submit" class="btn btn-success px-4 fw-bold">
+            <button type="submit" class="btn btn-primary px-4">
               <i class="fa-solid fa-upload me-1"></i> Upload
             </button>
           </form>
@@ -347,7 +347,7 @@
                         <span class="badge bg-light text-dark border">{{ q.query }}</span>
                       {% endfor %}
                       {% if total_queries > 5 %}<span class="text-muted small">...</span>{% endif %}
-                      <a href="{{ url_for('queries', id=study.id) }}" class="btn btn-sm btn-outline-primary ms-2 py-0" style="font-size: 0.75rem;">View All</a>
+                      <a href="{{ url_for('queries', id=study.id) }}" class="btn btn-sm btn-outline-secondary ms-2 py-0" style="font-size: 0.75rem;">View All</a>
                     </div>
                   </div>
                   {% if imported_engines %}
@@ -367,7 +367,7 @@
 
             <div class="col-md-4 text-end">
                 {% if study.status != 4 and has_any_data %}
-                <button type="button" class="btn btn-outline-danger btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#closeStudy">
+                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#closeStudy">
                   <i class="fa-regular fa-circle-stop me-1"></i> Archive Study
                 </button>
                 {% elif study.status == 4 %}
@@ -391,8 +391,8 @@
       <input type="hidden" name="next" id="settings-next" value="">
       {{ settings_form.hidden_tag() }}
 
-      <div class="card mb-4 border-primary shadow-sm bg-white">
-        <div class="card-header bg-primary text-white fw-bold py-3">
+      <div class="card mb-4">
+        <div class="card-header">
           <i class="fa-solid fa-wand-magic-sparkles me-2"></i> Choose the scenario
         </div>
         <div class="card-body p-4">
@@ -415,10 +415,10 @@
         
 
 
-        <div class="card mb-4 shadow-sm border-secondary" id="human-assessment-configuration-card">
+        <div class="card mb-4" id="human-assessment-configuration-card">
           <!-- CARD HEADER (Only for Expand/Collapse) -->
-          <div class="card-header bg-white py-3 config-section-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseAssessment" aria-expanded="true" aria-controls="collapseAssessment">
-            <span class="fw-bold text-dark">
+          <div class="card-header config-section-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseAssessment" aria-expanded="true" aria-controls="collapseAssessment">
+            <span class="rat-card-title">
                 <i class="fa-solid fa-users-viewfinder me-2 text-secondary"></i> Human Assessment Settings
                 {{ help('study.human_settings') }}
             </span>
@@ -467,10 +467,10 @@
                   width of every participant is saved.</span>
               </div>
                       <!-- Live link mode card -->
-                      <div class="card mb-4 shadow-sm" id="live-mode-banner-card" style="border: 2px solid #0d6efd; background-color: #f8fbff;">
+                      <div class="card mb-4" id="live-mode-banner-card" style="border: 2px solid #0d6efd; background-color: #f8fbff;">
                         <div class="card-body p-3 d-flex justify-content-between align-items-center">
                           <div>
-                            <h4 class="h6 fw-bold mb-1 text-primary">
+                            <h4 class="rat-subcard-title">
                               <i class="fa-solid fa-bolt text-warning me-2"></i> Live Link Mode (Lightweight Study)
                             </h4>
                             <div class="text-secondary small">
@@ -486,10 +486,10 @@
               <div class="row mb-4 g-3 align-items-stretch">
                 
                 <div class="col-md-6" id="assessable-result-types-card-wrapper">
-                  <div class="card border-secondary shadow-sm h-100 bg-white">
+                  <div class="card h-100">
                     <div class="card-body p-4 d-flex flex-column justify-content-between">
                       <div>
-                        <h4 class="h6 fw-bold text-dark mb-2">
+                        <h4 class="rat-subcard-title">
                           <i class="fa-solid fa-list-check me-2 text-secondary"></i> Result types to assess
                           {{ help('study.result_types') }}
                         </h4>
@@ -505,10 +505,10 @@
                 </div>
                 
                 <div class="col-md-6" id="interface-visibility-card-wrapper">
-                  <div class="card border-secondary shadow-sm h-100 bg-white">
+                  <div class="card h-100">
                     <div class="card-body p-4 d-flex flex-column justify-content-between">
                       <div>
-                        <h4 class="h6 fw-bold text-dark mb-3">
+                        <h4 class="rat-subcard-title">
                           <i class="fa-solid fa-eye me-2 text-secondary"></i> What participants see
                           {{ help('study.what_participants_see') }}
                         </h4>
@@ -551,9 +551,9 @@
                 <span class="badge rounded-pill bg-primary me-2">2</span><span class="fw-bold text-dark">The assessment page</span>
                 <div class="small text-muted ms-4 ps-2">What participants read and answer for every result.</div>
               </div>
-              <div class="card border-secondary shadow-sm mb-4 bg-white">
+              <div class="card mb-4">
                 <div class="card-body p-4">
-                  <h4 class="h6 fw-bold text-dark mb-2">
+                  <h4 class="rat-subcard-title">
                       Task Description Instructions
                       {{ help('study.task_description') }}
                   </h4>
@@ -564,9 +564,9 @@
 
               <div class="row mb-4 g-3 align-items-stretch">
                 <div class="col-md-12">
-                  <div class="card h-100 border-secondary shadow-sm bg-white">
+                  <div class="card h-100">
                     <div class="card-body p-4 d-flex flex-column">
-                      <h4 class="h6 fw-bold text-dark">
+                      <h4 class="rat-subcard-title">
                           <i class="fa-solid fa-clipboard-list me-2 text-secondary"></i> Study Questionnaire
                           {{ help('study.questionnaire') }}
                       </h4>
@@ -574,11 +574,11 @@
                         {% if study.questions | length == 0 %} No evaluation questions defined yet. {% else %} <span class="badge bg-primary">{{ study.questions | length }} question(s) defined</span> {% endif %}
                       </div>
                       <div class="d-flex gap-2 flex-wrap mt-auto">
-                        <a href="{{ url_for('new_question', id=study.id) }}" class="btn btn-outline-primary btn-sm fw-bold"><i class="fa-solid fa-plus me-1"></i> Add Main Question</a>
+                        <a href="{{ url_for('new_question', id=study.id) }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-plus me-1"></i> Add Main Question</a>
                         <a href="{{ url_for('import_questions_json', id=study.id) }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-file-import"></i> Import</a>
                         {% if study.questions|length > 0 %}
                         <a href="{{ url_for('export_questions_json', id=study.id) }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-file-export"></i> Export</a>
-                        <a href="{{ url_for('questions', id=study.id) }}" class="btn btn-primary btn-sm fw-bold"><i class="fa-solid fa-pen me-1"></i> View and edit questions</a>
+                        <a href="{{ url_for('questions', id=study.id) }}" class="btn btn-primary btn-sm"><i class="fa-solid fa-pen me-1"></i> View and edit questions</a>
                         {% endif %}
                       </div>
                     </div>
@@ -592,9 +592,9 @@
               </div>
               <div class="row mb-4">
                 <div class="col-md-12">
-                  <div class="card border-secondary shadow-sm bg-white">
+                  <div class="card">
                     <div class="card-body p-4">
-                      <h4 class="h6 fw-bold text-dark mb-3">
+                      <h4 class="rat-subcard-title">
                         <i class="fa-solid fa-user-gear me-2 text-secondary"></i> Participant Onboarding & Surveys
                         {{ help('study.onboarding') }}
                       </h4>
@@ -657,7 +657,7 @@
                           <i class="fa-solid fa-arrow-right-to-bracket text-secondary me-1"></i> Pre-Survey (Initial Questionnaire, e.g. Demographics or questions about search engine usage):
                         </div>
                         <div class="d-flex flex-wrap gap-2">
-                          <button type="button" class="btn btn-sm btn-outline-primary fw-bold" id="btn-add-presurvey">
+                          <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-add-presurvey">
                             <i class="fa-solid fa-plus me-1"></i> Edit Pre-Survey
                           </button>
                           <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-import-presurvey">
@@ -675,7 +675,7 @@
                           <i class="fa-solid fa-arrow-right-from-bracket text-secondary me-1"></i> Post-Survey (Exit Feedback Questionnaire):
                         </div>
                         <div class="d-flex flex-wrap gap-2">
-                          <button type="button" class="btn btn-sm btn-outline-primary fw-bold" id="btn-add-postsurvey">
+                          <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-add-postsurvey">
                             <i class="fa-solid fa-plus me-1"></i> Edit Post-Survey
                           </button>
                           <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-import-postsurvey">
@@ -709,9 +709,9 @@
               </div>
             <div class="row mb-4">
                 <div class="col-md-12">
-                  <div class="card border-secondary shadow-sm bg-white">
+                  <div class="card">
                     <div class="card-body p-4">
-                      <h4 class="h6 fw-bold text-dark mb-3">
+                      <h4 class="rat-subcard-title">
                         <i class="fa-solid fa-list-check me-2 text-secondary"></i> How much each participant assesses
                         {{ help('study.assignment') }}
                       </h4>                   
@@ -810,10 +810,10 @@
 
               <div class="row mb-4 g-3 align-items-stretch" id="advanced-filters-row">
                 <div class="col-md-6">
-                  <div class="card border-secondary shadow-sm h-100 bg-white">
+                  <div class="card h-100">
                     <div class="card-body p-4 d-flex flex-column justify-content-between">
                       <div>
-                        <h4 class="h6 fw-bold text-dark mb-2">
+                        <h4 class="rat-subcard-title">
                           <i class="fa-solid fa-filter me-2 text-secondary"></i> URL filters
                           {{ help('study.url_filters') }}
                         </h4>
@@ -822,22 +822,22 @@
                         </p>
                       </div>
                       <div class="mt-auto">
-                        <a href="{{ url_for('url_filters', id=study.id) }}" class="btn btn-outline-secondary btn-sm fw-bold w-100">Manage Filtering Rules</a>
+                        <a href="{{ url_for('url_filters', id=study.id) }}" class="btn btn-outline-secondary btn-sm w-100">Manage Filtering Rules</a>
                       </div>
                     </div>
                   </div>
                 </div>
 
                 <div class="col-md-6">
-                  <div class="card border-secondary shadow-sm h-100 bg-white">
+                  <div class="card h-100">
                     <div class="card-body p-4 d-flex flex-column justify-content-between">
                       <div>
                         <div class="d-flex justify-content-between align-items-center mb-3">
-                          <h4 class="h6 fw-bold text-dark mb-0">
+                          <h4 class="rat-subcard-title">
                             <i class="fa-solid fa-sliders me-2 text-secondary"></i> Result Ranges / Rank Subsections
                             {{ help('study.rank_ranges') }}
                           </h4>
-                          <button type="button" class="btn btn-outline-secondary btn-sm fw-bold" id="add-range-btn">
+                          <button type="button" class="btn btn-outline-secondary btn-sm" id="add-range-btn">
                             <i class="fa-solid fa-plus me-1"></i> Add Range
                           </button>
                         </div>
@@ -871,9 +871,9 @@
         </div>
       </div>
 
-      <div id="section-launch" class="card mb-4 shadow border-success" style="border-width: 2px !important; display: none;">
-          <div class="card-header bg-white py-3">
-              <h3 class="h5 fw-bold text-success mb-0"><i class="fa-solid fa-rocket me-2"></i> Launch & Invite Participants</h3>
+      <div id="section-launch" class="card mb-4 border-success" style="border-width: 2px !important; display: none;">
+          <div class="card-header">
+              <h3 class="rat-card-title"><i class="fa-solid fa-rocket me-2"></i> Launch & Invite Participants</h3>
           </div>
           <div class="card-body p-4 bg-white">
               <p class="text-secondary small mb-3">The options for inviting participants will remain limited until all necessary conditions of the study design, as described below, have been validated.</p>
@@ -899,15 +899,15 @@
               <h4 class="h6 fw-bold text-info mb-2"><i class="fa-solid fa-flask me-2"></i> Pretest & Preview</h4>
               <p class="text-muted small mb-3">Go through the whole study as a participant would: welcome page, pre-survey,
                 one assessment page per result type, post-survey and end page. Nothing is saved.</p>
-              <a href="{{ url_for('pretest', study_id=study.id) }}" class="btn btn-info fw-bold mb-3" target="_blank">
+              <a href="{{ url_for('pretest', study_id=study.id) }}" class="btn btn-outline-secondary mb-3" target="_blank">
                 <i class="fa-solid fa-play me-1"></i> Run full pretest</a>
               <div class="small text-muted mb-2">Or open single pages:</div>
           <div class="d-flex flex-wrap gap-2">
-            <a href="{{ url_for('pretest', study_id=study.id, step=1) }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-door-open me-1"></i> Test Start Page</a>
-            <a href="{{ url_for('preview_survey', study_id=study.id, survey_type='pre') }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-eye me-1"></i> Test Pre-Survey</a>
-            <a href="{{ url_for('preview_assessment', study_id=study.id) }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-magnifying-glass me-1"></i> Test Assessment</a>
-            <a href="{{ url_for('preview_survey', study_id=study.id, survey_type='post') }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-eye me-1"></i> Test Post-Survey</a>
-            <a href="{{ url_for('preview_completed', study_id=study.id) }}" class="btn btn-sm btn-outline-info" target="_blank"><i class="fa-solid fa-flag-checkered me-1"></i> Test End Page</a>
+            <a href="{{ url_for('pretest', study_id=study.id, step=1) }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="fa-solid fa-door-open me-1"></i> Test Start Page</a>
+            <a href="{{ url_for('preview_survey', study_id=study.id, survey_type='pre') }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="fa-solid fa-eye me-1"></i> Test Pre-Survey</a>
+            <a href="{{ url_for('preview_assessment', study_id=study.id) }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="fa-solid fa-magnifying-glass me-1"></i> Test Assessment</a>
+            <a href="{{ url_for('preview_survey', study_id=study.id, survey_type='post') }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="fa-solid fa-eye me-1"></i> Test Post-Survey</a>
+            <a href="{{ url_for('preview_completed', study_id=study.id) }}" class="btn btn-sm btn-outline-secondary" target="_blank"><i class="fa-solid fa-flag-checkered me-1"></i> Test End Page</a>
         </div>
       </div>
 
@@ -923,11 +923,11 @@
                       </div>
                   </div>
                   <div class="d-flex align-items-center gap-2">
-                      <button type="button" id="btn-invite-link" class="btn btn-secondary fw-bold px-4 disabled" data-bs-toggle="modal" data-bs-target="#inviteURLmodal">
+                      <button type="button" id="btn-invite-link" class="btn btn-outline-secondary px-4 disabled" data-bs-toggle="modal" data-bs-target="#inviteURLmodal">
                           <i class="fa-solid fa-lock me-2" id="invite-lock-icon"></i> <span id="invite-btn-text">Invitation locked</span>
                       </button>
                       {% if study.participants|length > 0 %}
-                      <a href="{{ url_for('participants', id=study.id) }}" class="btn btn-outline-success fw-bold"><i class="fa-solid fa-users me-1"></i> Track Participants</a>
+                      <a href="{{ url_for('participants', id=study.id) }}" class="btn btn-outline-secondary"><i class="fa-solid fa-users me-1"></i> Track Participants</a>
                       {% endif %}
                   </div>
               </div>
@@ -935,10 +935,10 @@
       </div>
 
 
-      <div class="card mb-4 shadow-sm border-secondary" id="classifiers-card" style="display: none;">
+      <div class="card mb-4" id="classifiers-card" style="display: none;">
         <input type="hidden" name="sections_sent" value="classifiers">  <!-- disabled with the section: the server then keeps its saved values -->
         <!-- CARD HEADER (Only for Expand/Collapse) -->
-        <div class="card-header bg-white py-3 config-section-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseClassifiers" aria-expanded="true" aria-controls="collapseClassifiers">
+        <div class="card-header config-section-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#collapseClassifiers" aria-expanded="true" aria-controls="collapseClassifiers">
           <span class="fw-bold text-dark">
               <i class="fa-solid fa-robot me-2 text-secondary"></i> Automated Classifiers
               {{ help('study.classifiers') }}
@@ -982,7 +982,7 @@
 			  <i class="fa-solid fa-circle-info me-1"></i> Select built-in classifiers (e.g. SEO Score, Readability) to score HTML content automatically.
 			</p>
 			
-            <div class="card card-body bg-white p-3 border-secondary" style="max-height: 380px; overflow-y: auto;">
+            <div class="card card-body p-3" style="max-height: 380px; overflow-y: auto;">
               <ul class="list-unstyled mb-0 text-dark">
                 {% for subfield in settings_form.classifiers %}
                   {% set c = all_classifiers | selectattr('id', 'equalto', subfield.data | int) | first %}
@@ -1086,10 +1086,10 @@
                 </div>
 
                 <div class="d-flex flex-wrap gap-2">
-                    <button type="button" class="btn btn-sm btn-outline-primary fw-bold" onclick="openLlmTaskModal()">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="openLlmTaskModal()">
                         <i class="fa-solid fa-plus me-1"></i> Add LLM Analysis Task
                     </button>
-                    <button type="button" class="btn btn-sm btn-outline-info fw-bold" data-bs-toggle="modal" data-bs-target="#llmGuideModal">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#llmGuideModal">
                         <i class="fa-solid fa-book-open-reader me-1"></i> Setup Guide (Ollama & Cloud APIs)
                     </button>
                 </div>
@@ -1107,13 +1107,13 @@
           <div class="text-dark flex-grow-1">
             <strong>You have unsaved changes.</strong> Click "Save Now" to keep them.
           </div>
-          <button type="button" class="btn btn-primary btn-sm ms-3 fw-bold shadow-sm" onclick="window.ratSaving = true; document.getElementById('study-settings-form').submit();">
+          <button type="button" class="btn btn-primary btn-sm ms-3 shadow-sm" onclick="window.ratSaving = true; document.getElementById('study-settings-form').submit();">
             <i class="fa-solid fa-floppy-disk me-1"></i> Save Now
           </button>
       </div>
 
       <div class="d-grid mt-2 mb-5">
-        <button type="submit" id="save-settings-btn" class="btn btn-primary fw-bold shadow-sm btn_config py-2.5" disabled>
+        <button type="submit" id="save-settings-btn" class="btn btn-primary shadow-sm btn_config py-2.5" disabled>
           <i class="fa-solid fa-floppy-disk me-2"></i> Save Study Configurations
         </button>
       </div>
@@ -1122,41 +1122,41 @@
     </div>{# /study-setup-area #}
 
 
-    <div class="card mb-5 border-secondary shadow-sm">
-      <div class="card-header bg-white border-bottom text-dark fw-bold d-flex align-items-center py-3">
+    <div class="card mb-5">
+      <div class="card-header d-flex align-items-center">
         <i class="fa-solid fa-chart-line me-2 text-secondary"></i> Results & Export Data
       </div>
       <div class="card-body p-4">
         
         <div class="row g-4">
           <div class="col-sm-6">
-            <div class="card h-100 shadow-sm border-secondary">
+            <div class="card h-100">
               <div class="card-body text-center p-4">
                 <div class="text-success mb-3">
                     <i class="fa-solid fa-chart-pie fa-2x"></i>
                 </div>
-                <h4 class="h6 card-title fw-bold text-dark mb-2">
+                <h4 class="rat-subcard-title card-title">
                     Analysis Dashboard
                     {{ help('study.analysis') }}
                 </h4>
                 <p class="card-text text-secondary mb-4 small">View classifier & assessment results, statistics, and result overlap analysis.</p>
-                <a href="{{ url_for('analysis', id=study.id) }}" class="btn btn-outline-success btn-sm w-100 fw-bold">View Analysis</a>
+                <a href="{{ url_for('analysis', id=study.id) }}" class="btn btn-outline-secondary btn-sm w-100">View Analysis</a>
               </div>
             </div>
           </div>
           
           <div class="col-sm-6">
-            <div class="card h-100 shadow-sm border-secondary">
+            <div class="card h-100">
               <div class="card-body text-center p-4">
                 <div class="text-primary mb-3">
                     <i class="fa-solid fa-file-excel fa-2x"></i>
                 </div>
-                <h4 class="h6 card-title fw-bold text-dark mb-2">
+                <h4 class="rat-subcard-title card-title">
                     Export Data
                     {{ help('study.export') }}
                 </h4>
                 <p class="card-text text-secondary mb-4 small">All collected results and answers as Excel and CSV files in one ZIP, prepared in the background.</p>
-                <a href="{{ url_for('export', id=study.id) }}" class="btn btn-outline-primary btn-sm w-100 fw-bold">Export data …</a>
+                <a href="{{ url_for('export', id=study.id) }}" class="btn btn-outline-secondary btn-sm w-100">Export data …</a>
               </div>
             </div>
           </div>
@@ -1224,8 +1224,8 @@
         </div>
       </div>
       <div class="modal-footer border-0">
-        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-        <button type="submit" class="btn btn-primary fw-bold">Create copy</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create copy</button>
       </div>
     </form>
   </div>
@@ -1248,10 +1248,10 @@
         <p class="small text-muted mb-0">You can reopen the study later on this page.</p>
       </div>
       <div class="modal-footer border-0">
-        <button type="button" class="btn btn-light fw-bold" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
         <form method="POST" action="{{ url_for('close_study', id=study.id) }}" class="d-inline">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button type="submit" class="btn btn-danger fw-bold">Archive study</button>
+          <button type="submit" class="btn btn-primary">Archive study</button>
         </form>
       </div>
     </div>
@@ -1269,7 +1269,7 @@
         <p class="text-secondary mb-4">Share this link with your participants so they can start the assessment.</p>
         <div class="input-group shadow-sm">
             <input type="text" class="form-control bg-light text-dark border-secondary" id="inviteLinkInput" value="{{ base }}join/{{ study.id }}" readonly />
-            <button class="btn btn-primary fw-bold px-3" type="button" onclick="navigator.clipboard.writeText(document.getElementById('inviteLinkInput').value); this.innerHTML='<i class=\'fa-solid fa-check\'></i> Copied';"><i class="fa-regular fa-copy me-2"></i> Copy</button>
+            <button class="btn btn-primary px-3" type="button" onclick="navigator.clipboard.writeText(document.getElementById('inviteLinkInput').value); this.innerHTML='<i class=\'fa-solid fa-check\'></i> Copied';"><i class="fa-regular fa-copy me-2"></i> Copy</button>
         </div>
         <div class="text-start mt-4">
           <div class="fw-bold small mb-1">For Prolific (or another panel)</div>
@@ -1278,7 +1278,7 @@
           <div class="input-group input-group-sm shadow-sm">
             <input type="text" class="form-control bg-light text-dark border-secondary" id="prolificLinkInput"
                    value="{{ base }}join/{{ study.id }}{{ '?PROLIFIC_PID={{%PROLIFIC_PID%}}&STUDY_ID={{%STUDY_ID%}}&SESSION_ID={{%SESSION_ID%}}' }}" readonly />
-            <button class="btn btn-outline-primary fw-bold" type="button" onclick="navigator.clipboard.writeText(document.getElementById('prolificLinkInput').value); this.textContent='Copied';">Copy</button>
+            <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('prolificLinkInput').value); this.textContent='Copied';">Copy</button>
           </div>
           <p class="small text-muted mt-2 mb-0">Other panels: add the participant id as <code>?pid=...</code>. At the end,
             participants are sent to the completion link set under "Launch &amp; Invite Participants".</p>
@@ -1400,7 +1400,7 @@
 
       </div>
       <div class="modal-footer border-0 bg-white">
-        <button type="button" class="btn btn-primary fw-bold px-4" data-bs-dismiss="modal">Got it!</button>
+        <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">Got it!</button>
       </div>
     </div>
   </div>
@@ -1416,14 +1416,14 @@
       <div class="modal-body bg-light">
         <div id="survey-questions-container" class="mb-4"></div>
         <div class="d-grid">
-          <button type="button" class="btn btn-outline-primary fw-bold" onclick="addNewSurveyQuestion()">
+          <button type="button" class="btn btn-outline-secondary" onclick="addNewSurveyQuestion()">
             <i class="fa-solid fa-plus me-1"></i> Add a new question
           </button>
         </div>
       </div>
         <div class="modal-footer">
-            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-            <button type="button" class="btn btn-primary fw-bold" onclick="saveSurveyBuilder()">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-primary" onclick="saveSurveyBuilder()">
                 <i class="fa-solid fa-check me-1"></i> Apply (then save the study)
             </button>
         </div>
@@ -1524,14 +1524,14 @@
       </div>
 		<div class="modal-footer border-0 d-flex justify-content-between align-items-center bg-light">
         <div class="d-flex align-items-center">
-            <button type="button" class="btn btn-sm btn-outline-info fw-bold" onclick="testLlmConnection()" id="btn-test-llm">
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="testLlmConnection()" id="btn-test-llm">
                 <i class="fa-solid fa-wifi me-1"></i> Test Connection
             </button>
             <span id="test-connection-status" class="ms-2 small fw-bold"></span>
         </div>
         <div>
-            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancel</button>
-            <button type="button" class="btn btn-sm btn-primary fw-bold" onclick="saveLlmTask()"><i class="fa-solid fa-check me-1"></i> Save Task</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="saveLlmTask()"><i class="fa-solid fa-check me-1"></i> Save Task</button>
         </div>
       </div>
     </div>
@@ -1592,7 +1592,7 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Stay here</button>
           <button type="button" class="btn btn-outline-danger btn-sm" id="ratLeaveDiscard">Leave without saving</button>
-          <button type="button" class="btn btn-primary btn-sm fw-bold" id="ratLeaveSave">Save and continue</button>
+          <button type="button" class="btn btn-primary btn-sm" id="ratLeaveSave">Save and continue</button>
         </div></div></div>`;
       document.body.appendChild(m);
     }
@@ -1911,11 +1911,11 @@
         }
 
         if (isLocked) {
-            inviteBtn.classList.add('disabled', 'btn-secondary'); inviteBtn.classList.remove('btn-success');
+            inviteBtn.classList.add('disabled', 'btn-outline-secondary'); inviteBtn.classList.remove('btn-success');
             if(lockIcon) lockIcon.className = 'fa-solid fa-lock me-2';
             if(btnText) btnText.innerText = 'Participant Invitation Locked';
         } else {
-            inviteBtn.classList.remove('disabled', 'btn-secondary'); inviteBtn.classList.add('btn-success');
+            inviteBtn.classList.remove('disabled', 'btn-outline-secondary'); inviteBtn.classList.add('btn-success');
             if(lockIcon) lockIcon.className = 'fa-solid fa-link me-2';
             if(btnText) btnText.innerText = 'Get Participant Invitation Link';
         }
@@ -2726,7 +2726,7 @@ function addNewSurveyQuestion(data = null) {
     card.dataset.id = internalId;
     
     card.innerHTML = `
-        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <div class="card-header d-flex justify-content-between align-items-center">
             <span class="fw-bold text-dark"><i class="fa-solid fa-grip-lines text-muted me-2" style="cursor: grab;"></i>Question</span>
             <button type="button" class="btn btn-sm btn-outline-danger border-0" onclick="this.closest('.card').remove()"><i class="fa-solid fa-trash"></i></button>
         </div>

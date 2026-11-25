@@ -56,10 +56,10 @@
 
 <div class="row mb-4">
   <div class="col-12">
-    <div class="card border-0 shadow-sm">
+    <div class="card">
       <div class="card-body">
         {% if not rat_studies %}
-        <h2 class="h5 fw-bold mb-2">Welcome to RAT</h2>
+        <h2 class="rat-card-title">Welcome to RAT</h2>
         <p class="small mb-2">RAT helps you study search results in three steps:</p>
         <ol class="small mb-3 ps-3">
           <li><strong>Collect</strong> search results with the RAT browser extension (below), for your own search queries.
@@ -91,10 +91,10 @@
 
 <div class="row mb-4">
   <div class="col-12">
-    <div class="card border-0 shadow-sm">
+    <div class="card">
       <div class="card-body">
         <div class="hstack border-bottom pb-2 mb-3">
-          <h5 class="mb-0 fw-bold text-dark"><i class="fa-solid fa-toolbox me-2 text-secondary"></i> Tools & Extensions</h5>
+          <h5 class="rat-card-title"><i class="fa-solid fa-toolbox me-2 text-secondary"></i> Tools & Extensions</h5>
         </div>
         
         <div class="bg-light border rounded p-4 mb-2">
@@ -119,10 +119,10 @@
             
             <!-- Buttons: next to the text, below it on phones -->
             <div class="d-flex flex-row text-nowrap flex-shrink-0 ms-md-auto">
-              <a href="#" class="btn btn-outline-primary btn-sm me-2 fw-bold" data-bs-toggle="modal" data-bs-target="#installGuideModal">
+              <a href="#" class="btn btn-outline-secondary btn-sm me-2" data-bs-toggle="modal" data-bs-target="#installGuideModal">
                 <i class="fa-solid fa-circle-question me-1"></i> Guide
               </a>
-              <a href="{{ url_for('download_extension') }}" class="btn btn-primary btn-sm fw-bold">
+              <a href="{{ url_for('download_extension') }}" class="btn btn-primary btn-sm">
                 <i class="fa-solid fa-download me-1"></i> Download
               </a>
             </div>
@@ -137,10 +137,10 @@
 
 <div class="row mb-4">
   <div class="col-12">
-    <div class="card border-0 shadow-sm">
+    <div class="card">
       <div class="card-body">
         <div class="hstack border-bottom pb-2 mb-3">
-          <h5 class="mb-0 fw-bold text-primary"><i class="fa-solid fa-list-check me-2"></i> RAT Studies</h5>
+          <h5 class="rat-card-title"><i class="fa-solid fa-list-check me-2"></i> RAT Studies</h5>
         </div>
         <div class="py-2">
           {% if rat_studies %}
@@ -190,10 +190,10 @@
 
 <div class="row mb-4">
   <div class="col-12">
-    <div class="card border-0 shadow-sm">
+    <div class="card">
       <div class="card-body">
         <div class="hstack border-bottom pb-2 mb-3">
-          <h5 class="mb-0 fw-bold text-success"><i class="fa-solid fa-layer-group me-2"></i> Query Sampler Studies</h5>
+          <h5 class="rat-card-title"><i class="fa-solid fa-layer-group me-2"></i> Query Sampler Studies</h5>
         </div>
         <div class="py-2">
           {% if qs_studies %}
@@ -225,7 +225,7 @@
             <div class="row align-items-center py-2">
               <div class="col-md-12 text-center text-muted">
                 <p class="mb-2">You haven't created any Query Sampler studies yet.</p>
-                <a href="{{ url_for('new_qs_study_wizard') }}" class="btn btn-success btn-sm"><i class="fa-solid fa-plus me-1"></i> Create a new QS study</a>
+                <a href="{{ url_for('new_qs_study_wizard') }}" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i> Create a new QS study</a>
               </div>
             </div>
           {% endif %}
@@ -238,10 +238,10 @@
 {% if user.super_admin == True %}
 <div class="row mb-5 mt-5">
   <div class="col-12">
-    <div class="card border-dark shadow-lg">
+    <div class="card">
       
       <div class="card-header admin-collapse-header d-flex justify-content-between align-items-center collapsed" data-bs-toggle="collapse" data-bs-target="#adminCollapse" aria-expanded="false" aria-controls="adminCollapse">
-        <span class="fw-bold fs-5"><i class="fa-solid fa-user-shield me-2 text-warning"></i> Super Admin Area: All Studies Overview</span>
+        <span class="rat-card-title"><i class="fa-solid fa-user-shield me-2 text-warning"></i> Super Admin Area: All Studies Overview</span>
         <i class="fa-solid fa-chevron-down"></i>
       </div>
       
@@ -349,25 +349,25 @@
             <div class="tab-pane fade" id="admin-analytics" role="tabpanel" aria-labelledby="analytics-tab">
               <div class="row">
                 <div class="col-md-6">
-                  <div class="card border-primary shadow-sm h-100">
+                  <div class="card h-100">
                     <div class="card-body p-4 text-center">
                       <i class="fa-solid fa-file-excel fa-3x text-success mb-3"></i>
-                      <h5 class="fw-bold">Download Time-Series Data</h5>
+                      <h5 class="rat-subcard-title">Download Time-Series Data</h5>
                       <p class="text-muted small">Download an Excel file containing a daily breakdown of user registrations, study creations, extension downloads, etc., for every day since the app started. Perfect for Data Studio.</p>
-                      <a href="{{ url_for('export_statistics') }}" class="btn btn-outline-success fw-bold w-100"><i class="fa-solid fa-download me-2"></i> Export to Excel</a>
+                      <a href="{{ url_for('export_statistics') }}" class="btn btn-outline-secondary w-100"><i class="fa-solid fa-download me-2"></i> Export to Excel</a>
                     </div>
                   </div>
                 </div>
                 
                 <div class="col-md-6">
-                  <div class="card border-primary shadow-sm h-100">
+                  <div class="card h-100">
                     <div class="card-body p-4 text-center">
                       <i class="fa-brands fa-google fa-3x text-primary mb-3"></i>
-                      <h5 class="fw-bold">Push to Google Sheets</h5>
+                      <h5 class="rat-subcard-title">Push to Google Sheets</h5>
                       <p class="text-muted small">Manually push the statistics of <strong>Yesterday (00:00 - 23:59)</strong> as a new row to your connected Google Sheet.</p>
                       <form action="{{ url_for('sync_google_sheets') }}" method="POST">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                        <button type="submit" class="btn btn-primary fw-bold w-100"><i class="fa-solid fa-cloud-arrow-up me-2"></i> Sync Yesterday's Data</button>
+                        <button type="submit" class="btn btn-primary w-100"><i class="fa-solid fa-cloud-arrow-up me-2"></i> Sync Yesterday's Data</button>
                       </form>
                     </div>
                   </div>
@@ -375,15 +375,15 @@
               </div>
               <div class="row mt-3">
                 <div class="col-12">
-                  <div class="card border-primary shadow-sm">
+                  <div class="card">
                     <div class="card-body p-3 d-flex flex-wrap align-items-center gap-3">
                       <i class="fa-solid fa-file-lines fa-2x text-secondary"></i>
                       <div class="flex-fill">
-                        <h5 class="fw-bold mb-1">Logs</h5>
+                        <h5 class="rat-subcard-title">Logs</h5>
                         <p class="text-muted small mb-0">Errors and events of the web app, export worker, scraper and classifiers, filtered by day, level, component and text.</p>
                       </div>
-                      <a href="{{ url_for('admin_logs') }}" class="btn btn-outline-primary fw-bold"><i class="fa-solid fa-magnifying-glass me-2"></i> Open logs</a>
-                      <a href="{{ url_for('admin_status') }}" class="btn btn-outline-secondary fw-bold"><i class="fa-solid fa-server me-2"></i> System status</a>
+                      <a href="{{ url_for('admin_logs') }}" class="btn btn-outline-secondary"><i class="fa-solid fa-magnifying-glass me-2"></i> Open logs</a>
+                      <a href="{{ url_for('admin_status') }}" class="btn btn-outline-secondary"><i class="fa-solid fa-server me-2"></i> System status</a>
                     </div>
                   </div>
                 </div>

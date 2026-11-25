@@ -434,3 +434,24 @@ a:focus-visible, .rat-card-toggle:focus-visible, .config-section-header:focus-vi
 @media (prefers-reduced-motion: reduce) {
   a, .rat-list-row, .rat-row-go, .rat-card-toggle, .config-section-header, .rat-help, .tooltip-icon, .rat-list-table > tbody > tr > * { transition: none; }
 }
+
+/* ---------------------------------------------------------------------------------------------------------
+   Components (design step 1): one card, two title sizes, four kinds of buttons. Researcher pages use only these.
+   Buttons:  .btn-primary          the main action of an area (create, upload, import, save)
+             .btn-outline-secondary every other action (view, edit, cancel, guide, test, export ...)
+             .btn-outline-danger   delete (.btn-danger only for the final confirmation)
+             .btn-success          only "invite participants" once the study is ready
+   Cards:    .card (frame above); a coloured frame only with a meaning: border-success = ready / running,
+             border-warning = something is missing, border-danger = deleting
+   Titles:   .card-header or .rat-card-title for a card, .rat-subcard-title for a card inside a card
+   --------------------------------------------------------------------------------------------------------- */
+:root { --rat-heading: #212529; }
+.btn { font-weight: 600; }
+.card-header, .rat-card-title, .crd-header-title { font-size: 1.05rem; font-weight: 700; color: var(--rat-heading); }
+.card-header :is(h1, h2, h3, h4, h5, h6) { font-size: 1.05rem; font-weight: 700; color: var(--rat-heading); margin: 0; }
+.rat-card-title { margin-bottom: 0; }
+.rat-subcard-title, .card .card-title { font-size: .95rem; font-weight: 700; color: var(--rat-heading); margin-bottom: .5rem; }
+.card-header > i:first-child, .card-header :is(h1, h2, h3, h4, h5, h6, span) > i:first-child,
+.rat-card-title > i:first-child, .rat-subcard-title > i:first-child { color: var(--rat-icon); }
+.card > .card-header.admin-collapse-header .rat-card-title,
+.card > .card-header.admin-collapse-header .rat-card-title > i { color: inherit; }   /* the dark super admin area */

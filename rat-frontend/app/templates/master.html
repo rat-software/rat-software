@@ -192,8 +192,8 @@
             <div id="feedback-alert" class="alert d-none" role="alert"></div>
           </div>
           <div class="modal-footer border-0">
-            <button type="button" class="btn btn-light fw-bold" data-bs-dismiss="modal">Cancel</button>
-            <button type="button" class="btn btn-primary fw-bold" id="sendFeedbackBtn" onclick="sendFeedback()">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="button" class="btn btn-primary" id="sendFeedbackBtn" onclick="sendFeedback()">
                 <i class="fa-solid fa-paper-plane me-1"></i> Send Message
             </button>
           </div>
@@ -226,7 +226,7 @@
               or a Linux server (Docker), is <code>INSTALL.md</code> in the downloaded folder.</p>
           </div>
           <div class="modal-footer border-0">
-            <button type="button" class="btn btn-primary fw-bold px-4" data-bs-dismiss="modal">Got it!</button>
+            <button type="button" class="btn btn-primary px-4" data-bs-dismiss="modal">Got it!</button>
           </div>
         </div>
       </div>
@@ -417,7 +417,7 @@
 
         // SCROLL TO TOP BUTTON
         // Create and handle scroll-to-top button
-        var back_to_top_button = ['<a href="#top" class="btn btn-outline-primary back-to-top"><i class="fa-solid fa-arrow-up me-2"></i> Back to Top</a>'].join("");
+        var back_to_top_button = ['<a href="#top" class="btn btn-outline-secondary back-to-top"><i class="fa-solid fa-arrow-up me-2"></i> Back to Top</a>'].join("");
         $("body").append(back_to_top_button)
         $(".back-to-top").hide();
         $(function () {
