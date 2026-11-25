@@ -27,7 +27,7 @@
             <tr>
               <td>{{ s.id }}</td>
               <td style="transform: rotate(0);">
-                <a href="{{ url_for('show_qs_study', id=s.id) }}" class="stretched-link text-dark">{{ s.name }}</a>
+                <a href="{{ url_for('show_qs_study', id=s.id) }}" class="stretched-link rat-list-link">{{ s.name }}</a>
               </td>
               <td>{{ s.created_at.strftime('%d.%m.%Y') }}</td>
               <td class="text-end">

@@ -384,3 +384,12 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 .fs-div .form-control.is-invalid, .fs-div .form-check-input.is-invalid { border-color: #dc3545; border-width: 2px; box-shadow: 0 0 0 .2rem rgba(220, 53, 69, .2); }
 .fs-div .invalid-feedback.fs-error-msg { color: #b02a37; font-size: .95rem; font-weight: 600; }
 #fs-form-errors, .rat-login-failed { border-left: 4px solid #dc3545; }
+
+/* Links must look like links: study names in lists (dashboard, study lists) and dark text links */
+.rat-list-link { color: #0055A1; font-weight: 700; text-decoration: none; text-underline-offset: 3px; }
+.rat-list-link:hover, .rat-list-link:focus-visible { color: #003d73; text-decoration: underline; }
+.rat-list-link:focus-visible { outline: 2px solid #0d6efd; outline-offset: 2px; border-radius: 2px; }
+.rat-list-row { transition: background-color .12s; border-radius: 4px; }
+.rat-list-row:hover { background-color: #f1f5f9; }
+tr:hover .stretched-link.rat-list-link { text-decoration: underline; }
+a.text-dark:not(.btn):not(.page-link):not(.nav-link):not(.dropdown-item):hover { text-decoration: underline; text-underline-offset: 3px; }
