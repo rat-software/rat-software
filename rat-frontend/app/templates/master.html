@@ -26,7 +26,7 @@
   {% endblock %}
 </head>
 
-<body class="d-flex flex-column min-vh-100 {% if nav == 'static' %}bg-blue{% endif %}">
+<body class="d-flex flex-column min-vh-100 {% if nav == 'static' %}bg-blue{% endif %}" {% block body_attrs %}{% endblock %}>
     {% if nav == 'static' %}
     <div class="img-layer">
         <img src="{{ url_for('static', filename='img/rat_icon_schwarz.png') }}">
@@ -272,6 +272,8 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"
       integrity="sha384-ka7Sk0Gln4gmtz2MlQnikT1wXgYsOg+OMhuP+IlRH9sENBO0LRn5q+8nbTov4+1p"
       crossorigin="anonymous"></script>
+    {# collapsible cards on researcher pages: pages switch it on with {% block body_attrs %}data-rat-cards{% endblock %} #}
+    <script src="{{ url_for('static', filename='rat-cards.js') }}"></script>
     <script type="text/javascript">
       // Initialize tooltips
       // Help icons: also reachable with the keyboard and by tapping on phones (focus), named for screen readers

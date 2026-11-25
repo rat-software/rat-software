@@ -10,7 +10,12 @@
 
   window.ratTour = function (steps, options) {
     options = options || {};
-    const first = targets => [].concat(targets).map(t => [...document.querySelectorAll(t)].find(visible)).find(Boolean);
+    // an element in a collapsed card (static/rat-cards.js) is shown by opening the card
+    const revealed = el => (window.ratCards && window.ratCards.reveal(el) && visible(el)) ? el : null;
+    const first = targets => [].concat(targets).map(t => {
+      const all = [...document.querySelectorAll(t)];
+      return all.find(visible) || all.map(revealed).find(Boolean);
+    }).find(Boolean);
     const list = steps.map(s => Object.assign({}, s, {el: first(s.target)})).filter(s => s.el);
     if (!list.length || !window.bootstrap) return;
     let index = -1;

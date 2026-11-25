@@ -1,6 +1,7 @@
 {% extends "master.html" %}
 
 {% block title %}Logs{% endblock %}
+{% block body_attrs %}data-rat-cards{% endblock %}{# collapsible cards, static/rat-cards.js #}
 {% block head %}{{ super() }}
 <style>
   .log-table td { vertical-align: top; font-size: .85rem; }

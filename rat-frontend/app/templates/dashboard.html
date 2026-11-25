@@ -3,6 +3,7 @@
 {% block content_width %}col-12{% endblock %}
 
 {% block title %}Dashboard{% endblock %}
+{% block body_attrs %}data-rat-cards{% endblock %}{# collapsible cards, static/rat-cards.js #}
 
 {% block head %}
 {{ super() }}
@@ -237,7 +238,7 @@
   <div class="col-12">
     <div class="card border-dark shadow-lg">
       
-      <div class="card-header admin-collapse-header d-flex justify-content-between align-items-center" data-bs-toggle="collapse" data-bs-target="#adminCollapse" aria-expanded="false" aria-controls="adminCollapse">
+      <div class="card-header admin-collapse-header d-flex justify-content-between align-items-center collapsed" data-bs-toggle="collapse" data-bs-target="#adminCollapse" aria-expanded="false" aria-controls="adminCollapse">
         <span class="fw-bold fs-5"><i class="fa-solid fa-user-shield me-2 text-warning"></i> Super Admin Area: All Studies Overview</span>
         <i class="fa-solid fa-chevron-down"></i>
       </div>
@@ -398,16 +399,7 @@
 <script src="https://cdn.jsdelivr.net/npm/simple-datatables@latest" type="text/javascript"></script>
 <script>
   document.addEventListener("DOMContentLoaded", function() {
-      // Toggle chevron rotation
-      const adminCollapse = document.getElementById('adminCollapse');
-      if(adminCollapse) {
-          adminCollapse.addEventListener('show.bs.collapse', function () {
-              document.querySelector('.admin-collapse-header .fa-chevron-down').style.transform = 'rotate(180deg)';
-          });
-          adminCollapse.addEventListener('hide.bs.collapse', function () {
-              document.querySelector('.admin-collapse-header .fa-chevron-down').style.transform = 'rotate(0deg)';
-          });
-      }
+      // the arrow of the admin area turns with the collapse (custom.css), its state is remembered (rat-cards.js)
 
       // Initialize Datatables
       const dataTables = document.querySelectorAll('.admin-datatable');
