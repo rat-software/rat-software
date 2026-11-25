@@ -1,6 +1,6 @@
 # For administrators
 
-This page is for super admins who run a RAT server. To open the tools: Dashboard, tab **Analytics & Export**, then **Open logs** or **System status**. Installation and updates are described in `README.md` and `UPGRADE.md` in the repository.
+This page is for super admins who run a RAT server. To open the tools: Dashboard, tab **Analytics & Export**, then **Open logs**, **System status** or **Style guide**. Installation and updates are described in `README.md` and `UPGRADE.md` in the repository.
 
 ## Logs
 
@@ -61,3 +61,11 @@ pages are close to what the search showed. Set it with `"save_pages_days"` in `r
 on every server that runs the scraper and the reset job (default 14). Results that are older are marked as not
 saved (`job_server = 'expired_14_days'`); researchers see them on the study page and can recapture them with the
 extension. The age counts per result from its upload, not from the creation of the study.
+
+## Style guide
+
+**Style guide** shows the building blocks of the researcher pages: the colours with their variables, the font
+sizes, the four kinds of buttons, cards, hint boxes, form fields and the hover of links and rows. All of it comes
+from `rat-frontend/app/static/custom.css` (the colours and sizes are read from the token block at its top, so the page
+is always current). Use it when you change a page or add one: take these building blocks and do not add colours,
+font sizes or `<style>` blocks; tests in `tests/routes/test_design_*.py` check this.

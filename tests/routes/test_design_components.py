@@ -35,6 +35,8 @@ def test_only_the_four_kinds_of_buttons():
 
 def test_success_buttons_only_for_the_invitation():
     for rel, src in _researcher_templates():
+        if rel.endswith('styleguide.html'):          # shows it as the example of the rule
+            continue
         for m in re.finditer(r'btn-success', src):
             assert rel.endswith('study.html') and 'inviteBtn' in src[max(0, m.start() - 120):m.end()], rel
 

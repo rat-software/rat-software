@@ -1,0 +1,193 @@
+{% extends "master.html" %}
+
+{% block title %}Style guide{% endblock %}
+{% block body_attrs %}data-rat-cards{% endblock %}{# collapsible cards, static/rat-cards.js #}
+
+{% block content %}
+{# The building blocks of the researcher pages. Everything here comes from static/custom.css (tokens at the top,
+   components and the hover system at the end): build new pages from these, do not add colours or styles. #}
+<div class="row">
+  <div class="col-12">
+    <div class="pb-3">
+      <a class="text-dark" href="{{ url_for('dashboard') }}"><i class="fa-solid fa-angle-left me-2"></i> Back to Dashboard</a>
+    </div>
+
+    <div class="card mb-4" data-rat-no-collapse>
+      <div class="card-body">
+        <h1 class="h4 fw-bold mb-2">Style guide</h1>
+        <p class="mb-2">The building blocks of the researcher pages. New pages use only these: no own colours, font sizes
+          or <code>&lt;style&gt;</code> blocks (tests in <code>tests/routes/test_design_*.py</code> check it).</p>
+        <p class="mb-0 rat-fs-sm text-muted">Source: <code>rat-frontend/app/static/custom.css</code> (tokens at the top,
+          components and the hover system at the end). Participant pages have their own, calmer design.</p>
+      </div>
+    </div>
+
+    {# ---------------------------------------------------------------- colours #}
+    <div class="card mb-4" id="sg-colours">
+      <div class="card-header"><i class="fa-solid fa-palette me-2"></i> Colours</div>
+      <div class="card-body">
+        <p class="rat-fs-sm text-muted">Use the variable, never the value: <code>color: var(--rat-text)</code>.</p>
+        {% for group, tokens in token_groups if not group.startswith('type') %}
+        <h2 class="rat-subcard-title mt-3">{{ group | capitalize }}</h2>
+        <div class="row g-3">
+          {% for name, value, use in tokens %}
+          <div class="col-12 col-md-6 col-xl-4 d-flex align-items-center gap-3">
+            {% if value.startswith('#') or value.startswith('rgb') %}
+            <span class="rat-swatch" style="background: var({{ name }});"></span>
+            {% else %}
+            <span class="rat-swatch rat-swatch-none"><i class="fa-solid fa-sliders"></i></span>
+            {% endif %}
+            <div>
+              <code>{{ name }}</code> <span class="rat-fs-xs text-muted">{{ value }}</span>
+              {% if use %}<div class="rat-fs-sm">{{ use }}</div>{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {# ---------------------------------------------------------------- type #}
+    <div class="card mb-4" id="sg-type">
+      <div class="card-header"><i class="fa-solid fa-font me-2"></i> Type</div>
+      <div class="card-body">
+        <div class="rat-card-title mb-1">Card title <span class="rat-fs-xs text-muted fw-normal">.card-header / .rat-card-title</span></div>
+        <div class="rat-subcard-title">Sub-card title <span class="rat-fs-xs text-muted fw-normal">.rat-subcard-title (a card inside a card)</span></div>
+        <p class="mb-1">Text and form fields <span class="rat-fs-xs text-muted">--rat-fs-base</span></p>
+        <p class="rat-fs-sm mb-1">Hints, tables, secondary text <span class="rat-fs-xs text-muted">--rat-fs-sm, .rat-fs-sm</span></p>
+        <p class="rat-fs-xs mb-0">Badges and small labels <span class="text-muted">--rat-fs-xs, .rat-fs-xs</span></p>
+      </div>
+    </div>
+
+    {# ---------------------------------------------------------------- buttons #}
+    <div class="card mb-4" id="sg-buttons">
+      <div class="card-header"><i class="fa-solid fa-hand-pointer me-2"></i> Buttons</div>
+      <div class="card-body">
+        <table class="table align-middle mb-0">
+          <tbody>
+            <tr><td style="width: 14rem;"><button type="button" class="btn btn-primary">Upload</button></td>
+                <td><code>.btn-primary</code>: the one main action of an area (create, upload, import, save).</td></tr>
+            <tr><td><button type="button" class="btn btn-outline-secondary">View</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary">Cancel</button></td>
+                <td><code>.btn-outline-secondary</code>: every other action (view, edit, cancel, guide, test, export).</td></tr>
+            <tr><td><button type="button" class="btn btn-outline-danger">Delete</button>
+                    <button type="button" class="btn btn-danger">Delete</button></td>
+                <td><code>.btn-outline-danger</code>: delete. <code>.btn-danger</code> only for the final confirmation.</td></tr>
+            <tr><td><button type="button" class="btn btn-success">Invite participants</button></td>
+                <td><code>.btn-success</code>: only "invite participants", once the study is ready.</td></tr>
+            <tr><td><button type="button" class="btn btn-link p-0">Change my last answer</button></td>
+                <td><code>.btn-link</code>: a quiet action in running text.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {# ---------------------------------------------------------------- cards #}
+    <div class="card mb-4" id="sg-cards">
+      <div class="card-header"><i class="fa-solid fa-table-cells-large me-2"></i> Cards</div>
+      <div class="card-body">
+        <p class="rat-fs-sm text-muted">One frame. A coloured frame only with a meaning. Every card with a heading can be
+          collapsed; <code>data-rat-no-collapse</code> keeps one open.</p>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="card h-100" data-rat-no-collapse>
+              <div class="card-body">
+                <h3 class="rat-subcard-title">Standard card</h3>
+                <p class="rat-fs-sm mb-0"><code>&lt;div class="card"&gt;</code> with a <code>.card-header</code> or a
+                  <code>.rat-subcard-title</code> inside another card.</p>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="card h-100 border-success" data-rat-no-collapse>
+              <div class="card-body">
+                <h3 class="rat-subcard-title">Ready / running</h3>
+                <p class="rat-fs-sm mb-0"><code>border-success</code></p>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="card h-100 border-warning" data-rat-no-collapse>
+              <div class="card-body">
+                <h3 class="rat-subcard-title">Something is missing</h3>
+                <p class="rat-fs-sm mb-0"><code>border-warning</code></p>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="card h-100 border-danger" data-rat-no-collapse>
+              <div class="card-body">
+                <h3 class="rat-subcard-title">Deleting</h3>
+                <p class="rat-fs-sm mb-0"><code>border-danger</code></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# ---------------------------------------------------------------- hints #}
+    <div class="card mb-4" id="sg-hints">
+      <div class="card-header"><i class="fa-solid fa-circle-info me-2"></i> Hints and badges</div>
+      <div class="card-body">
+        <div class="alert alert-info d-flex align-items-center"><i class="fa-solid fa-lightbulb me-2"></i> <span><code>.alert-info</code>: a tip or information.</span></div>
+        <div class="alert alert-secondary d-flex align-items-center"><i class="fa-solid fa-circle-info me-2"></i> <span><code>.alert-secondary</code>: neutral background information.</span></div>
+        <div class="alert alert-warning d-flex align-items-center"><i class="fa-solid fa-triangle-exclamation me-2"></i> <span><code>.alert-warning</code>: something needs attention (e.g. unsaved changes).</span></div>
+        <div class="alert alert-danger d-flex align-items-center mb-3"><i class="fa-solid fa-circle-exclamation me-2"></i> <span><code>.alert-danger</code>: an error.</span></div>
+        <span class="badge bg-primary">primary</span>
+        <span class="badge bg-success">ready</span>
+        <span class="badge bg-warning">recommended</span>
+        <span class="badge bg-danger">required</span>
+        <span class="badge bg-light text-secondary border fw-normal">neutral</span>
+      </div>
+    </div>
+
+    {# ---------------------------------------------------------------- forms #}
+    <div class="card mb-4" id="sg-forms">
+      <div class="card-header"><i class="fa-solid fa-pen-to-square me-2"></i> Forms</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-bold" for="sg-name">Study name <i class="fa-solid fa-circle-question tooltip-icon" title="A help text"></i></label>
+            <input class="form-control" id="sg-name" placeholder="Relevance of climate search results">
+            <div class="form-text">.form-control with .form-label and .form-text</div>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-bold" for="sg-device">Made for</label>
+            <select class="form-select" id="sg-device"><option>Desktop (computer or tablet)</option><option>Mobile (phone)</option></select>
+            <div class="form-text">.form-select</div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="sg-check" checked>
+              <label class="form-check-label" for="sg-check">A checkbox</label></div>
+          </div>
+          <div class="col-md-6">
+            <input class="form-control form-control-sm" aria-label="Small field" placeholder="Small field (.form-control-sm), e.g. in tables">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {# ---------------------------------------------------------------- links and hover #}
+    <div class="card mb-4" id="sg-links">
+      <div class="card-header"><i class="fa-solid fa-arrow-pointer me-2"></i> Links and hover</div>
+      <div class="card-body">
+        <p>A <a href="#sg-links">text link</a> is underlined on hover; do not force or remove its underline.</p>
+        <p class="rat-fs-sm text-muted mb-2">A clickable row (<code>.rat-list-row</code> with a <code>.rat-list-link</code>,
+          static/rat-rows.js): tint, bar and arrow on hover; a click anywhere opens it.</p>
+        <div class="row align-items-center py-2 border-bottom rat-list-row">
+          <div class="col-md-10 d-flex align-items-center">
+            <a class="rat-list-link" href="#sg-links">Relevance of climate search results</a>
+            <span class="badge bg-light text-muted border ms-3 fw-normal"><i class="fa-regular fa-calendar-days me-1"></i> 2026-11-25</span>
+            <i class="fa-solid fa-chevron-right rat-row-go ms-auto me-2" aria-hidden="true"></i>
+          </div>
+          <div class="col-md-2 text-end"><button type="button" class="btn btn-sm btn-outline-secondary" aria-label="Edit"><i class="fa-solid fa-pen"></i></button></div>
+        </div>
+        <p class="rat-fs-sm text-muted mt-3 mb-0">The headings of these cards show the hover of collapsible headings;
+          the question mark next to "Study name" the hover of help icons.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

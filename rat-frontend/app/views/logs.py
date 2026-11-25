@@ -98,3 +98,33 @@ def admin_status():
     from ..utils import system_status as st
     return render_template('admin/status.html', servers=st.servers(), queues=st.queues(), disks=st.disks(),
                            mail=st.mail_state(), quiet_minutes=st.QUIET_MINUTES)
+
+
+def design_tokens():
+    """[(group, [(name, value, use), ...]), ...] from the token block at the top of static/custom.css."""
+    import os
+    import re
+    path = os.path.join(app.static_folder, 'custom.css')
+    with open(path, encoding='utf-8') as f:
+        css = f.read()
+    root = re.search(r':root\s*\{(.*?)\n\}', css, re.S)
+    groups, current = [], None
+    for line in (root.group(1) if root else '').splitlines():
+        line = line.strip()
+        group = re.fullmatch(r'/\*\s*(.+?)\s*\*/', line)
+        if group:
+            current = (group.group(1), [])
+            groups.append(current)
+            continue
+        token = re.match(r'(--rat-[a-z0-9-]+):\s*([^;]+);\s*(?:/\*\s*(.*?)\s*\*/)?', line)
+        if token and current is not None:
+            current[1].append((token.group(1), token.group(2).strip(), token.group(3) or ''))
+    return groups
+
+
+@app.route('/admin/styleguide')
+@login_required
+@super_admin_required
+def admin_styleguide():
+    """The building blocks of the researcher pages (custom.css): colours, type, buttons, cards, hints, forms, links."""
+    return render_template('admin/styleguide.html', token_groups=design_tokens())
