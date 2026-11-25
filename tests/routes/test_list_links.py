@@ -1,28 +1,58 @@
 """
-Study names in lists look like links (local test 2026-11-25): link colour, underline and row highlight on hover
-(.rat-list-link / .rat-list-row in custom.css) on the dashboard and in the study lists.
+One hover system for the whole app (custom.css, block "Hover and focus"): one colour family as variables, one
+speed, four patterns: clickable rows (study lists, static/rat-rows.js), text links, collapsible headings, icons.
+The scattered page rules (Bootstrap blue #0d6efd, grey card headers) are gone.
 """
 import os
+import re
 
-TEMPLATES = os.path.join(os.path.dirname(__file__), '..', '..', 'rat-frontend', 'app', 'templates')
-STATIC = os.path.join(os.path.dirname(__file__), '..', '..', 'rat-frontend', 'app', 'static')
+APP = os.path.join(os.path.dirname(__file__), '..', '..', 'rat-frontend', 'app')
+TEMPLATES = os.path.join(APP, 'templates')
+STATIC = os.path.join(APP, 'static')
 
 
-def test_dashboard_study_names_are_recognisable_links(auth_client, study_id):
+def _read(*parts):
+    return open(os.path.join(*parts), encoding='utf-8').read()
+
+
+def test_dashboard_rows_are_clickable_with_an_arrow(auth_client, study_id):
     html = auth_client.get('/dashboard').get_data(as_text=True)
     assert f'class="rat-list-link" href="/study/{study_id}"' in html
-    assert 'rat-list-row' in html
-    assert 'class="text-dark fw-bold" href="/study/' not in html
+    assert 'rat-list-row' in html and 'rat-row-go' in html
+    assert 'rat-rows.js' in html
 
 
-def test_study_lists_use_the_same_link_style():
+def test_study_lists_are_clickable_tables():
     for rel in ('studies/studies.html', 'query_sampler/qs_studies.html'):
-        src = open(os.path.join(TEMPLATES, *rel.split('/')), encoding='utf-8').read()
-        assert 'class="stretched-link rat-list-link"' in src, rel
+        src = _read(TEMPLATES, *rel.split('/'))
+        assert 'rat-list-table' in src and 'class="stretched-link rat-list-link"' in src, rel
 
 
-def test_hover_styles():
-    css = open(os.path.join(STATIC, 'custom.css'), encoding='utf-8').read()
-    assert '.rat-list-link:hover' in css and 'text-decoration: underline' in css
-    assert '.rat-list-row:hover' in css
-    assert 'a.text-dark:not(.btn)' in css
+def test_one_system_of_variables_and_patterns():
+    css = _read(STATIC, 'custom.css')
+    for var in ('--rat-primary', '--rat-link', '--rat-hover-bg', '--rat-dur', '--rat-focus'):
+        assert var + ':' in css, var
+    assert '.rat-list-row.rat-row-clickable:hover' in css                       # 1 rows
+    assert 'a:hover { text-decoration-color: currentColor; }' in css            # 2 links
+    assert '.rat-card-toggle:hover, .config-section-header:hover' in css       # 3 headings
+    assert '.tooltip-icon:hover { color: var(--rat-primary); }' in css or 'tooltip-icon:hover { color: var(--rat-primary)' in css
+    assert 'prefers-reduced-motion' in css
+
+
+def test_no_scattered_hover_rules_left():
+    for root, _, files in os.walk(TEMPLATES):
+        for f in files:
+            if not f.endswith('.html'):
+                continue
+            src = _read(root, f)
+            for m in re.finditer(r'[^{}]*:hover[^{]*\{[^}]*\}', src):
+                rule = m.group(0)
+                assert '#0d6efd' not in rule, (f, rule.strip()[:80])
+                assert 'config-section-header' not in rule, (f, rule.strip()[:80])
+
+
+def test_row_script_rules():
+    js = _read(STATIC, 'rat-rows.js')
+    assert "'.rat-list-row, .rat-list-table > tbody > tr'" in js
+    assert 'e.target.closest(INTERACTIVE)' in js                               # buttons in the row keep working
+    assert 'e.ctrlKey || e.metaKey' in js and 'auxclick' in js                 # new tab like on a link
