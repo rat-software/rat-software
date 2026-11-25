@@ -8,7 +8,7 @@
  *   items/<result_123>/screenshot.jpg        screenshot of the whole page
  *
  * Memory: captures are only kept until the current file reaches the size limit (default 150 MB);
- * then that file is saved automatically into Downloads/RAT-Recapture/study<id>/ (no dialog) and the
+ * then that file is saved automatically into Downloads/RAT-Recapture/ (no dialog) and the
  * memory is freed. Every file is complete on its own; RAT imports several of them in one upload.
  * Pages in saved files are remembered (chrome.storage.local), so a run that was interrupted
  * (panel closed, browser crash) continues with the remaining pages when the same task file is loaded.
@@ -219,7 +219,7 @@
         const done = task.items.filter(i => saved.has(i.key)).length;
         status(stopRequested
             ? `Stopped. ${done} of ${task.items.length} page(s) are in saved files.`
-            : `Done: ${filesSaved} file(s) in Downloads/RAT-Recapture/study${task.study_id}/. ` +
+            : `Done: ${filesSaved} file(s) in Downloads/RAT-Recapture/ (RAT_Recapture_study${task.study_id}_...). ` +
               `Upload them in RAT (several files can be selected at once).`);
     }
 
