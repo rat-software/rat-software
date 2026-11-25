@@ -56,3 +56,28 @@ def test_row_script_rules():
     assert "'.rat-list-row, .rat-list-table > tbody > tr'" in js
     assert 'e.target.closest(INTERACTIVE)' in js                               # buttons in the row keep working
     assert 'e.ctrlKey || e.metaKey' in js and 'auxclick' in js                 # new tab like on a link
+
+
+def test_no_text_link_blocks_the_hover():
+    """A text link must not force or remove the underline itself (then the hover shows nothing): only buttons,
+    tabs and the like may use these utilities. Covers class="..." and class='...' (links built in JavaScript)."""
+    blocking = {'text-decoration-underline', 'text-decoration-none'}
+    exempt = {'btn', 'nav-link', 'dropdown-item', 'page-link', 'navbar-brand', 'list-group-item', 'badge'}
+    found = []
+    for root, _, files in os.walk(TEMPLATES):
+        for f in files:
+            if not f.endswith('.html'):
+                continue
+            src = _read(root, f)
+            for m in re.finditer(r'<a\b[^>]*\bclass=(["\'])(.*?)\1', src, re.S):
+                classes = set(m.group(2).split())
+                if classes & blocking and not classes & exempt:
+                    found.append(f'{f}: {m.group(0)[:90]}')
+    assert found == [], found
+
+
+def test_expand_and_collapse_all_are_buttons():
+    js = _read(STATIC, 'rat-cards.js')
+    assert 'btn btn-sm btn-outline-secondary" data-rat-cards="open"' in js
+    assert 'btn btn-sm btn-outline-secondary" data-rat-cards="close"' in js
+    assert 'btn-link' not in js

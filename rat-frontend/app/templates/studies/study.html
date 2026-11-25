@@ -179,7 +179,7 @@
         <h4 class="h6 fw-bold mb-1 text-dark">Need to generate search queries first?</h4>
         <span class="text-secondary small">
           Before using the browser extension, you can use our built-in 
-          <a href="{{ url_for('new_qs_study_wizard') }}" class="fw-bold text-info text-decoration-underline">Query Sampler</a> 
+          <a href="{{ url_for('new_qs_study_wizard') }}" class="fw-bold">Query Sampler</a> 
           tool to systematically generate and sample search queries.
         </span>
       </div>
@@ -1022,7 +1022,7 @@
 						<div class="mb-2 text-dark">{{ c.description }}</div>
 						{% if c.description_url %}
 						<div>
-						  <a href="{{ c.description_url | safe_href }}" target="_blank" class="text-primary fw-bold text-decoration-underline small">
+						  <a href="{{ c.description_url | safe_href }}" target="_blank" class="small">
 							<i class="fa-solid fa-book-open me-1"></i> Read Knowledge Base
 						  </a>
 						</div>
@@ -1064,7 +1064,7 @@
                   <div>
                     <a href="{{ llm_clf.description_url | safe_href }}" 
                        target="_blank" 
-                       class="text-primary fw-bold text-decoration-underline small">
+                       class="small">
                       <i class="fa-solid fa-book-open me-1"></i> Read Knowledge Base documentation
                     </a>
                   </div>
@@ -1556,15 +1556,15 @@
           showHuman: false, showClassifiers: false, showLaunch: false, forceLive: null
       },
       'algorithmic': {
-          desc: "Collect and analyze the content of search results by using classifiers (e.g. calculation of the probability of search engine optimization). Automatically enforces background HTML code scrapings to supply algorithms. Removes all human participation paths.<br/><br/><strong>Example Study:</strong><br/><br/><i class='fa-solid fa-book-open text-primary me-1'></i> <strong>Lewandowski, D., Sünkler, S., & Yagci, N. (2021). The influence of search engine optimization on Google’s results: A multi-dimensional approach for detecting SEO:</strong> <a href='https://dl.acm.org/doi/10.1145/3447535.3462479' target='_blank' class='text-decoration-underline'>https://dl.acm.org/doi/10.1145/3447535.3462479</a>",
+          desc: "Collect and analyze the content of search results by using classifiers (e.g. calculation of the probability of search engine optimization). Automatically enforces background HTML code scrapings to supply algorithms. Removes all human participation paths.<br/><br/><strong>Example Study:</strong><br/><br/><i class='fa-solid fa-book-open text-primary me-1'></i> <strong>Lewandowski, D., Sünkler, S., & Yagci, N. (2021). The influence of search engine optimization on Google’s results: A multi-dimensional approach for detecting SEO:</strong> <a href='https://dl.acm.org/doi/10.1145/3447535.3462479' target='_blank'>https://dl.acm.org/doi/10.1145/3447535.3462479</a>",
           showHuman: false, showClassifiers: true, showLaunch: false, forceLive: false
       },
       'human': {
-          desc: "People (your participants) rate the collected search results with your questions, e.g. relevance or credibility. You set the questions, how much each person rates and the texts they see, then invite them with a link. Pages can be shown as saved screenshots or opened live (Live Link mode).<br/><br/><strong>Example Studies:</strong><br/><br/><i class='fa-solid fa-book-open text-primary me-1'></i> <strong>Schultheiß, S., Niemann, K., & Lewandowski, D. (2026). Bias or Balance? Analyzing Stance in Google and Bing Results for the 2024 EU Parliament Election.</strong> <a href='https://dl.acm.org/doi/10.1145/3786304.3788849' target='_blank' class='text-decoration-underline'>https://dl.acm.org/doi/10.1145/3786304.3788849</a><br/><br/><i class='fa-solid fa-book-open text-primary me-1'></i><strong>Lewandowski, D. (2015). Evaluating the retrieval effectiveness of web search engines using a representative query sample.</strong> <a href='https://asistdl.onlinelibrary.wiley.com/doi/10.1002/asi.23304' target='_blank' class='text-decoration-underline'>https://asistdl.onlinelibrary.wiley.com/doi/10.1002/asi.23304</a>",
+          desc: "People (your participants) rate the collected search results with your questions, e.g. relevance or credibility. You set the questions, how much each person rates and the texts they see, then invite them with a link. Pages can be shown as saved screenshots or opened live (Live Link mode).<br/><br/><strong>Example Studies:</strong><br/><br/><i class='fa-solid fa-book-open text-primary me-1'></i> <strong>Schultheiß, S., Niemann, K., & Lewandowski, D. (2026). Bias or Balance? Analyzing Stance in Google and Bing Results for the 2024 EU Parliament Election.</strong> <a href='https://dl.acm.org/doi/10.1145/3786304.3788849' target='_blank'>https://dl.acm.org/doi/10.1145/3786304.3788849</a><br/><br/><i class='fa-solid fa-book-open text-primary me-1'></i><strong>Lewandowski, D. (2015). Evaluating the retrieval effectiveness of web search engines using a representative query sample.</strong> <a href='https://asistdl.onlinelibrary.wiley.com/doi/10.1002/asi.23304' target='_blank'>https://asistdl.onlinelibrary.wiley.com/doi/10.1002/asi.23304</a>",
           showHuman: true, showClassifiers: false, showLaunch: true, forceLive: null
       },
       'hybrid': {
-          desc: "Activates full background HTML code scraping for automated classifiers, while opening all options for human annotation.<br/><br/><strong>Example Study:</strong><br/><br/><i class='fa-solid fa-book-open text-primary me-1'></i> <strong>Schultheiß, S., Häusler, H., & Lewandowski, D. (2022). Does Search Engine Optimization come along with high-quality content? - A comparison between optimized and non-optimized health-related web pages:</strong> <a href='https://dl.acm.org/doi/10.1145/3498366.3505811' target='_blank' class='text-decoration-underline'>https://dl.acm.org/doi/10.1145/3498366.3505811</a>",
+          desc: "Activates full background HTML code scraping for automated classifiers, while opening all options for human annotation.<br/><br/><strong>Example Study:</strong><br/><br/><i class='fa-solid fa-book-open text-primary me-1'></i> <strong>Schultheiß, S., Häusler, H., & Lewandowski, D. (2022). Does Search Engine Optimization come along with high-quality content? - A comparison between optimized and non-optimized health-related web pages:</strong> <a href='https://dl.acm.org/doi/10.1145/3498366.3505811' target='_blank'>https://dl.acm.org/doi/10.1145/3498366.3505811</a>",
           showHuman: true, showClassifiers: true, showLaunch: true, forceLive: false
       }
   };
