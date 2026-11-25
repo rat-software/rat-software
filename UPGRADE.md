@@ -260,6 +260,9 @@ sudo systemctl enable --now rat-export-worker.service
   status, the log page and the export page can be collapsed (click or Enter on its heading; "Expand all" /
   "Collapse all" at the top). The state is remembered in the browser per kind of page. Participant pages are
   unchanged.
+- **Style guide for super admins:** Dashboard, super admin area, **Style guide** (`/admin/styleguide`) shows the
+  building blocks of the researcher pages: colours, font sizes, buttons, cards, hint boxes, forms, links. It reads
+  the tokens from `static/custom.css`, so it is always current.
 - **Colours and font sizes in one place:** the researcher pages take every colour and font size from the tokens at
   the top of `static/custom.css` (23 colours instead of 47, three font sizes); the page styles of eight templates
   moved there, so forms, hint boxes and help icons look the same on every page.
