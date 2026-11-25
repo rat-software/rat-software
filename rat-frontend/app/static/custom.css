@@ -1,13 +1,58 @@
+/* =============================================================================================================
+   Design tokens: every colour and font size of the researcher pages. Change the look here, not in the pages.
+   (tests/routes/test_design_tokens.py fails on new hard-coded colours in the templates)
+   ============================================================================================================= */
+:root {
+  /* brand */
+  --rat-primary: #33526D;            /* RAT blue: main buttons, accents, bars */
+  --rat-primary-dark: #2b465d;
+  --rat-link: #0055A1;               /* links, focus, information */
+  /* text */
+  --rat-text: #212529;               /* headings and body text */
+  --rat-text-2: #495057;             /* secondary text */
+  --rat-muted: #6c757d;              /* hints, captions */
+  --rat-icon: #6c7a89;               /* icons at rest */
+  /* surfaces and lines */
+  --rat-page: #eef1f5;               /* page background */
+  --rat-surface: #fff;               /* cards */
+  --rat-surface-2: #f6f8fa;          /* card headers, light boxes */
+  --rat-surface-3: #e9ecef;          /* toolbars, neutral badges */
+  --rat-border: #dee2e6;             /* lines, tables */
+  --rat-border-card: #d3d9e0;        /* card frames */
+  --rat-border-strong: #adb5bd;      /* form fields, inactive marks */
+  --rat-dark: #343a40;               /* the super admin area */
+  --rat-dark-hover: #23272b;
+  /* meaning */
+  --rat-info-bg: #e9f5ff;
+  --rat-warning-bg: #fff3cd;
+  --rat-warning-strong: #ffd666;     /* yellow badges */
+  --rat-warning-text: #664d03;
+  --rat-danger: #dc3545;
+  --rat-danger-bg: #f8d7da;
+  --rat-danger-text: #b02a37;
+  /* interaction (hover system below) */
+  --rat-hover-bg: rgba(51, 82, 109, .07);
+  --rat-dur: .15s;
+  --rat-focus: 2px solid #0055A1;
+  --rat-heading: var(--rat-text);
+  /* type scale: three sizes besides the headings */
+  --rat-fs-xs: .75rem;               /* badges, small labels */
+  --rat-fs-sm: .875rem;              /* hints, tables, secondary text */
+  --rat-fs-base: 1rem;               /* text and form fields */
+}
+.rat-fs-xs { font-size: var(--rat-fs-xs) !important; }
+.rat-fs-sm { font-size: var(--rat-fs-sm) !important; }
+
 body {
   padding-top: 100px;
   /*padding-bottom: 100px;*/
-  background-color: #eef1f5 !important;   /* light grey, so white cards stand out (also on projectors) */
+  background-color: var(--rat-page) !important;   /* light grey, so white cards stand out (also on projectors) */
   font-size: 1rem;
 }
 
 /* Cards: clearly separated from the page background */
 .card {
-  border: 1px solid #d3d9e0;
+  border: 1px solid var(--rat-border-card);
   box-shadow: 0 1px 3px rgba(16, 24, 40, .08), 0 1px 2px rgba(16, 24, 40, .04);
 }
 .card.shadow-sm {
@@ -15,20 +60,20 @@ body {
 }
 .card > .card-header.bg-white,
 .card > .card-header:not([class*="bg-"]) {
-  background-color: #f6f8fa !important;
-  border-bottom: 1px solid #dfe3e8;
+  background-color: var(--rat-surface-2) !important;
+  border-bottom: 1px solid var(--rat-border);
 }
 .card > .card-header.bg-light {
-  background-color: #eef1f4 !important;
+  background-color: var(--rat-surface-2) !important;
 }
 
 .bg-blue {
   padding-top: 50px;
-  background-color: #e6eaed !important;
+  background-color: var(--rat-page) !important;
 }
 
 a {
-  color: var(--rat-link, #0055A1);
+  color: var(--rat-link);
   /* pattern 2 (hover system below): the underline shows on hover; buttons, tabs and menus set their own */
   text-decoration: underline;
   text-decoration-color: transparent;
@@ -58,7 +103,7 @@ ul li {
 #loading {
   font-size: 4rem;
   text-align: center;
-  color: #aaa;
+  color: var(--rat-border-strong);
   padding-top: 15%;
 }
 
@@ -68,7 +113,7 @@ ul li {
 
 .nav-pills .nav-link.active {
   background-color: transparent;
-  color: #000;
+  color: var(--rat-text);
 }
 
 .nav-pills .nav-link {
@@ -76,8 +121,8 @@ ul li {
 }
 
 .nav-pills .nav-link .step-number {
-  background-color: #aaa;
-  color: #fff;
+  background-color: var(--rat-border-strong);
+  color: var(--rat-surface);
   font-weight: bold;
   font-size: 1.1rem;
   width: 48px !important;
@@ -86,15 +131,15 @@ ul li {
 }
 
 .nav-pills .nav-link.active .step-number {
-  background-color: #6c757d;
-  color: #fff;
+  background-color: var(--rat-muted);
+  color: var(--rat-surface);
 }
 
 .nav-pills .nav-link .step-text {
-  color: #aaa !important;
+  color: var(--rat-border-strong) !important;
   text-align: left;
   padding: 0 10px;
-  background-color: #f8f9fa;
+  background-color: var(--rat-surface-2);
   text-transform: uppercase;
   font-size: .8rem;
   font-weight: 600;
@@ -102,13 +147,13 @@ ul li {
 }
 
 .nav-pills .nav-link.active .step-text {
-  color: #333 !important;
+  color: var(--rat-text) !important;
   font-weight: 800;
 }
 
 .nav-pills .nav-link table {
   padding-left: 30px;
-  background-color: #f8f9fa;
+  background-color: var(--rat-surface-2);
   width: 95%;
 }
 
@@ -137,11 +182,11 @@ ul#result_types, ul#search_engines, ul.cols {
 .divider {
   text-align: center;
   position: relative;
-  background-color: #fff;
+  background-color: var(--rat-surface);
 }
 
 .divider .border {
-  border-bottom: 3px solid #333;
+  border-bottom: 3px solid var(--rat-text);
   position: absolute;
   width: 100%;
   left: 0;
@@ -151,7 +196,7 @@ ul#result_types, ul#search_engines, ul.cols {
 }
 
 .divider .text {
-  background-color: #fff;
+  background-color: var(--rat-surface);
   position: relative;
   z-index: 2;
   padding: 10px;
@@ -159,7 +204,7 @@ ul#result_types, ul#search_engines, ul.cols {
 }
 
 .help a {
-  color: #888;
+  color: var(--rat-muted);
 }
 
 .progress-fixed {
@@ -181,8 +226,8 @@ ul#result_types, ul#search_engines, ul.cols {
   font-weight: 600;
   padding: 12px;
   font-size: .9rem;
-  color: #212529;
-  background-color: #fff !important;
+  color: var(--rat-text);
+  background-color: var(--rat-surface) !important;
 }
 
 .accordion-button:focus {
@@ -190,7 +235,7 @@ ul#result_types, ul#search_engines, ul.cols {
 }
 
 .accordion-button.collapsed {
-  color: #777 !important;
+  color: var(--rat-muted) !important;
 }
 
 .accordion-body {
@@ -204,7 +249,7 @@ ul#result_types, ul#search_engines, ul.cols {
   content: "\2b";
   font-size: .9rem;
   background-image: none;
-  color: #777;
+  color: var(--rat-muted);
   transform: translateY(-4px);
 }
 
@@ -224,22 +269,22 @@ ul#result_types, ul#search_engines, ul.cols {
 }
 
 #study-overview .nav-link {
-  background-color: #f8f9fa;
+  background-color: var(--rat-surface-2);
   margin-bottom: 5px;
-  color: #777;
+  color: var(--rat-muted);
   padding: 0.5rem 1.25rem;
 }
 
 #study-overview .nav-link.active {
-  background-color: #33778a;
-  color: #fff;
+  background-color: var(--rat-primary);
+  color: var(--rat-surface);
 }
 
 .nav-link-heading {
   font-size: .85rem;
   font-weight: 700;
   text-transform: uppercase;
-  color: #777;
+  color: var(--rat-muted);
   padding: 10px 0;
 }
 
@@ -251,7 +296,7 @@ ul#result_types, ul#search_engines, ul.cols {
   text-transform: uppercase;
   letter-spacing: .05rem;
   font-size: 0.85rem; /* KORRIGIERT: Vorher 0.7rem */
-  color: #868e96;
+  color: var(--rat-muted);
   font-weight: bold;
 }
 
@@ -261,7 +306,7 @@ ul#result_types, ul#search_engines, ul.cols {
   font-size: 1rem; /* KORRIGIERT: Vorher 0.7rem! */
   text-transform: uppercase;
   letter-spacing: .05rem;
-  color: #495057;
+  color: var(--rat-text-2);
 }
 
 .img-layer {
@@ -311,8 +356,8 @@ button:hover .hover-text {
 
 
 /* Assessment slider that was not moved yet: grey, so it does not look like an answer */
-.rat-slider-untouched::-webkit-slider-thumb { background: #adb5bd; }
-.rat-slider-untouched::-moz-range-thumb { background: #adb5bd; }
+.rat-slider-untouched::-webkit-slider-thumb { background: var(--rat-border-strong); }
+.rat-slider-untouched::-moz-range-thumb { background: var(--rat-border-strong); }
 .rat-slider-untouched { opacity: .75; }
 
 /* keyboard focus stays visible (the rules above remove the default shadow) */
@@ -322,22 +367,22 @@ button:hover .hover-text {
 body.rat-modal-open .floating-save-warning { display: none !important; }
 
 /* help: question-mark buttons and help pages */
-.rat-help { color: #6c7a89; font-size: .9em; line-height: 1; text-decoration: none; vertical-align: baseline; }
+.rat-help { color: var(--rat-icon); font-size: .9em; line-height: 1; text-decoration: none; vertical-align: baseline; }
 
 .popover { max-width: 340px; }
 .rat-help-page h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 1rem; }
 .rat-help-page h2 { font-size: 1.2rem; font-weight: 700; margin-top: 1.8rem; scroll-margin-top: 110px; }
 .rat-help-page h3 { font-size: 1.05rem; font-weight: 700; margin-top: 1.2rem; scroll-margin-top: 110px; }
 .rat-help-page table { margin-bottom: 1rem; }
-.rat-help-page table td, .rat-help-page table th { border: 1px solid #dee2e6; padding: .3rem .5rem; }
+.rat-help-page table td, .rat-help-page table th { border: 1px solid var(--rat-border); padding: .3rem .5rem; }
 
 /* more of the screen on large monitors (navigation, page and footer stay aligned) */
 @media (min-width: 1600px) {
   .navbar > .container, .rat-page, .rat-footer > .container { max-width: 1540px; }
 }
 /* dark header of the super admin area: the general card-header colour must not win */
-.card > .card-header.admin-collapse-header { background-color: #343a40 !important; color: #fff !important; }
-.card > .card-header.admin-collapse-header:hover { background-color: #23272b !important; }
+.card > .card-header.admin-collapse-header { background-color: var(--rat-dark) !important; color: var(--rat-surface) !important; }
+.card > .card-header.admin-collapse-header:hover { background-color: var(--rat-dark-hover) !important; }
 
 /* feedback: always in the menu; the round button only where it does not cover the cards (wide screens) */
 .rat-feedback-btn { position: fixed; bottom: 90px; left: 30px; width: 60px; height: 60px; z-index: 1050; display: none; }
@@ -347,10 +392,10 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 .navbar .nav-link { white-space: nowrap; }
 
 /* yellow badges: the theme yellow is a dark olive (#6d6533) - dark text on it was unreadable */
-.badge.bg-warning, .bg-warning.text-dark { background-color: #ffd666 !important; color: #2b2100 !important; }
+.badge.bg-warning, .bg-warning.text-dark { background-color: var(--rat-warning-strong) !important; color: var(--rat-warning-text) !important; }
 
 /* page tour (static/rat-tour.js) */
-.rat-tour-target { outline: 3px solid #0d6efd; outline-offset: 4px; border-radius: 6px; }
+.rat-tour-target { outline: 3px solid var(--rat-link); outline-offset: 4px; border-radius: 6px; }
 .rat-tour-popover { max-width: 340px; box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .2); }
 .rat-tour-popover .popover-header { font-weight: 700; }
 
@@ -366,12 +411,12 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 /* chatbot dialogues (own data): prompts right, answers left */
 .rat-dialogue { display: flex; flex-direction: column; gap: .75rem; }
 .rat-turn { display: flex; gap: .6rem; align-items: flex-start; }
-.rat-turn > i { margin-top: .35rem; color: #6c757d; width: 1.1rem; text-align: center; }
+.rat-turn > i { margin-top: .35rem; color: var(--rat-muted); width: 1.1rem; text-align: center; }
 .rat-turn > div { border-radius: 12px; padding: .5rem .8rem; max-width: 90%; }
 .rat-turn > div > p:last-child { margin-bottom: 0; }
 .rat-turn-user { flex-direction: row-reverse; }
-.rat-turn-user > div { background: #e7f1ff; }
-.rat-turn-bot > div { background: #f8f9fa; border: 1px solid #dee2e6; }
+.rat-turn-user > div { background: var(--rat-info-bg); }
+.rat-turn-bot > div { background: var(--rat-surface-2); border: 1px solid var(--rat-border); }
 
 /* Collapsible cards on researcher pages (static/rat-cards.js) */
 .rat-card-toggle { cursor: pointer; position: relative; padding-right: 1.75rem; }
@@ -391,9 +436,9 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 [data-bs-toggle="collapse"].collapsed > .fa-chevron-down { transform: rotate(-90deg); }
 
 /* Account forms (templates/security/_macros.html): errors must stand out */
-.fs-div .form-control.is-invalid, .fs-div .form-check-input.is-invalid { border-color: #dc3545; border-width: 2px; box-shadow: 0 0 0 .2rem rgba(220, 53, 69, .2); }
-.fs-div .invalid-feedback.fs-error-msg { color: #b02a37; font-size: .95rem; font-weight: 600; }
-#fs-form-errors, .rat-login-failed { border-left: 4px solid #dc3545; }
+.fs-div .form-control.is-invalid, .fs-div .form-check-input.is-invalid { border-color: var(--rat-danger); border-width: 2px; box-shadow: 0 0 0 .2rem rgba(220, 53, 69, .2); }
+.fs-div .invalid-feedback.fs-error-msg { color: var(--rat-danger-text); font-size: .95rem; font-weight: 600; }
+#fs-form-errors, .rat-login-failed { border-left: 4px solid var(--rat-danger); }
 
 /* ---------------------------------------------------------------------------------------------------------
    Hover and focus: one system for the whole app. One colour family, one speed, four patterns:
@@ -401,15 +446,6 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
    3 collapsible headings (cards)                       4 icons and help buttons
    Change the look here, not in the pages.
    --------------------------------------------------------------------------------------------------------- */
-:root {
-  --rat-primary: #33526D;          /* RAT blue: accents, bars, icons on hover */
-  --rat-link: #0055A1;             /* links */
-  --rat-hover-bg: rgba(51, 82, 109, .07);   /* soft tint behind rows and headings */
-  --rat-icon: #6c7a89;             /* icons at rest */
-  --rat-dur: .15s;
-  --rat-focus: 2px solid #0055A1;  /* keyboard focus, everywhere the same */
-}
-
 /* 1 clickable rows: tint, a bar on the left and an arrow on the right; the name is not underlined */
 .rat-list-link { color: var(--rat-link); font-weight: 600; text-decoration: none; }
 .rat-list-row { border-left: 3px solid transparent; transition: background-color var(--rat-dur), border-color var(--rat-dur); }
@@ -450,7 +486,6 @@ a:focus-visible, .rat-card-toggle:focus-visible, .config-section-header:focus-vi
              border-warning = something is missing, border-danger = deleting
    Titles:   .card-header or .rat-card-title for a card, .rat-subcard-title for a card inside a card
    --------------------------------------------------------------------------------------------------------- */
-:root { --rat-heading: #212529; }
 .btn { font-weight: 600; }
 .card-header, .rat-card-title, .crd-header-title { font-size: 1.05rem; font-weight: 700; color: var(--rat-heading); }
 .card-header :is(h1, h2, h3, h4, h5, h6) { font-size: 1.05rem; font-weight: 700; color: var(--rat-heading); margin: 0; }
@@ -460,3 +495,85 @@ a:focus-visible, .rat-card-toggle:focus-visible, .config-section-header:focus-vi
 .rat-card-title > i:first-child, .rat-subcard-title > i:first-child { color: var(--rat-icon); }
 .card > .card-header.admin-collapse-header .rat-card-title,
 .card > .card-header.admin-collapse-header .rat-card-title > i { color: inherit; }   /* the dark super admin area */
+
+/* ---------------------------------------------------------------------------------------------------------
+   Page components, moved from the <style> blocks of the templates (design step 2). Each rule now applies on
+   every researcher page, so the same element looks the same everywhere.
+   --------------------------------------------------------------------------------------------------------- */
+/* help icons next to labels (was on six pages, with three sizes) */
+.tooltip-icon { color: var(--rat-muted); margin-left: 5px; font-size: var(--rat-fs-sm); cursor: help; }
+/* text on progress bars */
+.progress-bar-text { color: #fff; text-shadow: 1px 1px 2px rgba(0, 0, 0, .7); font-weight: 700; font-size: var(--rat-fs-base); }
+/* forms: the readable study-page look on every page */
+.form-label { color: var(--rat-text); font-size: var(--rat-fs-base); }
+.form-control, .form-select { color: var(--rat-text); border: 1px solid var(--rat-border-strong); }
+.form-control:not(.form-control-sm):not(.form-control-lg), .form-select:not(.form-select-sm):not(.form-select-lg) { font-size: var(--rat-fs-base); padding: .4rem .75rem; }
+.form-select:not(.form-select-sm):not(.form-select-lg) { padding-right: 2.25rem; }  /* room for the arrow */
+.form-text { font-size: var(--rat-fs-sm); }
+.form-check-label { color: var(--rat-text); font-size: var(--rat-fs-base); padding-top: 2px; }
+/* darker secondary text on the main researcher pages (contrast) */
+[data-rat-cards] :is(.form-text, .text-secondary, .text-muted, .card-body p) { color: var(--rat-text-2) !important; }
+/* hint boxes in one colour per meaning */
+.alert-info { background-color: var(--rat-info-bg); }
+.alert-secondary { background-color: var(--rat-surface-2); }
+.alert-warning { background-color: var(--rat-warning-bg); }
+.rat-info-card { border: 2px solid var(--rat-link); background-color: var(--rat-info-bg); }
+/* study page */
+.extension-box { background-color: var(--rat-surface-2); border: 1px solid var(--rat-border-strong); border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+.accordion-button:not(.collapsed) .fa-chevron-down { transform: rotate(180deg); }
+.fa-chevron-down { transition: transform .2s ease-in-out; }
+.config-section-header { cursor: pointer; }
+.btn_config:hover { background-color: var(--rat-primary-dark); }
+#assessment_result_types { padding-left: 0; }
+#assessment_result_types li { margin-bottom: .6rem; }
+#assessment_result_types li:last-child { margin-bottom: 0; }
+#assessment_result_types input[type="checkbox"] { margin-right: .5rem; cursor: pointer; }
+.floating-save-warning { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 9999;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .2) !important; width: 90%; max-width: 600px; margin: 0 !important; }
+.advanced-options-toolbar { background-color: var(--rat-surface-3); border-radius: 6px; padding: 12px 20px; margin-bottom: 25px; border: 1px solid var(--rat-border); }
+/* analysis page: cards with tabs in the header, widgets moved by their title */
+.card-header:has(> .card-header-tabs) { background-color: var(--rat-surface) !important; padding-bottom: 0 !important; }
+.card-header-tabs { margin-bottom: -1px; border-bottom: 0; }
+.card-header-tabs .nav-link { color: var(--rat-muted); cursor: pointer; }
+.card-header-tabs .nav-link:hover { border-color: var(--rat-surface-3) var(--rat-surface-3) var(--rat-border); }
+.card-header-tabs .nav-link.active { color: var(--rat-text); font-weight: 600; background-color: var(--rat-surface); border-color: var(--rat-border) var(--rat-border) var(--rat-surface); }
+.crd-header-title { margin-bottom: 1rem; display: flex; align-items: center; }
+.drag-handle { cursor: grab; }
+.drag-handle > .fa-grip-vertical { color: var(--rat-border-strong); margin-right: 10px; }   /* only the grip is light */
+.drag-handle:active { cursor: grabbing; }
+.sortable-ghost { opacity: .4; border: 2px dashed var(--rat-link); background-color: var(--rat-surface-2); }
+.rat-pagination-info { font-size: var(--rat-fs-sm); font-weight: 600; color: var(--rat-muted); }
+/* setup assistant (chat) */
+.rat-chat { display: flex; flex-direction: column; gap: .75rem; }
+.rat-msg { display: flex; gap: .6rem; align-items: flex-start; max-width: 92%; }
+.rat-msg.bot .rat-bubble { background: var(--rat-surface-2); border: 1px solid var(--rat-border); }
+.rat-msg.me { align-self: flex-end; flex-direction: row-reverse; }
+.rat-msg.me .rat-bubble { background: var(--rat-primary); color: #fff; }
+.rat-bubble { border-radius: 14px; padding: .6rem .9rem; line-height: 1.5; }
+.rat-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--rat-text); flex: 0 0 34px; display: flex; align-items: center; justify-content: center; }
+.rat-avatar img { width: 24px; }
+.rat-choices { display: grid; gap: .5rem; margin-left: 42px; }
+@media (min-width: 768px) { .rat-choices.two { grid-template-columns: 1fr 1fr; } }
+.rat-choice { text-align: left; border: 1px solid var(--rat-border-strong); background: var(--rat-surface); border-radius: 10px; padding: .6rem .8rem;
+  transition: border-color var(--rat-dur), box-shadow var(--rat-dur); }
+.rat-choice:hover, .rat-choice:focus-visible { border-color: var(--rat-primary); box-shadow: inset 0 0 0 9999px var(--rat-hover-bg); }
+.rat-choice strong { display: block; color: var(--rat-text); }
+.rat-choice span { font-size: var(--rat-fs-sm); color: var(--rat-text-2); }
+.rat-summary li { margin-bottom: .2rem; }
+@media (max-width: 575.98px) { .rat-choices { margin-left: 0; } .rat-msg { max-width: 100%; } }
+/* dashboard: super admin tables */
+.admin-collapse-header { cursor: pointer; }
+.admin-datatable { table-layout: fixed; word-wrap: break-word; }
+/* log page */
+.log-table td { vertical-align: top; font-size: var(--rat-fs-sm); }
+.log-table .msg { font-family: SFMono-Regular, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+.log-table details pre { font-size: var(--rat-fs-xs); margin: .4rem 0 0; white-space: pre-wrap; word-break: break-word; }
+.log-row-ERROR, .log-row-CRITICAL { background: rgba(220, 53, 69, .06); }
+.log-row-WARNING { background: rgba(255, 193, 7, .08); }
+.facet a { text-decoration: none; }
+.lvl { display: inline-block; padding: .15em .5em; border-radius: .25rem; font-size: var(--rat-fs-xs); font-weight: 600; line-height: 1.4; }
+.lvl-DEBUG { background: var(--rat-surface-3); color: var(--rat-text-2); }
+.lvl-INFO { background: var(--rat-info-bg); color: var(--rat-link); }
+.lvl-WARNING { background: var(--rat-warning-bg); color: var(--rat-warning-text); }
+.lvl-ERROR { background: var(--rat-danger-bg); color: var(--rat-danger-text); }
+.lvl-CRITICAL { background: var(--rat-danger-text); color: #fff; }

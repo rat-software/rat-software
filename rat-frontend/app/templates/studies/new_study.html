@@ -7,9 +7,6 @@
 {% block head %}
 {{ super() }}
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<style>
-  .tooltip-icon { color: #6c757d; margin-left: 5px; font-size: 0.85rem; cursor: help; }
-</style>
 {% endblock %}
 
 {% block content %}

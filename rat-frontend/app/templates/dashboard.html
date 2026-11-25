@@ -8,23 +8,6 @@
 {% block head %}
 {{ super() }}
 <link href="https://cdn.jsdelivr.net/npm/simple-datatables@latest/dist/style.css" rel="stylesheet" type="text/css">
-<style>
-  /* Styling for the collapsible Super Admin header */
-  .admin-collapse-header {
-      cursor: pointer;
-      background-color: #343a40; /* Dark admin theme */
-      color: white;
-  }
-  .admin-collapse-header:hover {
-      background-color: #23272b;
-  }
-
-  /* Fix table layout to prevent headers from jumping during sorting */
-  .admin-datatable {
-      table-layout: fixed;
-      word-wrap: break-word;
-  }
-</style>
 {% endblock %}
 
 {% block content %}
@@ -283,7 +266,7 @@
                         <span class="fw-bold text-truncate d-block" title="{{ s.name }}">{{ s.name }}</span>
                         {% if deletion_states.get(s.id) %}{{ deletion_progress(s, deletion_states.get(s.id)) }}{% endif %}
                         {% if user in s.users %}
-                          <span class="badge bg-primary ms-2" style="font-size: 0.65rem;">Me</span>
+                          <span class="badge bg-primary ms-2 rat-fs-xs">Me</span>
                         {% endif %}
                       </td>
                       <td class="align-middle text-nowrap" data-sort="{{ s.created_at.strftime('%Y%m%d%H%M%S') if s.created_at else '0' }}">
@@ -323,7 +306,7 @@
                         <span class="fw-bold text-truncate d-block" title="{{ s.name }}">{{ s.name }}</span>
                         {% if deletion_states.get(s.id) %}{{ deletion_progress(s, deletion_states.get(s.id)) }}{% endif %}
                         {% if user in s.users %}
-                          <span class="badge bg-primary ms-2" style="font-size: 0.65rem;">Me</span>
+                          <span class="badge bg-primary ms-2 rat-fs-xs">Me</span>
                         {% endif %}
                       </td>
                       <td class="align-middle text-nowrap" data-sort="{{ s.created_at.strftime('%Y%m%d%H%M%S') if s.created_at else '0' }}">
