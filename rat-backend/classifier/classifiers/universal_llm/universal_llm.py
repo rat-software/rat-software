@@ -33,6 +33,7 @@ sys.path.append(currentdir + "/libs/")
 sys.path.append(currentdir + "/../")
 
 from classifier import *
+from local_llm import is_local_base_url, LocalLlmBackend
 
 class UniversalLlm(Classifier):
     """Universal LLM Classifier for RAT"""
@@ -148,10 +149,25 @@ class UniversalLlm(Classifier):
                 # --------------------------------------------------------------------------------------
                 
                 base_url = task['base_url'].strip()
-                base_url = base_url.replace("localhost", "127.0.0.1") 
-                if not base_url.endswith('/v1'): 
+
+                # --- LOCAL IN-PROCESS BACKEND (MLX on macOS / Apple Silicon) ---
+                is_local = is_local_base_url(base_url)
+                local_backend = None
+                if is_local:
+                    rat_log.info(f"⚙️ Task: '{task_display_name}' | Loading Model: {model_name} (via Local/MLX in-process) for {len(items_to_process)} pending items...")
+                    try:
+                        local_backend = LocalLlmBackend(model_name)
+                    except Exception as e:
+                        rat_log.error(f"Local model could not be loaded: {type(e).__name__}: {str(e)[:300]}")
+                        # release the claimed items, so they do not hang forever
+                        for result in items_to_process:
+                            self.insert_indicator(indicator_name, 'error_local_backend', str(result['id']))
+                        continue
+
+                base_url = base_url.replace("localhost", "127.0.0.1")
+                if not is_local and not base_url.endswith('/v1'):
                     base_url = base_url.rstrip('/') + '/v1'
-                is_ollama = any(x in base_url.lower() for x in ['localhost', '127.0.0.1', '11434', 'ollama'])
+                is_ollama = not is_local and any(x in base_url.lower() for x in ['localhost', '127.0.0.1', '11434', 'ollama'])
                 extra_headers = None if is_ollama else {"HTTP-Referer": "https://rat-software.org", "X-Title": "RAT Universal LLM"}
                 
                 # --- API KEY DECRYPTION ---
@@ -189,12 +205,12 @@ class UniversalLlm(Classifier):
                     api_key = "API_KEY_DECRYPTION_FAILED"
 
                 if not api_key:
-                    api_key = "ollama-dummy-key" if is_ollama else "FEHLER_KEY_FEHLT"
+                    api_key = "ollama-dummy-key" if (is_ollama or is_local) else "API_KEY_MISSING"
 
-                key_prefix = api_key[:8] if api_key else 'NONE'
-                rat_log.info(f"\n⚙️ Task: '{task_display_name}' | Loading Model: {model_name} (via {'Local/Ollama' if is_ollama else 'Cloud'}) for {len(items_to_process)} pending items...")
-
-                client = OpenAI(base_url=base_url, api_key=api_key, default_headers=extra_headers)
+                client = None
+                if not is_local:
+                    rat_log.info(f"⚙️ Task: '{task_display_name}' | Loading Model: {model_name} (via {'Local/Ollama' if is_ollama else 'Cloud'}) for {len(items_to_process)} pending items...")
+                    client = OpenAI(base_url=base_url, api_key=api_key, default_headers=extra_headers)
 
                 for result in items_to_process:
                     result_id = str(result['id'])
@@ -258,67 +274,40 @@ class UniversalLlm(Classifier):
                     max_retries = 3
                     final_answer = "error_api"
                     
+                    chat_messages = [
+                        {"role": "system", "content": final_system_prompt},
+                        {"role": "user", "content": f"{formatted_prompt}\n\nText:\n{result.get('_clean_text', '')}"}
+                    ]
+
                     for attempt in range(max_retries):
-                        api_kwargs = {
-                            "model": model_name,
-                            "messages": [
-                                {"role": "system", "content": final_system_prompt},
-                                {"role": "user", "content": f"{formatted_prompt}\n\nText:\n{result.get('_clean_text', '')}"}
-                            ],
-                            "temperature": 0.1,
-                            "timeout": 30,
-                            "response_format": {"type": "json_object"},
-                            "max_tokens": max_tokens
-                        }
-
-                        if is_ollama:
-                            api_kwargs["extra_body"] = {"keep_alive": "5m"}
-
-                        answer = ""
-                        finish_reason = None
-                        try:
-                            response = client.chat.completions.create(**api_kwargs)
-                            raw_content = response.choices[0].message.content
-                            finish_reason = response.choices[0].finish_reason
-                            answer = raw_content.strip() if raw_content else ""
-                            if not answer:
-                                raise ValueError("Empty response")
-
-                        except (openai.BadRequestError, openai.APIConnectionError, openai.InternalServerError, ValueError) as e:
-                            rat_log.warning(f"[Fallback] API error or empty answer; trying a plain request ({type(e).__name__}: {str(e)[:300]})")
-                            if "response_format" in api_kwargs: del api_kwargs["response_format"]
+                        if is_local:
+                            answer = ""
+                            finish_reason = None
                             try:
-                                response = client.chat.completions.create(**api_kwargs)
-                                raw_content = response.choices[0].message.content
-                                finish_reason = response.choices[0].finish_reason
-                                answer = raw_content.strip() if raw_content else ""
-                            except Exception as fallback_error:
-                                rat_log.warning(f"   ↳ Fallback failed: {type(fallback_error).__name__}: {str(fallback_error)[:300]}")
+                                answer, finish_reason = local_backend.chat(chat_messages, max_tokens=max_tokens, temperature=0.1)
+                            except Exception as e:
+                                rat_log.error(f"   ↳ Local LLM error: {type(e).__name__}: {str(e)[:300]}")
                                 answer = "error_api"
-                                
-                        except openai.APITimeoutError:
-                            answer = "error_timeout"
-                        except Exception as e:
-                            rat_log.error(f"   ↳ API error: {type(e).__name__}: {str(e)[:300]}")
-                            answer = "error_api"
-                        
+                        else:
+                            answer, finish_reason = self._call_api(client, model_name, chat_messages, max_tokens, is_ollama)
+
                         if not answer or answer in ["error_api", "error_timeout"]:
                             if not answer:
                                 answer = "error_empty"
-                                rat_log.info(f"   ↳ Leere Antwort (finish_reason={finish_reason})")
+                                rat_log.info(f"   ↳ Empty answer (finish_reason={finish_reason})")
                             final_answer = answer
                             rat_log.warning(f"Attempt {attempt+1}/{max_retries} failed with {final_answer}. Retrying...")
                             continue
-                        
+
                         # =========================================================
-                        # 🛡️ DIE ULTRA-STRENGE JSON VALIDIERUNG
+                        # 🛡️ strict JSON validation
                         # =========================================================
                         is_valid = False
                         clean_json_string = ""
                         
                         # 1. ignore everything outside { and }
                         match = re.search(r'\{.*\}', answer, re.DOTALL)
-                        
+
                         if match:
                             json_candidate = match.group(0) # exactly the {...} part
                             try:
@@ -331,8 +320,8 @@ class UniversalLlm(Classifier):
                                     clean_json_string = json.dumps(parsed_dict)
                                     is_valid = True
                             except json.JSONDecodeError:
-                                pass # Syntaxfehler im JSON
-                                
+                                pass # JSON syntax error
+
                         if is_valid:
                             final_answer = clean_json_string
                             break # success (or a final error): leave the retry loop
@@ -348,12 +337,18 @@ class UniversalLlm(Classifier):
                     self.insert_indicator(indicator_name, final_answer, result_id)
                     rat_log.info(f"  └ {model_name} -> {result_id}: {final_answer[:50]}...")
 
+                if is_local:
+                    # unload the model and free the unified memory for the next task
+                    local_backend.unload()
+                    local_backend = None
+                    continue
+
                 # closes the connection right after the 10 items (prevents hanging)
                 try:
                     client.close()
                 except:
                     pass
-                
+
                 if is_ollama:
                     try:
                         requests.post(base_url.replace('/v1', '/api/generate'), json={"model": model_name, "keep_alive": 0}, timeout=10)
@@ -363,7 +358,7 @@ class UniversalLlm(Classifier):
             for result in study_results:
                 result_id = str(result['id'])
                 successful_count = self.db.count_indicators(result_id, self.classifier_id)
-                
+
                 fk_column, _ = self.db._parse_id(result_id)
                 expected_tasks = 0
                 for task in llm_tasks:
@@ -375,17 +370,61 @@ class UniversalLlm(Classifier):
                     elif tt == 'ai_overview' and fk_column == 'result_ai': expected_tasks += 1
                     elif tt == 'ai_source' and fk_column == 'result_ai_source': expected_tasks += 1
                     elif tt == 'chatbot' and fk_column == 'result_chatbot': expected_tasks += 1
-                
+
                 status = f"Progress: {successful_count}/{expected_tasks}"
-                
+
                 if expected_tasks > 0 and successful_count >= expected_tasks:
                     status = "Finished"
                 elif expected_tasks == 0:
                     status = "Finished"
-                
+
                 self.db.update_classification_result(status, result_id, self.classifier_id)
 
             rat_log.info(f"✅ Batch for Study {study_id} finished!")
+
+    def _call_api(self, client, model_name, chat_messages, max_tokens, is_ollama):
+        """Executes one OpenAI-compatible API request. Returns (answer, finish_reason)."""
+        api_kwargs = {
+            "model": model_name,
+            "messages": chat_messages,
+            "temperature": 0.1,
+            "timeout": 30,
+            "response_format": {"type": "json_object"},
+            "max_tokens": max_tokens
+        }
+
+        if is_ollama:
+            api_kwargs["extra_body"] = {"keep_alive": "5m"}
+
+        answer = ""
+        finish_reason = None
+        try:
+            response = client.chat.completions.create(**api_kwargs)
+            raw_content = response.choices[0].message.content
+            finish_reason = response.choices[0].finish_reason
+            answer = raw_content.strip() if raw_content else ""
+            if not answer:
+                raise ValueError("Empty response")
+
+        except (openai.BadRequestError, openai.APIConnectionError, openai.InternalServerError, ValueError) as e:
+            rat_log.warning(f"[Fallback] API error or empty answer; trying a plain request ({type(e).__name__}: {str(e)[:300]})")
+            if "response_format" in api_kwargs: del api_kwargs["response_format"]
+            try:
+                response = client.chat.completions.create(**api_kwargs)
+                raw_content = response.choices[0].message.content
+                finish_reason = response.choices[0].finish_reason
+                answer = raw_content.strip() if raw_content else ""
+            except Exception as fallback_error:
+                rat_log.warning(f"   ↳ Fallback failed: {type(fallback_error).__name__}: {str(fallback_error)[:300]}")
+                answer = "error_api"
+
+        except openai.APITimeoutError:
+            answer = "error_timeout"
+        except Exception as e:
+            rat_log.error(f"   ↳ API error: {type(e).__name__}: {str(e)[:300]}")
+            answer = "error_api"
+
+        return answer, finish_reason
 
     def get_indicators(self, result, helper):
         """Not used in UniversalLlm due to custom classify_results override."""
