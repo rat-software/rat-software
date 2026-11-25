@@ -47,6 +47,9 @@ With `SECURITY_PASSWORD_SALT_PREVIOUS`, a password that only matches with the ol
 and stored again with the new one at the user's next login. Remove the line after a few weeks;
 users who did not log in by then reset their password ("Forgot password" or
 `python reset_rat_password.py`).
+The built-in `fallback-salt` of older versions is always tried as a last resort, also without
+`SECURITY_PASSWORD_SALT_PREVIOUS`, so a forgotten line or a restored old database does not lock users out; a
+different old salt still needs the line.
 
 ## Step 1: stop RAT
 

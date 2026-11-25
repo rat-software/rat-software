@@ -17,10 +17,19 @@ import hmac
 from flask import current_app
 
 
+# The salt of installations that never set one (older versions). Always tried last, also without
+# SECURITY_PASSWORD_SALT_PREVIOUS: forgetting that setting during the update (or restoring an old database copy)
+# must not lock everybody out. The password itself still has to be right.
+LEGACY_SALT = 'fallback-salt'
+
+
 def previous_salts():
     value = current_app.config.get('SECURITY_PASSWORD_SALT_PREVIOUS') or ''
     current = current_app.config.get('SECURITY_PASSWORD_SALT')
-    return [s.strip() for s in value.split(',') if s.strip() and s.strip() != current]
+    salts = [s.strip() for s in value.split(',') if s.strip() and s.strip() != current]
+    if LEGACY_SALT != current and LEGACY_SALT not in salts:
+        salts.append(LEGACY_SALT)
+    return salts
 
 
 def verify_with_previous_salt(user, password):
