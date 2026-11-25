@@ -7,69 +7,6 @@
 
 {% block head %}
 {{ super() }}
-<style>
-  .progress-bar-text {
-    color: white;
-    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.7);
-    font-weight: bold;
-    font-size: 1rem;
-  }
-
-  .extension-box {
-    background-color: #f8f9fa;
-    border: 1px solid #ced4da;
-    border-radius: 8px;
-    padding: 20px;
-    margin-bottom: 20px;
-  }
-
-  .accordion-button:not(.collapsed) .fa-chevron-down {
-    transform: rotate(180deg);
-  }
-  .fa-chevron-down {
-    transition: transform 0.2s ease-in-out;
-  }
-  
-  .config-section-header {
-      cursor: pointer;
-  }
-  
-  .form-label { color: #212529; font-size: 0.95rem; }
-  .form-control, .form-select { font-size: 0.95rem !important; padding: 0.4rem 0.75rem; color: #212529; border: 1px solid #adb5bd; }
-  .form-select { padding-right: 2.25rem; }  /* room for the arrow (the rule above would put it on the text) */
-  .form-text, .text-secondary, .text-muted, .card-body p { color: #343a40 !important; }
-  .form-text { font-size: 0.85rem; }
-  .form-check-label { color: #212529; font-size: 0.95rem; padding-top: 2px; }
-
-  .btn_config:hover { background-color: #2b465d; }
-
-  .tooltip-icon { color: #6c757d; margin-left: 5px; font-size: 0.85rem; cursor: help; }
-
-  #assessment_result_types { padding-left: 0; }
-  #assessment_result_types li { margin-bottom: 0.6rem; }
-  #assessment_result_types li:last-child { margin-bottom: 0; }
-  #assessment_result_types input[type="checkbox"] { margin-right: 0.5rem; cursor: pointer; }
-
-  .floating-save-warning {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 9999;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.2) !important;
-      width: 90%;
-      max-width: 600px;
-      margin: 0 !important;
-  }
-
-  .advanced-options-toolbar {
-      background-color: #e9ecef;
-      border-radius: 6px;
-      padding: 12px 20px;
-      margin-bottom: 25px;
-      border: 1px solid #dee2e6;
-  }
-</style>
 {% endblock %}
 
 {% block content %}
@@ -173,7 +110,7 @@
     <div id="study-setup-area" class="{{ 'collapse' if running }}">
 
     {% if current_user.show_guidance %}
-    <div class="alert alert-info border-info d-flex align-items-center mb-4 shadow-sm" style="background-color: #e9f5ff;">
+    <div class="alert alert-info border-info d-flex align-items-center mb-4 shadow-sm">
       <i class="fa-solid fa-lightbulb fs-3 me-3 text-info"></i>
       <div>
         <h4 class="h6 fw-bold mb-1 text-dark">Need to generate search queries first?</h4>
@@ -193,7 +130,7 @@
       <div class="card-body p-4">
         
       {% if current_user.show_guidance %}
-      <div class="alert alert-secondary border-secondary d-flex align-items-center mb-4 shadow-sm" style="background-color: #f8f9fa;">
+      <div class="alert alert-secondary border-secondary d-flex align-items-center mb-4 shadow-sm">
           <i class="fa-solid fa-plug-circle-check fs-3 me-3 text-secondary"></i>
           <div>
             <h4 class="rat-subcard-title">Standalone Extension Usage</h4>
@@ -347,7 +284,7 @@
                         <span class="badge bg-light text-dark border">{{ q.query }}</span>
                       {% endfor %}
                       {% if total_queries > 5 %}<span class="text-muted small">...</span>{% endif %}
-                      <a href="{{ url_for('queries', id=study.id) }}" class="btn btn-sm btn-outline-secondary ms-2 py-0" style="font-size: 0.75rem;">View All</a>
+                      <a href="{{ url_for('queries', id=study.id) }}" class="btn btn-sm btn-outline-secondary ms-2 py-0 rat-fs-xs">View All</a>
                     </div>
                   </div>
                   {% if imported_engines %}
@@ -467,7 +404,7 @@
                   width of every participant is saved.</span>
               </div>
                       <!-- Live link mode card -->
-                      <div class="card mb-4" id="live-mode-banner-card" style="border: 2px solid #0d6efd; background-color: #f8fbff;">
+                      <div class="card mb-4 rat-info-card" id="live-mode-banner-card">
                         <div class="card-body p-3 d-flex justify-content-between align-items-center">
                           <div>
                             <h4 class="rat-subcard-title">
@@ -999,7 +936,7 @@
 							
 							<div class="mt-1">
 							  {% for rt in c.resulttypes %}
-								<span class="badge bg-light text-secondary border fw-normal" style="font-size: 0.7rem;">
+								<span class="badge bg-light text-secondary border fw-normal rat-fs-xs">
 								  <i class="fa-solid fa-tag me-1"></i>{{ rt.display or rt.name | title }}
 								</span>
 							  {% endfor %}
@@ -1102,7 +1039,7 @@
          
  
       
-      <div id="ui-warning-unsaved-bottom" class="alert alert-warning border-warning d-none align-items-center floating-save-warning" style="background-color: #fff3cd;">
+      <div id="ui-warning-unsaved-bottom" class="alert alert-warning border-warning d-none align-items-center floating-save-warning">
           <i class="fa-solid fa-triangle-exclamation fs-4 me-3 text-warning"></i>
           <div class="text-dark flex-grow-1">
             <strong>You have unsaved changes.</strong> Click "Save Now" to keep them.
@@ -1886,7 +1823,7 @@
         if (noTypesSelected && studyTemplates[selectedMode].showHuman) {
             isLocked = true;
             warningsContainer.innerHTML += `
-                <div class="p-2.5 mb-2 border-0 border-start border-4 border-warning small shadow-sm rounded" style="background-color: #fff3cd; color: #856404;">
+                <div class="p-2.5 mb-2 border-0 border-start border-4 border-warning small shadow-sm rounded" style="background-color: var(--rat-warning-bg); color: var(--rat-warning-text);">
                     <i class="fa-solid fa-triangle-exclamation me-2"></i> <strong>Choose what to assess:</strong> tick at least one result type under <strong>Result types to assess</strong> (step 1) and save. (No types listed there? Upload or collect results first.)
                 </div>`;
         }

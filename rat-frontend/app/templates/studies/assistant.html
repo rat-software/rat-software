@@ -6,26 +6,6 @@
 
 {% block head %}
 {{ super() }}
-<style>
-  .rat-chat { display: flex; flex-direction: column; gap: .75rem; }
-  .rat-msg { display: flex; gap: .6rem; align-items: flex-start; max-width: 92%; }
-  .rat-msg.bot .rat-bubble { background: #f1f3f5; border: 1px solid #dee2e6; }
-  .rat-msg.me { align-self: flex-end; flex-direction: row-reverse; }
-  .rat-msg.me .rat-bubble { background: #0d6efd; color: #fff; }
-  .rat-bubble { border-radius: 14px; padding: .6rem .9rem; line-height: 1.5; }
-  .rat-avatar { width: 34px; height: 34px; border-radius: 50%; background: #212529; flex: 0 0 34px;
-                display: flex; align-items: center; justify-content: center; }
-  .rat-avatar img { width: 24px; }
-  .rat-choices { display: grid; gap: .5rem; margin-left: 42px; }
-  @media (min-width: 768px) { .rat-choices.two { grid-template-columns: 1fr 1fr; } }
-  .rat-choice { text-align: left; border: 1px solid #ced4da; background: #fff; border-radius: 10px; padding: .6rem .8rem; }
-  .rat-choice { transition: border-color var(--rat-dur), box-shadow var(--rat-dur); }
-  .rat-choice:hover, .rat-choice:focus-visible { border-color: var(--rat-primary); box-shadow: inset 0 0 0 9999px var(--rat-hover-bg); }
-  .rat-choice strong { display: block; color: #212529; }
-  .rat-choice span { font-size: .875rem; color: #495057; }
-  .rat-summary li { margin-bottom: .2rem; }
-  @media (max-width: 575.98px) { .rat-choices { margin-left: 0; } .rat-msg { max-width: 100%; } }
-</style>
 {% endblock %}
 
 {% block content %}

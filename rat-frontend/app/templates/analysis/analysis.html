@@ -8,35 +8,6 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@latest/Sortable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/wordcloud2.js/1.2.2/wordcloud2.min.js"></script>
-<style>
-  .card-header {
-    background-color: white;
-    padding-bottom: 0 !important;
-    border-bottom: 1px solid #dee2e6;
-  }
-  .crd-header-title {   /* size, weight and colour: custom.css (card titles) */
-    margin-bottom: 1rem;
-    display: flex;
-    align-items: center;
-  }
-  .card-header-tabs {
-    margin-bottom: -1px;
-    border-bottom: 0;
-  }
-  .nav-link { color: #6c757d; cursor: pointer; }
-  .nav-link:hover { border-color: #e9ecef #e9ecef #dee2e6; }
-  .nav-link.active {
-    color: #000; font-weight: 600; background-color: #fff;
-    border-color: #dee2e6 #dee2e6 #fff;
-  }
-  .drag-handle { cursor: grab; }
-  .drag-handle > .fa-grip-vertical { color: #adb5bd; margin-right: 10px; }   /* only the grip is light, the title is dark */
-  .drag-handle:active { cursor: grabbing; }
-  .sortable-ghost { opacity: 0.4; border: 2px dashed #007bff; background-color: #f8f9fa; }
-  .tooltip-icon { color: #6c757d; margin-left: 8px; font-size: 0.9rem; cursor: help; }
-  
-  .rat-pagination-info { font-size: 0.85rem; font-weight: 600; color: #6c757d; }
-</style>
 {% endblock %}
 
 {% block content %}
@@ -863,7 +834,7 @@
           th.style.cursor = 'pointer';
           th.classList.add('user-select-none');
           if(!th.querySelector('i.fa-sort')) {
-              th.innerHTML += ' <i class="fa-solid fa-sort ms-1 text-muted" style="font-size:0.8em"></i>';
+              th.innerHTML += ' <i class="fa-solid fa-sort ms-1 text-muted rat-fs-xs"></i>';
           }
 
           th.addEventListener('click', () => {

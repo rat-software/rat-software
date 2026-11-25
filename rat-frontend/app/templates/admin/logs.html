@@ -3,20 +3,6 @@
 {% block title %}Logs{% endblock %}
 {% block body_attrs %}data-rat-cards{% endblock %}{# collapsible cards, static/rat-cards.js #}
 {% block head %}{{ super() }}
-<style>
-  .log-table td { vertical-align: top; font-size: .85rem; }
-  .log-table .msg { font-family: SFMono-Regular, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
-  .log-table details pre { font-size: .78rem; margin: .4rem 0 0; white-space: pre-wrap; word-break: break-word; }
-  .log-row-ERROR, .log-row-CRITICAL { background: rgba(220, 53, 69, .06); }
-  .log-row-WARNING { background: rgba(255, 193, 7, .08); }
-  .facet a { text-decoration: none; }
-  .lvl { display: inline-block; padding: .15em .5em; border-radius: .25rem; font-size: .75em; font-weight: 600; line-height: 1.4; }
-  .lvl-DEBUG { background: #e9ecef; color: #495057; }
-  .lvl-INFO { background: #cfe2ff; color: #084298; }
-  .lvl-WARNING { background: #fff3cd; color: #664d03; }
-  .lvl-ERROR { background: #f8d7da; color: #842029; }
-  .lvl-CRITICAL { background: #842029; color: #fff; }
-</style>
 {% endblock %}
 
 {% macro level_badge(level) -%}
