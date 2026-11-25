@@ -19,6 +19,12 @@
 
       <div class="mb-3">
         {{ render_form_errors(login_user_form) }}
+        {% if not login_user_form.form_errors and (login_user_form.email.errors or login_user_form.password.errors) %}
+        <div class="alert alert-danger d-flex align-items-start rat-login-failed" role="alert">
+          <i class="fa-solid fa-circle-exclamation me-2 mt-1" aria-hidden="true"></i>
+          <div><strong>Log-in failed.</strong> Check your e-mail address and password (details below).</div>
+        </div>
+        {% endif %}
       </div>
 
       <div class="mb-3">

@@ -41,6 +41,9 @@ class Config(object):
     # --- reCAPTCHA Configuration ---
     RECAPTCHA_PUBLIC_KEY = os.environ.get('RECAPTCHA_PUBLIC_KEY', '')
     RECAPTCHA_PRIVATE_KEY = os.environ.get('RECAPTCHA_PRIVATE_KEY', '')
+    # Local tests only (set by rat-update-kit/start-local.ps1): the site keys belong to the server's domain, so on
+    # 127.0.0.1 Google gives no answer ("The response parameter is missing"). check-setup fails if it is on elsewhere.
+    RECAPTCHA_DISABLED = os.environ.get('RECAPTCHA_DISABLED', 'False').lower() == 'true'
 
     # --- Email Service (Resend / SMTP) ---
     RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')

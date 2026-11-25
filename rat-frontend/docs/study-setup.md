@@ -2,6 +2,8 @@
 
 After you have [uploaded your results](upload.md), you set up the study in the section **Configuration & Design** of the study page. The box **Ready to start?** at the top of the study page shows what is still missing.
 
+**Collapse what you do not need:** click the heading of a card (or press Enter on it) to collapse or open it; **Expand all** and **Collapse all** are at the top of the page. RAT remembers this in your browser for all your studies, and the dashboard and analysis page work the same way. A collapsed card opens by itself when a field in it needs your attention.
+
 ## Set up with the assistant
 
 **New study** opens a setup assistant (if the [getting-started help](README.md#getting-started) is on). It asks

@@ -366,3 +366,26 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 .rat-turn-user { flex-direction: row-reverse; }
 .rat-turn-user > div { background: #e7f1ff; }
 .rat-turn-bot > div { background: #f8f9fa; border: 1px solid #dee2e6; }
+
+/* Collapsible cards on researcher pages (static/rat-cards.js) */
+.rat-card-toggle { cursor: pointer; position: relative; padding-right: 1.75rem; }
+.rat-card-toggle:focus-visible { outline: 2px solid #0d6efd; outline-offset: 2px; }
+.rat-card-chevron { position: absolute; right: .25rem; top: 50%; transform: translateY(-50%); color: inherit; opacity: .7; font-size: .8rem; transition: transform .15s; }
+.rat-card-closed .rat-card-chevron { transform: translateY(-50%) rotate(-90deg); }
+.card-header.rat-card-toggle:not(.d-flex) { display: flex; align-items: center; }
+.card-header.rat-card-toggle { padding-right: 1rem; }
+.card-header.rat-card-toggle .rat-card-chevron { position: static; transform: none; margin-left: auto; padding-left: .75rem; }
+.rat-card-closed .card-header.rat-card-toggle .rat-card-chevron { transform: rotate(-90deg); }
+.rat-card-closed > :not(.rat-card-path):not(.rat-card-toggle),
+.rat-card-closed .rat-card-path > :not(.rat-card-path):not(.rat-card-toggle) { display: none !important; }
+.rat-card-closed.h-100 { height: auto !important; }
+.rat-card-closed .rat-card-toggle { margin-bottom: 0 !important; border-bottom: 0 !important; }
+@media (prefers-reduced-motion: reduce) { .rat-card-chevron { transition: none; } }
+/* the older Bootstrap-collapsed cards point their arrow the same way */
+[data-bs-toggle="collapse"] > .fa-chevron-down { transition: transform .15s; }
+[data-bs-toggle="collapse"].collapsed > .fa-chevron-down { transform: rotate(-90deg); }
+
+/* Account forms (templates/security/_macros.html): errors must stand out */
+.fs-div .form-control.is-invalid, .fs-div .form-check-input.is-invalid { border-color: #dc3545; border-width: 2px; box-shadow: 0 0 0 .2rem rgba(220, 53, 69, .2); }
+.fs-div .invalid-feedback.fs-error-msg { color: #b02a37; font-size: .95rem; font-weight: 600; }
+#fs-form-errors, .rat-login-failed { border-left: 4px solid #dc3545; }

@@ -256,6 +256,13 @@ sudo systemctl enable --now rat-export-worker.service
   source marker stays with its sentence (before, segments started with "."). A closing offer of more help
   ("Möchtest du mehr über ... erfahren?", "Would you like ...?") is removed as well: such phrases can reveal
   the provider to participants. Only new collections change.
+- **Collapsible cards:** every card with a heading on the study page, the dashboard, the analysis page, the system
+  status, the log page and the export page can be collapsed (click or Enter on its heading; "Expand all" /
+  "Collapse all" at the top). The state is remembered in the browser per kind of page. Participant pages are
+  unchanged.
+- **Account forms:** a wrong password or another form error is shown clearly (red box above the form, red frame
+  and message at the field). `RECAPTCHA_DISABLED=true` switches reCAPTCHA off for **local tests only** (the
+  keys belong to the server's domain); `check-setup` fails if it is set on a server.
 - **Python packages:** all requirement files (frontend, storage, backend and its parts) now pin the same,
   newer versions of aiohttp 3.14.5, cryptography 50.0.2, lxml 6.1.3, pillow 12.3.0, pyasn1 0.6.5,
   pyOpenSSL 26.4.0, urllib3 2.8.0 and yarl 1.25.1 (before, the files disagreed). Run `pip install -r` for each
