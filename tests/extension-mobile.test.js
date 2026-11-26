@@ -63,9 +63,11 @@ describe('phone emulation in the background worker', () => {
 
     test('the tab is a phone before the search page is loaded', () => {
         const start = bg.indexOf('const phone = engineDevice(engineConfig);');
-        const part = bg.slice(start, start + 900);
+        const part = bg.slice(start, start + 1600);
         expect(part).toContain('phone ? "about:blank" : entryUrl');
-        expect(part.indexOf('await emulatePhone(tabId, phone)')).toBeLessThan(part.indexOf('chrome.tabs.update(tabId, { url: entryUrl })'));
+        expect(part.indexOf('await emulatePhone(tabId, phone, task.config)')).toBeGreaterThan(-1);
+        expect(part.indexOf('await emulatePhone(tabId, phone, task.config)')).toBeLessThan(part.indexOf('chrome.tabs.update(tabId, { url: entryUrl })'));
+        expect(part.indexOf('await applySettingsCookie(tabId, engineConfig, task.config)')).toBeLessThan(part.indexOf('chrome.tabs.update(tabId, { url: entryUrl })'));
     });
 
     test('emulation sets screen, touch and user agent with client hints', () => {

@@ -227,7 +227,9 @@
     "pagination": {
       "nextButton": "a.sb_fullnpl, a.sb_halfnext, a.sb_pagN, a[title=\"Nächste Seite\"], a[title=\"Page suivante\"], a[title=\"Pagina successiva\"], a[title=\"Next page\"]",
       "fallbackActiveSibling": ".sb_pagS",
-      "followHref": true
+      "followHref": true,
+      "nextUrlParam": "first",
+      "nextUrlStep": 10
     },
     "organic": {
       "mainCol": "#b_results, #b_pole, #b_topw, #b_context",

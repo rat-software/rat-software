@@ -628,15 +628,53 @@ async function forceLightScheme(tabId) {
     } catch (e) { /* the page keeps the browser's setting */ }
 }
 
-async function emulatePhone(tabId, device) {
+/**
+ * The browser language of the study's language and country, e.g. "en-US,en;q=0.9" for English / USA (codes as the
+ * engines use them: "en", "en_US", "us", "us-en"). Phone sites such as m.youtube.com drop the language and country
+ * of the address and go by the browser instead (local test 2026-11-26: English / USA came out German).
+ */
+function acceptLanguageFor(taskConfig) {
+    const lang = String((taskConfig && taskConfig.langCode) || "").split(/[_-]/)[0].toLowerCase();
+    if (!/^[a-z]{2,3}$/.test(lang)) return null;
+    const region = String((taskConfig && taskConfig.countryCode) || "").split(/[_-]/)[0].toUpperCase();
+    return /^[A-Z]{2}$/.test(region) ? `${lang}-${region},${lang};q=0.9` : `${lang},${lang};q=0.9`;
+}
+
+/**
+ * Engines whose phone site keeps its settings in a cookie (request.features.settingsCookie, YouTube: PREF with hl and
+ * gl): the language and country of the study are written into it; other entries of the cookie stay as they are.
+ */
+async function applySettingsCookie(tabId, engineConfig, taskConfig) {
+    const rule = engineConfig.request && engineConfig.request.features && engineConfig.request.features.settingsCookie;
+    if (!rule || !taskConfig) return;
+    const want = {};
+    for (const [key, source] of Object.entries(rule.keys || {})) {
+        let v = source === "language" ? taskConfig.langCode : (source === "country" ? taskConfig.countryCode : null);
+        if (!v) continue;
+        v = String(v).split(/[_-]/)[0];
+        want[key] = source === "country" ? v.toUpperCase() : v.toLowerCase();
+    }
+    if (!Object.keys(want).length) return;
+    try {
+        const { cookies } = await cdpSend(tabId, "Network.getCookies", { urls: [rule.url] });
+        const old = (cookies || []).find(c => c.name === rule.name);
+        const parts = new URLSearchParams(old ? old.value : "");
+        Object.entries(want).forEach(([k, v]) => parts.set(k, v));
+        await cdpSend(tabId, "Network.setCookie", { name: rule.name, value: decodeURIComponent(parts.toString()), domain: rule.domain,
+            path: "/", secure: true, expires: Math.floor(Date.now() / 1000) + 365 * 24 * 3600 });
+    } catch (e) { /* the site keeps its own settings */ }
+}
+
+async function emulatePhone(tabId, device, taskConfig) {
     await cdpAttach(tabId);
     await forceLightScheme(tabId);              // before the first request: also sent as a client hint
     const { ua, major } = phoneUserAgent(device);
+    const acceptLanguage = acceptLanguageFor(taskConfig);
     await cdpSend(tabId, "Emulation.setDeviceMetricsOverride", {
         width: device.width || 412, height: device.height || 915, deviceScaleFactor: device.scale || 2, mobile: true });
     await cdpSend(tabId, "Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
     await cdpSend(tabId, "Emulation.setUserAgentOverride", {
-        userAgent: ua, platform: "Android",
+        userAgent: ua, platform: "Android", ...(acceptLanguage ? { acceptLanguage } : {}),
         userAgentMetadata: {
             brands: [{ brand: "Chromium", version: major }, { brand: "Google Chrome", version: major }, { brand: "Not=A?Brand", version: "24" }],
             fullVersion: `${major}.0.0.0`, platform: "Android", platformVersion: `${device.platformVersion || "14"}.0.0`,
@@ -1086,8 +1124,9 @@ async function processNextTask(sessionId) {
         await updateSession(sessionId, s => { s.activeTabId = tabId; });
         if (phone) {
             // before the first request: the search engine must see a phone from the start
-            await emulatePhone(tabId, phone);
-            log(`📱 PHONE: ${phone.model || "phone"}, ${phone.width || 412} px wide. Keep the debugging bar open.`);
+            await emulatePhone(tabId, phone, task.config);
+            await applySettingsCookie(tabId, engineConfig, task.config);
+            log(`📱 PHONE: ${phone.model || "phone"}, ${phone.width || 412} px wide${acceptLanguageFor(task.config) ? ", language " + acceptLanguageFor(task.config).split(",")[0] : ""}. Keep the debugging bar open.`);
             await chrome.tabs.update(tabId, { url: entryUrl });
         }
 
@@ -1593,10 +1632,13 @@ async function preparePage(tabId, engineConfig, settings, log) {
 
 async function goToNextPage(tabId, engineConfig, settings, task, idx, currentPage, sessionId) {
     const infinite = engineConfig.selectors.pagination && engineConfig.selectors.pagination.type === "infinite_scroll";
-    if (settings.behavior.trustedInput && !infinite) {
+    const pg = engineConfig.selectors.pagination || {};
+    // followHref engines (Bing on phones) open the link's address: the content script does that below
+    if (settings.behavior.trustedInput && !infinite && !pg.followHref) {
         const r = await sendToTab(tabId, { action: "GET_NEXT_RECT", payload: { config: engineConfig } }, 15000);
         if (r && r.isCaptcha) return { isCaptcha: true };
-        if (r && r.found === false) return { success: false };
+        // no "next" link: engines that page by address (Google on phones) go on there, the others are done
+        if (r && r.found === false && !pg.nextUrlParam) return { success: false };
         if (r && r.found && r.rect) {
             task.resume = r.href ? { page: currentPage + 1, url: r.href } : null;
             await persistTask(sessionId, idx, task);

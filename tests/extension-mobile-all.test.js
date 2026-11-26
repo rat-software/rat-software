@@ -120,3 +120,41 @@ describe('app sheets on phone pages', () => {
         expect(fn).not.toMatch(/\.click\(/);
     });
 });
+
+describe('language and country on phone pages (local test 2026-11-26: English / USA)', () => {
+    const bg = read('background.js');
+    const fn = (name) => {
+        const start = bg.indexOf(`function ${name}(`);
+        let depth = 0, i = bg.indexOf('{', start);
+        for (; i < bg.length; i++) { if (bg[i] === '{') depth++; else if (bg[i] === '}' && --depth === 0) break; }
+        return new Function(`${bg.slice(start, i + 1)}; return ${name};`)();
+    };
+    const acceptLanguageFor = fn('acceptLanguageFor');
+
+    test('the browser language follows the study, in the codes of every engine', () => {
+        expect(acceptLanguageFor({ langCode: 'en', countryCode: 'us' })).toBe('en-US,en;q=0.9');            // Google, Bing
+        expect(acceptLanguageFor({ langCode: 'en_US', countryCode: 'us-en' })).toBe('en-US,en;q=0.9');      // DuckDuckGo
+        expect(acceptLanguageFor({ langCode: 'de', countryCode: 'de' })).toBe('de-DE,de;q=0.9');
+        expect(acceptLanguageFor({ langCode: 'fr' })).toBe('fr,fr;q=0.9');
+        expect(acceptLanguageFor({})).toBeNull();
+        expect(bg).toContain('...(acceptLanguage ? { acceptLanguage } : {})');
+    });
+
+    test('YouTube (mobile) keeps language and country in its settings cookie (m.youtube.com drops gl and hl)', () => {
+        expect(engine('youtube_mobile.json').request.features.settingsCookie).toEqual({
+            url: 'https://m.youtube.com', name: 'PREF', domain: '.youtube.com', keys: { hl: 'language', gl: 'country' } });
+        const apply = bg.slice(bg.indexOf('async function applySettingsCookie'), bg.indexOf('async function emulatePhone'));
+        expect(apply).toContain('new URLSearchParams(old ? old.value : "")');                 // other entries stay
+        expect(apply).toContain('"Network.setCookie"');
+    });
+
+    test('no "next" link: engines that page by address go on, also with trusted input', () => {
+        const nav = bg.slice(bg.indexOf('async function goToNextPage'));
+        expect(nav).toContain('if (r && r.found === false && !pg.nextUrlParam) return { success: false };');
+        expect(nav).toContain('if (settings.behavior.trustedInput && !infinite && !pg.followHref)');
+    });
+
+    test('Bing (mobile): a short page without "next" link goes on by address', () => {
+        expect(engine('bing_mobile.json').selectors.pagination).toMatchObject({ followHref: true, nextUrlParam: 'first', nextUrlStep: 10 });
+    });
+});

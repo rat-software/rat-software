@@ -25,7 +25,16 @@
     },
     "features": {
       "requiresUuleEncoding": false,
-      "urlDecodingMethod": "none"
+      "urlDecodingMethod": "none",
+      "settingsCookie": {
+        "url": "https://m.youtube.com",
+        "name": "PREF",
+        "domain": ".youtube.com",
+        "keys": {
+          "hl": "language",
+          "gl": "country"
+        }
+      }
     },
     "supportedCountries": [
       {
