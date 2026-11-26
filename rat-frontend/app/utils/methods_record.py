@@ -198,6 +198,7 @@ DESCRIPTIONS = {
     'Participant Excluded': '1 = the researchers excluded this participant (see sheet Participants).',
     'Question': 'Question text.', 'Question Position': 'Order of the question.', 'Question Type': 'Answer format.',
     'Answer': 'The answer (label of the chosen option, number or text).',
+    'Answer Value': 'The stored value of the answer (value of the chosen option; multiple choice: values joined by commas; slider number or text).',
     'Status Code': '0 = assigned, not answered; 1 = answered; 2 = skipped.', 'Timestamp': 'Time of the answer.',
     'Participant ID': 'Id of the participant in RAT.', 'Panel': 'Panel the participant came from.',
     'Link Parameters': 'All parameters of the invitation link (JSON).', 'Joined': 'Time the participant joined.',

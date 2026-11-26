@@ -33,6 +33,10 @@ The ZIP file contains:
 | `archive/` | Only if selected: screenshots and source code, with `archive/index.csv`. |
 | `README.txt` | A short description of the files. |
 
+In the sheet "Assessments", **Answer** is what participants chose as they saw it (the label of the answer;
+multiple choice: the labels separated by commas), and **Answer Value** is the stored value (e.g. `4` on a 1 to 5
+scale), which you use for calculations. For text and slider questions both columns are the same.
+
 Excluded participants stay in the export. Their answers are marked in the sheets "Assessments" and
 "Participants" (columns "Participant Excluded" and "Excluded" with the reason), so you can filter them out.
 

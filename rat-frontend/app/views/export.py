@@ -367,6 +367,19 @@ def build_export_zip(study, sheet_keys, path, progress=None, include_archive=Fal
     return written
 
 
+LABELLED_TYPES = ('true_false', 'likert_scale', 'multiple_choice')
+
+
+def answer_label(labels, question_id, display, value):
+    """The label participants saw for a stored answer; the value itself for text, sliders and unknown values."""
+    if value is None or display not in LABELLED_TYPES:
+        return value
+    options = labels.get(question_id, {})
+    if display == 'multiple_choice':
+        return ', '.join(options.get(v, v) for v in str(value).split(',') if v != '')
+    return options.get(str(value), value)
+
+
 class StudyReport:
     """
     Builds the sheets of the Excel report of one study. Everything is computed on first use only,
@@ -514,20 +527,23 @@ class StudyReport:
             participant_study.c.study == self.id).first() is not None
         participant_col = ("p.name AS participant_name, p.external_id AS panel_id, "
                            "CASE WHEN p.excluded THEN 1 ELSE 0 END AS participant_excluded,") if has_participants else ""
-        types_with_labels = "'true_false', 'likert_scale', 'multiple_choice', 'single_choice'"
+        # "Answer" is the label participants saw (multiple choice: labels joined), "Answer Value" the stored value
+        # (option value, slider number or text). The label is looked up per question below.
         base_columns = f"""
             {participant_col}
             q.title AS question_title,
             q.position AS question_position,
             qt.name AS question_type,
-            CASE WHEN qt.name IN ({types_with_labels}) THEN COALESCE(o.label, a.value) ELSE a.value END AS answer,
+            a.value AS answer,
+            a.value AS answer_value,
             COALESCE(a.status, 0) AS assessment_status,
-            a.created_at
+            a.created_at,
+            q.id AS question_id,
+            qt.display AS question_display
         """
         common_joins = """
             JOIN question q ON a.question = q.id
             LEFT JOIN participant p ON a.participant = p.id
-            LEFT JOIN option o ON a.question = o.question AND a.value = o.value
             LEFT JOIN questiontype qt ON q.question_type = qt.id
         """
         blocks = [
@@ -562,9 +578,25 @@ class StudyReport:
                   'SERP Page', 'Source Domain', 'Source URL', 'Source ID']
         if has_participants:
             labels += ['Participant Name', 'Panel ID', 'Participant Excluded']
-        labels += ['Question', 'Question Position', 'Question Type', 'Answer', 'Status Code', 'Timestamp']
-        df = pd.DataFrame.from_records(self._rows(sql), columns=labels).drop_duplicates()
+        labels += ['Question', 'Question Position', 'Question Type', 'Answer', 'Answer Value', 'Status Code', 'Timestamp',
+                   '_question_id', '_display']
+        df = pd.DataFrame.from_records(self._rows(sql), columns=labels)
+        df['Answer'] = [answer_label(self.option_labels, qid, display, value)
+                        for qid, display, value in zip(df['_question_id'], df['_display'], df['Answer Value'])]
+        df = df.drop(columns=['_question_id', '_display'])
         return fill_serp_queries(df, self.serp_to_query, self.query_map)
+
+    @property
+    def option_labels(self):
+        """{question id: {option value: label}} of the answer options of the study's questions."""
+        def compute():
+            out = {}
+            for qid, value, label in self._rows(
+                    "SELECT o.question, o.value, o.label FROM option o JOIN question q ON o.question = q.id "
+                    "WHERE q.study = :study_id"):
+                out.setdefault(qid, {})[str(value)] = label
+            return out
+        return self._cached('option_labels', compute)
 
     def search_results(self):
         sql = """

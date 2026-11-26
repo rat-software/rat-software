@@ -972,6 +972,7 @@ def study(id):
     return render_template('studies/study.html', study=study, participant_text_sources=participant_text_sources,
                            ready_items=ready_items, ready_summary=readiness_summary(study, ready_items),
                            needed_types=needed_types, assess_pages=assess_pages, save_deadline=save_deadline(study),
+                           question_counts=question_counts(study),
                            save_pages_days=app.config.get('SAVE_PAGES_DAYS', 14), now=datetime.now(),
                            participant_text_catalogs=participant_text_catalogs,
                            participant_text_groups=participant_text_groups,  
@@ -1002,29 +1003,11 @@ def _form_error_text(form):
     return 'Settings not saved. Please correct: ' + ' | '.join(parts) if parts else 'Settings not saved. Please try again.'
 
 
-SURVEY_TYPES = {'short_text', 'long_text', 'single_choice', 'multiple_choice', 'likert_scale', 'scale_number', 'heading'}
-SURVEY_MAX_CHARS = 200_000
-
-
-def check_survey_json(value):
-    """The questionnaire as stored (JSON list of questions) or '' for none; raises ValueError with a reason."""
-    value = (value or '').strip()
-    if not value or value == '[]':
-        return ''
-    if len(value) > SURVEY_MAX_CHARS:
-        raise ValueError('The questionnaire is too large.')
-    try:
-        questions = json.loads(value)
-    except ValueError:
-        raise ValueError('The questionnaire is not valid JSON.')
-    if not isinstance(questions, list):
-        raise ValueError('The questionnaire must be a list of questions.')
-    for i, q in enumerate(questions, 1):
-        if not isinstance(q, dict) or not str(q.get('title') or '').strip():
-            raise ValueError(f'Question {i} has no text.')
-        if q.get('type') not in SURVEY_TYPES:
-            raise ValueError(f'Question {i} has an unknown type.')
-    return value
+def question_counts(study):
+    """Number of questions per set for the study page (main questions, pre- and post-survey)."""
+    from ..utils import questions as qs
+    return {'main': len(study.questions), 'pre': len(qs.survey_questions(study, 'pre')),
+            'post': len(qs.survey_questions(study, 'post'))}
 
 
 @app.route('/study/<id>/survey/<kind>', methods=['POST'])
@@ -1032,24 +1015,21 @@ def check_survey_json(value):
 @study_access_required()
 def save_survey(id, kind):
     """
-    Save the pre- or post-survey of a study directly from its dialog on the study page (no second save of the
-    study settings needed). Body: {"survey": "<JSON list of questions>"}; an empty value removes the survey.
+    Save the pre- or post-survey of a study as a JSON text (kept for scripts; the study page uses the shared
+    question editor, see views/question.py). Body: {"survey": "<JSON list>", "delete_answered": false}.
     """
+    from ..utils import questions as qs
     if kind not in ('pre', 'post'):
         abort(404)
     study = Study.query.get_or_404(id)
+    body = request.get_json(silent=True) or {}
     try:
-        value = check_survey_json((request.get_json(silent=True) or {}).get('survey'))
+        saved = qs.save_survey(study, kind, qs.from_text(body.get('survey'), kind), bool(body.get('delete_answered')))
     except ValueError as e:
+        db.session.rollback()
         return jsonify({'ok': False, 'error': str(e)}), 400
-    if kind == 'pre':
-        study.pre_survey_json = value
-    else:
-        study.post_survey_json = value
-    db.session.commit()
-    count = len(json.loads(value)) if value else 0
-    current_app.logger.info('Study %s: %s-survey saved (%s question(s))', study.id, kind, count)
-    return jsonify({'ok': True, 'count': count})
+    current_app.logger.info('Study %s: %s-survey saved (%s question(s))', study.id, kind, len(saved))
+    return jsonify({'ok': True, 'count': len(saved)})
 
 
 @app.route('/study/<id>/update_settings', methods=['POST'])
@@ -1153,8 +1133,7 @@ def update_study_settings(id):
                 
             study.show_description_after_join = form.show_description_after_join.data
             study.participant_description = form.participant_description.data
-            study.pre_survey_json = form.pre_survey_json.data
-            study.post_survey_json = form.post_survey_json.data
+            # the pre- and post-survey are saved from the question editor (views/question.py), not here
             study.completion_text = form.completion_text.data
         
         url_warning = None

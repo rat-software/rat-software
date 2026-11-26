@@ -88,6 +88,9 @@ STUDY_GET_ROUTES = [
     '/study/{sid}/question/new',
     '/study/{sid}/questions/export',
     '/study/{sid}/questions/import',
+    '/study/{sid}/question-set/main',
+    '/study/{sid}/question-set/pre',
+    '/study/{sid}/question-set/post/export',
     '/study/{sid}/filters',
     '/study/{sid}/participants',
     '/study/{sid}/preview/welcome',
@@ -103,6 +106,11 @@ class TestOtherUserIsForbidden:
     @pytest.mark.parametrize('route', STUDY_GET_ROUTES)
     def test_get_routes(self, other_client, study_id, route):
         r = other_client.get(route.format(sid=study_id))
+        assert r.status_code == 403, route
+
+    @pytest.mark.parametrize('route', ['/study/{sid}/question-set/main', '/study/{sid}/question-set/pre/import'])
+    def test_question_editor_posts(self, other_client, study_id, route):
+        r = other_client.post(route.format(sid=study_id), json={'questions': [], 'data': []})
         assert r.status_code == 403, route
 
     def test_close_study_does_not_archive(self, other_client, app, study_id):

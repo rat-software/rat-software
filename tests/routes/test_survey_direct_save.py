@@ -1,5 +1,5 @@
 """
-Questionnaires (pre-/post-survey) are saved directly from their dialog (local test 2026-11-25: they were only kept
+Questionnaires (pre-/post-survey) are saved directly (endpoint kept; the page uses the shared editor) from their dialog (local test 2026-11-25: they were only kept
 in a hidden field until "Save Study Configurations", and closing the dialog discarded changes without asking).
 """
 import json
@@ -58,12 +58,20 @@ def test_unknown_kind(auth_client, study_id):
     assert _post(auth_client, study_id, 'middle', '').status_code == 404
 
 
-def test_page_uses_the_direct_save(auth_client, study_id):
+def test_page_uses_the_shared_question_editor(auth_client, study_id):
+    # since 2026-11-26 the surveys and the main questions share one dialog that saves at once
     html = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
-    assert f'/study/{study_id}/survey/__kind__' in html
-    assert 'Save questionnaire' in html and 'Apply (then save the study)' not in html
-    assert "addEventListener('hide.bs.modal'" in html and 'Discard the changes to this questionnaire?' in html
-    assert 'window.ratSettingsSaved = (name, value) =>' in html
+    assert f'/study/{study_id}/question-set/__kind__' in html and 'rat-question-editor.js' in html
+    assert 'Save questions' in html and 'Apply (then save the study)' not in html
+    for kind in ('main', 'pre', 'post'):
+        assert f'data-rat-questions="{kind}"' in html and f'data-rat-question-count="{kind}"' in html
+    assert 'pre_survey_hidden' not in html and 'surveyBuilderModal' not in html
+
+
+def test_editor_script_asks_before_discarding():
+    src = open(os.path.join(os.path.dirname(__file__), '..', '..', 'rat-frontend', 'app', 'static',
+                            'rat-question-editor.js'), encoding='utf-8').read()
+    assert "addEventListener('hide.bs.modal'" in src and 'Discard the changes to these questions?' in src
 
 
 @pytest.mark.skipif(shutil.which('node') is None, reason='node is not installed')

@@ -106,8 +106,8 @@ The language of buttons and hints and the title participants see are set elsewhe
 Most settings on the study page are kept only after you click **Save Study Configurations** at the bottom of the page.
 
 - When you have unsaved changes, a bar says "You have unsaved changes". Click **Save Now**.
-- If you click a link that leaves the page (e.g. **Add Main Question**), RAT asks first. Choose **Save and continue**, **Leave without saving** or **Stay here**.
-- The pre-survey and post-survey editors and **Edit participant texts** only take over your changes into the page. Click **Save Study Configurations** afterwards.
-- Questions and URL filters are saved on their own pages (**Create question**, **Save Filters**).
+- If you click a link that leaves the page (e.g. **Pretest**), RAT asks first. Choose **Save and continue**, **Leave without saving** or **Stay here**.
+- **Edit participant texts** only takes over your changes into the page. Click **Save Study Configurations** afterwards.
+- The main questions and both surveys are saved from their dialog (**Save questions**, see [Questions and surveys](questionnaire.md)). URL filters are saved on their own page (**Save Filters**).
 
 If participants have already answered, changes to questions, result types or limits apply only to answers given from now on. Results that no longer fit the new settings are removed from the participants' open work. Note such changes in your methods section.
