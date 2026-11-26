@@ -94,6 +94,8 @@ if (!window.ratListenerAdded) {
         }
         
         if (msg.action === "GET_DIMENSIONS") {
+            // phone pages: an "open in the app" sheet with a dark backdrop must not cover the screenshot
+            if (config && config.device && config.device.type === "mobile") clearAppSheets();
             if (config && config.behavior && config.behavior.stickyHeaderSelectors) {
                 const style = document.createElement('style');
                 style.innerHTML = config.behavior.stickyHeaderSelectors.join(', ') + ` { position: absolute !important; }`;
@@ -109,6 +111,39 @@ if (!window.ratListenerAdded) {
             return true;
         }
     });
+
+    /**
+     * Phone pages (local test 2026-11-26, Bing mobile): a bottom sheet "Weiter in ... Microsoft Bing-App [Öffnen] /
+     * Browser [Weiter]" with a dark backdrop covered the result page in the screenshot. Fixed elements that offer
+     * an app are hidden, and so is a fixed backdrop without text that covers the window; nothing is clicked (a link
+     * could leave the page). A scroll lock the sheet set is lifted. Returns the number of hidden elements.
+     */
+    function clearAppSheets() {
+        const APP = /Weiter in|Fortfahren in|Continue in|Open in|Öffnen in|In der App|in the app|-App\b|\bApp\b/;
+        const vw = window.innerWidth, vh = window.innerHeight;
+        const fixed = [...document.body.querySelectorAll('*')].filter(el => {
+            const p = getComputedStyle(el).position;
+            return (p === 'fixed' || p === 'sticky') && isVisible(el);
+        });
+        const outer = fixed.filter(el => !fixed.some(o => o !== el && o.contains(el)));
+        let hidden = 0;
+        for (const el of outer) {
+            const text = (el.innerText || "").replace(/\s+/g, " ").trim();
+            const r = el.getBoundingClientRect();
+            const appSheet = text.length > 0 && text.length < 300 && APP.test(text);
+            const backdrop = !text && r.width >= vw * 0.9 && r.height >= vh * 0.6;
+            if (appSheet || backdrop) {
+                el.style.setProperty('display', 'none', 'important');
+                hidden++;
+            }
+        }
+        if (hidden) {
+            [document.documentElement, document.body].forEach(n => {
+                if (getComputedStyle(n).overflow === 'hidden') n.style.setProperty('overflow', 'visible', 'important');
+            });
+        }
+        return hidden;
+    }
 
     // --- ENHANCED HUMAN ACTIONS ---
     // --- TARGET FINDING (used by the background script for trusted clicks) ---

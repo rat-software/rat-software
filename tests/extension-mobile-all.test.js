@@ -99,3 +99,24 @@ describe('light design', () => {
         expect(a * 10000 + b * 100 + c).toBeGreaterThanOrEqual(20600);
     });
 });
+
+describe('app sheets on phone pages', () => {
+    // local test 2026-11-26: Bing (mobile) showed "Weiter in ... Microsoft Bing-App / Browser" over a dark backdrop
+    const content = read('content.js');
+    const fn = content.slice(content.indexOf('function clearAppSheets()'), content.indexOf('// --- ENHANCED HUMAN ACTIONS ---'));
+
+    test('hidden right before the screenshot, only for phone engines', () => {
+        const dims = content.slice(content.indexOf('if (msg.action === "GET_DIMENSIONS")'));
+        expect(dims.indexOf('if (config && config.device && config.device.type === "mobile") clearAppSheets();'))
+            .toBeLessThan(dims.indexOf('sendResponse({ width:'));
+    });
+
+    test('app offers and an empty backdrop are hidden; nothing is clicked', () => {
+        const APP = new RegExp(fn.match(/const APP = \/(.*)\/;/)[1]);
+        ['Weiter in... Microsoft Bing-App Öffnen Browser Weiter', 'Open in app', 'Continue in the YouTube App']
+            .forEach(t => expect(APP.test(t)).toBe(true));
+        ['Alle Web Mode KI-Modus Shopping Bilder Videos', 'Weiter', 'Apps', 'Happy'].forEach(t => expect(APP.test(t)).toBe(false));
+        expect(fn).toContain("!text && r.width >= vw * 0.9 && r.height >= vh * 0.6");
+        expect(fn).not.toMatch(/\.click\(/);
+    });
+});
