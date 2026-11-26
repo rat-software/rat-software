@@ -288,27 +288,71 @@
         return new bootstrap.Tooltip(el, { trigger: 'hover focus' });
       })
 
-      // Help buttons (help() in app/utils/help_texts.py): click or tap opens the text with a
-      // "Learn more" link; a second click, Escape or a click elsewhere closes it; only one is open at a time
-      document.querySelectorAll('.rat-help[data-bs-toggle="popover"]').forEach(el => {
+      // Help buttons (help() in app/utils/help_texts.py), the text with a "Learn more" link:
+      // - mouse: resting on the "?" for a moment shows it as a preview; it stays while the pointer is on the "?" or
+      //   on the text (so the link can be reached) and closes when the pointer leaves both
+      // - click or tap pins it (works on tablets too); a second click, Escape or a click elsewhere closes it
+      // - keyboard: focus shows the preview, Enter pins it
+      // Only one is open at a time.
+      const RAT_HELP = '.rat-help[data-bs-toggle="popover"]';
+      const helpPop = el => bootstrap.Popover.getInstance(el);
+      const helpOpen = el => el.hasAttribute('aria-describedby');
+      let helpShowTimer = null, helpHideTimer = null;
+      function helpHide(el) { el.dataset.ratPinned = ''; helpPop(el)?.hide(); }
+      function helpHideOthers(el) { document.querySelectorAll(RAT_HELP).forEach(o => { if (o !== el && helpOpen(o)) helpHide(o); }); }
+      function helpShow(el, pinned) {
+        clearTimeout(helpHideTimer);
+        helpHideOthers(el);
+        if (pinned) el.dataset.ratPinned = '1';
+        if (!helpOpen(el)) helpPop(el)?.show();
+      }
+      function helpLeaveSoon(el) {
+        clearTimeout(helpShowTimer);
+        clearTimeout(helpHideTimer);
+        helpHideTimer = setTimeout(() => {
+          const tip = helpPop(el)?.tip;
+          if (el.dataset.ratPinned || el.matches(':hover') || (tip && tip.matches(':hover'))) return;
+          if (document.activeElement === el && el.matches(':focus-visible')) return;
+          helpHide(el);
+        }, 250);
+      }
+      document.querySelectorAll(RAT_HELP).forEach(el => {
         new bootstrap.Popover(el, { trigger: 'manual', html: true, placement: 'auto', container: 'body' });
+        el.addEventListener('pointerenter', e => {
+          if (e.pointerType !== 'mouse') return;                     // touch: tap only
+          clearTimeout(helpHideTimer); clearTimeout(helpShowTimer);
+          helpShowTimer = setTimeout(() => helpShow(el, false), 400);
+        });
+        el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') helpLeaveSoon(el); });
+        el.addEventListener('focus', () => { if (el.matches(':focus-visible')) helpShow(el, false); });
+        el.addEventListener('blur', () => helpLeaveSoon(el));
+        // the pointer on the text keeps it open
+        el.addEventListener('shown.bs.popover', () => {
+          const tip = helpPop(el)?.tip;
+          if (!tip || tip.dataset.ratHover) return;
+          tip.dataset.ratHover = '1';
+          tip.addEventListener('pointerenter', () => clearTimeout(helpHideTimer));
+          tip.addEventListener('pointerleave', () => helpLeaveSoon(el));
+        });
+        el.addEventListener('hidden.bs.popover', () => { el.dataset.ratPinned = ''; });
       });
       // Caught on the window in the capture phase: Bootstrap handles clicks for collapsible card headers on
       // the document in the capture phase, so a help button inside such a header would otherwise also open
       // or close the card.
       window.addEventListener('click', e => {
-        const el = e.target.closest && e.target.closest('.rat-help[data-bs-toggle="popover"]');
+        const el = e.target.closest && e.target.closest(RAT_HELP);
         if (!el) return;
         e.preventDefault(); e.stopPropagation();
-        document.querySelectorAll('.rat-help[aria-describedby]').forEach(o => { if (o !== el) bootstrap.Popover.getInstance(o)?.hide(); });
-        bootstrap.Popover.getInstance(el)?.toggle();
+        clearTimeout(helpShowTimer);
+        if (helpOpen(el) && el.dataset.ratPinned) helpHide(el);      // second click closes
+        else helpShow(el, true);                                    // a preview or a closed one: pin it
       }, true);
       document.addEventListener('click', e => {
         if (e.target.closest('.popover')) return;
-        document.querySelectorAll('.rat-help[aria-describedby]').forEach(o => bootstrap.Popover.getInstance(o)?.hide());
+        document.querySelectorAll(RAT_HELP).forEach(o => { if (helpOpen(o)) helpHide(o); });
       });
       document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') document.querySelectorAll('.rat-help[aria-describedby]').forEach(o => bootstrap.Popover.getInstance(o)?.hide());
+        if (e.key === 'Escape') document.querySelectorAll(RAT_HELP).forEach(o => { if (helpOpen(o)) helpHide(o); });
       });
 
       // Functions for handling loading state

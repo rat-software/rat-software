@@ -228,7 +228,10 @@ def help_text(key):
 
 
 def help_button(key, label=None):
-    """A small question-mark button: tap or click shows the text and a "Learn more" link."""
+    """
+    A small question-mark button with the text and a "Learn more" link: resting on it with the mouse shows a preview,
+    a click or tap pins it (templates/master.html).
+    """
     text, target = HELP[key]
     body = str(escape(text))
     if target:
