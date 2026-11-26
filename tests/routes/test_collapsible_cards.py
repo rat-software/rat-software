@@ -65,3 +65,15 @@ def test_opening_a_card_does_not_highlight_its_content():
 def test_a_link_into_a_collapsed_card_opens_it():
     js = open(os.path.join(STATIC, 'rat-cards.js'), encoding='utf-8').read()
     assert "window.addEventListener('hashchange', revealHash);" in js
+
+
+def test_tour_waits_for_the_scroll_before_placing_the_hint():
+    """
+    Local test 2026-11-26: the tour scrolled to a card and right back up. The hint was shown after a fixed delay and
+    the page was scrolled to it before Bootstrap had placed it (still at the top of the page).
+    """
+    tour = open(os.path.join(STATIC, 'rat-tour.js'), encoding='utf-8').read()
+    assert 'function scrollSettled()' in tour and 'scrollSettled().then(' in tour
+    assert "addEventListener('shown.bs.popover'" in tour                    # scroll to the hint only once placed
+    assert tour.index("addEventListener('shown.bs.popover'") < tour.index('tip.scrollIntoView')
+    assert 'mine !== run' in tour                                           # a quick "Next" cancels the older step

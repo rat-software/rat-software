@@ -33,11 +33,30 @@
     }
     function onKey(e) { if (e.key === 'Escape') end(); }
 
+    // resolves when the page has stopped scrolling (smooth scrolling has no reliable end event everywhere)
+    function scrollSettled() {
+      return new Promise(resolve => {
+        let last = window.scrollY, still = 0, ticks = 0;
+        (function check() {
+          ticks += 1;
+          still = window.scrollY === last ? still + 1 : 0;
+          last = window.scrollY;
+          if (still >= 3 || ticks > 40) resolve(); else setTimeout(check, 50);    // still for 150 ms, at most 2 s
+        })();
+      });
+    }
+    function inView(el) {
+      const r = el.getBoundingClientRect();
+      return r.top >= -1 && r.bottom <= window.innerHeight + 1;          // fractions of a pixel do not count
+    }
+
+    let run = 0;                                // a newer step (quick "Next") cancels an older one still waiting
     function show(i) {
       close();
       index = i;
       if (index >= list.length) { end(); return; }
       const step = list[index];
+      const mine = ++run;
       current = step.el;
       current.classList.add('rat-tour-target');
       current.scrollIntoView({block: 'center', behavior: 'smooth'});
@@ -58,16 +77,19 @@
         placement: step.placement || 'bottom', customClass: 'rat-tour-popover', container: 'body',
         fallbackPlacements: ['bottom', 'top', 'right', 'left'],
       });
-      // after the smooth scroll, so the popover is placed at the final position
-      setTimeout(() => {
-        if (!popover) return;
-        popover.show();
-        // a tall part of the page can push the popover out of view: bring the popover itself into view
+      // Show the popover only once the page has stopped scrolling to the part, and bring the popover into view
+      // only after it has been placed: right after show() it still sits at the top of the page, and scrolling to
+      // it then sent the page back up (local test 2026-11-26).
+      const target = current;
+      target.addEventListener('shown.bs.popover', () => {
+        if (mine !== run || !popover) return;
         const tip = document.querySelector('.rat-tour-popover');
-        if (tip) tip.scrollIntoView({block: 'nearest', behavior: 'smooth'});
-        const next = document.querySelector('.rat-tour-popover [data-tour="next"]');
+        // a part taller than the window can push the popover out of view
+        if (tip && !inView(tip)) tip.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+        const next = tip && tip.querySelector('[data-tour="next"]');
         if (next) next.focus({preventScroll: true});
-      }, 350);
+      }, {once: true});
+      scrollSettled().then(() => { if (mine === run && popover) popover.show(); });
     }
 
     document.addEventListener('keydown', onKey, true);
