@@ -323,7 +323,8 @@ def assessment(participant_id, study_id):
                              total=max(n['all'], 1), item=min(done_in_query + 1, len(in_query)), items=len(in_query))
         closed_tasks_count, all_tasks_count = n['closed'], max(n['all'], 1)
         new_query = current_q > 1 and done_in_query == 0         # first result of the next search query
-        share = (n['closed'] + (done_in_query / len(in_query) if in_query else 0)) / all_tasks_count
+        # the bar shows the current search query, like the line above it ("result 2 of 6")
+        share = done_in_query / len(in_query) if in_query else 0
     else:
         closed_tasks_count, all_tasks_count = n['closed'] + n['skipped'], max(n['all'], 1)
         query_info_text = tr('Result {current} of {total}', current=min(closed_tasks_count + 1, all_tasks_count),
@@ -432,6 +433,7 @@ def dynamic_survey(study_id, survey_type, participant_id):
 @study_access_required(arg="study_id")
 def preview_survey(study_id, survey_type):
     study = Study.query.get_or_404(study_id)
+    set_language(study)                     # participant frame and language, as participants see it
     json_data = study.pre_survey_json if survey_type == 'pre' else study.post_survey_json
     questions = json.loads(json_data) if json_data else []
     
@@ -446,6 +448,7 @@ def preview_survey(study_id, survey_type):
 @study_access_required(arg="study_id")
 def preview_assessment(study_id):
     study = Study.query.get_or_404(study_id)
+    set_language(study)                     # participant frame and language, as participants see it
     
     allowed_types = [t.strip().lower() for t in study.assessable_result_types_text.split(',')] if study.assessable_result_types_text else []
     
@@ -511,6 +514,7 @@ def preview_assessment(study_id):
 @study_access_required(arg="study_id")
 def preview_welcome(study_id):
     study = Study.query.get_or_404(study_id)
+    set_language(study)                     # participant frame and language, as participants see it
     
     # Render the welcome page without a real participant and prevent redirecting
     return render_template('surveys/welcome.html', 
@@ -524,6 +528,7 @@ def preview_welcome(study_id):
 @study_access_required(arg="study_id")
 def preview_completed(study_id):
     study = Study.query.get_or_404(study_id)
+    set_language(study)                     # participant frame and language, as participants see it
     
     # Simulate a 100% finished study to trigger the completion text
     return render_template('assessments/assessments.html', 
@@ -578,6 +583,7 @@ def pretest_steps(study):
 def pretest(study_id, step):
     """Walk through all pages of the study as a participant would see them. Nothing is saved."""
     study = Study.query.get_or_404(study_id)
+    set_language(study)                         # participant frame and language, as participants see it
     steps = pretest_steps(study)
     step = max(1, min(step, len(steps)))
     kind, label, payload = steps[step - 1]
@@ -600,7 +606,7 @@ def pretest(study_id, step):
         return render_template('participants/join.html', study=study, form=form, pretest=nav, is_preview=True)
     if kind == 'survey':
         json_data = study.pre_survey_json if payload == 'pre' else study.post_survey_json
-        return render_template('surveys/survey.html', title="[PRETEST] " + survey_title(payload),
+        return render_template('surveys/survey.html', title=survey_title(payload),
                                questions=json.loads(json_data) if json_data else [], study=study,
                                is_preview=True, pretest=nav)
     if kind == 'assessment':

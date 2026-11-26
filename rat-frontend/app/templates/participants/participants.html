@@ -48,9 +48,11 @@
               <th>#</th>
               <th>Name</th>
               {% if has_panel %}<th>Panel ID</th>{% endif %}
-              <th>Finished {{ help('participants.finished') }}</th>
-              <th>Open {{ help('participants.open') }}</th>
-              <th>Skipped {{ help('participants.skipped') }}</th>
+              {# the unit of Finished / Open: search queries or results, as participants count them #}
+              {% set unit = 'search queries' if study.group_by_query else 'results' %}
+              <th>Finished <span class="fw-normal text-muted small">({{ unit }})</span> {{ help('participants.finished') }}</th>
+              <th>Open <span class="fw-normal text-muted small">({{ unit }})</span> {{ help('participants.open') }}</th>
+              <th>Skipped <span class="fw-normal text-muted small">(results)</span> {{ help('participants.skipped') }}</th>
               <th>Time per result {{ help('participants.time') }}</th>
               <th>Same answer {{ help('participants.same_answer') }}</th>
               <th>Quality</th>

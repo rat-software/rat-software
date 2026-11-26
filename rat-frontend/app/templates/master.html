@@ -84,7 +84,8 @@
           <span class="ms-2">Result Assessment Tool</span>
         </a>
         {% endif %}
-        {% if current_user.is_authenticated %}
+        {# participant pages (also the researcher's pretest): no researcher menu, as participants see them #}
+        {% if current_user.is_authenticated and not rat_participant_page() %}
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav" aria-controls="nav"
           aria-expanded="false" aria-label="Toggle nav">
           <i class="fa-solid fa-ellipsis-vertical"></i>
