@@ -72,6 +72,14 @@ any studies; *Help → Show the tour again* repeats it.
 * **Bing (mobile)** (prototype, 2.5.2): Bing Search as the same Android phone sees it. Organic results, the AI
   answer with its sources, ads and videos follow Bing's mobile page. Bing ignores a scripted click on its "next"
   link on phones, so the extension opens the link's address (`first=9`, `19`, ... as Bing sets them).
+* **More phone engines** (prototypes, 2.6.0): Google (not personalized, mobile), DuckDuckGo (mobile), YouTube
+  (mobile) and Bing Images (mobile). DuckDuckGo and Bing Images use the same markup on phones as on the desktop;
+  YouTube's phone site (m.youtube.com) has its own rules, and its video links are saved as `www.youtube.com`
+  addresses, so phone and desktop collections can be compared. Google Images has no phone version yet.
+* **Light design** (2.6.0): pages are captured in the light design. Phone engines ask for it before the page is
+  loaded; for desktop engines the extension switches pages to light before the screenshot, but Google and Bing
+  choose a dark result page on their server when Chrome is in dark mode: the side panel then shows a note to set
+  Chrome to light (Settings → Appearance → Mode).
 
 Accepted proxy formats:
 
@@ -178,8 +186,8 @@ volume/profile directory or use Backup All.
 * There is no remote coordinator/worker mode; each browser runs its own studies.
 * Google (mobile) is a prototype: its rules were written against the mobile Google page of November 2026 and only
   organic results are adapted; AI overviews, videos and ads use the desktop rules and may be missed.
-* Bing (mobile) is a prototype too: its rules were checked against Bing's mobile page of November 2026 (German
-  queries). Other search engines collect desktop pages only.
+* Bing (mobile) and the other phone engines are prototypes too: their rules were checked against the mobile pages
+  of November 2026 (German queries). Google Images collects desktop pages only.
 * No bandwidth/volume counter for metered residential proxies (the request budget per IP counts requests, not bytes).
 * A study set to run only in certain hours ("active hours") is not implemented.
 

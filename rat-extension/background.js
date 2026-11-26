@@ -618,8 +618,19 @@ function phoneUserAgent(device) {
     return { ua, major };
 }
 
+/**
+ * The light design for the page (needs the debugger): a browser or system in dark mode made search engines and
+ * websites send their dark version, so screenshots depended on the researcher's computer (local test 2026-11-26).
+ */
+async function forceLightScheme(tabId) {
+    try {
+        await cdpSend(tabId, "Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+    } catch (e) { /* the page keeps the browser's setting */ }
+}
+
 async function emulatePhone(tabId, device) {
     await cdpAttach(tabId);
+    await forceLightScheme(tabId);              // before the first request: also sent as a client hint
     const { ua, major } = phoneUserAgent(device);
     await cdpSend(tabId, "Emulation.setDeviceMetricsOverride", {
         width: device.width || 412, height: device.height || 915, deviceScaleFactor: device.scale || 2, mobile: true });
@@ -1635,6 +1646,10 @@ async function captureFullPage(tabId, engineConfig) {
     await sendToTab(tabId, { action: "GET_DIMENSIONS", payload: { config: engineConfig } }, 10000);
     await sleep(500);
     return withCdp(tabId, async () => {
+        // pages that switch their colours with CSS turn light at once; a design the search engine chose
+        // on its server (from the browser's dark mode) stays: the side panel asks for Chrome in light mode
+        await forceLightScheme(tabId);
+        await sleep(300);
         const res = await cdpSend(tabId, "Page.captureScreenshot", { format: "jpeg", quality: RAT_SCREENSHOT_QUALITY, fromSurface: true, captureBeyondViewport: true });
         if (!res || !res.data) throw new Error("No image data received");
         return ratBase64ToBlob(res.data, "image/jpeg");    // binary: about a quarter smaller than base64 text

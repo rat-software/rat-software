@@ -158,6 +158,7 @@ HTTP_FALLBACK_HEADERS = {
                   'Chrome/124.0 Safari/537.36',
     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
     'Accept-Language': 'de-DE,de;q=0.9,en;q=0.8',
+    'Sec-CH-Prefers-Color-Scheme': 'light',        # the light design, as in the browser captures
 }
 
 
@@ -185,6 +186,14 @@ def emulate_device(driver, device):
     this driver loads. The device is noted on the driver (rat_device) for the screenshot.
     """
     driver.rat_device = capture_device(device)
+    # Always the light design: a server or browser in dark mode made websites send their dark version
+    # (prefers-color-scheme, also sent as the client hint Sec-CH-Prefers-Color-Scheme). Saved pages
+    # must not depend on the system the backend runs on.
+    try:
+        driver.execute_cdp_cmd('Emulation.setEmulatedMedia', {
+            'features': [{'name': 'prefers-color-scheme', 'value': 'light'}]})
+    except Exception:
+        pass                                    # an older driver: the page keeps the browser's setting
     if driver.rat_device != 'mobile':
         return
     version = (getattr(driver, 'capabilities', None) or {}).get('browserVersion') or '131.0.0.0'

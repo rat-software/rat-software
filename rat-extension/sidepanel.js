@@ -733,7 +733,18 @@ async function performExportDataAsZip(sessionId) {
 
 // --- 3. INITIALIZATION & EVENT LISTENERS ---
 document.addEventListener('DOMContentLoaded', () => {
-    initLocalDB(); 
+    initLocalDB();
+
+    // Chrome in dark mode: desktop search engines send dark result pages (decided on their server)
+    try {
+        const dark = window.matchMedia('(prefers-color-scheme: dark)');
+        const showDarkNote = () => {
+            const note = document.getElementById('darkModeNote');
+            if (note) note.style.display = dark.matches ? 'block' : 'none';
+        };
+        showDarkNote();
+        dark.addEventListener('change', showDarkNote);
+    } catch (e) { }
 
     // Zoom
     applyZoom(currentZoom);

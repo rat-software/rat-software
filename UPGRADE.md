@@ -260,6 +260,11 @@ sudo systemctl enable --now rat-export-worker.service
 - **Extension 2.5.2: "Bing (mobile)"** (prototype): Bing as a phone sees it, like "Google (mobile)": organic
   results, the AI answer with its sources and citations, ads and videos from Bing's mobile page. Researchers who
   collect Bing for phone studies install 2.5.2.
+- **Extension 2.6.0: phone versions and light design:** "(mobile)" engines also for Google (not personalized),
+  DuckDuckGo, YouTube and Bing Images (prototypes; Google Images follows). Screenshots no longer depend on dark
+  mode: the backend and the phone engines always ask pages for their light design (also the HTTP fallback of the
+  backend); for desktop engines the side panel asks to set Chrome to light when it is in dark mode. Needs the
+  backend update on the scraper servers and the new extension.
 - **Extension 2.4.3 / 2.5.1, AI answers:** the text of Google's AI Overview no longer includes the interface below the
   answer (disclaimer, copy / share / feedback buttons and the feedback form); on Bing a full stop after a
   source marker stays with its sentence (before, segments started with "."). A closing offer of more help

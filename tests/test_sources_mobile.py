@@ -113,16 +113,33 @@ class TestEmulation(unittest.TestCase):
         self.assertEqual(driver.rat_device, 'mobile')
 
     def test_desktop_and_mixed_drivers_are_not_changed(self):
+        # only the light design (local test 2026-11-26: screenshots in dark mode), nothing of a phone
         for device in ('desktop', 'mixed', None):
             driver = MagicMock()
             self.ns['emulate_device'](driver, device)
-            driver.execute_cdp_cmd.assert_not_called()
+            self.assertEqual([c.args[0] for c in driver.execute_cdp_cmd.call_args_list], ['Emulation.setEmulatedMedia'])
             self.assertEqual(driver.rat_device, 'desktop')
+
+    def test_always_the_light_design(self):
+        for device in ('desktop', 'mobile'):
+            driver = MagicMock(capabilities={'browserVersion': '157.0.8103.78'})
+            self.ns['emulate_device'](driver, device)
+            first = driver.execute_cdp_cmd.call_args_list[0]
+            self.assertEqual(first.args, ('Emulation.setEmulatedMedia',
+                                          {'features': [{'name': 'prefers-color-scheme', 'value': 'light'}]}))
+
+    def test_a_driver_without_the_command_still_works(self):
+        driver = MagicMock()
+        driver.execute_cdp_cmd.side_effect = Exception('not supported')
+        self.ns['emulate_device'](driver, 'desktop')                  # no error
+        self.assertEqual(driver.rat_device, 'desktop')
 
     def test_http_request_as_a_phone(self):
         headers = NS['http_headers']('mobile')
         self.assertIn('Mobile', headers['User-Agent'])
         self.assertEqual(headers['Sec-CH-UA-Mobile'], '?1')
+        self.assertEqual(headers['Sec-CH-Prefers-Color-Scheme'], 'light')
+        self.assertEqual(NS['http_headers']('desktop')['Sec-CH-Prefers-Color-Scheme'], 'light')
         self.assertIs(NS['http_headers']('desktop'), NS['HTTP_FALLBACK_HEADERS'])
 
     def test_worker_emulates_before_loading_and_screenshot_uses_the_phone_width(self):

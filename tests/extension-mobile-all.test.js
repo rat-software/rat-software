@@ -1,0 +1,90 @@
+/**
+ * Extension 2.6.0: phone versions of the search engines and the light design (local test 2026-11-26: screenshots
+ * came out dark when Chrome or the computer was in dark mode).
+ */
+const fs = require('fs');
+const path = require('path');
+
+const EXT = path.resolve(__dirname, '../rat-extension');
+const read = (f) => fs.readFileSync(path.join(EXT, f), 'utf8');
+const engine = (f) => JSON.parse(read(`engines/${f}`));
+const index = JSON.parse(read('engines/index.json'));
+const phone = engine('google_mobile.json').device;
+
+describe('phone versions', () => {
+    // every desktop engine has one, except Google Images (not checked yet: Google answered with a captcha)
+    const desktop = index.filter(f => !f.endsWith('_mobile.json'));
+    const withoutPhone = ['google_images.json', 'google_images_not_personalized.json'];
+
+    test.each(desktop.filter(f => !withoutPhone.includes(f)))('%s has a phone version right after it', (f) => {
+        const m = f.replace('.json', '_mobile.json');
+        expect(index.indexOf(m)).toBe(index.indexOf(f) + 1);
+        const e = engine(m);
+        expect(e.device).toEqual(phone);
+        expect(e.engine.id).toBe(m.replace('.json', ''));
+        expect(e.engine.name).toMatch(/mobile\)$/);
+        expect(engine(f).device).toBeUndefined();                     // the desktop engine stays desktop
+    });
+
+    test('same request as the desktop engine (countries, languages, address)', () => {
+        ['duckduckgo', 'bing_images', 'youtube', 'google_not_personalized'].forEach(n => {
+            expect(engine(`${n}_mobile.json`).request.baseUrl).toBe(engine(`${n}.json`).request.baseUrl);
+            expect(engine(`${n}_mobile.json`).request.supportedCountries).toEqual(engine(`${n}.json`).request.supportedCountries);
+        });
+    });
+
+    test('DuckDuckGo and Bing Images: the phone pages have the same markup', () => {
+        ['duckduckgo', 'bing_images'].forEach(n => expect(engine(`${n}_mobile.json`).selectors).toEqual(engine(`${n}.json`).selectors));
+    });
+
+    test('Google (not personalized, mobile): the rules of Google (mobile), no typed search', () => {
+        const e = engine('google_not_personalized_mobile.json');
+        expect(e.selectors).toEqual(engine('google_mobile.json').selectors);
+        expect(e.request.baseUrl).toContain('peek_pws=0');
+        expect(e.typing).toBeUndefined();
+    });
+
+    test('YouTube (mobile): the components of m.youtube.com, Shorts left out', () => {
+        const s = engine('youtube_mobile.json').selectors;
+        expect(s.organic.container).toMatch(/^ytm-video-with-context-renderer:not\(grid-shelf-view-model \*\)/);
+        expect(s.organic.title).toContain('h3.media-item-headline');
+        expect(s.organic.snippet.selector).toBe('ytm-badge-and-byline-renderer');
+        expect(s.pagination).toEqual({ type: 'infinite_scroll', nextButton: 'ytm-continuation-item-renderer' });
+        expect(engine('youtube_mobile.json').behavior.cookieConsentSelectors[0]).toBe('ytm-button-renderer.eom-accept button');
+    });
+
+    test('YouTube links of the phone site are saved as www.youtube.com', () => {
+        const re = /^https?:\/\/m\.youtube\.com\//i;
+        expect(read('content.js')).toContain("finalUrl = finalUrl.replace(" + re.toString() + ", 'https://www.youtube.com/');");
+        expect('https://m.youtube.com/watch?v=abc'.replace(re, 'https://www.youtube.com/')).toBe('https://www.youtube.com/watch?v=abc');
+    });
+});
+
+describe('light design', () => {
+    const bg = read('background.js');
+
+    test('phone engines ask for it before the page is loaded', () => {
+        const fn = bg.slice(bg.indexOf('async function emulatePhone'), bg.indexOf('async function tabIsPhone'));
+        expect(fn.indexOf('await forceLightScheme(tabId)')).toBeGreaterThan(-1);
+        expect(fn.indexOf('await forceLightScheme(tabId)')).toBeLessThan(fn.indexOf('Emulation.setUserAgentOverride'));
+        expect(bg).toContain('"Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }');
+    });
+
+    test('every screenshot is taken after switching the page to light', () => {
+        const fn = bg.slice(bg.indexOf('async function captureFullPage'));
+        expect(fn.indexOf('await forceLightScheme(tabId)')).toBeGreaterThan(-1);
+        expect(fn.indexOf('await forceLightScheme(tabId)')).toBeLessThan(fn.indexOf('Page.captureScreenshot'));
+    });
+
+    test('the side panel asks for Chrome in light mode while it is dark', () => {
+        expect(read('sidepanel.html')).toContain('id="darkModeNote"');
+        const sp = read('sidepanel.js');
+        expect(sp).toContain("window.matchMedia('(prefers-color-scheme: dark)')");
+        expect(sp).toContain("dark.addEventListener('change', showDarkNote)");
+    });
+
+    test('version', () => {
+        const [a, b, c] = JSON.parse(read('manifest.json')).version.split('.').map(Number);
+        expect(a * 10000 + b * 100 + c).toBeGreaterThanOrEqual(20600);
+    });
+});

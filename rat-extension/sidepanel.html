@@ -448,9 +448,16 @@
         <label style="margin: 0;">Zoom</label>
         <button id="zoomOutBtn" class="btn-secondary btn-sm zoom-out-btn" style="padding: 2px 8px; margin: 0; font-size: 14px; font-weight: bold;" title="Zoom out">-</button>
         <button id="zoomInBtn" class="btn-secondary btn-sm zoom-in-btn" style="padding: 2px 8px; margin: 0; font-size: 14px; font-weight: bold;" title="Zoom in">+</button>
-      </div>  
+      </div>
     </div>
-      
+
+    <!-- shown by sidepanel.js while Chrome is in dark mode -->
+    <div id="darkModeNote" style="display:none; background:#fff3cd; color:#664d03; border:1px solid #ffd666; border-radius:4px; padding:6px 8px; font-size:11px; line-height:1.4; margin-bottom:8px;">
+      <b>Chrome is in dark mode.</b> Search engines then send their dark result pages, so screenshots of desktop
+      engines come out dark. For light screenshots: Chrome menu → Settings → Appearance → Mode: <b>Light</b>.
+      The phone engines and the pages RAT saves itself are always light.
+    </div>
+
     <div class="row">
       <button id="createSessionBtn" class="btn-primary" style="flex: 2;">+ New Study Session <span class="tooltip" data-tip="Create a brand new search session with custom keywords and configurations.">?</span></button>
       <button id="importDesignBtn" class="btn-secondary" style="flex: 1; padding: 8px 4px; font-size: 11px; background-color: #6c757d; color: white;">📥 Import <span class="tooltip" data-tip="Import a study design blueprint file (.zip) containing only keywords and settings.">?</span></button>
@@ -1071,8 +1078,8 @@
           reports when the study is finished or needs you, and repeating a study every few hours.</li>
         <li><b>Google (mobile)</b> (prototype): collects Google as an Android phone sees it, for studies about mobile
           search. The tab is narrow while it runs; keep the debugging bar open, otherwise the page is not saved. The
-          export marks these pages as phone pages, and RAT shows them in phone size. <b>Bing (mobile)</b> works the
-          same way for Bing.</li>
+          export marks these pages as phone pages, and RAT shows them in phone size. The other search engines have a
+          phone version too, e.g. <b>Bing (mobile)</b> or <b>YouTube (mobile)</b> (not yet Google Images).</li>
         <li><b>Scrapers</b>: the rules for each search engine. Search engines change their pages; <i>Test Scraper</i>
           shows what the rules find right now.</li>
         <li>The <b>?</b> next to a field explains it.</li>

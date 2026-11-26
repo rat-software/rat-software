@@ -10,11 +10,13 @@ const VALID_SOURCE_TYPES   = new Set(['standard', 'attribute_based']);
 // Engines whose selector coverage is still WIP (no real DOM selectors filled in yet).
 // TODO: drop these exceptions once real selectors land for each field.
 const LEGACY_ENGINE_IDS      = { 'youtube.json': 'youtube_search' };
-const PENDING_STICKY_HEADER  = new Set(['google_images.json', 'google_images_not_personalized.json', 'bing_images.json']);
-const PENDING_PAGINATION     = new Set(['bing_images.json']);
-const PENDING_ORGANIC        = new Set(['google_images.json', 'google_images_not_personalized.json', 'bing_images.json']);
-const PENDING_ADS            = new Set(['google_images.json', 'google_images_not_personalized.json', 'bing_images.json']);
-const PENDING_AI_OVERVIEW    = new Set(['google_images.json', 'google_images_not_personalized.json', 'bing_images.json', 'youtube.json']);
+// phone versions (*_mobile.json) have the structure of their desktop engine
+const PENDING_STICKY_HEADER  = new Set(['google_images.json', 'google_images_not_personalized.json', 'bing_images.json', 'bing_images_mobile.json']);
+const PENDING_PAGINATION     = new Set(['bing_images.json', 'bing_images_mobile.json']);
+const PENDING_ORGANIC        = new Set(['google_images.json', 'google_images_not_personalized.json', 'bing_images.json', 'bing_images_mobile.json']);
+const PENDING_ADS            = new Set(['google_images.json', 'google_images_not_personalized.json', 'bing_images.json', 'bing_images_mobile.json']);
+const PENDING_AI_OVERVIEW    = new Set(['google_images.json', 'google_images_not_personalized.json', 'bing_images.json', 'youtube.json',
+                                       'bing_images_mobile.json', 'youtube_mobile.json']);
 
 const engineFiles = JSON.parse(fs.readFileSync(INDEX_PATH, 'utf8'));
 const engines = engineFiles.map(filename => ({

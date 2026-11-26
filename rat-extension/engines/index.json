@@ -4,9 +4,13 @@
   "bing.json",
   "bing_mobile.json",
   "bing_images.json",
+  "bing_images_mobile.json",
   "duckduckgo.json",
+  "duckduckgo_mobile.json",
   "google_not_personalized.json",
+  "google_not_personalized_mobile.json",
   "google_images.json",
   "google_images_not_personalized.json",
-  "youtube.json"
+  "youtube.json",
+  "youtube_mobile.json"
 ]

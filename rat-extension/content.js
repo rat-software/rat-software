@@ -1290,6 +1290,10 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
 
 					if (!finalUrl || finalUrl === "N/A") continue;
 
+					// YouTube on phones links to m.youtube.com: the same video as on www.youtube.com, so
+					// phone and desktop collections can be compared (and RAT saves the same page)
+					finalUrl = finalUrl.replace(/^https?:\/\/m\.youtube\.com\//i, 'https://www.youtube.com/');
+
 					// Inline thumbnails (data: URIs, often several KB of base64) are no image URL.
 					imageUrl = externalUrlOrNull(imageUrl) || "";
 					snippet = snippet.replace(/\s+/g, " ").trim();

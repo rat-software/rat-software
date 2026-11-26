@@ -49,14 +49,22 @@ Set the device before the pages are saved: pages saved earlier keep their versio
 
 ### Search results as a phone sees them
 
-In the browser extension, choose the engine **Google (mobile)** or **Bing (mobile)** (both prototypes). The
-extension then opens the search engine as an Android phone (412 px wide, touch, phone user agent), so it sends
-its mobile result page, and saves that page. Keep Chrome's bar "RAT started debugging this browser" open while it
+In the browser extension, choose an engine marked **(mobile)** (prototypes): Google, Google (not personalized),
+Bing, DuckDuckGo, YouTube and Bing Images have one. The extension then opens the search engine as an Android phone
+(412 px wide, touch, phone user agent), so it sends its mobile result page, and saves that page. Keep Chrome's bar "RAT started debugging this browser" open while it
 collects: closing it ends the phone view, and the extension then does not save the page. Further pages are loaded
 by their address (on phones, Google shows no "next" button and Bing ignores a scripted click on it).
 
 Pages collected this way are marked as phone pages when you import them (column `device`) and are shown in
-phone size. Other search engines (DuckDuckGo, YouTube, image searches) collect desktop pages for now.
+phone size. YouTube videos are saved with their `www.youtube.com` address, as on the desktop. Google Images has no
+phone version yet.
+
+### Light design
+
+Screenshots are taken in the light design, whatever the computer is set to: the backend asks every page for its
+light version, and so do the extension's phone engines. Desktop engines in the extension take the colours of
+Chrome: if Chrome is in dark mode, Google and Bing send dark result pages. The extension's side panel then shows
+a note; set Chrome to light (Chrome menu → Settings → Appearance → Mode: Light) before collecting.
 
 ## When participants take part
 
