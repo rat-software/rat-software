@@ -102,6 +102,8 @@ SPANISH = [
     'Progreso',
     'Toque la imagen para ver la página a tamaño completo. En una pantalla más grande es más fácil de leer.',
     'Este estudio está pensado para un ordenador o una tableta. Si puede, participe con una pantalla más grande.',
+    'Algunas preguntas antes de empezar',
+    'Algunas preguntas para terminar',
 ]
 
 FRENCH = [
@@ -202,6 +204,8 @@ FRENCH = [
     'Progression',
     "Touchez l'image pour voir la page en taille réelle. Sur un écran plus grand, elle est plus facile à lire.",
     'Cette étude est conçue pour un ordinateur ou une tablette. Si possible, participez sur un écran plus grand.',
+    'Quelques questions avant de commencer',
+    'Quelques questions pour terminer',
 ]
 
 ITALIAN = [
@@ -302,6 +306,8 @@ ITALIAN = [
     'Avanzamento',
     "Tocchi l'immagine per vedere la pagina a grandezza intera. Su uno schermo più grande è più facile da leggere.",
     'Questo studio è pensato per un computer o un tablet. Se può, partecipi da uno schermo più grande.',
+    'Alcune domande prima di iniziare',
+    'Alcune domande per concludere',
 ]
 
 DUTCH = [
@@ -402,6 +408,8 @@ DUTCH = [
     'Voortgang',
     'Tik op de afbeelding om de pagina op volledige grootte te zien. Op een groter scherm is die makkelijker te lezen.',
     'Dit onderzoek is bedoeld voor een computer of tablet. Neem als het kan deel op een groter scherm.',
+    'Een paar vragen vooraf',
+    'Een paar vragen tot slot',
 ]
 
 POLISH = [
@@ -502,4 +510,6 @@ POLISH = [
     'Postęp',
     'Dotknij obrazu, aby zobaczyć stronę w pełnym rozmiarze. Na większym ekranie łatwiej ją przeczytać.',
     'To badanie jest przeznaczone na komputer lub tablet. Jeśli możesz, weź udział na większym ekranie.',
+    'Kilka pytań na początek',
+    'Kilka pytań na koniec',
 ]

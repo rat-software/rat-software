@@ -391,6 +391,11 @@ def serp_image(id):
     if not serp.file_path: return "No file", 404
     return redirect(get_signed_storage_url(serp.file_path, file_type='screenshot'))
 
+
+def survey_title(survey_type):
+    """Heading of the participant survey page, in the study language."""
+    return tr('A few questions before you start') if survey_type == 'pre' else tr('A few questions to finish')
+
 @app.route('/study/<study_id>/survey/<survey_type>/<participant_id>', methods=['GET', 'POST'])
 @participant_required()
 def dynamic_survey(study_id, survey_type, participant_id):
@@ -412,7 +417,7 @@ def dynamic_survey(study_id, survey_type, participant_id):
                    and not (submitted.get(q['id']) or '')]
         if missing:
             flash(tr('This field is required.'), 'danger')
-            return render_template('surveys/survey.html', title=f"{survey_type.capitalize()}-Survey", questions=questions,
+            return render_template('surveys/survey.html', title=survey_title(survey_type), questions=questions,
                                    study=study)
         ans_dict = json.loads(participant.pre_survey_answers if survey_type == 'pre' else participant.post_survey_answers) if (participant.pre_survey_answers if survey_type == 'pre' else participant.post_survey_answers) else {}
         ans_dict[str(study.id)] = submitted
@@ -420,7 +425,7 @@ def dynamic_survey(study_id, survey_type, participant_id):
         else: participant.post_survey_answers = json.dumps(ans_dict)
         db.session.commit()
         return redirect(url_for('assessment', participant_id=participant.id, study_id=study.id))
-    return render_template('surveys/survey.html', title=f"{survey_type.capitalize()}-Survey", questions=questions, study=study)
+    return render_template('surveys/survey.html', title=survey_title(survey_type), questions=questions, study=study)
 
 @app.route('/study/<study_id>/preview/survey/<survey_type>')
 @login_required
@@ -431,7 +436,7 @@ def preview_survey(study_id, survey_type):
     questions = json.loads(json_data) if json_data else []
     
     return render_template('surveys/survey.html', 
-                           title=f"[PRETEST PREVIEW] {survey_type.capitalize()}-Survey", 
+                           title="[PRETEST PREVIEW] " + survey_title(survey_type), 
                            questions=questions, 
                            study=study, 
                            is_preview=True)
@@ -595,7 +600,7 @@ def pretest(study_id, step):
         return render_template('participants/join.html', study=study, form=form, pretest=nav, is_preview=True)
     if kind == 'survey':
         json_data = study.pre_survey_json if payload == 'pre' else study.post_survey_json
-        return render_template('surveys/survey.html', title=f"[PRETEST] {payload.capitalize()}-Survey",
+        return render_template('surveys/survey.html', title="[PRETEST] " + survey_title(payload),
                                questions=json.loads(json_data) if json_data else [], study=study,
                                is_preview=True, pretest=nav)
     if kind == 'assessment':

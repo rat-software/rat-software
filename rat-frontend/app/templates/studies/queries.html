@@ -59,7 +59,7 @@
               <td>{{ q.limit }}</td>
               {# Display the query limit #}
               <td>{% if q.created_at %}
-                {{ q.created_at.strftime('%d.%m.%Y %H:%M') }}
+                {{ q.created_at.strftime('%Y-%m-%d %H:%M') }}
                 {# Display the query creation date in the specified format if it exists #}
                 {% endif%}
               </td>

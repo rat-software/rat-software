@@ -234,7 +234,7 @@ def test_setup_folds_away_once_participants_take_part(app, newcomer):
     page = c.get(f'/study/{sid}').get_data(as_text=True)
     assert 'id="study-setup-area" class="collapse"' in page and 'id="setup-toggle"' in page
     assert page.index('id="study-running"') < page.index('id="study-setup-area"')
-    assert 'Save Study Configurations' in page                   # still there, one click away
+    assert 'Save study settings' in page                   # still there, one click away
 
 
 def test_migration_adds_the_columns():

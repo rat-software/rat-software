@@ -8,7 +8,7 @@ Classifiers need saved pages. They cannot run in Live Link mode (see [glossary](
 
 ## Built-in classifiers
 
-Tick the classifiers you want and click **Save Study Configurations**. The tags under each name show for
+Tick the classifiers you want and click **Save study settings**. The tags under each name show for
 which result types it works. **Description** opens a short explanation and a link to the knowledge base.
 
 | Classifier | What it measures | Values |
@@ -44,7 +44,7 @@ page and answers with a code, e.g. PRO, CONTRA or NEUTRAL.
    - **System Prompt / Role Definition** (optional): the role of the model.
    - **Active (run this task)**: switch off to keep a task without running it.
 4. Click **Test Connection**, then **Save Task**.
-5. Click **Save Study Configurations**. Only then is the task saved.
+5. Click **Save study settings**. Only then is the task saved.
 
 The model must answer with one JSON object. Each field becomes a column in the export (sheet "Classifier
 Indicators", columns `Value_<field>`).

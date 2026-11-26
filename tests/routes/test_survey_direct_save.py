@@ -1,6 +1,6 @@
 """
 Questionnaires (pre-/post-survey) are saved directly (endpoint kept; the page uses the shared editor) from their dialog (local test 2026-11-25: they were only kept
-in a hidden field until "Save Study Configurations", and closing the dialog discarded changes without asking).
+in a hidden field until "Save study settings", and closing the dialog discarded changes without asking).
 """
 import json
 import os

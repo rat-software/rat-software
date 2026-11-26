@@ -6,7 +6,7 @@ The pretest walks you through all pages of your study as a participant would see
 
 ## Run the pretest
 
-1. Save your settings first (**Save Study Configurations**). The pretest shows the saved state.
+1. Save your settings first (**Save study settings**). The pretest shows the saved state.
 2. On the study page, go to **Launch & Invite Participants**, box **Pretest & Preview**.
 3. Click **Run full pretest**. It opens in a new tab.
 4. A blue bar at the top says "Pretest Step 1 of ...", lists all steps and has **Back** and **Next**. You can also click a step to jump to it.
@@ -42,4 +42,4 @@ Go through the pretest once yourself and ideally once with a colleague who does 
 - **Time:** How long does one result take? Multiply by the results per participant (see [Limits](assessment-settings.md#limits)) and tell participants the expected duration, e.g. in the welcome text.
 - **Panels:** If you use a panel, check that the [completion link](participants.md#completion-link) is set.
 
-Change what you need, click **Save Study Configurations** and run the pretest again.
+Change what you need, click **Save study settings** and run the pretest again.

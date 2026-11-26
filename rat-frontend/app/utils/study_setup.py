@@ -104,11 +104,12 @@ RELEVANCE = ('How relevant is this result to the search query?', 'likert_scale',
              [('0', 'Not relevant'), ('1', 'Somewhat relevant'), ('2', 'Relevant'), ('3', 'Highly relevant')])
 AI_QUALITY = ('How well does this AI answer respond to the search query?', 'likert_scale',
               [('1', 'Very poorly'), ('2', 'Poorly'), ('3', 'Fairly'), ('4', 'Well'), ('5', 'Very well')])
-AI_CORRECT = ('As far as you can tell, is the information in this answer correct?', 'multiple_choice',
+# one answer only (radio buttons); 'true_false' is the stored type of single choice questions
+AI_CORRECT = ('As far as you can tell, is the information in this answer correct?', 'true_false',
               [('2', 'Yes'), ('1', 'Partly'), ('0', 'No'), ('-1', 'I cannot tell')])
 TRUST = ('How trustworthy does this result seem to you?', 'likert_scale',
          [('1', 'Not at all'), ('2', 'Slightly'), ('3', 'Moderately'), ('4', 'Very'), ('5', 'Completely')])
-COMMENT = ('Comment (optional)', 'long_text', [])
+COMMENT = ('Comment', 'long_text', [])   # text questions are marked "(optional)" on the page
 
 GOALS = {
     # mode, result types participants assess, questions, task shown to participants

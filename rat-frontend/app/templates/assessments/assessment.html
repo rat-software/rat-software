@@ -384,6 +384,13 @@
   </div>
 
   <div class="col-12 col-lg-3 order-lg-1">
+    {# the search query of the result: always shown, participants judge the result against it #}
+    {% set query_text = '' %}
+    {% if task_type == 'result_ai_source' %}
+        {% if task_item.query %}{% set query_text = task_item.query.query %}{% endif %}
+    {% elif task_item.query_ %}
+        {% set query_text = task_item.query_.query %}
+    {% endif %}
     
     <div class="mb-3">
       {% if new_query %}
@@ -393,6 +400,9 @@
       <div class="text-secondary small fw-bold mb-2 text-uppercase" style="letter-spacing: 0.5px;">
         <i class="fa-solid fa-magnifying-glass me-1"></i> {{ query_info_text }}
       </div>
+      {% endif %}
+      {% if query_text %}
+      <div class="rat-query border rounded bg-white shadow-sm px-3 py-2 mb-2 fw-bold text-dark" style="word-wrap: break-word;">{{ query_text }}</div>
       {% endif %}
       
       <div class="d-flex align-items-center">
@@ -408,20 +418,6 @@
     {% if task_item.study.task %}
     <div class="card mb-4 shadow-sm">
       <div class="card-body">
-        {% set query_text = '' %}
-        {% if task_type == 'result' and task_item.query_ %}
-            {% set query_text = task_item.query_.query %}
-        {% elif task_type == 'result_ai' and task_item.query_ %}
-            {% set query_text = task_item.query_.query %}
-        {% elif task_type == 'result_chatbot' and task_item.query_ %}
-            {% set query_text = task_item.query_.query %}
-        {% elif task_type == 'serp' and task_item.query_ %}
-            {% set query_text = task_item.query_.query %}
-        {% elif task_type == 'result_image' and task_item.query_ %}
-            {% set query_text = task_item.query_.query %}
-        {% elif task_type == 'result_ai_source' and task_item.query %}
-            {% set query_text = task_item.query.query %}
-        {% endif %}
         <div class="card-text">{{ task_item.study.task | replace('[QUERY]', '<strong>'~query_text~'</strong>') | markdown }}</div>
       </div>
     </div>
@@ -456,7 +452,7 @@
 
       <div class="card mb-4 shadow-sm assessment-card {% if has_error %}is-invalid{% endif %}"
         data-display-type="{{ display_type }}">
-        <div class="card-header" id="qtitle-{{ question.id }}"><b>{{ question.title }}</b>{% if display_type in ['short_text', 'long_text'] %} <span class="text-muted small fw-normal">{{ _t('(optional)') }}</span>{% endif %}</div>
+        <div class="card-header" id="qtitle-{{ question.id }}"><b>{{ question.title }}</b>{% if display_type in ['short_text', 'long_text'] and _t('(optional)') not in question.title and '(optional)' not in question.title %} <span class="text-muted small fw-normal">{{ _t('(optional)') }}</span>{% endif %}</div>
         <div class="card-body" role="{{ 'radiogroup' if display_type in ['true_false', 'likert_scale'] else 'group' }}" aria-labelledby="qtitle-{{ question.id }}">
           {% set old_value = submitted_data.get(field_name) %}
 

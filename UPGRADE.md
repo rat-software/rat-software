@@ -279,7 +279,7 @@ sudo systemctl enable --now rat-export-worker.service
   unchanged.
 - **One question editor for everything:** main questions, pre-survey and post-survey are edited in the same dialog
   on the study page (**Edit main questions**, **Edit pre-survey**, **Edit post-survey**): same types, arrows to
-  reorder, **Save questions** stores the whole set at once (no "Save Study Configurations" needed; closing with
+  reorder, **Save questions** stores the whole set at once (no "Save study settings" needed; closing with
   unsaved changes asks first). Storage is unchanged (main questions in `question`/`option`, surveys as JSON), so
   answers, analysis and exports of existing studies stay as they are. Rules kept: on the assessment page text
   questions are optional and all others required; surveys have a **Required** switch with the same default.

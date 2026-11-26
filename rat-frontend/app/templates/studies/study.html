@@ -491,7 +491,7 @@
                           <div class="form-check form-switch">
                             {{ settings_form.show_ai_sources(class="form-check-input border-secondary", id="show_ai_sources_checkbox") }}
                             <label class="form-check-label text-dark fw-bold" for="show_ai_sources_checkbox">
-                              Show ai sources used in the ai generated answers
+                              Show the sources cited in AI answers
                               {{ help('study.show_ai_sources') }}
                             </label>
                           </div>
@@ -519,10 +519,10 @@
               <div class="card mb-4">
                 <div class="card-body p-4">
                   <h4 class="rat-subcard-title">
-                      Task Description Instructions
+                      Task for participants
                       {{ help('study.task_description') }}
                   </h4>
-                  <textarea name="task_description" id="task_description" aria-label="Task description instructions" class="form-control font-monospace text-dark" rows="5" placeholder="e.g. Please evaluate the results for the query [QUERY].">{{ study.task or '' }}</textarea>
+                  <textarea name="task_description" id="task_description" aria-label="Task for participants" class="form-control font-monospace text-dark" rows="5" placeholder="e.g. Please evaluate the results for the query [QUERY].">{{ study.task or '' }}</textarea>
                   <div class="form-text mt-1"><i class="fa-brands fa-markdown me-1"></i> Supports Markdown formatting.</div>
                 </div>
               </div>
@@ -592,7 +592,7 @@
                       </div>
 
                       <div class="ps-3 border-start border-3 border-primary mb-4" id="introduction_text_container" style="display: none;">
-                        <label class="form-label mb-1 small fw-bold text-dark">Introduction Welcome Text</label>
+                        <label class="form-label mb-1 small fw-bold text-dark">Welcome text</label>
                         {{ settings_form.participant_description(class="form-control font-monospace text-dark", rows="4", placeholder="Example: Welcome! You will rate search results about ... It takes about 15 minutes.") }}
                         <div class="form-text mt-1"><i class="fa-brands fa-markdown me-1"></i> Supports Markdown.</div>
                       </div>
@@ -629,7 +629,7 @@
 					  <hr class="text-secondary my-4">
                       <div class="mb-3">
                         <label class="form-label mb-1 small fw-bold text-dark">
-                            Completion Text (Fulfillment / Goodbye Thank-You Message)
+                            End page text
                             {{ help('study.completion_text') }}
                         </label>
                         {{ settings_form.completion_text(class="form-control font-monospace text-dark", rows="4", placeholder="Example: Thank you for taking part! (Empty: participants see a short standard thank-you.)") }}
@@ -815,7 +815,7 @@
               <h3 class="rat-card-title"><i class="fa-solid fa-rocket me-2"></i> Launch & Invite Participants</h3>
           </div>
           <div class="card-body p-4 bg-white">
-              <p class="text-secondary small mb-3">The options for inviting participants will remain limited until all necessary conditions of the study design, as described below, have been validated.</p>
+              <p class="text-secondary small mb-3">Run the pretest, then share the invitation link. The link works once all required steps in "Ready to start?" are done.</p>
             
               <div id="smart-lock-warnings-container" class="mb-4"></div>
 
@@ -1033,7 +1033,7 @@
                     </button>
                 </div>
                 <div class="form-text small mt-2"><i class="fa-solid fa-floppy-disk me-1"></i> New or changed tasks are kept
-                  only after you click <strong>Save Study Configurations</strong>.</div>
+                  only after you click <strong>Save study settings</strong>.</div>
             </div>
         </div>
       </div></div>
@@ -1053,7 +1053,7 @@
 
       <div class="d-grid mt-2 mb-5">
         <button type="submit" id="save-settings-btn" class="btn btn-primary shadow-sm btn_config py-2.5" disabled>
-          <i class="fa-solid fa-floppy-disk me-2"></i> Save Study Configurations
+          <i class="fa-solid fa-floppy-disk me-2"></i> Save study settings
         </button>
       </div>
 
@@ -1135,7 +1135,7 @@
         </div>
       </div>
       <div class="modal-footer">
-        <span class="small text-muted me-auto">Changes are kept when you click <strong>Save Study Configurations</strong>.</span>
+        <span class="small text-muted me-auto">Changes are kept when you click <strong>Save study settings</strong>.</span>
         <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Done</button>
       </div>
     </div>

@@ -10,13 +10,13 @@ Optional. Your own introduction, shown on the start page that the invitation lin
 sentence "Welcome! In this study you rate search results.". So participants are welcomed once, with your words.
 
 1. In step 3 "Before and after the assessment", switch on **Show a welcome text on the start page**.
-2. Write the text in **Introduction Welcome Text**, e.g. what the study is about and how long it takes. You can use Markdown.
-3. Click **Save Study Configurations**.
+2. Write the text in **Welcome text**, e.g. what the study is about and how long it takes. You can use Markdown.
+3. Click **Save study settings**.
 
 Participants from a panel link (e.g. Prolific) skip the start page; they see your welcome text once on a page of
 its own before the first question.
 
-The end page works the same way: with your own **Completion Text** participants see only your text; without it
+The end page works the same way: with your own **End page text** participants see only your text; without it
 they see a short standard thank-you.
 
 ## Consent
@@ -41,7 +41,7 @@ This is optional: with English or German you usually do not need to change anyth
 1. Choose the closest language.
 2. Click **Edit participant texts (optional)**. The texts are grouped by the page they appear on (start page, consent, assessment page, end page ...); the search field finds a text quickly. Each row shows the English text and, in grey, the text in the chosen language.
 3. Type your own text where you want a change. Empty fields keep the language's text. Keep words in curly brackets such as `{current}`: they are replaced by numbers.
-4. Click **Done**, then **Save Study Configurations**.
+4. Click **Done**, then **Save study settings**.
 
 Your own texts apply to this study only. **Save texts as file** and **Load texts from file** move them to another study. **Copy Study Design** keeps them too.
 
@@ -72,7 +72,7 @@ Panel participants go straight into the study; their panel ID is saved. Opening 
 
 Two optional fields decide what finished participants see:
 
-- **Completion Text (Fulfillment / Goodbye Thank-You Message)**: shown on the end page, e.g. with a reward code. Empty: a short standard thank-you.
+- **End page text**: shown on the end page, e.g. with a reward code. Empty: a short standard thank-you.
 - **Completion link of a panel (optional)**, under **Launch & Invite Participants**: e.g. `https://app.prolific.com/submissions/complete?cc=...`. Copy it from the panel; it must start with `https://`.
 
 With a completion link, finished participants see a button such as **Return to Prolific** and are sent back after 5 seconds. "Finished" means: nothing left to assess for them (their limit is reached or no more results are open to them) and the post-survey answered.

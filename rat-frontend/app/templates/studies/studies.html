@@ -53,7 +53,7 @@
               </td>
               {# Display creator's email(s) #}
               <td>{% if s.updated_at %}
-                {{ s.created_at.strftime('%d.%m.%Y') }}
+                {{ s.created_at.strftime('%Y-%m-%d') }}
                 {# Display the creation date in the specified format if it exists #}
                 {% else %}－
                 {% endif %}

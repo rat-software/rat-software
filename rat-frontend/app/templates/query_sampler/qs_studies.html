@@ -29,7 +29,7 @@
               <td style="transform: rotate(0);">
                 <a href="{{ url_for('show_qs_study', id=s.id) }}" class="stretched-link rat-list-link">{{ s.name }}</a>
               </td>
-              <td>{{ s.created_at.strftime('%d.%m.%Y') }}</td>
+              <td>{{ s.created_at.strftime('%Y-%m-%d') }}</td>
               <td class="text-end">
                 <div class="btn-group" role="group">
                   <a href="{{ url_for('show_qs_study', id=s.id) }}" class="btn btn-sm btn-outline-secondary" data-bs-toggle="tooltip" data-bs-title="View">

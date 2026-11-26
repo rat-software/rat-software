@@ -81,7 +81,7 @@ The scenario decides which parts of the study page you see. See also [Which scen
     - **Human Assessment Studies**: participants assess the results with your questions.
     - **Automatic Classification of Results**: classifiers analyse the results; no participants.
     - **Hybrid Research (Automated Classifiers + Human Assessment)**: both.
-4. Click **Save Study Configurations**.
+4. Click **Save study settings**.
 
 With **Human Assessment** and **Hybrid** you get the section **Human Assessment Settings** and the section **Launch & Invite Participants**. With **Automatic Classification** and **Hybrid** you get **Automated Classifiers** (see [Classifiers and LLM tasks](classifiers.md)).
 
@@ -100,11 +100,11 @@ Normally RAT saves a copy of every result page (a [saved page](glossary.md#saved
 - The web address of each result is always shown to participants.
 - Classifiers cannot run. If you switch to **Hybrid** or **Automatic Classification**, Live Link mode is switched off.
 
-To use it: switch on **Live Link Mode (Lightweight Study)** and click **Save Study Configurations**.
+To use it: switch on **Live Link Mode (Lightweight Study)** and click **Save study settings**.
 
 ## Task description
 
-Optional. The text in **Task Description Instructions** is shown above every result while participants assess it. Say what participants should look at.
+Optional. The text in **Task for participants** is shown above every result while participants assess it. Say what participants should look at.
 
 - Write `[QUERY]` where the search query should appear. Example: "How relevant is this result for the search query [QUERY]?"
 - You can use Markdown, e.g. `**bold**` or lists.
@@ -117,7 +117,7 @@ Needed for human assessment: at least one result type.
 
 1. Go to **Result types to assess** (step 1).
 2. Tick the result types participants should assess, e.g. **Organic Results (Standard Links)**, **AI Overview (Generative AI Answer)**, **AI Sources (Citations / Source Links)**, **Image Search Results** or **SERP (Search Engine Result Page)**.
-3. Click **Save Study Configurations**.
+3. Click **Save study settings**.
 
 Only the result types found in your uploaded data are listed. If the list is empty, upload results first. Each ticked type gets its own assessment page; the [pretest](pretest.md) shows one example of each.
 
@@ -126,18 +126,18 @@ Only the result types found in your uploaded data are listed. If the list is emp
 In the box **What participants see**:
 
 - **Show the web address (URL) of each result**: shows the web address of each result. It can influence judgements (e.g. a well-known brand). Leave it off for a blind assessment. Always on in Live Link mode ("Forced by Live Mode").
-- **Show ai sources used in the ai generated answers**: shows the sources an AI Overview cites below the answer.
+- **Show the sources cited in AI answers**: shows the sources an AI Overview cites below the answer.
 - **Also assess results whose page could not be saved**: see [Pages that could not be saved](assessment-settings.md#pages-that-could-not-be-saved).
 
 The language of buttons and hints and the title participants see are set elsewhere, see [Participants](participants.md#language-and-own-texts).
 
 ## Saving settings
 
-Most settings on the study page are kept only after you click **Save Study Configurations** at the bottom of the page.
+Most settings on the study page are kept only after you click **Save study settings** at the bottom of the page.
 
 - When you have unsaved changes, a bar says "You have unsaved changes". Click **Save Now**.
 - If you click a link that leaves the page (e.g. **Pretest**), RAT asks first. Choose **Save and continue**, **Leave without saving** or **Stay here**.
-- **Edit participant texts** only takes over your changes into the page. Click **Save Study Configurations** afterwards.
+- **Edit participant texts** only takes over your changes into the page. Click **Save study settings** afterwards.
 - The main questions and both surveys are saved from their dialog (**Save questions**, see [Questions and surveys](questionnaire.md)). URL filters are saved on their own page (**Save Filters**).
 
 If participants have already answered, changes to questions, result types or limits apply only to answers given from now on. Results that no longer fit the new settings are removed from the participants' open work. Note such changes in your methods section.
