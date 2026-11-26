@@ -129,7 +129,7 @@ SOCKS proxies with credentials are not supported by Chrome and are rejected when
 * **ZIP**: CSV, logs and, if enabled, saved SERP data (screenshot and HTML per page). Large studies are
   written as several complete ZIP files of a set size (default 250 MB, `Downloads/RAT-Export/`), one
   after another, so memory use does not grow with the study; HTML and CSV are compressed. In RAT select
-  all files of the study at once (study page → Upload Extension Archive).
+  all files of the study at once (study page → Upload extension results).
 * **Backup All / Restore**: all studies, results, templates and logs, split the same way
   (`Downloads/RAT-Backup/`); restore by selecting all files of a backup at once. See [INSTALL.md](INSTALL.md#3-back-up-and-restore-your-data).
 * **Study design export/import**: shares the study set-up only. Results, proxy lists and webhook URLs are removed on export.

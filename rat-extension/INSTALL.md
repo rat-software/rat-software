@@ -83,7 +83,7 @@ built one huge ZIP in memory and could crash at this point.
 * A backup consists of all files with the same name (`..._part01.zip`, `..._part02.zip`, ...). Keep them
   together; to restore, select all of them in one go.
 * Each file of a results download is complete in itself (`rat_results.csv` with the rows of its
-  pages plus their screenshots and HTML). In RAT (study page → *Upload Extension Archive*) select all
+  pages plus their screenshots and HTML). In RAT (study page → *Upload extension results*) select all
   files of the export at once; RAT uploads and imports them one by one and shows the progress. A page is
   never split across two files.
 * HTML and CSV in the ZIP files are compressed; the file size you set refers to the data before

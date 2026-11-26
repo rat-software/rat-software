@@ -6,7 +6,7 @@ The results file from the [browser extension](extension.md) brings your search q
 
 1. Open the study page.
 2. Go to the section **Data Collection & Upload**.
-3. Under **Upload Extension Archive**, choose the ZIP file(s) from the extension (`Downloads/RAT-Export/...`).
+3. Under **Upload extension results**, choose the ZIP file(s) from the extension (`Downloads/RAT-Export/...`).
 4. Click **Upload**. A bar shows the progress. Do not close the page while it runs.
 5. RAT opens the **Import Preview**. Check it (see below) and click **Confirm Import**.
 

@@ -45,6 +45,9 @@
           <ul class="dropdown-menu dropdown-menu-end shadow">
             <li><a class="dropdown-item py-2" href="{{ url_for('edit_study', id=study.id) }}"><i class="fa-solid fa-pen me-2"></i> Edit Details</a></li>
             <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#copyStudyModal"><i class="fa-regular fa-copy me-2"></i> Copy Study Design</a></li>
+            {% if study.status != 4 and (results or results_ai or results_chatbot or results_serp or ai_source_count or results_image) %}
+            <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#closeStudy"><i class="fa-regular fa-circle-stop me-2"></i> Archive Study</a></li>
+            {% endif %}
             <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item text-danger py-2" href="{{ url_for('delete_study', id=study.id) }}"><i class="fa-solid fa-trash-can me-2"></i> Delete Study</a></li>
           </ul>
@@ -115,7 +118,7 @@
     {% endif %}
     <div id="study-setup-area" class="{{ 'collapse' if running }}">
 
-    {% if current_user.show_guidance %}
+    {% if current_user.show_guidance and not (results or results_ai or results_chatbot or results_serp or ai_source_count or results_image) %}
     <div class="alert alert-info border-info d-flex align-items-center mb-4 shadow-sm">
       <i class="fa-solid fa-lightbulb fs-3 me-3 text-info"></i>
       <div>
@@ -135,16 +138,12 @@
       </div>
       <div class="card-body p-4">
         
-      {% if current_user.show_guidance %}
-      <div class="alert alert-secondary border-secondary d-flex align-items-center mb-4 shadow-sm">
-          <i class="fa-solid fa-plug-circle-check fs-3 me-3 text-secondary"></i>
-          <div>
-            <h4 class="rat-subcard-title">Standalone Extension Usage</h4>
-            <span class="text-secondary small">
-              The RAT Browser Extension can be used completely independently of any study logic. You can securely store and review your scraped search results here at any time. <strong>If you only need to collect data, simply use the upload field below and ignore the study configurations section.</strong>
-            </span>
-          </div>
-        </div>
+      {% if current_user.show_guidance and not (results or results_ai or results_chatbot or results_serp or ai_source_count or results_image) %}
+      <p class="small text-secondary mb-3">
+        <strong class="text-dark">How it works:</strong> 1. install the browser extension, 2. run your search queries
+        with it, 3. upload its result file here. You can also use RAT only to store collected results: upload them and
+        leave the study settings below as they are.
+      </p>
       {% endif %}
 
         <div class="extension-box mt-2">
@@ -158,7 +157,7 @@
                   {{ help('study.extension') }}
               </h4>
               <div class="text-secondary small">Current Version: <strong>{{ extension_version or 'unknown' }}</strong></div>
-              <div class="text-secondary small"><strong>Always back up your session results before updating your browser extension to a new version.</strong></div>
+              <div class="text-secondary small"><strong>Back up your studies in the extension (Backup All) before you update it to a new version.</strong></div>
             </div>
             <div>
               <a href="#" class="btn btn-outline-secondary btn-sm me-2" data-bs-toggle="modal" data-bs-target="#installGuideModal">
@@ -173,7 +172,7 @@
 
         <div class="mb-4 mt-4">
           <label class="form-label fw-bold mb-2 text-dark">
-              Upload Extension Archive
+              Upload extension results
               {{ help('study.upload') }}
           </label>
           <form action="{{ url_for('upload_study_results', id=study.id) }}" method="POST" enctype="multipart/form-data" class="d-flex gap-2"
@@ -331,11 +330,7 @@
             </div>
 
             <div class="col-md-4 text-end">
-                {% if study.status != 4 and has_any_data %}
-                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#closeStudy">
-                  <i class="fa-regular fa-circle-stop me-1"></i> Archive Study
-                </button>
-                {% elif study.status == 4 %}
+                {% if study.status == 4 %}
                 <span class="badge bg-secondary p-2"><i class="fa-solid fa-box-archive me-1"></i> Archived</span>
                 <form method="POST" action="{{ url_for('reopen_study', id=study.id) }}" class="d-inline ms-2">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

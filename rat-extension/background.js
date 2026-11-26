@@ -1785,7 +1785,7 @@ async function updateSessionStorageSettings(payload) {
         session.settings.saveHtml = false;
     });
     if (s) {
-        logToSession(sessionId, `💾 Storage Settings updated. Save SERP: ${!!saveSerp}, Limit: ${s.settings.serpLimit}`);
+        logToSession(sessionId, `💾 Storage settings updated. Save result pages: ${!!saveSerp}, Limit: ${s.settings.serpLimit}`);
         broadcastSessionStatus(sessionId);
     }
 }

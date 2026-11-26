@@ -108,11 +108,12 @@ def participant(id):
     info = []
     for study in participant.studies:
         if not study.questions:
-            info.append([study.id, 0, 0, 0, 0, study.participant_title or study.name])
+            info.append([study.id, 0, 0, 0, 0, study.participant_title or study.name, ''])
             continue
         n = assignment.summary(study, assignment.participant_progress(study, participant),
                                assignment.assessable_totals(study))
-        info.append([study.id, n["all"], n["open"], n["closed"], n["skipped"], study.participant_title or study.name])
+        info.append([study.id, n["all"], n["open"], n["closed"], n["skipped"], study.participant_title or study.name,
+                     'search queries completed' if study.group_by_query else 'results completed'])
 
     if request.method == 'POST':
         if 'download' in request.form:

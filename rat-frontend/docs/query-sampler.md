@@ -39,5 +39,5 @@ After **Create Study**, RAT opens the Query Sampler study page.
 
 1. Click **Download Keyword Ideas**. You get an Excel file with the columns "Seed Keyword", "Keyword Idea", "Monthly Searches (avg)" and "Competition".
 2. Choose the search queries for your study, e.g. the most searched ideas per seed keyword. Write down how you chose them for your methods section.
-3. In the [browser extension](extension.md#collect-search-results), click **+ New Study Session** and paste the search queries under **Queries (one per line)**, or drop a CSV or TXT file with them into the field.
+3. In the [browser extension](extension.md#collect-search-results), click **+ New Study** and paste the search queries under **Queries (one per line)**, or drop a CSV or TXT file with them into the field.
 4. Collect the results and [upload them](upload.md) to a RAT study.

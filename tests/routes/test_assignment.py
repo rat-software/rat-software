@@ -316,6 +316,6 @@ def test_collection_progress_same_on_both_pages(app, make_study):
         assert (c['total'], c['finished'], c['percent']) == (6, 5, 83)
         study = db.session.get(Study, sid)
         _, percent = check_and_update_status(study)
-        assert percent == 83 and get_result_stats(study)['Collection Status'] == '83%'
+        assert percent == 83 and get_result_stats(study)['Pages Saved'] == '83%'
         db.session.query(Scraper).filter_by(study_id=sid).delete()
         db.session.commit()

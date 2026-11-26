@@ -395,8 +395,8 @@ class TestEarlyReturns(unittest.TestCase):
         study = _MockStudy(questions=[], participants=[])
         result = get_evaluation_stats(study)
         self.assertEqual(result['Questions'], 0)
-        self.assertEqual(result['Evaluation Status'], '0%')
-        self.assertEqual(result['Evaluations Skipped'], 0)
+        self.assertEqual(result['Assessed'], '0%')
+        self.assertEqual(result['Results Skipped'], 0)
 
     def test_evaluation_stats_zero_questions_participant_count(self):
         study = _MockStudy(questions=[], participants=['p1', 'p2'])

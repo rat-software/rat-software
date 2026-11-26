@@ -10,13 +10,13 @@ The page is made of cards. Which cards you see depends on the scenario and on th
 
 ## Overview
 
-- **Results Statistics**: how many results were collected per result type, and how many saved pages were
+- **Collected results**: how many results were collected per result type, and how many saved pages were
   processed or failed. Pages that failed can be recaptured with the browser extension (link "Recapture
   pages ..." on the study page, see [Upload results](upload.md)).
-- **Evaluation Statistics**: participants, questions, progress of the assessment and skipped results,
+- **Assessment progress**: participants, questions, progress of the assessment and skipped results,
   with a breakdown by result type. Only for human assessment.
-- **Query Evaluation Monitor**: progress per search query. *Items* = results of the query that can be
-  assessed; *Users Finished* = participants who completed the query; *Active (Open)* = participants
+- **Progress per search query**: how far each search query is. *Items* = results of the query that can be
+  assessed; *Participants finished* = participants who completed the query; *Still open* = participants
   working on it now; *Progress* = share of results assessed at least once.
 
 If classifiers or LLM tasks failed, the button **Retry Errors** appears at the top. It sends the failed

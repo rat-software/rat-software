@@ -466,7 +466,7 @@
     </div>
 
     <div class="row">
-      <button id="createSessionBtn" class="btn-primary" style="flex: 2;">+ New Study Session <span class="tooltip" data-tip="Create a brand new search session with custom keywords and configurations.">?</span></button>
+      <button id="createSessionBtn" class="btn-primary" style="flex: 2;">+ New Study <span class="tooltip" data-tip="Create a new study: your search queries and where to collect them.">?</span></button>
       <button id="importDesignBtn" class="btn-secondary" style="flex: 1; padding: 8px 4px; font-size: 11px; background-color: #6c757d; color: white;">📥 Import <span class="tooltip" data-tip="Import a study design blueprint file (.zip) containing only keywords and settings.">?</span></button>
       <button id="manageEnginesBtn" class="btn-info" style="flex: 1; padding: 8px 4px; font-size: 11px;">⚙️ Scrapers <span class="tooltip" data-tip="Manage and test search engine scraping templates and CSS selectors.">?</span></button>
     </div>
@@ -475,7 +475,7 @@
     <button id="openRecaptureBtn" class="btn-secondary" style="margin-top:8px; font-size:11px;">📸 Recapture failed pages <span class="tooltip" data-tip="Capture pages again that RAT could not capture automatically, using a task file from RAT.">?</span></button>
 
 
-    <div style="margin-top:15px; font-size:12px; font-weight:bold; color:#666; margin-bottom:5px">Your Sessions</div>
+    <div style="margin-top:15px; font-size:12px; font-weight:bold; color:#666; margin-bottom:5px">Your studies</div>
     <div id="sessionList"></div>
     <div id="storageInfo" class="storage-info"></div>
     
@@ -492,7 +492,7 @@
 
   <div id="createView" class="view">
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 2px solid #e9ecef; margin-bottom: 10px; padding-bottom: 8px;">
-        <h2 style="margin-bottom:0; border-bottom:none; padding-bottom:0;">Create RAT Session</h2>
+        <h2 style="margin-bottom:0; border-bottom:none; padding-bottom:0;">New study</h2>
         <div style="display:flex; align-items:center; gap: 5px;">
             <button class="btn-info help-btn help-open-btn" title="How to use the extension">❓</button>
             <label style="margin: 0;">Zoom</label>
@@ -502,7 +502,7 @@
     </div>
     <p class="help-intro">New here? <a href="#" class="help-link" data-help="start">Getting started</a> walks you through your first study.</p>
     
-    <label>Session Name</label>
+    <label>Study name</label>
     <input type="text" id="sessName" placeholder="e.g. Research Study 1">
     
     <label>Queries (one per line) <span class="tooltip" data-tip="Enter one search query per line. Each query will be combined with all selected search engines.">?</span></label>
@@ -514,7 +514,7 @@
 	<label style="margin-top:0">Scrape Limit <span class="tooltip" data-tip="Choose whether to stop after extracting a specific number of organic results OR after extracting a specific number of search pages.">?</span></label>
       <div class="row" style="margin-bottom: 15px;">
           <select id="sessLimitType" style="flex:1;">
-              <option value="PAGES">Total Pages (SERPs / Scrolls)</option>
+              <option value="PAGES">Total pages (result pages / scrolls)</option>
               <option value="RESULTS">Total Items (Text, Image, Video)</option>
           </select>
           <input type="number" id="sessLimit" value="1" style="flex:1;">
@@ -542,8 +542,8 @@
           <select id="confLangSelect" style="flex:1"><option value="" disabled selected>Select Language</option></select>
         </div>
 			<div class="row" id="confLocRow">
-				<input type="text" id="confLoc" placeholder="Canonical Name or UULE (e.g. Berlin,Berlin,Germany)" style="flex:1" title="Enter an exact Canonical Location Name or a pre-generated UULE string">
-					<a href="https://developers.google.com/google-ads/api/data/geotargets" target="_blank" class="tooltip tooltip-left" data-tip="Use an official Canonical Name (click here for the list) OR paste a pre-generated UULE string." style="text-decoration:none; display:flex;">?</a>
+				<input type="text" id="confLoc" placeholder="Location, e.g. Berlin,Berlin,Germany" style="flex:1" title="A place from Google's location list, e.g. Berlin,Berlin,Germany (or a UULE code)">
+					<a href="https://developers.google.com/google-ads/api/data/geotargets" target="_blank" class="tooltip tooltip-left" data-tip="Use a name from Google's location list (click here to open it), or paste a ready-made UULE code." style="text-decoration:none; display:flex;">?</a>
 			</div>
         <div class="row" style="margin-top:8px; justify-content: flex-end;">
           <button id="cancelConfigBtn" class="btn-secondary btn-sm" style="margin-top:0; margin-right:5px;">Cancel</button>
@@ -552,14 +552,14 @@
       </div>
     </div>
     
-    <label style="margin-top:15px">SERPs & Storage <span class="tooltip" data-tip="Save screenshot and HTML data. Warning: Takes up significant storage space.">?</span></label>
+    <label style="margin-top:15px">Result page screenshots <span class="tooltip" data-tip="Save a screenshot and the HTML of every result page. Takes up a lot of storage space.">?</span></label>
     <div class="config-box" style="margin-bottom:15px;">
         <div class="row">
             <input type="checkbox" id="saveSerp" style="width:auto; margin-right:8px;">
-            <span style="font-size:12px;">Save SERP (Screenshot & HTML Source)</span>
+            <span style="font-size:12px;">Save each result page (screenshot and HTML)</span>
         </div>
         <div id="serpLimitContainer" style="display:none; margin-top:10px; background: #fff3cd; padding: 8px; border: 1px solid #ffeeba; border-radius: 4px;">
-            <label style="margin-top:0; color: #856404;">Limit for SERP saving (Max: 100)</label>
+            <label style="margin-top:0; color: #856404;">Save at most this many result pages (max. 100)</label>
             <input type="number" id="sessSerpLimit" value="100" min="1" max="100">
         </div>
     </div>
@@ -567,7 +567,7 @@
     <details style="margin-top:15px">
         <summary>⚙️ Advanced Settings <span class="tooltip" data-tip="Configure proxy servers and scrolling delays.">?</span></summary>
         <div style="background:white; border-radius: 0 0 4px 4px;">
-            <label style="margin-top:0">Delays (Seconds) <span class="tooltip" data-tip="Random wait time between pagination to simulate human browsing and avoid captchas.">?</span></label>
+            <label style="margin-top:0">Delays (Seconds) <span class="tooltip" data-tip="Random wait between result pages, so the searches run at a calm, even pace.">?</span></label>
             <div class="row" style="margin-top:5px; margin-bottom:12px;">
                 <div style="flex:1"><input type="number" id="sessMin" value="5" placeholder="Min (s)"></div>
                 <div style="flex:1"><input type="number" id="sessMax" value="15" placeholder="Max (s)"></div>
@@ -586,7 +586,7 @@
     </details>
 
     <details style="margin-top:10px">
-        <summary>🤖 Behavior &amp; Unattended Operation <span class="tooltip" data-tip="Human-like pacing, typing simulation, breaks, notifications and recurring runs.">?</span></summary>
+        <summary>🤖 Behavior &amp; Unattended Operation <span class="tooltip" data-tip="Pacing, typing, breaks, notifications and recurring runs.">?</span></summary>
         <div id="createBehaviorMount" data-prefix="c" style="background:white; border-radius: 0 0 4px 4px;"></div>
     </details>
 
@@ -601,7 +601,7 @@
 
   <div id="statusView" class="view">
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom: 2px solid #e9ecef; margin-bottom: 10px; padding-bottom: 8px;">
-        <h2 id="statusTitle" style="margin-bottom:0; border-bottom:none; padding-bottom:0;">Session Name</h2>
+        <h2 id="statusTitle" style="margin-bottom:0; border-bottom:none; padding-bottom:0;">Study name</h2>
         <div style="display:flex; align-items:center; gap: 5px;">
             <button class="btn-info help-btn help-open-btn" title="How to use the extension">❓</button>
             <label style="margin: 0;">Zoom</label>
@@ -623,9 +623,9 @@
     </div>
     <div id="sessionManagement" style="margin-top:10px;">
         
-        <label style="margin-top:15px">Search Engines & Limits <span class="tooltip" data-tip="Add new search engines to the running session.">?</span></label>
+        <label style="margin-top:15px">Search Engines & Limits <span class="tooltip" data-tip="Add search engines to this study while it runs.">?</span></label>
         <div class="config-box">
-		<label style="margin-top:0">Scrape Limit <span class="tooltip" data-tip="Change the type or target number for all remaining tasks in this session.">?</span></label>
+		<label style="margin-top:0">Scrape Limit <span class="tooltip" data-tip="Change the type or target number for all remaining tasks in this study.">?</span></label>
           <div class="row" style="margin-bottom:15px;">
             <select id="liveLimitType" style="flex:1; padding:6px;">
                 <option value="PAGES">Pages / Scrolls</option>
@@ -653,8 +653,8 @@
               <select id="editConfLangSelect" style="flex:1"></select>
             </div>
 				<div class="row" id="editConfLocRow">
-					<input type="text" id="editConfLoc" placeholder="Canonical Name or UULE (e.g. Berlin,Berlin,Germany)" style="flex:1" title="Enter an exact Canonical Location Name or a pre-generated UULE string">
-						<a href="https://developers.google.com/google-ads/api/data/geotargets" target="_blank" class="tooltip tooltip-left" data-tip="Use an official Canonical Name (click here for the list) OR paste a pre-generated UULE string." style="text-decoration:none; display:flex;">?</a>
+					<input type="text" id="editConfLoc" placeholder="Location, e.g. Berlin,Berlin,Germany" style="flex:1" title="A place from Google's location list, e.g. Berlin,Berlin,Germany (or a UULE code)">
+						<a href="https://developers.google.com/google-ads/api/data/geotargets" target="_blank" class="tooltip tooltip-left" data-tip="Use a name from Google's location list (click here to open it), or paste a ready-made UULE code." style="text-decoration:none; display:flex;">?</a>
 				</div>          
             <div id="addEngineErrorMsg" style="color: #dc3545; font-size: 11px; font-weight: bold; margin-top: 5px; display: none; background: #fff5f5; padding: 6px; border: 1px solid #ffcccc; border-radius: 4px;"></div>
 
@@ -665,14 +665,14 @@
           </div>
         </div>
 
-      <label style="margin-top:15px">SERPs & Storage</label>
+      <label style="margin-top:15px">Result page screenshots</label>
         <div class="config-box" style="margin-bottom:15px;">
             <div class="row" style="margin-bottom:8px;">
                 <input type="checkbox" id="editSaveSerp" style="width:auto; margin-right:8px;">
-                <span style="font-size:12px;">Save SERP (Screenshot & HTML Source)</span>
+                <span style="font-size:12px;">Save each result page (screenshot and HTML)</span>
             </div>
             <div id="editSerpLimitContainer" style="display:none; margin-top:10px; margin-bottom:10px; background: #fff3cd; padding: 8px; border: 1px solid #ffeeba; border-radius: 4px;">
-                <label style="margin-top:0; color: #856404;">Limit for SERP saving (Max: 100)</label>
+                <label style="margin-top:0; color: #856404;">Save at most this many result pages (max. 100)</label>
                 <input type="number" id="editSessSerpLimit" value="100" min="1" max="100">
             </div>
             <button id="saveStorageSettingsBtn" class="btn-primary btn-sm" style="margin-top:5px;">Update Storage Rules</button>
@@ -733,7 +733,7 @@
         </details>
 
         <details>
-            <summary>🤖 Behavior &amp; Unattended Operation <span class="tooltip" data-tip="Human-like pacing, typing simulation, breaks, notifications and recurring runs. Changes apply to the next task.">?</span></summary>
+            <summary>🤖 Behavior &amp; Unattended Operation <span class="tooltip" data-tip="Pacing, typing, breaks, notifications and recurring runs. Changes apply to the next task.">?</span></summary>
             <div style="background:white; border-radius: 0 0 4px 4px;">
                 <div id="editBehaviorMount" data-prefix="e"></div>
                 <button id="saveBehaviorBtn" class="btn-primary btn-sm" style="margin-top:8px;">Update Behavior</button>
@@ -1008,11 +1008,11 @@
     <details id="help-start" class="help-section" open>
       <summary>Getting started</summary>
       <ol>
-        <li><b>+ New Study Session</b>: give the study a name and enter your search queries, one per line.</li>
+        <li><b>+ New Study</b>: give the study a name and enter your search queries, one per line.</li>
         <li><b>+ Add Search Engine</b>: choose the engine, the country and (optional) the language, then <b>Save</b>.
           Add as many as you need: every query is collected from every engine.</li>
         <li><b>Scrape Limit</b>: how many organic results (or result pages) to collect per query and engine.</li>
-        <li><b>SERPs &amp; Storage</b>: tick it if you want screenshots and HTML of the result pages, e.g. when
+        <li><b>Result page screenshots</b>: tick it if you want screenshots and HTML of the result pages, e.g. when
           participants should assess whole result pages in RAT. It needs much more space.</li>
         <li><b>Create &amp; Queue</b>: the study starts. If another study is running, it waits in the queue.</li>
         <li>When the status is <b>DONE</b>: <b>Download Results (ZIP)</b> and upload the file to your study in RAT
@@ -1059,7 +1059,7 @@
           <code>RAT_Export_My_study_2026-11-20_1125.zip</code>.</li>
         <li>Large studies are saved as several files (<code>_part01</code>, <code>_part02</code> …). Each file is
           complete in itself.</li>
-        <li>In RAT, open your study and choose the file(s) under <b>Upload Extension Archive</b>. Select all parts
+        <li>In RAT, open your study and choose the file(s) under <b>Upload extension results</b>. Select all parts
           at once. RAT shows a preview before anything is imported.</li>
       </ol>
       <p><b>Export Study Design (Job File)</b> saves only the set-up (queries, engines, options), without results,
@@ -1109,7 +1109,7 @@
     <details id="help-trouble" class="help-section">
       <summary>Troubleshooting</summary>
       <dl>
-        <dt>"The session could not be created"</dt>
+        <dt>"The study could not be created"</dt>
         <dd>Reload the extension on <code>chrome://extensions</code> and try again. If it happens again, click
           <i>Service worker</i> on the extension's card there: the console shows the cause.</dd>
         <dt>No or very few results</dt>

@@ -17,12 +17,12 @@ The **Guide** button in RAT shows these steps; `INSTALL.md` in the folder has mo
 
 ## Collect search results
 
-1. In the side panel, click **+ New Study Session**.
-2. Enter a **Session Name**.
+1. In the side panel, click **+ New Study**.
+2. Enter a **Study name**.
 3. Enter your search queries under **Queries (one per line)**. You can also drop a CSV or TXT file into the field.
-4. Under **Scrape Limit**, choose pages (SERPs) or items, and the number per search query.
+4. Under **Scrape Limit**, choose pages (result pages) or items, and the number per search query.
 5. Click **+ Add Search Engine**. Choose the search engine, country and language, optionally a location, and click **Save**. Repeat for more search engines.
-6. Optional: tick **Save SERP (Screenshot & HTML Source)** if you want screenshots of the result pages. This needs a lot of space.
+6. Optional: tick **Save each result page (screenshot and HTML)** if you want screenshots of the result pages. This needs a lot of space.
 7. Optional: **Advanced Settings** (delays between requests) and **Behavior & Unattended Operation** (breaks, notifications, repeated runs).
 8. Click **Create & Queue**. The study session opens; click **Resume / Start** to begin.
 
@@ -51,7 +51,7 @@ collected.
 
 ## Export the results
 
-1. Open the study session (in "Your Sessions").
+1. Open the study (in "Your studies").
 2. Under **Export Types (CSV)**, tick the result types you need (all are ticked by default).
 3. Click **Download Results (ZIP)**.
 

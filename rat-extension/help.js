@@ -58,7 +58,7 @@ function renderNextStep(data) {
     let html = '';
     if (data.status === 'DONE') {
         html = '✅ <b>Finished.</b> Next: <b>Download Results (ZIP)</b> below and upload the file(s) to your study in RAT ' +
-            '(study page → Upload Extension Archive). <a href="#" data-help="export">How?</a>';
+            '(study page → Upload extension results). <a href="#" data-help="export">How?</a>';
     } else if (data.status === 'PAUSED_CAPTCHA') {
         html = '⏸️ <b>A captcha stopped the study.</b> RAT never solves captchas: it waits and tries again later. ' +
             'You can also solve it yourself in the open tab. <a href="#" data-help="captchas">What to do</a>';
@@ -72,7 +72,7 @@ function renderNextStep(data) {
 
 // --- tour --------------------------------------------------------------------------------------------------
 const TOUR_STEPS = [
-    { el: 'createSessionBtn', text: '<b>Start here.</b> Create a study session: your search queries and the search engines, countries and languages to collect them from.' },
+    { el: 'createSessionBtn', text: '<b>Start here.</b> Create a study: your search queries and the search engines, countries and languages to collect them from.' },
     { el: 'importDesignBtn', text: '<b>Import</b> a study design that someone shared with you (queries and settings, no results).' },
     { el: 'openRecaptureBtn', text: '<b>Recapture</b> pages RAT could not save automatically, with a task file from your study in RAT.' },
     { el: 'exportAllBtn', text: '<b>Back up</b> all studies regularly and before every update: they are stored only in this browser.' },

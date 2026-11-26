@@ -849,7 +849,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('editSaveSerp').addEventListener('change', (e) => {
         const limitContainer = document.getElementById('editSerpLimitContainer');
         if (e.target.checked) {
-            alert("⚠️ WARNING: Saving SERPs (Screenshots & HTML) consumes massive amounts of storage and can slow down the extension. Please ensure you set a reasonable limit!");
+            alert("⚠️ Saving every result page (screenshot and HTML) takes up a lot of storage and can slow down the extension. Please set a reasonable limit.");
             limitContainer.style.display = 'block';
         } else {
             limitContainer.style.display = 'none';
@@ -911,7 +911,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const errorDiv = document.getElementById('createErrorMsg');
         
         errorDiv.style.display = 'none'; 
-        if (!name) { errorDiv.innerText = "⚠️ Please enter a Session Name."; errorDiv.style.display = 'block'; return; }
+        if (!name) { errorDiv.innerText = "⚠️ Please enter a study name."; errorDiv.style.display = 'block'; return; }
         if (q.length === 0) { errorDiv.innerText = "⚠️ Please enter at least one Search Query."; errorDiv.style.display = 'block'; return; }
         if (currentConfigs.length === 0) { errorDiv.innerText = "⚠️ Please add at least one Search Engine configuration."; errorDiv.style.display = 'block'; return; }
 
@@ -939,7 +939,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const fail = (text) => {
                 btn.disabled = false;
                 btn.innerText = label;
-                errorDiv.innerHTML = "⚠️ The session could not be created: " + esc(text) +
+                errorDiv.innerHTML = "⚠️ The study could not be created: " + esc(text) +
                     ' <a href="#" class="help-link" data-help="trouble">What to do</a>';
                 errorDiv.style.display = 'block';
             };
@@ -967,7 +967,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     document.getElementById('stopBtn').addEventListener('click', () => { 
-        if (confirm("Delete session?")) { 
+        if (confirm("Delete study?")) { 
             chrome.runtime.sendMessage({ action: "DELETE_SESSION", payload: { sessionId: currentSessionId } }); 
             showView('listView'); 
         } 
@@ -1123,7 +1123,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('saveSerp').addEventListener('change', (e) => {
         const limitContainer = document.getElementById('serpLimitContainer');
         if (e.target.checked) {
-            alert("⚠️ WARNING: Saving SERPs (Screenshots & HTML) consumes massive amounts of storage and can slow down the extension. Please ensure you set a reasonable limit!");
+            alert("⚠️ Saving every result page (screenshot and HTML) takes up a lot of storage and can slow down the extension. Please set a reasonable limit.");
             limitContainer.style.display = 'block';
         } else {
             limitContainer.style.display = 'none';
@@ -1804,7 +1804,7 @@ function showView(id) { document.querySelectorAll('.view').forEach(e => e.style.
 function renderList(sessions) {
     updateStorageInfo();
     const div = document.getElementById('sessionList');
-    div.innerHTML = sessions.length ? "" : "<div style='color:#666;text-align:center;padding:10px;line-height:1.5'>No study sessions yet.<br><small>Click <b>+ New Study Session</b>, enter your search queries and choose the search engines. When it is finished, export the results and upload the file to your study in RAT.</small></div>";
+    div.innerHTML = sessions.length ? "" : "<div style='color:#666;text-align:center;padding:10px;line-height:1.5'>No studies yet.<br><small>Click <b>+ New Study</b>, enter your search queries and choose the search engines. When it is finished, export the results and upload the file to your study in RAT.</small></div>";
     sessions.forEach(s => {
         const el = document.createElement('div');
         el.className = "session-card" + (s.status === "RUNNING" ? " session-running" : (s.status === "PAUSED_CAPTCHA" ? " session-paused-captcha" : (s.status === "QUEUED" ? " session-queued" : "")));

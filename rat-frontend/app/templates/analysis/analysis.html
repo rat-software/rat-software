@@ -51,11 +51,11 @@
 
 <div class="row" id="dashboard-widgets-container">
 
-  <div class="col-md-6 pb-4 dashboard-widget" data-widget-id="w-result-stats" data-widget-title="Results Statistics">
+  <div class="col-md-6 pb-4 dashboard-widget" data-widget-id="w-result-stats" data-widget-title="Collected results">
     <div class="card h-100">
       <div class="card-body">
         <div class="crd-header-title drag-handle">
-            <i class="fa-solid fa-grip-vertical"></i> Results Statistics
+            <i class="fa-solid fa-grip-vertical"></i> Collected results
             {{ help('analysis.results') }}
         </div>
         <div class="py-2">
@@ -70,11 +70,11 @@
   </div>
 
   {% if evaluation_stats %}
-  <div class="col-md-6 pb-4 dashboard-widget" data-widget-id="w-eval-stats" data-widget-title="Evaluation Statistics">
+  <div class="col-md-6 pb-4 dashboard-widget" data-widget-id="w-eval-stats" data-widget-title="Assessment progress">
     <div class="card h-100">
       <div class="card-body">
         <div class="crd-header-title drag-handle">
-            <i class="fa-solid fa-grip-vertical"></i> Evaluation Statistics
+            <i class="fa-solid fa-grip-vertical"></i> Assessment progress
             {{ help('analysis.assessments') }}
         </div>
         <div class="py-2">
@@ -166,11 +166,11 @@
   {% endif %}
 
   {% if query_eval_stats %}
-  <div class="col-12 pb-4 dashboard-widget" data-widget-id="w-query-eval" data-widget-title="Query Evaluation Monitor">
+  <div class="col-12 pb-4 dashboard-widget" data-widget-id="w-query-eval" data-widget-title="Progress per search query">
     <div class="card h-100">
       <div class="card-body">
         <div class="crd-header-title drag-handle">
-            <i class="fa-solid fa-grip-vertical"></i> Query Evaluation Monitor
+            <i class="fa-solid fa-grip-vertical"></i> Progress per search query
             {{ help('analysis.queries') }}
         </div>
         
@@ -180,8 +180,8 @@
               <tr>
                 <th style="width: 35%;">Search Query</th>
                 <th class="text-center">Items</th>
-                <th class="text-center">Users Finished</th>
-                <th class="text-center">Active (Open)</th>
+                <th class="text-center">Participants finished</th>
+                <th class="text-center">Still open</th>
                 <th>Progress</th>
               </tr>
             </thead>

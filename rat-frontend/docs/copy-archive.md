@@ -37,7 +37,7 @@ The new study has no results yet. Collect results with the browser extension and
 
 Archive a study when the data collection is over.
 
-1. On the study page, click **Archive Study**. The button appears once the study has results.
+1. On the study page, open **Actions → Archive Study**. It appears once the study has results.
 2. Read the notes and click **Archive study**.
 
 What happens:

@@ -53,7 +53,7 @@ def get_result_stats(study):
     # same definition as the study page (app/utils/collection.py)
     from ..utils.collection import collection_progress
     if study.live_link_mode:
-        collection_status_display = "N/A (Live Mode)"
+        collection_status_display = "not needed (Live Link mode)"
     else:
         collection_status_display = f"{collection_progress(study.id)['percent']}%"
 
@@ -63,13 +63,13 @@ def get_result_stats(study):
     ).distinct().count()    
 
     result_stats = {
-        "Queries": len(study.queries),
+        "Search Queries": len(study.queries),
         "Search Engines": search_engines_count,
-        "Collection Status": collection_status_display
+        "Pages Saved": collection_status_display
     }
 
     if total_results_to_process > 0:
-        result_stats["Total Standard Results Found"] = total_results_to_process
+        result_stats["Organic Results"] = total_results_to_process
 
         if not study.live_link_mode:
             processed_results_count = db.session.query(Result.id)\
@@ -88,23 +88,23 @@ def get_result_stats(study):
                 .distinct().count()
             
             if processed_results_count > 0 or failed_results_count > 0 or retry_results_count > 0:
-                result_stats["Results with Processed Source"] = processed_results_count
-                result_stats["Results with Failed Source"] = failed_results_count
+                result_stats["Organic Results: Page Saved"] = processed_results_count
+                result_stats["Organic Results: Page Not Saved"] = failed_results_count
                 
                 if retry_results_count > 0:
-                    result_stats["Sources currently in Retry"] = retry_results_count
+                    result_stats["Organic Results: Being Retried"] = retry_results_count
 
     serp_results_count = db.session.query(Serp.id).filter(Serp.study_id == study.id).count()
     if serp_results_count > 0:
-        result_stats["SERP Pages Collected"] = serp_results_count
+        result_stats["Search Result Pages"] = serp_results_count
 
     ai_results_count = db.session.query(ResultAi.id).filter(ResultAi.study_id == study.id).count()
     if ai_results_count > 0:
-        result_stats["AI Answers Collected"] = ai_results_count
+        result_stats["AI Overviews"] = ai_results_count
 
     ai_sources_count = db.session.query(ResultAiSource.id).filter(ResultAiSource.study_id == study.id).count()
     if ai_sources_count > 0:
-        result_stats["Total AI Sources Found"] = ai_sources_count
+        result_stats["AI Sources"] = ai_sources_count
         
         if not study.live_link_mode:
             processed_ai_sources = db.session.query(ResultAiSource.id)\
@@ -117,25 +117,25 @@ def get_result_stats(study):
                 .filter(ResultAiSource.study_id == study.id, ResultAiSource.progress == -1, ResultAiSource.counter < max_retries).count()
 
             if processed_ai_sources > 0 or failed_ai_sources > 0 or retry_ai_sources > 0:
-                result_stats["AI Sources Processed"] = processed_ai_sources
-                result_stats["AI Sources Failed"] = failed_ai_sources
+                result_stats["AI Sources: Page Saved"] = processed_ai_sources
+                result_stats["AI Sources: Page Not Saved"] = failed_ai_sources
                 
                 if retry_ai_sources > 0:
-                    result_stats["AI Sources currently in Retry"] = retry_ai_sources
+                    result_stats["AI Sources: Being Retried"] = retry_ai_sources
 
     image_results_count = db.session.query(ResultImage.id).filter(ResultImage.study_id == study.id).count()
     if image_results_count > 0:
-        result_stats["Total Image Results"] = image_results_count
+        result_stats["Image Results"] = image_results_count
         if not study.live_link_mode:
             processed_img = db.session.query(ResultImage.id).filter(ResultImage.study_id == study.id, ResultImage.progress == 1).count()
             failed_img = db.session.query(ResultImage.id).filter(ResultImage.study_id == study.id, ResultImage.progress == -1, ResultImage.counter >= max_retries).count()
             if processed_img > 0 or failed_img > 0:
-                result_stats["Images Processed"] = processed_img
-                result_stats["Images Failed"] = failed_img
+                result_stats["Image Results: Saved"] = processed_img
+                result_stats["Image Results: Not Saved"] = failed_img
 
     chatbot_results_count = db.session.query(ResultChatbot.id).filter(ResultChatbot.study_id == study.id).count()
     if chatbot_results_count > 0:
-        result_stats["Chatbot Results Collected"] = chatbot_results_count
+        result_stats["Chatbot Answers"] = chatbot_results_count
         
     return result_stats
 
@@ -148,8 +148,8 @@ def get_evaluation_stats(study):
         return {
             "Participants": len(study.participants),
             "Questions": 0,
-            "Evaluation Status": "0%",
-            "Evaluations Skipped": 0
+            "Assessed": "0%",
+            "Results Skipped": 0
         }
 
     evals = db.session.query(Answer).filter(Answer.study == study)
@@ -169,8 +169,8 @@ def get_evaluation_stats(study):
     evaluation_stats = {
         "Participants": len(study.participants),
         "Questions": num_questions,
-        "Evaluation Status": evals_stat,
-        "Evaluations Skipped": skipped_items
+        "Assessed": evals_stat,
+        "Results Skipped": skipped_items
     }
     
     breakdown_query_obj = db.session.query(

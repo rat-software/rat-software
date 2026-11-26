@@ -43,47 +43,40 @@
   </div>
 </div>
 
+{# the study (or, rarely, several studies) of this participant: title, progress in the study's unit, one button #}
 <div class="row">
   <div class="col-12">
     <div class="card shadow-sm border-0">
       <div class="card-body p-4">
+        {% if info|length > 1 %}
         <h5 class="fw-bold text-dark mb-3 border-bottom pb-2">{{ _t('Assigned Studies') }}</h5>
-
-        <div class="py-2">
-          {% for i in info %}
-          <div class="row align-items-center mb-3">
-            <div class="col-12 col-md-3 text-dark fw-bold mb-1 mb-md-0">{{ i[5] }}</div>
-
-            {% if i[1] > 0 %}
-            <div class="col-8 col-md-6">
-              <div class="progress shadow-sm" style="height: 30px; border-radius: 6px; cursor: help;" data-bs-toggle="tooltip" data-bs-placement="top" title="{{ i[1]-i[2] }} out of {{ i[1] }} completed">
-                <div class="progress-bar bg-success fw-bold" role="progressbar" style="width: {{(i[1]-i[2])/i[1]*100}}%; font-size: 1rem;"
-                  aria-valuenow="{{ i[1]-i[2] }}" aria-valuemin="0" aria-valuemax="{{ i[4] }}">
-                  {{ i[1]-i[2] }} / {{ i[1] }}
-                </div>
-              </div>
-            </div>
-
-            {% if i[2] > 0 %}
-            <div class="col-4 col-md-3 text-end">
-              <a href="{{ url_for('assessment', participant_id=participant.id, study_id=i[0])}}" class="btn btn-primary fw-bold">
-                {{ _t('Start') }} <i class="fa-solid fa-arrow-right ms-1"></i>
-              </a>
+        {% endif %}
+        {% for i in info %}
+        {% set total, open, done = i[1], i[2], i[1] - i[2] %}
+        <div class="d-flex flex-wrap align-items-center gap-3 {% if not loop.last %}mb-4 pb-3 border-bottom{% endif %}">
+          <div class="flex-grow-1">
+            <div class="fw-bold text-dark fs-5">{{ i[5] }}</div>
+            {% if total > 0 %}
+            <div class="text-muted small mt-1">{{ done }} / {{ total }} {{ _t(i[6]) }}</div>
+            <div class="progress mt-1" style="height: 8px; max-width: 360px;">
+              <div class="progress-bar bg-success" role="progressbar" style="width: {{ (done / total * 100)|round }}%;"
+                   aria-valuenow="{{ done }}" aria-valuemin="0" aria-valuemax="{{ total }}" aria-label="{{ _t('Progress') }}"></div>
             </div>
             {% else %}
-            <div class="col-4 col-md-3 text-end text-success fw-bold">
-                <i class="fa-solid fa-check me-1"></i> {{ _t('Done') }}
-            </div>
-            {% endif %}
-            
-            {% else %}
-            <div class="col-12 col-md-9 text-muted">
-              {{ _t('Currently, there are no results to evaluate. Please come back later.') }}
-            </div>
+            <div class="text-muted mt-1">{{ _t('Currently, there are no results to evaluate. Please come back later.') }}</div>
             {% endif %}
           </div>
-          {% endfor %}
+          {% if total > 0 %}
+            {% if open > 0 %}
+            <a href="{{ url_for('assessment', participant_id=participant.id, study_id=i[0]) }}" class="btn btn-primary btn-lg fw-bold">
+              {{ _t('Start the study') if done == 0 else _t('Continue') }} <i class="fa-solid fa-arrow-right ms-1"></i>
+            </a>
+            {% else %}
+            <span class="text-success fw-bold"><i class="fa-solid fa-check me-1"></i> {{ _t('Done') }}</span>
+            {% endif %}
+          {% endif %}
         </div>
+        {% endfor %}
       </div>
     </div>
   </div>
