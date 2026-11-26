@@ -10,7 +10,9 @@
   "google_not_personalized.json",
   "google_not_personalized_mobile.json",
   "google_images.json",
+  "google_images_mobile.json",
   "google_images_not_personalized.json",
+  "google_images_not_personalized_mobile.json",
   "youtube.json",
   "youtube_mobile.json"
 ]

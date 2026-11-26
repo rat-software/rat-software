@@ -12,9 +12,9 @@ const index = JSON.parse(read('engines/index.json'));
 const phone = engine('google_mobile.json').device;
 
 describe('phone versions', () => {
-    // every desktop engine has one, except Google Images (not checked yet: Google answered with a captcha)
+    // every desktop engine has one
     const desktop = index.filter(f => !f.endsWith('_mobile.json'));
-    const withoutPhone = ['google_images.json', 'google_images_not_personalized.json'];
+    const withoutPhone = [];
 
     test.each(desktop.filter(f => !withoutPhone.includes(f)))('%s has a phone version right after it', (f) => {
         const m = f.replace('.json', '_mobile.json');
@@ -51,6 +51,17 @@ describe('phone versions', () => {
         expect(s.organic.snippet.selector).toBe('ytm-badge-and-byline-renderer');
         expect(s.pagination).toEqual({ type: 'infinite_scroll', nextButton: 'ytm-continuation-item-renderer' });
         expect(engine('youtube_mobile.json').behavior.cookieConsentSelectors[0]).toBe('ytm-button-renderer.eom-accept button');
+    });
+
+    test('Google Images (mobile): the page of an image comes from data-lpage of the result', () => {
+        ['google_images', 'google_images_not_personalized'].forEach(n => {
+            const e = engine(`${n}_mobile.json`);
+            expect(e.request.baseUrl).toBe(engine(`${n}.json`).request.baseUrl);
+            expect(e.selectors.images.container).toBe('.ivg-i');
+            expect(e.selectors.images.url.split(',')[0]).toBe('a.LGWUSd');
+            expect(e.selectors.images.urlFromAttribute).toEqual([{ attribute: 'data-lpage' }]);
+            expect(e.request.features.resolveRedirects).toContain('/goto?url=');
+        });
     });
 
     test('YouTube links of the phone site are saved as www.youtube.com', () => {

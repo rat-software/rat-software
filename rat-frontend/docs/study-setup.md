@@ -49,15 +49,14 @@ Set the device before the pages are saved: pages saved earlier keep their versio
 
 ### Search results as a phone sees them
 
-In the browser extension, choose an engine marked **(mobile)** (prototypes): Google, Google (not personalized),
-Bing, DuckDuckGo, YouTube and Bing Images have one. The extension then opens the search engine as an Android phone
+In the browser extension, choose an engine marked **(mobile)** (prototypes): every search engine of the
+extension has one (Google, Bing, DuckDuckGo, YouTube and the image searches). The extension then opens the search engine as an Android phone
 (412 px wide, touch, phone user agent), so it sends its mobile result page, and saves that page. Keep Chrome's bar "RAT started debugging this browser" open while it
 collects: closing it ends the phone view, and the extension then does not save the page. Further pages are loaded
 by their address (on phones, Google shows no "next" button and Bing ignores a scripted click on it).
 
 Pages collected this way are marked as phone pages when you import them (column `device`) and are shown in
-phone size. YouTube videos are saved with their `www.youtube.com` address, as on the desktop. Google Images has no
-phone version yet.
+phone size. YouTube videos are saved with their `www.youtube.com` address, as on the desktop.
 
 ### Light design
 
