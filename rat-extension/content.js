@@ -299,13 +299,16 @@ if (!window.ratListenerAdded) {
         }
 
         if (kind === "expand") {
-            for (const sel of (b.aiExpandSelectors || [])) {
+            // structure selectors first: clicked without a text check, so they work in every language
+            const structural = b.aiExpandStructureSelectors || [];
+            for (const sel of [...structural, ...(b.aiExpandSelectors || [])]) {
                 let list = [];
                 try { list = document.querySelectorAll(`${sel}:not([data-rat-clicked])`); } catch (e) { }
                 for (const btn of list) {
                     mark(btn);
                     if (!isVisible(btn)) continue;
-                    if (b.aiExpandKeywords && b.aiExpandKeywords.length > 0) {
+                    if (btn.getAttribute('aria-expanded') === 'true') continue;          // already open
+                    if (b.aiExpandKeywords && b.aiExpandKeywords.length > 0 && !structural.includes(sel)) {
                         const text = (btn.innerText || btn.getAttribute('aria-label') || btn.title || "").toLowerCase().trim();
                         if (text.length > 80) continue;
                         if (!matchesExpandKeyword(text, b.aiExpandKeywords)) continue;
@@ -398,16 +401,18 @@ if (!window.ratListenerAdded) {
             await wait(1500);
         }
 
-if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
-            for (let sel of config.behavior.aiExpandSelectors) {
+if (!opts.skipInteractions && (config.behavior.aiExpandSelectors || config.behavior.aiExpandStructureSelectors)) {
+            const structural = config.behavior.aiExpandStructureSelectors || [];
+            for (let sel of [...structural, ...(config.behavior.aiExpandSelectors || [])]) {
                 // find ALL possible buttons, not only the first (important with generic selectors)
                 let buttons = document.querySelectorAll(`${sel}:not([data-rat-clicked])`);
                 
                 for (let btn of buttons) {
                     btn.setAttribute('data-rat-clicked', 'true'); 
                     if (btn.offsetParent === null) continue; // skip if invisible
+                    if (btn.getAttribute('aria-expanded') === 'true') continue; // already open
 
-                    if (config.behavior.aiExpandKeywords && config.behavior.aiExpandKeywords.length > 0) {
+                    if (config.behavior.aiExpandKeywords && config.behavior.aiExpandKeywords.length > 0 && !structural.includes(sel)) {
                         let text = (btn.innerText || btn.getAttribute('aria-label') || btn.title || "").toLowerCase().trim();
                         
                         // --- NEUER SCHUTZ: Keine riesigen Container anklicken ---
@@ -709,6 +714,9 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
      * typical of one provider and could reveal it to participants. Only the LAST paragraph is checked, and only
      * against the engine's pattern (text.followUpQuestion, case-insensitive).
      */
+    // "About this result" / "Informationen zu diesem Ergebnis" ... in the 14 languages the engines offer
+    const ABOUT_RESULT = /informa|about this|à propos|sobre est|over dit|om det|om dette|tietoja|о результате|об этом|について/i;
+
     function dropFollowUpQuestion(text, pattern) {
         if (!text || !pattern) return text || "";
         let re;
@@ -973,7 +981,7 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                             for (let candidate of labelCandidates) {
                                 let tempLabel = candidate.getAttribute('aria-label');
                                 if (tempLabel) {
-                                    let isUiButton = tempLabel.toLowerCase().includes("informationen") || tempLabel.toLowerCase().includes("information") || tempLabel.toLowerCase().includes("about this");
+                                    let isUiButton = ABOUT_RESULT.test(tempLabel);       // "About this result" in the engines' languages
                                     if (!isUiButton && tempLabel.length > bestLabel.length) bestLabel = tempLabel;
                                 }
                             }

@@ -237,7 +237,10 @@
       "url": "h2 a[href*='/aclk'], a[href*='/aclk']",
       "snippet": {
         "selector": ".b_ad_description, .b_lineclamp, .pa_caption",
-        "removeSelectors": ["acf-badge", ".ta-slug-pos-wrapper"],
+        "removeSelectors": [
+          "acf-badge",
+          ".ta-slug-pos-wrapper"
+        ],
         "maxLength": 200
       }
     },
@@ -246,25 +249,42 @@
       "title": ".mc_vtvc_title",
       "url": "a.mc_vtvc_link",
       "urlFromAttribute": [
-        { "selector": ".vrhdata", "attribute": "vrhm", "jsonKey": "murl" },
-        { "selector": ".mc_vtvc_con_rc", "attribute": "ourl" }
+        {
+          "selector": ".vrhdata",
+          "attribute": "vrhm",
+          "jsonKey": "murl"
+        },
+        {
+          "selector": ".mc_vtvc_con_rc",
+          "attribute": "ourl"
+        }
       ],
       "titleFromAttribute": [
-        { "selector": ".vrhdata", "attribute": "vrhm", "jsonKey": "vt" },
-        { "selector": "img[alt]", "attribute": "alt" }
+        {
+          "selector": ".vrhdata",
+          "attribute": "vrhm",
+          "jsonKey": "vt"
+        },
+        {
+          "selector": "img[alt]",
+          "attribute": "alt"
+        }
       ],
       "channel": ".mc_vtvc_meta_row_channel",
       "duration": ".mc_bc",
       "date": ".meta_pd_content",
       "snippetFromAttribute": [
-        { "selector": "a.mc_vtvc_link", "attribute": "aria-label" }
+        {
+          "selector": "a.mc_vtvc_link",
+          "attribute": "aria-label"
+        }
       ]
     },
     "ai_overview": {
       "container": "li.b_ans.b_top:has(.cht_mdroot), #copans_container, .answer_container",
       "text": {
         "selector": ".cht_mdroot, .l_genaibdy .l_wptnewdescov",
-        "followUpQuestion": "^\\s*[¿]?(Möchtest du|Möchten Sie|Willst du|Wollen Sie|Soll ich|Sollen wir|Brauchst du|Benötigen Sie|Interessierst du dich|Interessieren Sie sich|Darf ich|Would you like|Do you want|Want me to|Shall I|Should I|Are you interested|Can I help|Voulez-vous|Veux-tu|Souhaitez-vous|Souhaites-tu|Aimeriez-vous|Dois-je|Quieres|Te gustaría|Desea|Le gustaría|Necesitas|Vuoi|Vorresti|Desideri|Ti piacerebbe|Desidera|Wil je|Wilt u|Zal ik|Moet ik|Czy chcesz|Chcesz)\\b[^\\n]{0,300}\\?\\s*$",
+        "followUpQuestion": "^\\s*[¿]?(?:(?:Möchtest du|Möchten Sie|Willst du|Wollen Sie|Soll ich|Sollen wir|Brauchst du|Benötigen Sie|Interessierst du dich|Interessieren Sie sich|Darf ich|Would you like|Do you want|Want me to|Shall I|Should I|Are you interested|Can I help|Voulez-vous|Veux-tu|Souhaitez-vous|Souhaites-tu|Aimeriez-vous|Dois-je|Quieres|Te gustaría|Desea|Le gustaría|Necesitas|Vuoi|Vorresti|Desideri|Ti piacerebbe|Desidera|Wil je|Wilt u|Zal ik|Moet ik|Czy chcesz|Chcesz|Quer que eu|Quer|Gostaria|Deseja|Posso|Devo|Precisa|Vill du|Ska jag|Behöver du|Är du intresserad|Vil du|Skal jeg|Trenger du|Har du brug for|Haluatko|Pitäisikö minun|Tarvitsetko|Kiinnostaako)\\b|(?:Хотите|Хочешь|Нужно ли|Могу ли я|Рассказать|Показать|Подсказать)(?=[\\s,]))[^\\n]{0,300}[?？]\\s*$|^[^\\n]{0,300}(?:しましょうか|しますか|ませんか|たいですか|ありますか)[?？]\\s*$",
         "regexClean": "^((Bilder|Videos|Images|Vidéos|Imágenes|Immagini|Video|Imagens|Vídeos|Afbeeldingen|Video's|Videor|Videoer|Billeder|Kuvat|Videot|Obrazy|Wideo|Картинки|Изображения|Видео|画像|ビデオ)\\s*)+",
         "elementsToRemove": [
           "style",

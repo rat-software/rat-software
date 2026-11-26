@@ -263,7 +263,10 @@ sudo systemctl enable --now rat-export-worker.service
 - **Extension 2.6.0: phone versions and light design:** "(mobile)" engines also for Google (not personalized),
   DuckDuckGo, YouTube, Bing Images and Google Images (prototypes): every engine has a phone version. Screenshots no longer depend on dark
   mode: the backend and the phone engines always ask pages for their light design (also the HTTP fallback of the
-  backend); for desktop engines the side panel asks to set Chrome to light when it is in dark mode. Needs the
+  backend); for desktop engines the side panel asks to set Chrome to light when it is in dark mode. Interaction
+  rules work in all 14 languages the engines offer: Google's AI answer and its sources open by the buttons'
+  structure (before, only by their label: in Polish the sources stayed closed), pop-ups close, closing offers of AI
+  answers are removed and YouTube ads are recognised in every language. Needs the
   backend update on the scraper servers and the new extension.
 - **Extension 2.4.3 / 2.5.1, AI answers:** the text of Google's AI Overview no longer includes the interface below the
   answer (disclaimer, copy / share / feedback buttons and the feedback form); on Bing a full stop after a

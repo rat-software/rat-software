@@ -267,11 +267,33 @@
     "organic": {
       "container": "ytm-video-with-context-renderer:not(grid-shelf-view-model *):not(ytm-reel-shelf-renderer *):not(ytm-ad-slot-renderer *)",
       "excludeContainers": [
+        ".ytBadgeShapeAd",
         "badge-shape[aria-label*='Gesponsert']",
         "badge-shape[aria-label*='Sponsored']",
-        ".ytBadgeShapeAd",
+        "badge-shape[aria-label*='Sponsorisé']",
+        "badge-shape[aria-label*='Patrocinado']",
+        "badge-shape[aria-label*='Sponsorizzato']",
+        "badge-shape[aria-label*='Gesponsord']",
+        "badge-shape[aria-label*='Sponsrad']",
+        "badge-shape[aria-label*='Sponset']",
+        "badge-shape[aria-label*='Sponsoreret']",
+        "badge-shape[aria-label*='Sponsoroitu']",
+        "badge-shape[aria-label*='Sponsorowane']",
+        "badge-shape[aria-label*='Реклама']",
+        "badge-shape[aria-label*='スポンサー']",
         "[aria-label*='Gesponsert']",
-        "[aria-label*='Sponsored']"
+        "[aria-label*='Sponsored']",
+        "[aria-label*='Sponsorisé']",
+        "[aria-label*='Patrocinado']",
+        "[aria-label*='Sponsorizzato']",
+        "[aria-label*='Gesponsord']",
+        "[aria-label*='Sponsrad']",
+        "[aria-label*='Sponset']",
+        "[aria-label*='Sponsoreret']",
+        "[aria-label*='Sponsoroitu']",
+        "[aria-label*='Sponsorowane']",
+        "[aria-label*='Реклама']",
+        "[aria-label*='スポンサー']"
       ],
       "title": "h3.media-item-headline, .media-item-headline",
       "url": ".media-item-metadata a[href*=\"watch\"], a.media-item-thumbnail-container",
@@ -281,7 +303,7 @@
       "image": "img.ytCoreImageHost, img"
     },
     "ads": {
-      "container": "ytm-ad-slot-renderer, ytm-promoted-sparkles-web-renderer, ytm-promoted-video-renderer, ytm-compact-promoted-video-renderer, ytm-video-with-context-renderer:has(badge-shape[aria-label*='Gesponsert']), ytm-video-with-context-renderer:has(badge-shape[aria-label*='Sponsored']), ytm-video-with-context-renderer:has(.ytBadgeShapeAd)",
+      "container": "ytm-ad-slot-renderer, ytm-promoted-sparkles-web-renderer, ytm-promoted-video-renderer, ytm-compact-promoted-video-renderer, ytm-video-with-context-renderer:has(.ytBadgeShapeAd), ytm-video-with-context-renderer:has(badge-shape[aria-label*='Gesponsert']), ytm-video-with-context-renderer:has(badge-shape[aria-label*='Sponsored']), ytm-video-with-context-renderer:has(badge-shape[aria-label*='Sponsorisé']), ytm-video-with-context-renderer:has(badge-shape[aria-label*='Patrocinado']), ytm-video-with-context-renderer:has(badge-shape[aria-label*='Sponsorizzato']), ytm-video-with-context-renderer:has(badge-shape[aria-label*='Gesponsord']), ytm-video-with-context-renderer:has(badge-shape[aria-label*='Sponsrad']), ytm-video-with-context-renderer:has(badge-shape[aria-label*='Sponset']), ytm-video-with-context-renderer:has(badge-shape[aria-label*='Sponsoreret']), ytm-video-with-context-renderer:has(badge-shape[aria-label*='Sponsoroitu']), ytm-video-with-context-renderer:has(badge-shape[aria-label*='Sponsorowane']), ytm-video-with-context-renderer:has(badge-shape[aria-label*='Реклама']), ytm-video-with-context-renderer:has(badge-shape[aria-label*='スポンサー'])",
       "title": "h3, .media-item-headline, .yt-core-attributed-string",
       "url": ".media-item-metadata a, a",
       "snippet": {
