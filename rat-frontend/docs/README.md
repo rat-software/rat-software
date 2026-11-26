@@ -52,7 +52,7 @@ place on the page where you set it (folded cards open by themselves), **help** t
   results are shared out. It sets up the scenario, result types, questions and questionnaires, and tells you the
   next step. Everything can be changed on the study page afterwards. **Start empty instead** creates a study with
   just a name; RAT remembers your choice.
-- **Page tour.** The first study page you open shows a short tour. Study page → **Actions** → **Show the page tour**
-  shows it again.
+- **Page tour.** The first study page you open shows a short tour. The button **Page tour** next to **Actions** at
+  the top of every study page shows it again.
 - **Switch it off.** Account menu → **Getting-started help: on/off** switches off the assistant, the tour and the
   tips on the study page. The small question marks stay.

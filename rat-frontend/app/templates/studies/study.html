@@ -33,6 +33,11 @@
           {% if study.description %}<div class="text-secondary fs-6">{{ study.description }}</div>{% endif %}
         </div>
 
+        <div class="d-flex align-items-start gap-2 flex-shrink-0">
+        {# visible on every study page: before, the tour was hidden in the Actions menu (local test 2026-11-26) #}
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="start-tour" title="A short walk through this page">
+          <i class="fa-solid fa-route me-1"></i> Page tour
+        </button>
         <div class="dropdown">
           <button class="btn btn-outline-secondary dropdown-toggle btn-sm" type="button" data-bs-toggle="dropdown" aria-expanded="false">
             <i class="fa-solid fa-gear"></i> Actions
@@ -40,10 +45,10 @@
           <ul class="dropdown-menu dropdown-menu-end shadow">
             <li><a class="dropdown-item py-2" href="{{ url_for('edit_study', id=study.id) }}"><i class="fa-solid fa-pen me-2"></i> Edit Details</a></li>
             <li><a class="dropdown-item py-2" href="#" data-bs-toggle="modal" data-bs-target="#copyStudyModal"><i class="fa-regular fa-copy me-2"></i> Copy Study Design</a></li>
-            <li><a class="dropdown-item py-2" href="#" id="start-tour"><i class="fa-solid fa-route me-2"></i> Show the page tour</a></li>
             <li><hr class="dropdown-divider"></li>
             <li><a class="dropdown-item text-danger py-2" href="{{ url_for('delete_study', id=study.id) }}"><i class="fa-solid fa-trash-can me-2"></i> Delete Study</a></li>
           </ul>
+        </div>
         </div>
       </div>
     </div>
@@ -2683,7 +2688,7 @@
     }, opened ? 380 : 0);                                                 // after the card has opened
   });
 
-  // --- Page tour: once for new researchers (getting-started help), any time from Actions -> Show the page tour
+  // --- Page tour: once for new researchers (getting-started help), any time with the button "Page tour" in the title card
   (function () {
     const STEPS = [
       {target: '#next-steps', title: 'What is still missing',

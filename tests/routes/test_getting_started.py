@@ -142,6 +142,12 @@ def test_guidance_can_be_switched_off_and_on(app, newcomer):
     page = c.get(f'/study/{sid}').get_data(as_text=True)
     assert 'Getting-started help: off' in page and 'Need to generate search queries first?' not in page
     assert 'setTimeout(start, 400)' not in page and 'id="start-tour"' in page              # tour on demand
+    # a visible button next to Actions, also with the help switched off (before: hidden in the Actions menu)
+    import re
+    button = re.search(r'<button type="button" class="btn btn-outline-secondary btn-sm" id="start-tour"[^>]*>\s*'
+                       r'<i class="fa-solid fa-route me-1"></i> Page tour', page)
+    assert button and page.index('id="start-tour"') < page.index('class="dropdown-menu dropdown-menu-end shadow"')
+    assert 'Show the page tour' not in page
     assert 'Create Study' in c.get('/study/new').get_data(as_text=True)                    # no assistant
     c.post('/account/guidance')
     with app.app_context():
