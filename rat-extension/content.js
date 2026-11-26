@@ -734,8 +734,11 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
                         }
                     }
                     
-                    currentCitations.push({ text: citeText, url: externalUrlOrNull(url), uuid: uuid || null, isMedia: false });
-                    return; 
+                    // a marker that wraps the cited sentence itself (Bing on phones: span.gs_cit_txt
+                    // data-sups="1,2"): the sentence belongs to the segment, the citation follows it
+                    if (inlineConfig.wrapsText) node.childNodes.forEach(child => walkDOM(child));
+                    currentCitations.push({ text: inlineConfig.wrapsText ? '' : citeText, url: externalUrlOrNull(url), uuid: uuid || null, isMedia: false });
+                    return;
                 }
 
                 if (tag === 'A' && node.hasAttribute('href')) {
@@ -1379,6 +1382,13 @@ if (!opts.skipInteractions && config.behavior.aiExpandSelectors) {
         }
 
         const nextBtn = findNextButton(config);
+
+        // pages that ignore a scripted click on their "next" link (Bing on phones): open the link's address
+        const pg = config.selectors.pagination || {};
+        if (nextBtn && pg.followHref && nextBtn.href && /^https?:/.test(nextBtn.href)) {
+            window.location.href = nextBtn.href;
+            return { success: true };
+        }
 
         if (nextBtn) {
             nextBtn.scrollIntoView({ block: "center", behavior: "smooth" });

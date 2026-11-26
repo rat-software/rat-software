@@ -1,0 +1,362 @@
+{
+  "manifest_version": 1,
+  "engine": {
+    "id": "bing_mobile",
+    "name": "Bing (mobile)",
+    "author": "RAT System",
+    "version": "1.0",
+    "description": "Prototype: Bing Search as a phone sees it (Android phone, 412 px). Organic results, AI answer with sources, ads and videos."
+  },
+  "device": {
+    "type": "mobile",
+    "width": 412,
+    "height": 915,
+    "scale": 2,
+    "model": "Pixel 7",
+    "platformVersion": "14"
+  },
+  "request": {
+    "baseUrl": "https://www.bing.com/search",
+    "params": {
+      "query": "q",
+      "country": "cc",
+      "language": "setLang"
+    },
+    "features": {
+      "requiresUuleEncoding": false,
+      "urlDecodingMethod": "bing_base64"
+    },
+    "supportedCountries": [
+      {
+        "code": "au",
+        "name": "Australia"
+      },
+      {
+        "code": "at",
+        "name": "Austria"
+      },
+      {
+        "code": "be",
+        "name": "Belgium"
+      },
+      {
+        "code": "br",
+        "name": "Brazil"
+      },
+      {
+        "code": "ca",
+        "name": "Canada"
+      },
+      {
+        "code": "dk",
+        "name": "Denmark"
+      },
+      {
+        "code": "fi",
+        "name": "Finland"
+      },
+      {
+        "code": "fr",
+        "name": "France"
+      },
+      {
+        "code": "de",
+        "name": "Germany"
+      },
+      {
+        "code": "in",
+        "name": "India"
+      },
+      {
+        "code": "ie",
+        "name": "Ireland"
+      },
+      {
+        "code": "it",
+        "name": "Italy"
+      },
+      {
+        "code": "jp",
+        "name": "Japan"
+      },
+      {
+        "code": "mx",
+        "name": "Mexico"
+      },
+      {
+        "code": "nl",
+        "name": "Netherlands"
+      },
+      {
+        "code": "nz",
+        "name": "New Zealand"
+      },
+      {
+        "code": "no",
+        "name": "Norway"
+      },
+      {
+        "code": "pl",
+        "name": "Poland"
+      },
+      {
+        "code": "pt",
+        "name": "Portugal"
+      },
+      {
+        "code": "ru",
+        "name": "Russia"
+      },
+      {
+        "code": "sg",
+        "name": "Singapore"
+      },
+      {
+        "code": "es",
+        "name": "Spain"
+      },
+      {
+        "code": "se",
+        "name": "Sweden"
+      },
+      {
+        "code": "ch",
+        "name": "Switzerland"
+      },
+      {
+        "code": "gb",
+        "name": "United Kingdom"
+      },
+      {
+        "code": "us",
+        "name": "USA"
+      }
+    ],
+    "supportedLanguages": [
+      {
+        "code": "en",
+        "name": "English"
+      },
+      {
+        "code": "de",
+        "name": "German"
+      },
+      {
+        "code": "fr",
+        "name": "French"
+      },
+      {
+        "code": "it",
+        "name": "Italian"
+      },
+      {
+        "code": "es",
+        "name": "Spanish"
+      },
+      {
+        "code": "pt",
+        "name": "Portuguese"
+      },
+      {
+        "code": "nl",
+        "name": "Dutch"
+      },
+      {
+        "code": "sv",
+        "name": "Swedish"
+      },
+      {
+        "code": "no",
+        "name": "Norwegian"
+      },
+      {
+        "code": "da",
+        "name": "Danish"
+      },
+      {
+        "code": "fi",
+        "name": "Finnish"
+      },
+      {
+        "code": "pl",
+        "name": "Polish"
+      },
+      {
+        "code": "ru",
+        "name": "Russian"
+      },
+      {
+        "code": "ja",
+        "name": "Japanese"
+      }
+    ]
+  },
+  "behavior": {
+    "cookieConsentSelectors": [
+      "#bnp_btn_accept",
+      ".bnp_btn_accept"
+    ],
+    "popupDismissSelectors": [],
+    "aiExpandSelectors": [
+      ".gs_readMoreFullBtn",
+      ".commoncontrols-compact-expansion-button button",
+      ".cht_cit_exp"
+    ],
+    "stickyHeaderSelectors": [
+      "#b_header",
+      ".b_searchboxForm",
+      "[style*=\"position: fixed\"]",
+      "[style*=\"position: sticky\"]"
+    ]
+  },
+  "captcha": {
+    "urlIndicators": [],
+    "textIndicators": [],
+    "selectors": [
+      ".g-recaptcha",
+      "#recaptcha",
+      "iframe[src*=\"recaptcha\"]"
+    ]
+  },
+  "selectors": {
+    "excludeUrlPatterns": [
+      "/search?q=",
+      "bing.com/search"
+    ],
+    "pagination": {
+      "nextButton": "a.sb_fullnpl, a.sb_halfnext, a.sb_pagN, a[title=\"Nächste Seite\"], a[title=\"Page suivante\"], a[title=\"Pagina successiva\"], a[title=\"Next page\"]",
+      "fallbackActiveSibling": ".sb_pagS",
+      "followHref": true
+    },
+    "organic": {
+      "mainCol": "#b_results, #b_pole, #b_topw, #b_context",
+      "container": "li.b_algo, li.b_algo_group",
+      "excludeContainers": [
+        ".algoSlug_icon"
+      ],
+      "title": ".b_algoheader h2, h2",
+      "url": ".b_algoheader a, h2 a",
+      "snippet": {
+        "selector": ".b_caption p, .b_algoSlug, .b_algo_snippet, [class*='b_lineclamp'], .acf_t_c_body, .b_rcGenCap p",
+        "minLength": 0
+      }
+    },
+    "ads": {
+      "container": "li.b_ad li:has(h2 a[href*='/aclk']), .pa_item",
+      "title": "h2, .pa_title",
+      "url": "h2 a[href*='/aclk'], a[href*='/aclk']",
+      "snippet": {
+        "selector": ".b_ad_description, .b_lineclamp, .pa_caption",
+        "removeSelectors": [
+          "acf-badge",
+          ".ta-slug-pos-wrapper"
+        ],
+        "maxLength": 200
+      }
+    },
+    "videos": {
+      "container": ".mc_vtvc",
+      "title": ".mc_vtvc_title",
+      "url": "a.mc_vtvc_link",
+      "urlFromAttribute": [
+        {
+          "selector": ".vrhdata",
+          "attribute": "vrhm",
+          "jsonKey": "murl"
+        },
+        {
+          "selector": ".mc_vtvc_con_rc",
+          "attribute": "ourl"
+        }
+      ],
+      "titleFromAttribute": [
+        {
+          "selector": ".vrhdata",
+          "attribute": "vrhm",
+          "jsonKey": "vt"
+        },
+        {
+          "selector": "img[alt]",
+          "attribute": "alt"
+        }
+      ],
+      "channel": ".mc_vtvc_meta_row_channel",
+      "duration": ".mc_bc",
+      "date": ".meta_pd_content",
+      "snippetFromAttribute": [
+        {
+          "selector": "a.mc_vtvc_link",
+          "attribute": "aria-label"
+        }
+      ]
+    },
+    "ai_overview": {
+      "container": "#b_genserp_container, li.b_ans.b_top:has(.cht_mdroot), #copans_container, .answer_container",
+      "text": {
+        "selector": "#b_genserp_container .gs_text, .cht_mdroot, .l_genaibdy .l_wptnewdescov",
+        "followUpQuestion": "^\\s*[¿]?(Möchtest du|Möchten Sie|Willst du|Wollen Sie|Soll ich|Sollen wir|Brauchst du|Benötigen Sie|Interessierst du dich|Interessieren Sie sich|Darf ich|Would you like|Do you want|Want me to|Shall I|Should I|Are you interested|Can I help|Voulez-vous|Veux-tu|Souhaitez-vous|Souhaites-tu|Aimeriez-vous|Dois-je|Quieres|Te gustaría|Desea|Le gustaría|Necesitas|Vuoi|Vorresti|Desideri|Ti piacerebbe|Desidera|Wil je|Wilt u|Zal ik|Moet ik|Czy chcesz|Chcesz)\\b[^\\n]{0,300}\\?\\s*$",
+        "regexClean": "^((Bilder|Videos|Images|Vidéos|Imágenes|Immagini|Video|Imagens|Vídeos|Afbeeldingen|Video's|Videor|Videoer|Billeder|Kuvat|Videot|Obrazy|Wideo|Картинки|Изображения|Видео|画像|ビデオ)\\s*)+",
+        "elementsToRemove": [
+          "style",
+          "script",
+          "svg",
+          "button",
+          ".cht_actions",
+          ".cht_cit_root",
+          ".hs-sources-header",
+          ".fdbk_thmb_root",
+          ".hs-cr-link-container",
+          ".gs_secctrl",
+          ".cht_header",
+          ".health-branded-panel",
+          ".hbp-tab-control",
+          ".hbp-footer",
+          ".cr-link-container",
+          ".hbp-tab-separator",
+          ".md_citlink",
+          ".cht_cit",
+          ".hs-sources-container",
+          ".cit-label",
+          ".suggestion_chip",
+          ".sc_item",
+          ".hsm-summary-header-text",
+          ".hs-header",
+          ".gs_sm_cit",
+          ".gs_cit",
+          ".gs_readMoreFullBtn",
+          ".gs_secctrl_item",
+          ".gs_infobbl"
+        ],
+        "uiElements": [
+          ".gs_sm_cit",
+          ".gs_readMoreFullBtn",
+          ".gs_secctrl_item",
+          ".gs_infobbl"
+        ]
+      },
+      "inline_citations": {
+        "selector": "span.gs_cit_txt",
+        "dataAttribute": "data-sups",
+        "wrapsText": true
+      },
+      "sources": [
+        {
+          "type": "standard",
+          "container": "#b_genserp_container .gs_cit, .cht_cit, .hs-source-tile, a.l_genai_attr_item",
+          "title": ".gs_cit_title_text, .cht_cit_title_text, .hs-source-title, .l_genai_attritem_ttl",
+          "url": "a"
+        }
+      ]
+    }
+  },
+  "typing": {
+    "homeUrl": "https://www.bing.com/",
+    "inputSelectors": [
+      "#sb_form_q",
+      "textarea[name=\"q\"]",
+      "input[name=\"q\"]"
+    ],
+    "submit": "Enter",
+    "homeParams": true
+  }
+}

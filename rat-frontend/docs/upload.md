@@ -80,7 +80,7 @@ addresses, AI answers or chatbot dialogues for an experiment.
    **Confirm Import**.
 
 The extension's own files have one more column, `device` (`desktop` or `mobile`): the device the search page
-was collected for (engine "Google (mobile)").
+was collected for (engines "Google (mobile)" and "Bing (mobile)" collect `mobile`).
 
 ### Chatbot dialogues
 

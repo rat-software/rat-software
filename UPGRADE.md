@@ -257,6 +257,9 @@ sudo systemctl enable --now rat-export-worker.service
   the screen (recorded per answer, export column "Shown Version"). The extension has a new engine
   "Google (mobile)" (prototype) that collects Google's mobile result page; its export has a column `device`.
   Needs the backend update on the scraper servers and the new extension.
+- **Extension 2.5.2: "Bing (mobile)"** (prototype): Bing as a phone sees it, like "Google (mobile)": organic
+  results, the AI answer with its sources and citations, ads and videos from Bing's mobile page. Researchers who
+  collect Bing for phone studies install 2.5.2.
 - **Extension 2.4.3 / 2.5.1, AI answers:** the text of Google's AI Overview no longer includes the interface below the
   answer (disclaimer, copy / share / feedback buttons and the feedback form); on Bing a full stop after a
   source marker stays with its sentence (before, segments started with "."). A closing offer of more help

@@ -2,6 +2,7 @@
   "google.json",
   "google_mobile.json",
   "bing.json",
+  "bing_mobile.json",
   "bing_images.json",
   "duckduckgo.json",
   "google_not_personalized.json",

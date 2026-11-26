@@ -49,14 +49,14 @@ Set the device before the pages are saved: pages saved earlier keep their versio
 
 ### Search results as a phone sees them
 
-In the browser extension, choose the engine **Google (mobile)** (a prototype). The extension then opens Google
-as an Android phone (412 px wide, touch, phone user agent), so Google sends its mobile result page, and saves
-that page. Keep Chrome's bar "RAT started debugging this browser" open while it collects: closing it ends the
-phone view, and the extension then does not save the page. Further pages are loaded by their address
-(Google shows no "next" button on phones).
+In the browser extension, choose the engine **Google (mobile)** or **Bing (mobile)** (both prototypes). The
+extension then opens the search engine as an Android phone (412 px wide, touch, phone user agent), so it sends
+its mobile result page, and saves that page. Keep Chrome's bar "RAT started debugging this browser" open while it
+collects: closing it ends the phone view, and the extension then does not save the page. Further pages are loaded
+by their address (on phones, Google shows no "next" button and Bing ignores a scripted click on it).
 
 Pages collected this way are marked as phone pages when you import them (column `device`) and are shown in
-phone size. Other search engines collect desktop pages for now.
+phone size. Other search engines (DuckDuckGo, YouTube, image searches) collect desktop pages for now.
 
 ## When participants take part
 
