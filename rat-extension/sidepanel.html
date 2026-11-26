@@ -257,6 +257,13 @@
       padding: 10px;
     }
     
+    /* engine choice: desktop or phone version of the chosen engine */
+    .device-choice { gap: 12px; align-items: center; font-size: 12px; margin-top: 4px; }
+    .device-choice label { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-weight: normal; cursor: pointer;
+                           text-transform: none; letter-spacing: normal; font-size: 12px; color: #333; }
+    .device-choice input { width: auto; margin: 0; }
+    .device-choice input:disabled + * , .device-choice label:has(input:disabled) { color: #999; cursor: not-allowed; }
+    .device-note { color: #666; font-size: 10px; }
     .remove-engine-btn {
         margin-left: 5px;
         cursor: pointer;
@@ -523,7 +530,13 @@
       <button id="showEngineFormBtn" class="btn-info btn-sm" style="margin-top:5px;">+ Add Search Engine</button>
       
       <div id="engineFormContainer" style="display:none; background:#f8f9fa; padding:10px; border:1px solid #ced4da; border-radius:4px; margin-top:8px;">
-        <div class="row"><select id="confEngineSelect" style="flex:1; font-weight:bold"></select></div>
+        <div class="row"><select id="confEngineBase" style="flex:1; font-weight:bold" aria-label="Search engine"></select></div>
+        <div class="row device-choice" id="confDeviceRow" role="radiogroup" aria-label="Device">
+          <label><input type="radio" name="confDevice" value="desktop" checked> 💻 Desktop</label>
+          <label title="The search engine as an Android phone sees it (prototype). Keep Chrome's debugging bar open while it runs."><input type="radio" name="confDevice" value="mobile"> 📱 Phone</label>
+          <span class="device-note" id="confDeviceNote"></span>
+        </div>
+        <select id="confEngineSelect" style="display:none" aria-hidden="true" tabindex="-1"></select>
         <div class="row">
           <select id="confCountrySelect" style="flex:1"><option value="" disabled selected>Select Country</option></select>
           <select id="confLangSelect" style="flex:1"><option value="" disabled selected>Select Language</option></select>
@@ -628,7 +641,13 @@
           <button id="showEditEngineFormBtn" class="btn-info btn-sm" style="margin-top:5px;">+ Add Search Engine</button>
           
           <div id="editEngineFormContainer" style="display:none; background:#f8f9fa; padding:10px; border:1px solid #ced4da; border-radius:4px; margin-top:8px;">
-            <div class="row"><select id="editConfEngineSelect" style="flex:1; font-weight:bold;"></select></div>
+            <div class="row"><select id="editConfEngineBase" style="flex:1; font-weight:bold;" aria-label="Search engine"></select></div>
+        <div class="row device-choice" id="editConfDeviceRow" role="radiogroup" aria-label="Device">
+          <label><input type="radio" name="editConfDevice" value="desktop" checked> 💻 Desktop</label>
+          <label title="The search engine as an Android phone sees it (prototype). Keep Chrome's debugging bar open while it runs."><input type="radio" name="editConfDevice" value="mobile"> 📱 Phone</label>
+          <span class="device-note" id="editConfDeviceNote"></span>
+        </div>
+        <select id="editConfEngineSelect" style="display:none" aria-hidden="true" tabindex="-1"></select>
             <div class="row">
               <select id="editConfCountrySelect" style="flex:1"><option value="" disabled selected>Select Country</option></select>
               <select id="editConfLangSelect" style="flex:1"></select>
@@ -1076,10 +1095,11 @@
           <i>Test proxies</i> shows whether they work.</li>
         <li><b>Behavior &amp; Unattended Operation</b>: human-like pacing and mouse movement, breaks, a webhook that
           reports when the study is finished or needs you, and repeating a study every few hours.</li>
-        <li><b>Google (mobile)</b> (prototype): collects Google as an Android phone sees it, for studies about mobile
-          search. The tab is narrow while it runs; keep the debugging bar open, otherwise the page is not saved. The
-          export marks these pages as phone pages, and RAT shows them in phone size. The other search engines have a
-          phone version too, e.g. <b>Bing (mobile)</b> or <b>YouTube (mobile)</b>.</li>
+        <li><b>Phone versions</b> (prototypes): when you add a search engine, choose it in the list (web search,
+          image search, video) and then <b>📱 Phone</b> instead of <b>💻 Desktop</b>. The extension then collects the
+          search engine as an Android phone sees it, for studies about mobile search. The tab is narrow while it runs;
+          keep the debugging bar open, otherwise the page is not saved. The export marks these pages as phone pages,
+          and RAT shows them in phone size. Every built-in search engine has a phone version.</li>
         <li><b>Scrapers</b>: the rules for each search engine. Search engines change their pages; <i>Test Scraper</i>
           shows what the rules find right now.</li>
         <li>The <b>?</b> next to a field explains it.</li>

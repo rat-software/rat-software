@@ -3,6 +3,7 @@
   "engine": {
     "id": "bing_mobile",
     "name": "Bing (mobile)",
+    "phoneVersionOf": "bing",
     "author": "RAT System",
     "version": "1.0",
     "description": "Prototype: Bing Search as a phone sees it (Android phone, 412 px). Organic results, AI answer with sources, ads and videos."

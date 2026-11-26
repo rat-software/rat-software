@@ -3,6 +3,7 @@
   "engine": {
     "id": "google_mobile",
     "name": "Google (mobile)",
+    "phoneVersionOf": "google",
     "author": "RAT System",
     "version": "1.0",
     "description": "Prototype: Google Search as a phone sees it (Android phone, 412 px). Organic results, AI overview and ads; more pages by URL."
@@ -410,7 +411,10 @@
       "text": {
         "selector": ".pWvJNd",
         "followUpQuestion": "^\\s*[¿]?(Möchtest du|Möchten Sie|Willst du|Wollen Sie|Soll ich|Sollen wir|Brauchst du|Benötigen Sie|Interessierst du dich|Interessieren Sie sich|Darf ich|Would you like|Do you want|Want me to|Shall I|Should I|Are you interested|Can I help|Voulez-vous|Veux-tu|Souhaitez-vous|Souhaites-tu|Aimeriez-vous|Dois-je|Quieres|Te gustaría|Desea|Le gustaría|Necesitas|Vuoi|Vorresti|Desideri|Ti piacerebbe|Desidera|Wil je|Wilt u|Zal ik|Moet ik|Czy chcesz|Chcesz)\\b[^\\n]{0,300}\\?\\s*$",
-        "uiElements": [".DBd2Wb", ".AHmQrc"],
+        "uiElements": [
+          ".DBd2Wb",
+          ".AHmQrc"
+        ],
         "elementsToRemove": [
           ".wDa0n",
           ".MFrAxb",

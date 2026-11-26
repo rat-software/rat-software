@@ -72,6 +72,9 @@ any studies; *Help → Show the tour again* repeats it.
 * **Bing (mobile)** (prototype, 2.5.2): Bing Search as the same Android phone sees it. Organic results, the AI
   answer with its sources, ads and videos follow Bing's mobile page. Bing ignores a scripted click on its "next"
   link on phones, so the extension opens the link's address (`first=9`, `19`, ... as Bing sets them).
+* **Choosing a phone engine** (2.6.0): the engine list shows each search engine once, grouped into web search,
+  image search and video; below it, **Desktop** or **Phone** picks the version. A phone engine names its desktop
+  engine in `engine.phoneVersionOf`; custom engines without a phone version can only be used as desktop engines.
 * **More phone engines** (prototypes, 2.6.0): every search engine has a phone version now: Google (not
   personalized, mobile), DuckDuckGo (mobile), YouTube (mobile), Bing Images (mobile) and Google Images (mobile,
   also not personalized). DuckDuckGo and Bing Images use the same markup on phones as on the desktop; YouTube's

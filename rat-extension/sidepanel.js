@@ -1627,6 +1627,75 @@ function populateEngineSelects() {
         createsel.dispatchEvent(new Event('change'));
         editsel.dispatchEvent(new Event('change'));
     }
+    setupEngineChooser('conf');
+    setupEngineChooser('editConf');
+}
+
+/**
+ * The engine list in two steps: the search engine (grouped, without the phone variants), then Desktop or Phone.
+ * The hidden select #<prefix>EngineSelect keeps the chosen engine id (e.g. "bing_mobile"), so saving, countries
+ * and languages work as before. A phone engine names its desktop engine in engine.phoneVersionOf.
+ */
+function setupEngineChooser(prefix) {
+    const hidden = document.getElementById(prefix + 'EngineSelect');
+    const base = document.getElementById(prefix + 'EngineBase');
+    const row = document.getElementById(prefix + 'DeviceRow');
+    if (!hidden || !base || !row) return;
+    const ids = new Set(availableEngines.map(e => e.engine.id));
+    const isPhone = e => !!(e.device && e.device.type === 'mobile');
+    const desktopOf = e => isPhone(e) && e.engine.phoneVersionOf && ids.has(e.engine.phoneVersionOf) ? e.engine.phoneVersionOf : null;
+    const phoneFor = {};
+    availableEngines.forEach(e => { const d = desktopOf(e); if (d) phoneFor[d] = e.engine.id; });
+    const phoneOf = id => phoneFor[id] || null;
+    const groups = [['web', 'Web search'], ['images', 'Image search'], ['video', 'Video']];
+    const groupOf = id => /images/i.test(id) ? 'images' : (/youtube|video/i.test(id) ? 'video' : 'web');
+    const shown = availableEngines.filter(e => !desktopOf(e));     // phone variants are chosen with the switch
+    const previous = hidden.value;
+    base.innerHTML = '';
+    groups.forEach(([key, label]) => {
+        const list = shown.filter(e => groupOf(e.engine.id) === key)
+            .sort((a, b) => a.engine.name.localeCompare(b.engine.name));
+        if (!list.length) return;
+        const og = document.createElement('optgroup');
+        og.label = label;
+        list.forEach(e => {
+            const o = document.createElement('option');
+            o.value = e.engine.id;
+            o.textContent = e.engine.name;
+            og.appendChild(o);
+        });
+        base.appendChild(og);
+    });
+    const desktopBox = row.querySelector('input[value="desktop"]');
+    const phoneBox = row.querySelector('input[value="mobile"]');
+    const note = document.getElementById(prefix + 'DeviceNote');
+    // keep an earlier choice (e.g. after the engine list was reloaded)
+    if (previous) {
+        const prevEngine = availableEngines.find(e => e.engine.id === previous);
+        const baseId = (prevEngine && desktopOf(prevEngine)) || previous;
+        if ([...base.options].some(o => o.value === baseId)) base.value = baseId;
+        phoneBox.checked = baseId !== previous;
+        desktopBox.checked = !phoneBox.checked;
+    }
+    const sync = () => {
+        const chosen = availableEngines.find(e => e.engine.id === base.value);
+        const onlyPhone = chosen && isPhone(chosen);                 // a custom engine that exists only for phones
+        const phoneId = onlyPhone ? null : phoneOf(base.value);
+        phoneBox.disabled = !phoneId && !onlyPhone;
+        desktopBox.disabled = onlyPhone;
+        if (onlyPhone) phoneBox.checked = true;
+        else if (!phoneId) desktopBox.checked = true;
+        note.textContent = phoneBox.disabled ? 'no phone version' : (phoneBox.checked ? 'prototype; keep the debugging bar open' : '');
+        const id = phoneBox.checked && phoneId ? phoneId : base.value;
+        if (hidden.value !== id) {
+            hidden.value = id;
+            hidden.dispatchEvent(new Event('change'));
+        }
+    };
+    base.onchange = sync;
+    row.onchange = sync;
+    hidden.value = '';                                                // sync() always sets and announces the choice
+    sync();
 }
 
 function populateDropdowns(engineId, countrySelectId, langSelectId) {

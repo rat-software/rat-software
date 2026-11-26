@@ -3,6 +3,7 @@
   "engine": {
     "id": "duckduckgo_mobile",
     "name": "DuckDuckGo (mobile)",
+    "phoneVersionOf": "duckduckgo",
     "author": "RAT System",
     "version": "1.0",
     "description": "Prototype: DuckDuckGo as a phone sees it. Same rules as the desktop page."
