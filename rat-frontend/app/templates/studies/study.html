@@ -1381,9 +1381,10 @@
         </div>
       </div>
         <div class="modal-footer">
+            <div id="survey-save-error" class="text-danger small fw-bold me-auto d-none" role="alert"></div>
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-            <button type="button" class="btn btn-primary" onclick="saveSurveyBuilder()">
-                <i class="fa-solid fa-check me-1"></i> Apply (then save the study)
+            <button type="button" class="btn btn-primary" id="btn-save-survey" onclick="saveSurveyBuilder()">
+                <i class="fa-solid fa-check me-1"></i> Save questionnaire
             </button>
         </div>
     </div>
@@ -1916,6 +1917,15 @@
     const getFormState = () => {
         if (!settingsForm) return "";
         return new URLSearchParams(new FormData(settingsForm)).toString();
+    };
+
+    // a field that was saved on its own (e.g. a questionnaire from its dialog) is no unsaved change of the form
+    window.ratSettingsSaved = (name, value) => {
+        if (initialFormState === null) return;
+        const saved = new URLSearchParams(initialFormState);
+        saved.set(name, value);
+        initialFormState = saved.toString();
+        checkDirtyState();
     };
 
     const checkDirtyState = () => {
@@ -2667,9 +2677,12 @@ function openSurveyBuilder(type) {
     if (jsonStr && jsonStr.trim() !== '') {
         try { questions = JSON.parse(jsonStr); } catch (e) { console.error(e); }
     }
-    if (questions.length === 0) addNewSurveyQuestion(); 
+    if (questions.length === 0) addNewSurveyQuestion();
     else questions.forEach(q => addNewSurveyQuestion(q));
-    
+
+    surveySnapshot = JSON.stringify(collectSurveyData());     // to notice unsaved changes when the dialog closes
+    surveyClosingOk = false;
+    showSurveyError('');
     surveyModal.show();
 }
 
@@ -2806,7 +2819,54 @@ function addOptionToCard(buttonElement, optValue = '', optLabel = '') {
     list.appendChild(row);
 }
 
-function saveSurveyBuilder() {
+let surveySnapshot = null;
+let surveyClosingOk = false;
+
+function showSurveyError(text) {
+    const box = document.getElementById('survey-save-error');
+    if (!box) return;
+    box.textContent = text;
+    box.classList.toggle('d-none', !text);
+}
+
+/** Store a questionnaire right away (no second save of the study settings), then update the page. */
+async function persistSurvey(type, value) {
+    const url = "{{ url_for('save_survey', id=study.id, kind='__kind__') }}".replace('__kind__', type);
+    const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
+        body: JSON.stringify({ survey: value }),
+    });
+    let res = {};
+    try { res = await r.json(); } catch (e) { /* not JSON, e.g. the login page after a timeout */ }
+    if (!r.ok || !res.ok) throw new Error(res.error || (r.status === 400 ? 'The page has expired; reload it.' : 'The server answered ' + r.status + '.'));
+    const field = document.getElementById(type === 'pre' ? 'pre_survey_hidden' : 'post_survey_hidden');
+    field.value = value;
+    if (window.ratSettingsSaved) window.ratSettingsSaved(field.name, value);
+    updateSurveyBadges();
+    return res.count;
+}
+
+async function saveSurveyBuilder() {
+    const surveyData = collectSurveyData();
+    const value = surveyData.length > 0 ? JSON.stringify(surveyData, null, 2) : '';
+    const btn = document.getElementById('btn-save-survey');
+    btn.disabled = true;
+    showSurveyError('');
+    try {
+        await persistSurvey(currentSurveyType, value);
+    } catch (err) {
+        showSurveyError('Not saved: ' + err.message + ' Your questions are still here.');
+        btn.disabled = false;
+        return;
+    }
+    btn.disabled = false;
+    surveyClosingOk = true;
+    surveyModal.hide();
+}
+
+/** The questions as edited in the dialog (cards without text are left out). */
+function collectSurveyData() {
     const cards = document.querySelectorAll('.survey-question-card');
     let surveyData = [];
     cards.forEach((card, index) => {
@@ -2831,13 +2891,17 @@ function saveSurveyBuilder() {
         }
         surveyData.push(qObj);
     });
-    
-    const hiddenFieldId = currentSurveyType === 'pre' ? 'pre_survey_hidden' : 'post_survey_hidden';
-    const hiddenField = document.getElementById(hiddenFieldId);
-    hiddenField.value = surveyData.length > 0 ? JSON.stringify(surveyData, null, 2) : '';
-    hiddenField.dispatchEvent(new Event('change', { bubbles: true }));
-    updateSurveyBadges(); surveyModal.hide();
+    return surveyData;
 }
+
+// closing the dialog (X, Cancel, Esc) with changes that are not saved asks first
+document.getElementById('surveyBuilderModal').addEventListener('hide.bs.modal', (e) => {
+    if (surveyClosingOk || surveySnapshot === null) return;
+    if (JSON.stringify(collectSurveyData()) !== surveySnapshot &&
+        !confirm('Discard the changes to this questionnaire? They are not saved.')) {
+        e.preventDefault();
+    }
+});
 
 function updateSurveyBadges() {
     ['pre', 'post'].forEach(type => {
@@ -2875,13 +2939,11 @@ function importSurvey(type) {
     input.onchange = e => {
         const file = e.target.files[0]; const reader = new FileReader();
         reader.onload = readerEvent => {
-            try {
-                JSON.parse(readerEvent.target.result);
-                const hiddenFieldId = type === 'pre' ? 'pre_survey_hidden' : 'post_survey_hidden';
-                document.getElementById(hiddenFieldId).value = readerEvent.target.result;
-                document.getElementById(hiddenFieldId).dispatchEvent(new Event('change', { bubbles: true }));
-                updateSurveyBadges(); alert('Survey imported successfully!');
-            } catch (err) { alert('Invalid JSON file.'); }
+            let text = readerEvent.target.result;
+            try { JSON.parse(text); } catch (err) { alert('Invalid JSON file.'); return; }
+            persistSurvey(type, text)
+                .then(count => alert('Questionnaire imported and saved (' + count + ' question(s)).'))
+                .catch(err => alert('Not imported: ' + err.message));
         };
         reader.readAsText(file);
     };

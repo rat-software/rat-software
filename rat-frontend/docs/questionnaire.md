@@ -49,17 +49,19 @@ Typical uses: age, search engine use (pre-survey), feedback (post-survey).
 2. Click **Add a new question**. Enter the **Question text** and choose the **Type**: Short Text, Long Text, Single Choice, Multiple Choice, Rating Scale (Likert), Sliding Scale, or **Heading (text only, no answer)** for a title between questions.
 3. For choice questions, edit the **Answer Options** (value and label). For a Rating Scale, choose the **Layout** (side by side or one below the other). For a Sliding Scale, set **Min**, **Max**, **Step**, **Left Label** and **Right Label**.
 4. **Required** is on by default. Switch it off for optional questions.
-5. Click **Apply (then save the study)**, then **Save Study Configurations**.
+5. Click **Save questionnaire**. It is saved at once (no need to save the study settings afterwards). Closing the
+   dialog with changes that are not saved asks first.
 
 Questions without a text are left out. Participants see the pre-survey after the [welcome page](participants.md#welcome-page) and before the first result, and the post-survey after the last result, before the end page. Panel participants are sent back to the panel only after the post-survey (see [Completion link](participants.md#completion-link)).
 
-Avoid reordering or deleting survey questions once participants have answered: the stored answers belong to the position of a question.
+Every survey question keeps its id, so reordering questions is safe once participants have answered. Deleting a
+question leaves its stored answers without a question; avoid it once the study runs.
 
 ## Import and export
 
 To reuse questions in another study:
 
 - **Questionnaire:** under **Study Questionnaire**, click **Export** to download a JSON file. In the other study, click **Import**, choose the file and click **Import Questions**. Imported questions are added at the end. Questions with the same text and type as an existing one are skipped.
-- **Surveys:** click **Export JSON** next to the pre-survey or post-survey. In the other study, click **Import JSON**. The imported file replaces the survey there. Then click **Save Study Configurations**.
+- **Surveys:** click **Export JSON** next to the pre-survey or post-survey. In the other study, click **Import JSON**. The imported file replaces the survey there and is saved at once.
 
 To reuse the whole study design (questions, surveys, texts and settings) at once, use **Copy Study Design**, see [Copy, archive and delete](copy-archive.md).
