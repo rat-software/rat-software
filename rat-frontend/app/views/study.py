@@ -1005,6 +1005,56 @@ def _form_error_text(form):
     return 'Settings not saved. Please correct: ' + ' | '.join(parts) if parts else 'Settings not saved. Please try again.'
 
 
+SURVEY_TYPES = {'short_text', 'long_text', 'single_choice', 'multiple_choice', 'likert_scale', 'scale_number', 'heading'}
+SURVEY_MAX_CHARS = 200_000
+
+
+def check_survey_json(value):
+    """The questionnaire as stored (JSON list of questions) or '' for none; raises ValueError with a reason."""
+    value = (value or '').strip()
+    if not value or value == '[]':
+        return ''
+    if len(value) > SURVEY_MAX_CHARS:
+        raise ValueError('The questionnaire is too large.')
+    try:
+        questions = json.loads(value)
+    except ValueError:
+        raise ValueError('The questionnaire is not valid JSON.')
+    if not isinstance(questions, list):
+        raise ValueError('The questionnaire must be a list of questions.')
+    for i, q in enumerate(questions, 1):
+        if not isinstance(q, dict) or not str(q.get('title') or '').strip():
+            raise ValueError(f'Question {i} has no text.')
+        if q.get('type') not in SURVEY_TYPES:
+            raise ValueError(f'Question {i} has an unknown type.')
+    return value
+
+
+@app.route('/study/<id>/survey/<kind>', methods=['POST'])
+@login_required
+@study_access_required()
+def save_survey(id, kind):
+    """
+    Save the pre- or post-survey of a study directly from its dialog on the study page (no second save of the
+    study settings needed). Body: {"survey": "<JSON list of questions>"}; an empty value removes the survey.
+    """
+    if kind not in ('pre', 'post'):
+        abort(404)
+    study = Study.query.get_or_404(id)
+    try:
+        value = check_survey_json((request.get_json(silent=True) or {}).get('survey'))
+    except ValueError as e:
+        return jsonify({'ok': False, 'error': str(e)}), 400
+    if kind == 'pre':
+        study.pre_survey_json = value
+    else:
+        study.post_survey_json = value
+    db.session.commit()
+    count = len(json.loads(value)) if value else 0
+    current_app.logger.info('Study %s: %s-survey saved (%s question(s))', study.id, kind, count)
+    return jsonify({'ok': True, 'count': count})
+
+
 @app.route('/study/<id>/update_settings', methods=['POST'])
 @login_required
 @study_access_required()
