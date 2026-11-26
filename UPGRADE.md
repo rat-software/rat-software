@@ -266,9 +266,19 @@ sudo systemctl enable --now rat-export-worker.service
   status, the log page and the export page can be collapsed (click or Enter on its heading; "Expand all" /
   "Collapse all" at the top). The state is remembered in the browser per kind of page. Participant pages are
   unchanged.
-- **Questionnaires are saved at once:** "Save questionnaire" in the pre-/post-survey dialog stores it directly
-  (before: only after "Save Study Configurations"); importing a survey file too. Closing the dialog with changes
-  that are not saved asks first.
+- **One question editor for everything:** main questions, pre-survey and post-survey are edited in the same dialog
+  on the study page (**Edit main questions**, **Edit pre-survey**, **Edit post-survey**): same types, arrows to
+  reorder, **Save questions** stores the whole set at once (no "Save Study Configurations" needed; closing with
+  unsaved changes asks first). Storage is unchanged (main questions in `question`/`option`, surveys as JSON), so
+  answers, analysis and exports of existing studies stay as they are. Rules kept: on the assessment page text
+  questions are optional and all others required; surveys have a **Required** switch with the same default.
+  New: once a question has answers, its type, answer values and slider range are locked (wording and labels can
+  change); deleting it asks with the number of answers. Import and export use one JSON format for all three
+  sets; old exports of main questions and surveys still import. The old question pages (`/study/<id>/questions`
+  and the pages behind it) still work but are no longer linked; they will be removed in a later version.
+- **Export, sheet "Assessments":** **Answer** now shows the label participants chose, as the codebook always said
+  (a filter compared the wrong column, so it showed the stored value); the new column **Answer Value** holds the
+  stored value. If your own scripts read "Answer" for calculations, switch them to "Answer Value".
 - **Style guide for super admins:** Dashboard, super admin area, **Style guide** (`/admin/styleguide`) shows the
   building blocks of the researcher pages: colours, font sizes, buttons, cards, hint boxes, forms, links. It reads
   the tokens from `static/custom.css`, so it is always current.

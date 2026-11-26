@@ -582,3 +582,8 @@ a:focus-visible, .rat-card-toggle:focus-visible, .config-section-header:focus-vi
 .rat-swatch-none { background: var(--rat-surface-2); color: var(--rat-icon); }
 /* card headings that open and close are not selected as text by a quick double click */
 .rat-card-toggle, .card-header[data-bs-toggle="collapse"] { user-select: none; -webkit-user-select: none; }
+/* question editor (static/rat-question-editor.js): boxes for answer options and slider, answered questions */
+.rat-subtle-box { background: var(--rat-surface-2); border: 1px solid var(--rat-border); border-radius: .375rem; }
+.rat-badge-locked { background: var(--rat-warning-bg); color: var(--rat-warning-text); border: 1px solid var(--rat-warning-strong); font-weight: 600; }
+.rqe-toggle { min-width: 0; }
+.rqe-summary { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

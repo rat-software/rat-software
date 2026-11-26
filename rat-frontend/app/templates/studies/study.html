@@ -529,16 +529,11 @@
                           <i class="fa-solid fa-clipboard-list me-2 text-secondary"></i> Study Questionnaire
                           {{ help('study.questionnaire') }}
                       </h4>
-                      <div class="text-secondary mb-3 small">
-                        {% if study.questions | length == 0 %} No evaluation questions defined yet. {% else %} <span class="badge bg-primary">{{ study.questions | length }} question(s) defined</span> {% endif %}
-                      </div>
-                      <div class="d-flex gap-2 flex-wrap mt-auto">
-                        <a href="{{ url_for('new_question', id=study.id) }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-plus me-1"></i> Add Main Question</a>
-                        <a href="{{ url_for('import_questions_json', id=study.id) }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-file-import"></i> Import</a>
-                        {% if study.questions|length > 0 %}
-                        <a href="{{ url_for('export_questions_json', id=study.id) }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-file-export"></i> Export</a>
-                        <a href="{{ url_for('questions', id=study.id) }}" class="btn btn-primary btn-sm"><i class="fa-solid fa-pen me-1"></i> View and edit questions</a>
-                        {% endif %}
+                      <p class="text-secondary small mb-2">Participants answer these questions for every result.
+                        Text questions are optional, all other questions must be answered.</p>
+                      <div class="d-flex gap-2 flex-wrap align-items-center mt-auto">
+                        <button type="button" class="btn btn-primary btn-sm" data-rat-questions="main"><i class="fa-solid fa-pen me-1"></i> Edit main questions</button>
+                        <span class="badge bg-light text-secondary border px-2 py-1 small" data-rat-question-count="main">{{ question_counts.main }} question(s)</span>
                       </div>
                     </div>
                   </div>
@@ -608,44 +603,20 @@
 
                       <hr class="text-secondary my-4">
 
-                      {{ settings_form.pre_survey_json(id="pre_survey_hidden", class="d-none") }}
-                      {{ settings_form.post_survey_json(id="post_survey_hidden", class="d-none") }}
-
+                      {% for kind, label, icon, text in [('pre', 'Pre-survey', 'fa-arrow-right-to-bracket', 'before the assessment, e.g. demographics or search engine use'),
+                                                          ('post', 'Post-survey', 'fa-arrow-right-from-bracket', 'after the assessment, e.g. feedback')] %}
                       <div class="mb-3">
                         <div class="fw-bold text-dark small mb-2">
-                          <i class="fa-solid fa-arrow-right-to-bracket text-secondary me-1"></i> Pre-Survey (Initial Questionnaire, e.g. Demographics or questions about search engine usage):
+                          <i class="fa-solid {{ icon }} text-secondary me-1"></i> {{ label }} ({{ text }}):
                         </div>
-                        <div class="d-flex flex-wrap gap-2">
-                          <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-add-presurvey">
-                            <i class="fa-solid fa-plus me-1"></i> Edit Pre-Survey
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                          <button type="button" class="btn btn-sm btn-outline-secondary" data-rat-questions="{{ kind }}">
+                            <i class="fa-solid fa-pen me-1"></i> Edit {{ label | lower }}
                           </button>
-                          <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-import-presurvey">
-                            <i class="fa-solid fa-file-import me-1"></i> Import JSON
-                          </button>
-                          <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="btn-export-presurvey">
-                            <i class="fa-solid fa-file-export me-1"></i> Export JSON
-                          </button>
-                          <span id="presurvey-badge" class="badge bg-light text-secondary border align-self-center px-2 py-1.5 small">0 Questions</span>
+                          <span class="badge bg-light text-secondary border px-2 py-1 small" data-rat-question-count="{{ kind }}">{{ question_counts[kind] }} question(s)</span>
                         </div>
                       </div>
-
-                      <div class="mb-2">
-                        <div class="fw-bold text-dark small mb-2">
-                          <i class="fa-solid fa-arrow-right-from-bracket text-secondary me-1"></i> Post-Survey (Exit Feedback Questionnaire):
-                        </div>
-                        <div class="d-flex flex-wrap gap-2">
-                          <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-add-postsurvey">
-                            <i class="fa-solid fa-plus me-1"></i> Edit Post-Survey
-                          </button>
-                          <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-import-postsurvey">
-                            <i class="fa-solid fa-file-import me-1"></i> Import JSON
-                          </button>
-                          <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="btn-export-postsurvey">
-                            <i class="fa-solid fa-file-export me-1"></i> Export JSON
-                          </button>
-                          <span id="postsurvey-badge" class="badge bg-light text-secondary border align-self-center px-2 py-1.5 small">0 Questions</span>
-                        </div>
-                      </div>
+                      {% endfor %}
 					
 					  <hr class="text-secondary my-4">
                       <div class="mb-3">
@@ -1365,28 +1336,32 @@
   </div>
 </div>
 
-<div class="modal fade" id="surveyBuilderModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
+{# one editor for the main questions and both surveys: static/rat-question-editor.js #}
+<div class="modal fade" id="questionEditorModal" tabindex="-1" aria-labelledby="questionEditorTitle" aria-hidden="true" data-bs-backdrop="static">
   <div class="modal-dialog modal-lg modal-dialog-scrollable">
     <div class="modal-content">
-      <div class="modal-header bg-light">
-        <h3 class="h5 modal-title fw-bold" id="surveyBuilderTitle">Edit questionnaire</h3>
+      <div class="modal-header">
+        <h3 class="h5 modal-title fw-bold rqe-heading" id="questionEditorTitle">Edit questions</h3>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
-      <div class="modal-body bg-light">
-        <div id="survey-questions-container" class="mb-4"></div>
+      <div class="modal-body">
+        <div class="small text-muted mb-2 rqe-rule"></div>
+        <div class="alert alert-warning small py-2 d-none rqe-started" role="note">
+          <i class="fa-solid fa-triangle-exclamation me-1"></i> Participants have already started. Changes apply to the
+          results handed out from now on: a new question is not added to results that participants already have open.
+        </div>
+        <div class="rqe-list mb-3"></div>
         <div class="d-grid">
-          <button type="button" class="btn btn-outline-secondary" onclick="addNewSurveyQuestion()">
-            <i class="fa-solid fa-plus me-1"></i> Add a new question
-          </button>
+          <button type="button" class="btn btn-outline-secondary" data-act="add"><i class="fa-solid fa-plus me-1"></i> Add question</button>
         </div>
       </div>
-        <div class="modal-footer">
-            <div id="survey-save-error" class="text-danger small fw-bold me-auto d-none" role="alert"></div>
-            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-            <button type="button" class="btn btn-primary" id="btn-save-survey" onclick="saveSurveyBuilder()">
-                <i class="fa-solid fa-check me-1"></i> Save questionnaire
-            </button>
-        </div>
+      <div class="modal-footer">
+        <div class="rqe-message small fw-bold me-auto d-none" role="alert"></div>
+        <button type="button" class="btn btn-outline-secondary" data-act="import"><i class="fa-solid fa-file-import me-1"></i> Import</button>
+        <button type="button" class="btn btn-outline-secondary" data-act="export"><i class="fa-solid fa-file-export me-1"></i> Export</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" data-act="save"><i class="fa-solid fa-check me-1"></i> Save questions</button>
+      </div>
     </div>
   </div>
 </div>
@@ -1499,9 +1474,8 @@
 </div>
 
 <script src="{{ url_for('static', filename='llm_templates.js') }}"></script>
+<script src="{{ url_for('static', filename='rat-question-editor.js') }}"></script>
 <script>
-  let currentSurveyType = ''; 
-  let surveyModal;
 
   const studyId = "{{ study.id }}";
   const hasMainQuestions = {{ 'true' if study.questions|length > 0 else 'false' }};
@@ -1597,14 +1571,19 @@
       return new bootstrap.Tooltip(tooltipTriggerEl)
     });
 
-	surveyModal = new bootstrap.Modal(document.getElementById('surveyBuilderModal'));
     
     llmModal = new bootstrap.Modal(document.getElementById('llmTaskModal'));
     renderLlmTasks();
     document.getElementById('llm_classifiers_hidden')?.addEventListener('change', () => { isDirty = true; updateUIState(); });
-    document.getElementById('btn-add-presurvey')?.addEventListener('click', () => openSurveyBuilder('pre'));
-    document.getElementById('btn-add-postsurvey')?.addEventListener('click', () => openSurveyBuilder('post'));
-    updateSurveyBadges();
+    RatQuestionEditor.init({
+        modalId: 'questionEditorModal',
+        baseUrl: "{{ url_for('question_set', id=study.id, kind='__kind__') }}",
+        onSaved: (kind, res) => {
+            document.querySelectorAll('[data-rat-question-count="' + kind + '"]').forEach(b => { b.textContent = res.count + ' question(s)'; });
+        },
+    });
+    document.querySelectorAll('[data-rat-questions]').forEach(btn =>
+        btn.addEventListener('click', () => RatQuestionEditor.open(btn.dataset.ratQuestions)));
 
     const showIntroCheckbox = document.getElementById('show_introduction_checkbox');
     const introTextContainer = document.getElementById('introduction_text_container');
@@ -1917,15 +1896,6 @@
     const getFormState = () => {
         if (!settingsForm) return "";
         return new URLSearchParams(new FormData(settingsForm)).toString();
-    };
-
-    // a field that was saved on its own (e.g. a questionnaire from its dialog) is no unsaved change of the form
-    window.ratSettingsSaved = (name, value) => {
-        if (initialFormState === null) return;
-        const saved = new URLSearchParams(initialFormState);
-        saved.set(name, value);
-        initialFormState = saved.toString();
-        checkDirtyState();
     };
 
     const checkDirtyState = () => {
@@ -2664,296 +2634,7 @@
       }
   }
 
-// --- 4. SURVEY BUILDER FUNCTIONS ---
-function openSurveyBuilder(type) {
-    currentSurveyType = type;
-    document.getElementById('surveyBuilderTitle').innerText = type === 'pre' ? 'Edit Pre-Survey' : 'Edit Post-Survey';
-    const container = document.getElementById('survey-questions-container');
-    container.innerHTML = ''; 
-    const hiddenFieldId = type === 'pre' ? 'pre_survey_hidden' : 'post_survey_hidden';
-    const jsonStr = document.getElementById(hiddenFieldId).value;
-    
-    let questions = [];
-    if (jsonStr && jsonStr.trim() !== '') {
-        try { questions = JSON.parse(jsonStr); } catch (e) { console.error(e); }
-    }
-    if (questions.length === 0) addNewSurveyQuestion();
-    else questions.forEach(q => addNewSurveyQuestion(q));
-
-    surveySnapshot = JSON.stringify(collectSurveyData());     // to notice unsaved changes when the dialog closes
-    surveyClosingOk = false;
-    showSurveyError('');
-    surveyModal.show();
-}
-
-function addNewSurveyQuestion(data = null) {
-    const container = document.getElementById('survey-questions-container');
-    const qId = 'q_' + Math.random().toString(36).substr(2, 9); 
-    const title = data ? data.title : '';
-    const type = data ? data.type : 'short_text';
-    const mandatory = data ? data.mandatory : true;
-    const orientation = data && data.orientation ? data.orientation : 'horizontal';
-    const internalId = data && data.id ? data.id : qId;
-
-    const scaleMin = data && data.min ? data.min : '1';
-    const scaleMax = data && data.max ? data.max : '5';
-    const scaleStep = data && data.step ? data.step : '1';
-    const scaleMinLabel = data && data.min_label ? data.min_label : 'Strongly disagree';
-    const scaleMaxLabel = data && data.max_label ? data.max_label : 'Strongly agree';
-
-    const card = document.createElement('div');
-    card.className = 'card shadow-sm mb-3 border-secondary survey-question-card';
-    card.dataset.id = internalId;
-    
-    card.innerHTML = `
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <span class="fw-bold text-dark"><i class="fa-solid fa-grip-lines text-muted me-2" style="cursor: grab;"></i>Question</span>
-            <button type="button" class="btn btn-sm btn-outline-danger border-0" onclick="this.closest('.card').remove()"><i class="fa-solid fa-trash"></i></button>
-        </div>
-        <div class="card-body p-3">
-            <div class="row g-2">
-                <div class="col-md-8">
-                    <label class="form-label small fw-bold">Question text</label>
-                    <input type="text" class="form-control form-control-sm q-title" value="${title.replace(/"/g, '&quot;')}">
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label small fw-bold">Type</label>
-                    <select class="form-select form-select-sm q-type" onchange="toggleOptionsArea(this)">
-                        <option value="short_text" ${type === 'short_text' ? 'selected' : ''}>Short Text</option>
-                        <option value="long_text" ${type === 'long_text' ? 'selected' : ''}>Long Text</option>
-                        <option value="single_choice" ${type === 'single_choice' ? 'selected' : ''}>Single Choice</option>
-                        <option value="multiple_choice" ${type === 'multiple_choice' ? 'selected' : ''}>Multiple Choice</option>
-                        <option value="likert_scale" ${type === 'likert_scale' ? 'selected' : ''}>Rating Scale (Likert)</option>
-                        <option value="scale_number" ${type === 'scale_number' ? 'selected' : ''}>Sliding Scale</option>
-                        <option value="heading" ${type === 'heading' ? 'selected' : ''}>Heading (text only, no answer)</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="mt-2 orientation-area" style="display: ${type === 'likert_scale' ? 'block' : 'none'};">
-                <label class="form-label small fw-bold">Layout</label>
-                <select class="form-select form-select-sm q-orientation w-50">
-                    <option value="horizontal" ${orientation === 'horizontal' ? 'selected' : ''}>Side by side</option>
-                    <option value="vertical" ${orientation === 'vertical' ? 'selected' : ''}>One below the other</option>
-                </select>
-            </div>
-
-        <div class="mt-2 form-check form-switch mandatory-area" style="display: ${type === 'heading' ? 'none' : 'block'};">
-            <input class="form-check-input q-mandatory" type="checkbox" id="mand_${qId}" ${mandatory ? 'checked' : ''}>
-            <label class="form-check-label small" for="mand_${qId}">Required</label>
-        </div>
-            
-            <div class="options-area mt-3 p-2 bg-light border rounded" style="display: ${['single_choice', 'multiple_choice', 'likert_scale'].includes(type) ? 'block' : 'none'};">
-                <label class="form-label small fw-bold mb-1">Answer Options</label>
-                <div class="options-list"></div>
-                <button type="button" class="btn btn-sm btn-outline-secondary mt-1 add-option-btn" onclick="addOptionToCard(this)"><i class="fa-solid fa-plus"></i> Add Option</button>
-            </div>
-
-            <div class="slider-options-area mt-3 p-2 bg-light border rounded" style="display: ${type === 'scale_number' ? 'block' : 'none'};">
-                <div class="row g-2">
-                    <div class="col-4"><label class="small text-muted">Min</label><input type="number" class="form-control form-control-sm opt-min" value="${scaleMin}"></div>
-                    <div class="col-4"><label class="small text-muted">Max</label><input type="number" class="form-control form-control-sm opt-max" value="${scaleMax}"></div>
-                    <div class="col-4"><label class="small text-muted">Step</label><input type="number" class="form-control form-control-sm opt-step" value="${scaleStep}"></div>
-                    <div class="col-6 mt-2"><label class="small text-muted">Left Label</label><input type="text" class="form-control form-control-sm opt-min-label" value="${scaleMinLabel.replace(/"/g, '&quot;')}"></div>
-                    <div class="col-6 mt-2"><label class="small text-muted">Right Label</label><input type="text" class="form-control form-control-sm opt-max-label" value="${scaleMaxLabel.replace(/"/g, '&quot;')}"></div>
-                </div>
-            </div>
-        </div>
-    `;
-    container.appendChild(card);
-    if (data && data.options && ['single_choice', 'multiple_choice', 'likert_scale'].includes(type)) {
-        data.options.forEach(opt => addOptionToCard(card.querySelector('.add-option-btn'), opt.value, opt.label));
-    } else if (['single_choice', 'multiple_choice', 'likert_scale'].includes(type) && !data) {
-        ratSurveyPreset(card, type);
-    }
-}
-
-function toggleOptionsArea(selectElement) {
-    const card = selectElement.closest('.card');
-    const optionsArea = card.querySelector('.options-area');
-    const orientationArea = card.querySelector('.orientation-area');
-    const sliderArea = card.querySelector('.slider-options-area');
-    const mandatoryArea = card.querySelector('.mandatory-area');
-    const type = selectElement.value;
-    
-    if (['single_choice', 'multiple_choice', 'likert_scale'].includes(type)) {
-        optionsArea.style.display = 'block';
-        ratSurveyPreset(card, type);
-    } else optionsArea.style.display = 'none';
-
-    if (type === 'likert_scale' && orientationArea) orientationArea.style.display = 'block'; else if (orientationArea) orientationArea.style.display = 'none';
-    if (type === 'scale_number' && sliderArea) sliderArea.style.display = 'block'; else if (sliderArea) sliderArea.style.display = 'none';
-    if (mandatoryArea) mandatoryArea.style.display = type === 'heading' ? 'none' : 'block';
-}
-
-// starting answers per type; replaced only while the answers are still the untouched starting ones
-const RAT_SURVEY_PRESETS = {
-    single_choice: [['1', 'Yes'], ['0', 'No']],
-    multiple_choice: [['1', 'Option 1'], ['2', 'Option 2'], ['3', 'Option 3']],
-    likert_scale: [['1', 'Strongly disagree'], ['2', 'Disagree'], ['3', 'Neither agree nor disagree'], ['4', 'Agree'], ['5', 'Strongly agree']],
-};
-function ratSurveyPreset(card, type) {
-    const area = card.querySelector('.options-area');
-    const rows = [...area.querySelectorAll('.option-row')];
-    const untouched = rows.every(r => r.dataset.preset === '1' && r.querySelector('.opt-value').value === r.dataset.v && r.querySelector('.opt-label').value === r.dataset.l);
-    if (!untouched || !RAT_SURVEY_PRESETS[type]) return;
-    rows.forEach(r => r.remove());
-    RAT_SURVEY_PRESETS[type].forEach(([v, l]) => {
-        addOptionToCard(area.querySelector('.add-option-btn'), v, l);
-        const row = [...area.querySelectorAll('.option-row')].pop();
-        row.dataset.preset = '1'; row.dataset.v = v; row.dataset.l = l;
-    });
-}
-
-function addOptionToCard(buttonElement, optValue = '', optLabel = '') {
-    const list = buttonElement.closest('.options-area').querySelector('.options-list');
-    const row = document.createElement('div');
-    row.className = 'input-group input-group-sm mb-1 option-row';
-    row.innerHTML = `
-        <span class="input-group-text bg-white">Value:</span>
-        <input type="text" class="form-control opt-value" style="max-width: 80px;" value="${optValue.replace(/"/g, '&quot;')}">
-        <span class="input-group-text bg-white">Label:</span>
-        <input type="text" class="form-control opt-label" value="${optLabel.replace(/"/g, '&quot;')}">
-        <button class="btn btn-outline-danger" type="button" onclick="this.closest('.option-row').remove()"><i class="fa-solid fa-times"></i></button>
-    `;
-    list.appendChild(row);
-}
-
-let surveySnapshot = null;
-let surveyClosingOk = false;
-
-function showSurveyError(text) {
-    const box = document.getElementById('survey-save-error');
-    if (!box) return;
-    box.textContent = text;
-    box.classList.toggle('d-none', !text);
-}
-
-/** Store a questionnaire right away (no second save of the study settings), then update the page. */
-async function persistSurvey(type, value) {
-    const url = "{{ url_for('save_survey', id=study.id, kind='__kind__') }}".replace('__kind__', type);
-    const r = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content') },
-        body: JSON.stringify({ survey: value }),
-    });
-    let res = {};
-    try { res = await r.json(); } catch (e) { /* not JSON, e.g. the login page after a timeout */ }
-    if (!r.ok || !res.ok) throw new Error(res.error || (r.status === 400 ? 'The page has expired; reload it.' : 'The server answered ' + r.status + '.'));
-    const field = document.getElementById(type === 'pre' ? 'pre_survey_hidden' : 'post_survey_hidden');
-    field.value = value;
-    if (window.ratSettingsSaved) window.ratSettingsSaved(field.name, value);
-    updateSurveyBadges();
-    return res.count;
-}
-
-async function saveSurveyBuilder() {
-    const surveyData = collectSurveyData();
-    const value = surveyData.length > 0 ? JSON.stringify(surveyData, null, 2) : '';
-    const btn = document.getElementById('btn-save-survey');
-    btn.disabled = true;
-    showSurveyError('');
-    try {
-        await persistSurvey(currentSurveyType, value);
-    } catch (err) {
-        showSurveyError('Not saved: ' + err.message + ' Your questions are still here.');
-        btn.disabled = false;
-        return;
-    }
-    btn.disabled = false;
-    surveyClosingOk = true;
-    surveyModal.hide();
-}
-
-/** The questions as edited in the dialog (cards without text are left out). */
-function collectSurveyData() {
-    const cards = document.querySelectorAll('.survey-question-card');
-    let surveyData = [];
-    cards.forEach((card, index) => {
-        const title = card.querySelector('.q-title').value.trim();
-        if (!title) return; 
-        // each question keeps its id (old surveys: q_pre_0 ...), so stored answers stay with the right question
-        // when questions are reordered or deleted; new questions get a random id when their card is created
-        let qObj = { id: card.dataset.id || ('q_' + currentSurveyType + '_' + Date.now().toString(36) + index), title: title, type: card.querySelector('.q-type').value, mandatory: card.querySelector('.q-mandatory').checked };
-        
-        if (['single_choice', 'multiple_choice', 'likert_scale'].includes(qObj.type)) {
-            const rows = card.querySelectorAll('.option-row');
-            qObj.options = [];
-            rows.forEach((row, i) => {
-                const v = row.querySelector('.opt-value').value.trim() || (i+1).toString();
-                const l = row.querySelector('.opt-label').value.trim(); 
-                qObj.options.push({ value: v, label: l });
-            });
-            if (qObj.type === 'likert_scale') { const ori = card.querySelector('.q-orientation'); if(ori) qObj.orientation = ori.value; }
-        } else if (qObj.type === 'scale_number') {
-            qObj.min = card.querySelector('.opt-min').value; qObj.max = card.querySelector('.opt-max').value;
-            qObj.step = card.querySelector('.opt-step').value; qObj.min_label = card.querySelector('.opt-min-label').value; qObj.max_label = card.querySelector('.opt-max-label').value;
-        }
-        surveyData.push(qObj);
-    });
-    return surveyData;
-}
-
-// closing the dialog (X, Cancel, Esc) with changes that are not saved asks first
-document.getElementById('surveyBuilderModal').addEventListener('hide.bs.modal', (e) => {
-    if (surveyClosingOk || surveySnapshot === null) return;
-    if (JSON.stringify(collectSurveyData()) !== surveySnapshot &&
-        !confirm('Discard the changes to this questionnaire? They are not saved.')) {
-        e.preventDefault();
-    }
-});
-
-function updateSurveyBadges() {
-    ['pre', 'post'].forEach(type => {
-        const hiddenVal = document.getElementById(type + '_survey_hidden').value;
-        const badge = document.getElementById(type + 'survey-badge');
-        const exportBtn = document.getElementById('btn-export-' + type + 'survey');
-        if(!badge) return;
-        if (hiddenVal && hiddenVal.trim() !== '') {
-            try {
-                const count = JSON.parse(hiddenVal).length;
-                badge.innerText = count + ' Questions';
-                badge.classList.replace('bg-light', 'bg-primary'); badge.classList.replace('text-secondary', 'text-white');
-                if (count > 0 && exportBtn) exportBtn.classList.remove('d-none'); else if (exportBtn) exportBtn.classList.add('d-none');
-            } catch(e) { if (exportBtn) exportBtn.classList.add('d-none'); }
-        } else {
-            badge.innerText = '0 Questions';
-            badge.classList.replace('bg-primary', 'bg-light'); badge.classList.replace('text-white', 'text-secondary');
-            if (exportBtn) exportBtn.classList.add('d-none');
-        }
-    });
-}
-
-function exportSurvey(type) {
-    const hiddenFieldId = type === 'pre' ? 'pre_survey_hidden' : 'post_survey_hidden';
-    const jsonStr = document.getElementById(hiddenFieldId).value;
-    if (!jsonStr) return;
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `survey_${type}_config.json`; a.click(); URL.revokeObjectURL(url);
-}
-
-function importSurvey(type) {
-    const input = document.createElement('input'); input.type = 'file'; input.accept = '.json';
-    input.onchange = e => {
-        const file = e.target.files[0]; const reader = new FileReader();
-        reader.onload = readerEvent => {
-            let text = readerEvent.target.result;
-            try { JSON.parse(text); } catch (err) { alert('Invalid JSON file.'); return; }
-            persistSurvey(type, text)
-                .then(count => alert('Questionnaire imported and saved (' + count + ' question(s)).'))
-                .catch(err => alert('Not imported: ' + err.message));
-        };
-        reader.readAsText(file);
-    };
-    input.click();
-}
-
-document.getElementById('btn-import-presurvey').addEventListener('click', () => importSurvey('pre'));
-document.getElementById('btn-import-postsurvey').addEventListener('click', () => importSurvey('post'));
-document.getElementById('btn-export-presurvey').addEventListener('click', () => exportSurvey('pre'));
-document.getElementById('btn-export-postsurvey').addEventListener('click', () => exportSurvey('post'));
+// --- 4. QUESTIONS: main questions and surveys are edited in one dialog (static/rat-question-editor.js) ---
 
 </script>
 

@@ -11,7 +11,8 @@ from ..utils.access import study_access_required, study_id_of_question
 from ..forms import QuestionForm, ConfirmationForm, ImportQuestionsForm
 from ..models import Study, Option, QuestionType, Question, Answer
 from ..helpers import get_options
-from flask import Blueprint, render_template, flash, redirect, url_for, request, Response
+from flask import Blueprint, render_template, flash, redirect, url_for, request, Response, jsonify, abort
+from ..utils import questions as qs
 from flask_security import login_required
 import json
 from datetime import datetime
@@ -194,40 +195,7 @@ def export_questions_json(id):
         Response: A Flask download stream passing the serialized JSON text attachment.
     """
     study = Study.query.get_or_404(id)
-    questions = Question.query.filter_by(study_id=study.id).order_by(Question.position).all()
-    
-    export_data = []
-    
-    for q in questions:
-        q_data = {
-            'title': q.title,
-            'type_display': q.questiontype.display, 
-            'position': q.position,
-            'options': [],
-            'ranges': [] 
-        }
-        
-        # Serialize Options
-        for opt in q.options:
-            q_data['options'].append({
-                'label': opt.label,
-                'value': opt.value,
-                'position': opt.position
-            })
-            
-        export_data.append(q_data)
-    
-    # Create JSON string
-    json_str = json.dumps(export_data, indent=4)
-    
-    # Create response as file download
-    filename = f"questions_export_study_{study.id}_{datetime.now().strftime('%Y%m%d')}.json"
-    
-    return Response(
-        json_str,
-        mimetype='application/json',
-        headers={'Content-Disposition': f'attachment;filename={filename}'}
-    )
+    return _download(study, 'main', qs.main_questions(study))
 
 
 @app.route("/study/<id>/questions/import", methods=["GET", "POST"])
@@ -250,83 +218,19 @@ def import_questions_json(id):
     form = ImportQuestionsForm()
     
     if form.validate_on_submit():
-        f = form.file.data
         try:
-            data = json.load(f)
-            
-            if not isinstance(data, list):
-                raise ValueError("JSON must be a list of questions")
-            
-            imported_count = 0
-            skipped_count = 0
-            
-            # Get current question count to append new ones at the end
-            current_count = db.session.query(Question).filter(Question.study_id == study.id).count()
-            position_offset = current_count + 1
-            
-            for index, item in enumerate(data):
-                title = item.get('title')
-                type_display = item.get('type_display')
-                
-                # 1. Find Question Type
-                q_type = QuestionType.query.filter_by(display=type_display).first()
-                if not q_type:
-                    flash(f"Unknown question type '{type_display}' for question '{title}'. Skipped.", "warning")
-                    skipped_count += 1
-                    continue
-                
-                # 2. Check for Duplicates in THIS study
-                exists = Question.query.filter_by(
-                    study_id=study.id, 
-                    title=title, 
-                    questiontype_id=q_type.id
-                ).first()
-                
-                if exists:
-                    skipped_count += 1
-                    continue
-                
-                # 3. Create Question
-                new_q = Question()
-                new_q.title = title
-                new_q.questiontype = q_type
-                new_q.study_id = study.id
-                new_q.position = position_offset + index 
-                
-                # 4. Create Options
-                new_options = []
-                if 'options' in item:
-                    for opt_data in item['options']:
-                        o = Option()
-                        o.label = opt_data.get('label')
-                        o.value = opt_data.get('value')
-                        o.position = opt_data.get('position')
-                        new_options.append(o)
-                
-                new_q.options.extend(new_options)
-                
-                # Add to session
-                db.session.add(new_q)
-                for o in new_options:
-                    db.session.add(o)
-                
-                imported_count += 1
-            
-            db.session.commit()
-            
-            if imported_count > 0:
-                flash(f"Successfully imported {imported_count} questions.", "success")
-            if skipped_count > 0:
-                flash(f"Skipped {skipped_count} duplicates or invalid entries.", "warning")
-                
-            return redirect(url_for('questions', id=study.id))
-            
+            new = qs.parse_import(json.load(form.file.data), 'main')
+            saved = qs.save_main(study, qs.main_questions(study) + new)
+            flash(f"{len(new)} question(s) imported.", "success")
+            app.logger.info('Study %s: %s main question(s) imported (%s in all)', study.id, len(new), len(saved))
+            return redirect(url_for('study', id=study.id))
         except Exception as e:
             db.session.rollback()
             app.logger.warning('Question import failed for study %s: %s', study.id, e)
-            flash("The questions could not be imported. Please upload a JSON file exported from RAT "
-                  "(study page: Questions, Export).", "danger")
-            
+            reason = str(e) if isinstance(e, ValueError) else ''
+            flash("The questions could not be imported. " + (reason + ' ' if reason else '') +
+                  "Please upload a JSON file exported from RAT.", "danger")
+
     return render_template("questions/import_questions.html", study=study, form=form)
 
 # Edit a question. Without given answers everything can change (text, position, answer options, slider range).
@@ -414,3 +318,66 @@ def edit_question(id):
     return render_template('questions/edit_question.html', question=question, display=display, given=given,
                            options=options, slider=slider, form=form,
                            slider_keys=SLIDER_KEYS, slider_text_keys=SLIDER_TEXT_KEYS)
+
+
+# ---------------------------------------------------------------- shared question editor (study page)
+# One dialog for the main questions, the pre-survey and the post-survey; see app/utils/questions.py.
+
+def _kind_or_404(kind):
+    if kind not in qs.KINDS:
+        abort(404)
+    return kind
+
+
+def _download(study, kind, questions):
+    names = {'main': 'questions', 'pre': 'pre_survey', 'post': 'post_survey'}
+    filename = f"{names[kind]}_study_{study.id}_{datetime.now().strftime('%Y%m%d')}.json"
+    return Response(json.dumps(qs.export_list(questions), indent=2, ensure_ascii=False), mimetype='application/json',
+                    headers={'Content-Disposition': f'attachment;filename={filename}'})
+
+
+@app.route("/study/<id>/question-set/<kind>", methods=["GET", "POST"])
+@login_required
+@study_access_required()
+def question_set(id, kind):
+    """
+    GET: the questions of a set (main, pre, post) with the number of answers per question.
+    POST {"questions": [...], "delete_answered": false}: save the whole set at once.
+    """
+    _kind_or_404(kind)
+    study = Study.query.get_or_404(id)
+    if request.method == 'POST':
+        body = request.get_json(silent=True) or {}
+        try:
+            saved = qs.save(study, kind, body.get('questions'), bool(body.get('delete_answered')))
+        except ValueError as e:
+            db.session.rollback()
+            return jsonify({'ok': False, 'error': str(e)}), 400
+        app.logger.info('Study %s: %s questions saved (%s)', study.id, kind, len(saved))
+        return jsonify({'ok': True, 'questions': saved, 'count': len(saved),
+                        'answered': qs.answer_counts(study, kind)})
+    return jsonify({'ok': True, 'questions': qs.questions_of(study, kind), 'answered': qs.answer_counts(study, kind),
+                    'started': kind == 'main' and qs.participants_started(study)})
+
+
+@app.route("/study/<id>/question-set/<kind>/import", methods=["POST"])
+@login_required
+@study_access_required()
+def question_set_import(id, kind):
+    """Check an uploaded question file ({"data": <file content>}); the editor adds the questions, saving is separate."""
+    _kind_or_404(kind)
+    Study.query.get_or_404(id)
+    try:
+        questions = qs.parse_import((request.get_json(silent=True) or {}).get('data'), kind)
+    except ValueError as e:
+        return jsonify({'ok': False, 'error': str(e)}), 400
+    return jsonify({'ok': True, 'questions': questions})
+
+
+@app.route("/study/<id>/question-set/<kind>/export")
+@login_required
+@study_access_required()
+def question_set_export(id, kind):
+    _kind_or_404(kind)
+    study = Study.query.get_or_404(id)
+    return _download(study, kind, qs.questions_of(study, kind))
