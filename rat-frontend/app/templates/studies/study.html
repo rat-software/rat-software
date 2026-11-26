@@ -398,7 +398,7 @@
 
                           <div class="form-check form-switch m-0">
                               <input class="form-check-input border-secondary" type="checkbox" id="advanced_human_toggle" style="cursor: pointer; transform: scale(1.15);">
-                              <label class="form-check-label small text-dark fw-bold ms-1" for="advanced_human_toggle" style="cursor: pointer;">Show advanced options (filters, custom limits, etc.)</label>
+                              <label class="form-check-label small text-dark fw-bold ms-1" for="advanced_human_toggle" style="cursor: pointer;">Show advanced options (filters, custom limits, etc.) {{ help('study.advanced') }}</label>
                           </div>
                           {# saved advanced settings apply whether or not this section is shown: say so #}
                           {% set adv_human = [] %}
@@ -659,12 +659,13 @@
                         <input class="form-check-input border-secondary" type="checkbox" id="limit_by_query" name="limit_by_query" {% if study.limit_by_query %}checked{% endif %}>
                         <label class="form-check-label text-dark fw-bold" for="limit_by_query">
                           Give participants whole search queries (recommended): all results of a query, one query after the other
+                          {{ help('study.whole_queries') }}
                         </label>
                       </div>
 
                       <div class="mt-3 mb-4 ps-2 border-start border-3 border-primary" id="query_limit_container" style="display: none;">
                         <label for="max_queries_per_participant" class="form-label mb-1">
-                          Search queries per participant (0 = no limit)
+                          Search queries per participant (0 = no limit) {{ help('study.queries_per_participant') }}
                         </label>
                         <input type="number" class="form-control form-control-sm border-secondary w-50" id="max_queries_per_participant" name="max_queries_per_participant" placeholder="Leave empty for ALL queries" value="{{ study.max_queries_per_participant if study.max_queries_per_participant and study.max_queries_per_participant > 0 else '' }}">
                         <label for="max_items_per_query" class="form-label mb-1 mt-3">
@@ -892,7 +893,7 @@
 
                 <div class="form-check form-switch m-0">
                     <input class="form-check-input border-secondary shadow-sm" type="checkbox" id="advanced_classifiers_toggle" style="cursor: pointer; transform: scale(1.15);">
-                    <label class="form-check-label small text-dark fw-bold ms-1" for="advanced_classifiers_toggle" style="cursor: pointer;">Use a language model (LLM) with your own prompts</label>
+                    <label class="form-check-label small text-dark fw-bold ms-1" for="advanced_classifiers_toggle" style="cursor: pointer;">Use a language model (LLM) with your own prompts {{ help('study.llm') }}</label>
                 </div>
                 {% if study.llm_classifiers_json and study.llm_classifiers_json.strip() not in ('', '[]') %}
                 <span class="badge rounded-pill bg-warning text-dark" id="adv-llm-active" data-bs-toggle="tooltip"
@@ -1409,12 +1410,12 @@
             </div>
             
             <div class="mb-3">
-              <label class="form-label fw-bold small">API Base URL</label>
+              <label class="form-label fw-bold small">API Base URL {{ help('llm.base_url') }}</label>
               <input type="text" id="llm_base_url" class="form-control form-control-sm" autocomplete="off" placeholder="e.g. http://localhost:11434/v1, https://api.openai.com/v1 or mlx://local (macOS)">
             </div>
             
             <div class="mb-3">
-              <label class="form-label fw-bold small">API Key</label>
+              <label class="form-label fw-bold small">API Key {{ help('llm.api_key') }}</label>
               <input type="password" id="llm_api_key" class="form-control form-control-sm" autocomplete="off" placeholder="Enter API Key" autocomplete="new-password">
               <div id="llm_key_status" class="form-text text-success small d-none">
                   <i class="fa-solid fa-lock me-1"></i> Securely encrypted key already saved. Leave blank to keep existing.
@@ -1422,7 +1423,7 @@
             </div>
             
             <div class="mb-3">
-              <label class="form-label fw-bold small">Model Identifier</label>
+              <label class="form-label fw-bold small">Model Identifier {{ help('llm.model') }}</label>
               <input type="text" id="llm_model" class="form-control form-control-sm" autocomplete="off" placeholder="e.g. llama3.2:latest or google/gemini-3.1-flash-lite">
             </div>
 		            
@@ -1438,7 +1439,7 @@
             
             <div class="row g-2 mb-3">
               <div class="col-6">
-                <label class="form-label fw-bold small">Max Input Length (Chars)</label>
+                <label class="form-label fw-bold small">Max Input Length (Chars) {{ help('llm.max_input') }}</label>
                 <input type="number" id="llm_max_context" class="form-control form-control-sm border-secondary" value="3000" min="100">
               </div>
               <div class="col-6">
@@ -1454,7 +1455,7 @@
             </div>
             
             <div class="mb-3">
-              <label class="form-label fw-bold small">Analysis Prompt / Instructions</label>
+              <label class="form-label fw-bold small">Analysis Prompt / Instructions {{ help('llm.prompt') }}</label>
               <textarea id="llm_prompt" class="form-control form-control-sm font-monospace" rows="4" autocomplete="off" placeholder="Analyze the web page text..."></textarea>
             </div>
 

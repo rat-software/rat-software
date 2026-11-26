@@ -360,7 +360,7 @@
             <div class="py-2">
               {% if types_bundle.is_json %}
                   <div class="mb-3 d-flex align-items-center">
-                      <label class="me-2 fw-bold small text-muted">Group by Key:</label>
+                      <label class="me-2 fw-bold small text-muted">Group by Key: {{ help('analysis.group_by_key') }}</label>
                       {# Keys come from free-form LLM output and may be empty, duplicate after slugify or garbage,
                          so views and charts are addressed by position, never by a slug of the key. #}
                       <select class="form-select form-select-sm w-auto json-key-selector" data-target="clf-container-{{ clf_idx }}-{{ src_idx }}">

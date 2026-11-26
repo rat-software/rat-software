@@ -142,6 +142,51 @@ HELP = {
         'Built-in classifiers score each saved page automatically, e.g. its readability. They need saved pages, '
         'so they do not work in Live Link mode.',
         'classifiers#built-in-classifiers'),
+    'study.whole_queries': (
+        'On: each participant gets all results of one search query, then the next query, so results are judged in '
+        'the context of their query. Off: single results mixed from all queries, the least rated first, so every '
+        'result is rated about equally often.',
+        'assessment-settings#whole-search-queries'),
+    'study.queries_per_participant': (
+        'How many search queries one participant gets, e.g. 2. Empty or 0: all of them. With many queries, a limit '
+        'keeps the session short.',
+        'assessment-settings#limits'),
+    'study.advanced': (
+        'The less common settings: URL and rank filters, whole search queries or mixed results, limits per '
+        'participant and duplicates across search queries. Settings saved there apply even when this section is '
+        'hidden ("In use" lists them).',
+        'assessment-settings#whole-search-queries'),
+    'llm.base_url': (
+        'Address of the model service, e.g. http://localhost:11434/v1 (Ollama), https://api.openai.com/v1, '
+        'https://openrouter.ai/api/v1 or mlx://local (Mac). The RAT server calls it, so it must be reachable from '
+        'there.',
+        'classifiers#connection-and-costs'),
+    'llm.api_key': (
+        'The key of the model service. RAT stores it encrypted and uses it only on its server to call the model; it '
+        'is not shown again and is in no export. Local models often need none. Left empty, a saved key is kept.',
+        'classifiers#connection-and-costs'),
+    'llm.model': (
+        'The model name exactly as the service writes it, e.g. llama3.2:latest (Ollama) or '
+        'google/gemini-3.1-flash-lite (OpenRouter).',
+        'classifiers#connection-and-costs'),
+    'llm.prompt': (
+        'Your instruction. {query} is replaced by the search query; the text of the page is added after the prompt. '
+        'Ask for one JSON object: each of its fields becomes a column in the export (Value_<field>).',
+        'classifiers#llm-tasks'),
+    'llm.max_input': (
+        'The page text is cut after this many characters (default 3000). Longer texts cost more and take longer.',
+        'classifiers#llm-tasks'),
+    'study.import_preview': (
+        'Check the numbers against what you collected: search queries, results, AI answers and images. Files that '
+        'could not be read are listed and not imported. Nothing is saved until you confirm.',
+        'upload#check-the-preview'),
+    'export.archive': (
+        'Screenshots and source code of the saved pages, for archiving or qualitative analysis. It can make the '
+        'export much larger and slower; leave it out if you only need the data.',
+        'export#start-an-export'),
+    'analysis.group_by_key': (
+        'LLM tasks answer with a JSON object. Choose the field to count, e.g. stance.',
+        'analysis#classifier-results'),
     'study.llm': (
         'LLM tasks run when the study is classified, on the RAT server in the background. Costs of the '
         'language model service may apply.',
