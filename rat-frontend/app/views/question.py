@@ -356,7 +356,11 @@ def question_set(id, kind):
         app.logger.info('Study %s: %s questions saved (%s)', study.id, kind, len(saved))
         return jsonify({'ok': True, 'questions': saved, 'count': len(saved),
                         'answered': qs.answer_counts(study, kind)})
-    return jsonify({'ok': True, 'questions': qs.questions_of(study, kind), 'answered': qs.answer_counts(study, kind),
+    try:
+        questions = qs.questions_of(study, kind)
+    except qs.StoredSurveyError as e:
+        return jsonify({'ok': False, 'error': str(e)}), 409
+    return jsonify({'ok': True, 'questions': questions, 'answered': qs.answer_counts(study, kind),
                     'started': kind == 'main' and qs.participants_started(study)})
 
 
@@ -380,4 +384,7 @@ def question_set_import(id, kind):
 def question_set_export(id, kind):
     _kind_or_404(kind)
     study = Study.query.get_or_404(id)
-    return _download(study, kind, qs.questions_of(study, kind))
+    try:
+        return _download(study, kind, qs.questions_of(study, kind))
+    except qs.StoredSurveyError as e:
+        abort(409, str(e))

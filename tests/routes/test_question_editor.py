@@ -268,3 +268,79 @@ def test_unchanged_older_questions_do_not_block_saving(app, auth_client, sid):
     assert r.status_code == 200 and len(r.get_json()['questions']) == 3
     old[0]['options'] = [{'value': '1', 'label': 'Yes'}]                          # changed: checked again
     assert _save(auth_client, sid, 'main', old).status_code == 400
+
+
+# --- older studies ----------------------------------------------------------------------------------------
+# Formats written by earlier RAT versions: survey ids by position (q_pre_0), option values as numbers, answer
+# options without label, rating scales without layout, sliders without step; a stored survey that is broken.
+
+OLD_SURVEY = [
+    {'id': 'q_pre_0', 'title': 'Age', 'type': 'single_choice', 'mandatory': True,
+     'options': [{'value': 1, 'label': 'Under 30'}, {'value': 2, 'label': ''}]},
+    {'id': 'q_pre_1', 'title': 'Agree?', 'type': 'likert_scale', 'mandatory': True,
+     'options': [{'value': 1, 'label': 'No'}, {'value': 5, 'label': 'Yes'}]},
+    {'id': 'q_pre_2', 'title': 'Score', 'type': 'scale_number', 'mandatory': True, 'min': 0, 'max': 10, 'step': 1},
+    {'id': 'q_pre_3', 'title': 'Section', 'type': 'heading', 'mandatory': True},
+]
+
+
+def _set_survey(app, sid, raw):
+    with app.app_context():
+        db.session.get(Study, sid).pre_survey_json = raw
+        db.session.commit()
+
+
+def test_old_survey_opens_and_saves_unchanged(app, auth_client, sid):
+    _set_survey(app, sid, json.dumps(OLD_SURVEY))
+    with app.app_context():                                                       # someone answered q_pre_0
+        p = Participant(name=f'asg{sid}-old', password=1)
+        p.studies.append(db.session.get(Study, sid))
+        p.pre_survey_answers = json.dumps({str(sid): {'q_pre_0': '2', 'q_pre_2': '7'}})
+        db.session.add(p)
+        db.session.commit()
+    data = _load(auth_client, sid, 'pre')
+    assert [q['id'] for q in data['questions']] == ['q_pre_0', 'q_pre_1', 'q_pre_2', 'q_pre_3']
+    assert data['answered'] == {'q_pre_0': 1, 'q_pre_2': 1}
+    r = _save(auth_client, sid, 'pre', data['questions'])                        # the option without label stays
+    assert r.status_code == 200, r.get_json()
+    saved = {q['id']: q for q in r.get_json()['questions']}
+    assert saved['q_pre_0']['options'] == [{'value': '1', 'label': 'Under 30'}, {'value': '2', 'label': ''}]
+    assert (saved['q_pre_2']['min'], saved['q_pre_2']['max']) == ('0', '10') and 'mandatory' not in saved['q_pre_3']
+    # answers stay with their question: same ids, and the survey page still finds the stored values
+    page = auth_client.get(f'/study/{sid}/preview/survey/pre').get_data(as_text=True)
+    assert 'name="q_pre_0"' in page and 'value="2"' in page
+    # answered: the value of an option still cannot change
+    changed = json.loads(json.dumps(r.get_json()['questions']))
+    changed[0]['options'][1]['value'] = '3'
+    assert _save(auth_client, sid, 'pre', changed).status_code == 400
+
+
+def test_broken_stored_survey_is_not_overwritten(app, auth_client, sid):
+    _set_survey(app, sid, '[{"id": "q_pre_0", "title": "Age"')                  # cut off
+    r = auth_client.get(f'/study/{sid}/question-set/pre')
+    assert r.status_code == 409 and 'cannot be read' in r.get_json()['error']
+    r = _save(auth_client, sid, 'pre', [{'title': 'New', 'type': 'short_text'}])
+    assert r.status_code == 400 and 'cannot be read' in r.get_json()['error']
+    with app.app_context():
+        assert db.session.get(Study, sid).pre_survey_json == '[{"id": "q_pre_0", "title": "Age"'
+    assert auth_client.get(f'/study/{sid}/question-set/pre/export').status_code == 409
+
+
+def test_old_slider_without_step_saves_unchanged(app, auth_client, sid):
+    with app.app_context():
+        from app.models import QuestionType
+        q = Question(title='Old slider', position=3, study_id=sid,
+                     questiontype=db.session.query(QuestionType).filter_by(display='scale_number').first())
+        db.session.add(q)
+        db.session.flush()
+        db.session.add_all([Option(question_id=q.id, label='start', value='1', position=1),
+                            Option(question_id=q.id, label='stop', value='100', position=2)])
+        db.session.commit()
+        qid = q.id
+    _answer(app, sid, qid, '40')
+    data = _load(auth_client, sid, 'main')
+    old = [x for x in data['questions'] if x['id'] == str(qid)][0]
+    assert (old['min'], old['max'], old['step']) == ('1', '100', '')
+    assert _save(auth_client, sid, 'main', data['questions']).status_code == 200
+    with app.app_context():
+        assert sorted((o.label, o.value) for o in db.session.get(Question, qid).options) == [('start', '1'), ('stop', '100')]
