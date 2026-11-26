@@ -1,9 +1,9 @@
 """
 Tests for export.py – focused on:
   1. Data transformation (format_domain_df, classifier/result stats builders)
-  2. CSV-/JSON-äquivalente Logik (DataFrame-Spalten, Typen, Formatierung)
-  3. Leere Datensätze (keine Sheets bei leeren DataFrames)
-  4. Dateinamen-Sanitierung
+  2. CSV/JSON-equivalent logic (DataFrame columns, types, formatting)
+  3. empty data (no sheets for empty DataFrames)
+  4. file name sanitising
 """
 
 import re
@@ -14,11 +14,11 @@ from unittest.mock import MagicMock, patch, call
 
 
 # ---------------------------------------------------------------------------
-# Helfer: repliziert die eingebetteten Hilfsfunktionen aus export.py
+# Helpers: the embedded helper functions of export.py
 # ---------------------------------------------------------------------------
 
 def format_domain_df(domain_data, data_key):
-    """Logik aus export.py::format_domain_df – identische Implementierung."""
+    """Logic of export.py::format_domain_df - same implementation."""
     if not domain_data or data_key not in domain_data:
         return pd.DataFrame()
     df = pd.DataFrame(domain_data[data_key])
@@ -37,17 +37,17 @@ def format_domain_df(domain_data, data_key):
 
 
 def build_result_stats_df(result_stats_data):
-    """Logik aus dem result_stats-Lambda in export_options."""
+    """Logic of the result_stats lambda in export_options."""
     return pd.DataFrame(list(result_stats_data.items()), columns=['Statistic', 'Value'])
 
 
 def sanitize_filename(name: str) -> str:
-    """Logik aus export.py – Dateiname bereinigen."""
+    """Logic of export.py - clean a file name."""
     return re.sub(r'[^a-zA-Z0-9_\-]', '_', name)
 
 
 # ===========================================================================
-# 1. format_domain_df – Datentransformation
+# 1. format_domain_df - data transformation
 # ===========================================================================
 
 class TestFormatDomainDf:
@@ -109,7 +109,7 @@ class TestFormatDomainDf:
         assert 'Share of Total' in df.columns
 
     # -----------------------------------------------------------------------
-    # Leere / ungültige Eingaben
+    # empty / invalid input
     # -----------------------------------------------------------------------
 
     def test_returns_empty_df_when_domain_data_none(self):
@@ -127,12 +127,12 @@ class TestFormatDomainDf:
         assert df.empty
 
 
-# 2. Classifier-Stats-Transformation: tested against the real code in
+# 2. Classifier stats transformation: tested against the real code in
 #    tests/routes/test_export_report.py (the copy here encoded a structure that
 #    get_classifier_stats() never returns, so the sheet was always empty).
 
 # ===========================================================================
-# 3. Result-Stats-DataFrame-Builder
+# 3. Result stats DataFrame builder
 # ===========================================================================
 
 class TestResultStatsDataFrame:
@@ -156,7 +156,7 @@ class TestResultStatsDataFrame:
 
 
 # ===========================================================================
-# 4. Dateinamen-Sanitierung
+# 4. File name sanitising
 # ===========================================================================
 
 class TestFilenameGeneration:
@@ -192,24 +192,24 @@ class TestFilenameGeneration:
 
 
 # ===========================================================================
-# 5. Excel-Sheet-Selektion (leere DataFrames produzieren keinen Sheet)
+# 5. Excel sheet selection (empty DataFrames give no sheet)
 # ===========================================================================
 
 class TestExcelSheetSelection:
     """
-    Simuliert die Kernlogik aus dem POST-Handler:
+    Simulates the core logic of the POST handler:
       for key, (label, func) in export_options.items():
           if available_data.get(key, False):
               df = func()
               if not df.empty:
                   df.to_excel(writer, sheet_name=label, index=False)
 
-    Statt einen echten ExcelWriter zu erzeugen, erfassen wir die Sheet-Namen
-    in einer Liste, um die Selektion rein zu testen.
+    Instead of a real ExcelWriter, the sheet names are collected in a list,
+    to test only the selection.
     """
 
     def _collect_written_sheets(self, available_data, export_options):
-        """Gibt die Liste der tatsächlich geschriebenen Sheet-Namen zurück."""
+        """Returns the names of the sheets actually written."""
         written = []
         for key, (label, func) in export_options.items():
             if available_data.get(key, False):
@@ -283,12 +283,12 @@ class TestExcelSheetSelection:
 
 
 # ===========================================================================
-# 6. Assessments-SQL-Branch – participant_name-Spalte
+# 6. Assessments SQL branch - participant_name column
 # ===========================================================================
 
 class TestAssessmentSqlBranch:
     """
-    Prüft, dass die richtige Spaltenliste je nach participant-Vorhandensein gewählt wird.
+    Checks that the right column list is chosen, with or without participants.
     """
 
     WITH_PARTICIPANTS = [
@@ -311,7 +311,7 @@ class TestAssessmentSqlBranch:
         assert len(self.WITHOUT_PARTICIPANTS) == len(self.WITH_PARTICIPANTS) - 1
 
     def test_column_order_stable(self):
-        # Source Type muss immer erste Spalte sein
+        # Source Type must always be the first column
         assert self.WITH_PARTICIPANTS[0] == 'Source Type'
         assert self.WITHOUT_PARTICIPANTS[0] == 'Source Type'
 

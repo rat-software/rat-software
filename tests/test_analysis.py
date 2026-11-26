@@ -1,6 +1,6 @@
 """
-Tests für analysis.py – fokussiert auf:
-  slugify: Text-zu-URL-Slug-Konvertierung (Jinja2-Filter)
+Tests for analysis.py - focused on:
+  slugify: text to URL slug (Jinja2 filter)
 """
 
 import pytest
@@ -8,7 +8,7 @@ import re
 
 
 # ---------------------------------------------------------------------------
-# slugify – lokal repliziert für isolierte Unit-Tests
+# slugify - copied here for isolated unit tests
 # ---------------------------------------------------------------------------
 
 def slugify(s):

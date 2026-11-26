@@ -62,7 +62,7 @@ percentage_calc = _mod.percentage_calc
 # ─────────────────────────────────────────────────────────────────
 
 class TestPercentageCalcZeroTotal(unittest.TestCase):
-    """Division durch Null / ungültiger Nenner"""
+    """Division by zero / invalid denominator"""
 
     def test_zero_total_returns_dash(self):
         self.assertEqual(percentage_calc(50, 0, 'int'), '-')
@@ -76,7 +76,7 @@ class TestPercentageCalcZeroTotal(unittest.TestCase):
 
 
 class TestPercentageCalcIntType(unittest.TestCase):
-    """type='int' — ganzzahlige Prozentwerte"""
+    """type='int' - whole percentages"""
 
     def test_basic_quarter(self):
         self.assertEqual(percentage_calc(1, 4, 'int'), 25)
@@ -109,10 +109,10 @@ class TestPercentageCalcIntType(unittest.TestCase):
 
 
 class TestPercentageCalcFloatType(unittest.TestCase):
-    """type='float' — gibt Ratio zurück, nicht *100"""
+    """type='float' - returns the ratio, not *100"""
 
     def test_returns_ratio_not_percentage(self):
-        # 1/4 = 0.25, NICHT 25
+        # 1/4 = 0.25, NOT 25
         self.assertAlmostEqual(percentage_calc(1, 4, 'float'), 0.25)
 
     def test_full_value_returns_one(self):
@@ -129,7 +129,7 @@ class TestPercentageCalcFloatType(unittest.TestCase):
 
 
 class TestPercentageCalcStrType(unittest.TestCase):
-    """type='str' — formatierter String mit ' %'"""
+    """type='str' - formatted string with ' %'"""
 
     def test_basic_format(self):
         self.assertEqual(percentage_calc(1, 4, 'str'), '25 %')
@@ -152,7 +152,7 @@ class TestPercentageCalcStrType(unittest.TestCase):
 
 
 class TestPercentageCalcNoneInputs(unittest.TestCase):
-    """None als Eingabe — nicht abgefangen, TypeError erwartet"""
+    """None as input - not caught, TypeError expected"""
 
     def test_none_total_raises_type_error(self):
         with self.assertRaises(TypeError):
@@ -169,14 +169,14 @@ class TestPercentageCalcNoneInputs(unittest.TestCase):
 
 
 class TestPercentageCalcUnknownType(unittest.TestCase):
-    """Unbekannter type-Wert — kein Branch trifft zu, result bleibt ungebunden"""
+    """Unknown type - no branch matches, result stays unbound"""
 
     def test_unknown_type_with_valid_total_raises(self):
         with self.assertRaises(ValueError):
             percentage_calc(50, 100, 'percent')
 
     def test_unknown_type_with_zero_total_returns_dash(self):
-        # Bei total=0 wird result="-" gesetzt, bevor der type-Zweig erreicht wird
+        # with total=0, result="-" is set before the type branch is reached
         self.assertEqual(percentage_calc(50, 0, 'percent'), '-')
 
 

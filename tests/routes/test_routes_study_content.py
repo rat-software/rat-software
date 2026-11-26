@@ -1,19 +1,19 @@
 """
-Route-Tests für questions.py, query.py, url_filters.py, export.py, analysis.py.
+Route tests for questions.py, query.py, url_filters.py, export.py, analysis.py.
 
-Abgedeckte Routen:
-  - Fragen: erstellen (GET), löschen (GET/POST), JSON-Export
-  - Queries: hinzufügen, löschen, Extension-Sperre
-  - URL-Filter: lesen, speichern
-  - Export: Formular-Seite, Excel-Download
-  - Analyse: Analyse-Seite, Export-Redirect
+Covered routes:
+  - questions: create (GET), delete (GET/POST), JSON export
+  - queries: add, delete, extension lock
+  - URL filters: read, save
+  - export: form page, Excel download
+  - analysis: analysis page, export redirect
 """
 import pytest
 from app import db
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Fragen (questions.py)
+# Questions (questions.py)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestQuestionRoutes:
@@ -119,7 +119,7 @@ class TestQueryRoutes:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# URL-Filter (url_filters.py)
+# URL filters (url_filters.py)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestUrlFilterRoutes:
@@ -205,7 +205,7 @@ class TestExportRoutes:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Analyse (analysis.py)
+# Analysis (analysis.py)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestAnalysisRoutes:

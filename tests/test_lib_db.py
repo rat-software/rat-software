@@ -1,12 +1,12 @@
 """
 Unit tests for rat-backend/sources/libs/lib_db.py
 
-Testschwerpunkte:
-  - INSERT/UPDATE/SELECT: SQL wird abgesetzt, commit + close werden aufgerufen,
-    Rückgabewerte werden korrekt weitergeleitet
-  - SQL-Parametrisierung: User-Daten landen im Parameter-Tuple, nicht im SQL-String
-  - Verbindungsfehler: connect_to_db propagiert Exceptions,
-    check_db_connection fängt sie ab und gibt False zurück
+Focus:
+  - INSERT/UPDATE/SELECT: the SQL is sent, commit and close are called,
+    return values are passed on
+  - SQL parameters: user data goes into the parameter tuple, not into the SQL string
+  - connection errors: connect_to_db raises them,
+    check_db_connection catches them and returns False
 """
 import importlib.util
 import os
@@ -15,7 +15,7 @@ import unittest
 from datetime import datetime, timedelta
 from unittest.mock import MagicMock, call, patch
 
-# ── Modul laden ───────────────────────────────────────────────────────────────
+# ── load the module ───────────────────────────────────────────────────────────
 _LIB_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     'rat-backend', 'sources', 'libs', 'lib_db.py',
@@ -32,10 +32,10 @@ _JOB_SERVER = 'worker-1'
 _REFRESH    = 48
 
 
-# ── Hilfsfunktion ─────────────────────────────────────────────────────────────
+# ── helper ────────────────────────────────────────────────────────────────────
 
 def _mock_db(fetchone=None, fetchall=None):
-    """Erstellt DB-Instanz + vollständig gemockten psycopg2-Cursor."""
+    """Creates a DB instance and a fully mocked psycopg2 cursor."""
     cur = MagicMock()
     cur.fetchone.return_value  = fetchone
     cur.fetchall.return_value  = fetchall if fetchall is not None else []
@@ -48,7 +48,7 @@ def _mock_db(fetchone=None, fetchall=None):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Verbindung
+# Connection
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestDBConnection(unittest.TestCase):
@@ -301,7 +301,7 @@ class TestSelectMethods(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# get_source_check — Zeit-Logik
+# get_source_check - time logic
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestGetSourceCheck(unittest.TestCase):
@@ -376,7 +376,7 @@ class TestDeleteMethods(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Verbindungsfehler — Propagation
+# Connection errors - propagation
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestConnectionErrors(unittest.TestCase):
@@ -413,11 +413,11 @@ class TestConnectionErrors(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# SQL-Parametrisierung — kein Injection-Risiko
+# SQL parameters - no injection risk
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestSQLParameterization(unittest.TestCase):
-    """Stellt sicher dass User-Daten immer als %s-Parameter übergeben werden."""
+    """Makes sure that user data is always passed as %s parameters."""
 
     def _capture(self, method, *args, fetchone=None, fetchall=None):
         db, conn, cur = _mock_db(fetchone=fetchone, fetchall=fetchall)

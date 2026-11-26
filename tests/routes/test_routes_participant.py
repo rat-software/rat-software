@@ -1,19 +1,19 @@
 """
-Route-Tests für participant.py und assessment.py.
+Route tests for participant.py and assessment.py.
 
-Abgedeckte Flows:
-  - Join-Flow (neuer / zurückkehrender Teilnehmer)
-  - Resume mit Code
-  - Teilnehmer-Übersicht (Login erforderlich)
-  - Assessment-Seite (keine Antworten → direkt abgeschlossen)
-  - Teilnehmer löschen
+Covered flows:
+  - joining (new / returning participant)
+  - resume with a code
+  - participant overview (login required)
+  - assessment page (no answers -> finished at once)
+  - deleting a participant
 """
 import pytest
 from app import db
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Join-Flow (öffentlich, kein Login nötig)
+# Joining (public, no login needed)
 # ─────────────────────────────────────────────────────────────────────────────
 
 @pytest.mark.usefixtures("open_studies")
@@ -37,7 +37,7 @@ class TestJoinFlow:
         assert 'returning' in r.location
 
     def test_join_nonexistent_study_get_shows_form(self, client):
-        # GET ohne Study-ID im Formular zeigt das Formular, erst POST löst 404 aus
+        # GET without a study id in the form shows the form; only POST gives 404
         r = client.get('/join/99999')
         assert r.status_code in (200, 404)
 
@@ -47,7 +47,7 @@ class TestJoinFlow:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Returning-Flow (öffentlich)
+# Returning (public)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestReturningFlow:
@@ -83,7 +83,7 @@ class TestReturningFlow:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Resume mit Code (öffentlich)
+# Resume with a code (public)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestResume:
@@ -108,7 +108,7 @@ class TestResume:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Teilnehmer-Übersicht (Login erforderlich)
+# Participant overview (login required)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestParticipantsList:
@@ -127,7 +127,7 @@ class TestParticipantsList:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Assessment-Flow (öffentlich)
+# Assessment (public)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestAssessmentFlow:
@@ -161,7 +161,7 @@ class TestAssessmentFlow:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Teilnehmer löschen (nur eingeloggt, nur per POST)
+# Deleting a participant (logged in only, POST only)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestParticipantDelete:

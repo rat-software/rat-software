@@ -278,40 +278,40 @@ def get_monthly_unique_users(start_date, end_date, super_ids=None):
 # Keep in sync with the keys of get_daily_analytics() - a test checks this.
 # ==============================================================================
 
-_REGULAR_NOTE = " Nur normale Nutzer (Super Admins herausgerechnet, siehe Spalte mit Zusatz '(Super Admins)')."
-_STUDY_NOTE = (" Eine Studie zählt als Super-Admin-Studie, wenn ihr ausschließlich Super Admins zugeordnet sind;"
-               " gemischte Studien zählen als normale Nutzung. Gelöschte Studien sind nicht enthalten.")
+_REGULAR_NOTE = " Regular users only (super admins left out, see the column ending in '(Super Admins)')."
+_STUDY_NOTE = (" A study counts as a super admin study if only super admins are assigned to it;"
+               " mixed studies count as regular use. Deleted studies are not included.")
 
 DAILY_COLUMN_DEFINITIONS = {
-    "Date": "Kalendertag (Serverzeit, UTC), 00:00 bis 24:00 Uhr. Alle Werte einer Zeile sind Tageswerte (keine kumulierten Summen).",
-    "New Registrations": "Anzahl der an diesem Tag registrierten Nutzerkonten (alle Konten inkl. Super Admins). Ältere Konten ohne gespeichertes Registrierungsdatum werden über das Datum der E-Mail-Bestätigung zugeordnet.",
-    "Logins": "Anzahl der Logins an diesem Tag. Jeder Login zählt, auch mehrere desselben Nutzers." + _REGULAR_NOTE,
-    "RAT Studies Created": "Anzahl der an diesem Tag angelegten RAT-Studien." + _REGULAR_NOTE + _STUDY_NOTE,
-    "QS Studies Created": "Anzahl der an diesem Tag angelegten Query-Sampler-Studien (QS)." + _REGULAR_NOTE + _STUDY_NOTE,
-    "New Human Assessment Studies": "Teilmenge von 'RAT Studies Created': Studien im Modus 'human' oder 'hybrid' bzw. Studien, für die bereits Bewertungen von Teilnehmenden vorliegen. Maßgeblich ist der Stand zum Zeitpunkt der Berechnung." + _REGULAR_NOTE,
-    "New Studies w/ Surveys": "Teilmenge von 'RAT Studies Created': Studien mit hinterlegtem Fragebogen vor der Studie (Pre-Survey). Maßgeblich ist der Stand zum Zeitpunkt der Berechnung." + _REGULAR_NOTE,
-    "New Studies w/ Classifiers": "Teilmenge von 'RAT Studies Created': Studien mit mindestens einem zugewiesenen Classifier oder vorhandenen Classifier-/LLM-Indikator-Ergebnissen. Maßgeblich ist der Stand zum Zeitpunkt der Berechnung." + _REGULAR_NOTE,
-    "Participants Joined": "Anzahl der Teilnehmenden, die an diesem Tag einer Studie beigetreten sind. Teilnehmende sind anonym und werden über die Studie zugeordnet (Studie normaler Nutzer vs. Super-Admin-Studie).",
-    "Extension Downloads": "Anzahl der Downloads der RAT-Browser-Extension." + _REGULAR_NOTE,
-    "Data Uploads": "Anzahl erfolgreich importierter Daten-Uploads (CSV) in eine Studie." + _REGULAR_NOTE,
-    "Results Exported": "Anzahl der Excel-Exporte von Studienergebnissen." + _REGULAR_NOTE,
-    "New Newsletter Opt-Ins": "Anzahl der an diesem Tag registrierten Konten, die bei der Registrierung den Newsletter abonniert haben (alle Konten).",
-    "Unique Users": ("Individuelle Nutzer: Jeder Nutzer wird nur am Tag seines ERSTEN Logins im Kalendermonat gezählt; weitere Logins im selben Monat zählen nicht erneut. "
-                     "Die Summe über einen Monat ergibt die Zahl der Nutzer, die sich in diesem Monat mind. einmal eingeloggt haben. "
-                     "Nicht über mehrere Monate summieren (dort würden Nutzer mehrfach gezählt) - dafür den Reiter 'Monthly Unique Users' nutzen." + _REGULAR_NOTE),
+    "Date": "Calendar day (server time, UTC), 00:00 to 24:00. All values of a row are daily values (no running totals).",
+    "New Registrations": "Number of user accounts registered on this day (all accounts, super admins included). Older accounts without a stored registration date are counted by the date their e-mail was confirmed.",
+    "Logins": "Number of logins on this day. Every login counts, also several by the same user." + _REGULAR_NOTE,
+    "RAT Studies Created": "Number of RAT studies created on this day." + _REGULAR_NOTE + _STUDY_NOTE,
+    "QS Studies Created": "Number of Query Sampler studies (QS) created on this day." + _REGULAR_NOTE + _STUDY_NOTE,
+    "New Human Assessment Studies": "Part of 'RAT Studies Created': studies in the mode 'human' or 'hybrid', or studies that already have ratings by participants. As at the time of the calculation." + _REGULAR_NOTE,
+    "New Studies w/ Surveys": "Part of 'RAT Studies Created': studies with a questionnaire before the study (pre-survey). As at the time of the calculation." + _REGULAR_NOTE,
+    "New Studies w/ Classifiers": "Part of 'RAT Studies Created': studies with at least one classifier assigned or with classifier / LLM indicator results. As at the time of the calculation." + _REGULAR_NOTE,
+    "Participants Joined": "Number of participants who joined a study on this day. Participants are anonymous and are counted by their study (study of a regular user vs. super admin study).",
+    "Extension Downloads": "Number of downloads of the RAT browser extension." + _REGULAR_NOTE,
+    "Data Uploads": "Number of data uploads (CSV) successfully imported into a study." + _REGULAR_NOTE,
+    "Results Exported": "Number of Excel exports of study results." + _REGULAR_NOTE,
+    "New Newsletter Opt-Ins": "Number of accounts registered on this day that subscribed to the newsletter when registering (all accounts).",
+    "Unique Users": ("Unique users: each user is counted only on the day of their FIRST login in the calendar month; further logins in the same month do not count again. "
+                     "The sum over a month is the number of users who logged in at least once in that month. "
+                     "Do not add up several months (users would be counted more than once) - use the tab 'Monthly Unique Users' for that." + _REGULAR_NOTE),
 }
 
 SUPER_ADMIN_DEFINITION_SUFFIX = (
-    "Wie '{base}', aber nur für Super Admins (Team-Accounts mit Super-Admin-Flag oder Rolle 'Super Admin'). "
-    "Maßgeblich ist der heutige Super-Admin-Status, auch für zurückliegende Tage."
+    "Like '{base}', but only for super admins (team accounts with the super admin flag or the role 'Super Admin'). "
+    "Today's super admin status counts, also for past days."
 )
 
 OTHER_SHEET_DEFINITIONS = [
-    ("Monthly Unique Users", "Month", "Kalendermonat (JJJJ-MM)."),
-    ("Monthly Unique Users", "Unique Users", "Anzahl individueller normaler Nutzer, die sich in diesem Monat mind. einmal eingeloggt haben (Super Admins herausgerechnet)."),
-    ("Monthly Unique Users", "Unique Users (Super Admins)", "Anzahl individueller Super Admins, die sich in diesem Monat mind. einmal eingeloggt haben."),
-    ("Newsletter List", "Email", "E-Mail-Adresse aller Konten mit Newsletter-Opt-in. Sortiert nach Anmeldung, neueste zuerst."),
-    ("Newsletter List", "Registered At", "Registrierungsdatum; bei älteren Konten ohne gespeichertes Datum das Datum der E-Mail-Bestätigung. 'Unknown (email not confirmed)' = E-Mail noch nicht bestätigt, kein Datum bekannt."),
+    ("Monthly Unique Users", "Month", "Calendar month (YYYY-MM)."),
+    ("Monthly Unique Users", "Unique Users", "Number of unique regular users who logged in at least once in this month (super admins left out)."),
+    ("Monthly Unique Users", "Unique Users (Super Admins)", "Number of unique super admins who logged in at least once in this month."),
+    ("Newsletter List", "Email", "E-mail address of all accounts with newsletter opt-in. Sorted by registration, newest first."),
+    ("Newsletter List", "Registered At", "Registration date; for older accounts without a stored date, the date the e-mail was confirmed. 'Unknown (email not confirmed)' = e-mail not confirmed yet, no date known."),
 ]
 
 

@@ -1,17 +1,17 @@
 """
-Flask test fixtures für Route-Tests.
+Flask test fixtures for the route tests.
 
-Lädt die echte rat-frontend-App mit einer In-Memory-SQLite-Datenbank,
-ohne den echten PostgreSQL-Server zu benötigen.
+Loads the real rat-frontend app with an in-memory SQLite database,
+without the real PostgreSQL server.
 
-Isolation: Dieses conftest.py liegt in tests/routes/ und beeinflusst
-damit nur die Route-Tests, nicht die Unit-Tests in tests/*.py.
+Isolation: this conftest.py lives in tests/routes/, so it only affects
+the route tests, not the unit tests in tests/*.py.
 """
 import os
 import sys
 
-# rat-frontend muss importierbar sein, BEVOR die App geladen wird,
-# damit load_dotenv() die Umgebungsvariablen nicht überschreibt.
+# rat-frontend must be importable BEFORE the app is loaded,
+# so that load_dotenv() does not override the environment variables.
 _RAT_FRONTEND = os.path.abspath(
     os.path.join(os.path.dirname(__file__), '..', '..', 'rat-frontend')
 )
@@ -107,22 +107,22 @@ def client(app):
 
 @pytest.fixture
 def auth_client(app, client):
-    """Eingeloggter Test-Client (Admin-User)."""
+    """Logged-in test client (admin user)."""
     r = client.post('/login', data={
         'email':    'admin@example.com',
         'password': 'Test1234!',
     }, follow_redirects=False)
-    assert r.status_code == 302, f"Login fehlgeschlagen: {r.status_code}"
+    assert r.status_code == 302, f"Login failed: {r.status_code}"
     return client
 
 
 @pytest.fixture
 def study_id(app):
-    """Erstellt eine Teststudie in der DB und gibt deren ID zurück.
+    """Creates a test study in the DB and returns its id.
 
-    Absichtlich kein auth_client-Dependency: Participant-Tests brauchen
-    einen nicht-eingeloggten Client und dürfen nicht versehentlich
-    durch die auth_client-Fixture eingeloggt werden.
+    Deliberately no auth_client dependency: participant tests need
+    a client that is not logged in and must not be logged in by
+    accident through the auth_client fixture.
     """
     from app.models import Study, User
 
@@ -153,7 +153,7 @@ def study_id(app):
 
 @pytest.fixture
 def participant_id(app, study_id):
-    """Erstellt einen Teilnehmer, der der Teststudie zugeordnet ist."""
+    """Creates a participant of the test study."""
     from app.models import Participant, Study
 
     with app.app_context():
@@ -180,7 +180,7 @@ def participant_id(app, study_id):
 
 @pytest.fixture
 def question_id(app, study_id):
-    """Erstellt eine Frage in der Teststudie."""
+    """Creates a question in the test study."""
     from app.models import Question, Study, QuestionType
 
     with app.app_context():
@@ -208,7 +208,7 @@ def question_id(app, study_id):
 
 @pytest.fixture
 def query_id(app, study_id):
-    """Erstellt eine löschbare Query (source_type='manual', keine Ergebnisse)."""
+    """Creates a query that can be deleted (source_type='manual', no results)."""
     from app.models import Query
 
     with app.app_context():

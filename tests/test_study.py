@@ -1,9 +1,9 @@
 """
-Tests für study.py – fokussiert auf:
-  1. Study-CRUD-Logik (Erstellen, Bearbeiten, Löschen)
-  2. Validierung (Pflichtfelder, Formularlogik, Settings-Constraints)
-  3. Hilfsfunktionen: normalize_url, get_main_domain, format_ai_text_to_html
-  4. CSV-Upload-Validierung (process_upload_file)
+Tests for study.py - focused on:
+  1. study CRUD logic (create, edit, delete)
+  2. validation (required fields, form logic, settings constraints)
+  3. helpers: normalize_url, get_main_domain, format_ai_text_to_html
+  4. CSV upload validation (process_upload_file)
 """
 
 import pytest
@@ -19,7 +19,7 @@ import html
 
 
 # ---------------------------------------------------------------------------
-# Hilfsfunktionen aus study.py – lokal repliziert für isolierte Unit-Tests
+# Helpers of study.py - copied here for isolated unit tests
 # ---------------------------------------------------------------------------
 
 TRACKING_PARAMS_TO_REMOVE = [
@@ -88,8 +88,8 @@ def format_ai_text_to_html(text):
 
 def validate_csv_columns(df: pd.DataFrame):
     """
-    Repliziert die Pflichtfeld-Prüfung aus process_upload_file.
-    Gibt (ok: bool, error: str | None) zurück.
+    The required-field check of process_upload_file.
+    Returns (ok: bool, error: str | None).
     """
     if 'url' in df.columns and 'query' not in df.columns:
         df = df.copy()
@@ -279,11 +279,11 @@ class TestFormatAiTextToHtml:
 
 
 # ===========================================================================
-# 4. CSV-Upload-Validierung
+# 4. CSV upload validation
 # ===========================================================================
 
 class TestCsvColumnValidation:
-    """Testet die Pflichtfeld-Prüfung aus process_upload_file."""
+    """Tests the required-field check of process_upload_file."""
 
     def test_valid_full_csv(self):
         df = pd.DataFrame({'query': ['test'], 'engine': ['google'], 'country': ['de'], 'lang': ['de']})
@@ -305,9 +305,9 @@ class TestCsvColumnValidation:
     def test_missing_all_required_fails(self):
         df = pd.DataFrame({'title': ['foo'], 'url': ['bar']})
         ok, err = validate_csv_columns(df)
-        # URL-only path greift NICHT wenn 'query' fehlt aber andere Felder auch fehlen
-        # url ohne query → auto-fill, dann check
-        assert ok is True  # url-only auto-fill füllt alle Pflichtfelder
+        # the URL-only path does NOT apply if 'query' is missing and other fields are missing too
+        # url without query -> auto-fill, then check
+        assert ok is True  # url-only auto-fill fills all required fields
 
     def test_completely_empty_required_cols_fails(self):
         df = pd.DataFrame({'irrelevant': [1, 2]})
@@ -335,14 +335,14 @@ class TestCsvColumnValidation:
 
 
 # ===========================================================================
-# 5. Study-CRUD-Logik (ohne Flask-Kontext)
+# 5. Study CRUD logic (without Flask context)
 # ===========================================================================
 
 class TestCreateNewStudyLogic:
     """
-    Testet die Verzweigungslogik aus create_new_study:
-      study_id == 0  → neues Study-Objekt erstellen
-      study_id  > 0  → bestehendes Study aktualisieren
+    Tests the branches of create_new_study:
+      study_id == 0  -> create a new study
+      study_id  > 0  -> update the existing study
     """
 
     def _should_create(self, study_id_raw):
@@ -365,19 +365,19 @@ class TestCreateNewStudyLogic:
         assert self._should_create("abc") is True
 
     def test_float_string_triggers_update(self):
-        # int("3.0") schlägt fehl → study_id=0 → create
+        # int("3.0") fails -> study_id=0 -> create
         assert self._should_create("3.0") is True
 
     def test_negative_id_triggers_update(self):
-        # negative IDs sind keine gültige DB-ID, aber die Logik prüft nur == 0
+        # negative ids are no valid DB id, but the logic only checks == 0
         assert self._should_create("-1") is False
 
 
 class TestStudySettingsLogic:
     """
-    Testet die Einstellungs-Constraints aus update_study_settings:
-      live_link_mode=True  → show_urls wird auf True gezwungen
-      live_link_mode=False → show_urls kommt aus dem Formular
+    Tests the settings constraints of update_study_settings:
+      live_link_mode=True  -> show_urls is forced to True
+      live_link_mode=False -> show_urls comes from the form
       limit_per_participant=False → max_results_per_participant = None
     """
 
@@ -420,9 +420,9 @@ class TestStudySettingsLogic:
 
 class TestDeleteStudyLogic:
     """
-    Testet die Kollektions-Logik für zu löschende Dateien aus delete_study:
-    Nur Dateipfade die nicht None/leer sind, kommen in die Löschliste.
-    Duplikate werden dedupliziert (set()).
+    Tests how delete_study collects the files to delete:
+    only file paths that are not None/empty go into the list.
+    Duplicates are removed (set()).
     """
 
     def _collect_files(self, serps, result_sources):
@@ -457,18 +457,18 @@ class TestDeleteStudyLogic:
 
 
 # ===========================================================================
-# 6. check_and_update_status – Status-Übergänge
+# 6. check_and_update_status - status transitions
 # ===========================================================================
 
 class TestCheckAndUpdateStatusLogic:
     """
-    Testet die Status-Übergangsregeln aus check_and_update_status isoliert.
-    Status-Werte: 0=neu, 1=in Bearbeitung, 2=fertig, 3=?, 4=archiviert
+    Tests the status transition rules of check_and_update_status on their own.
+    Status values: 0=new, 1=in progress, 2=finished, 3=?, 4=archived
     """
 
     def _compute_new_status(self, current_status, total_tasks, finished_tasks,
                              has_data, ai_count=0, chatbot_count=0, serp_count=0):
-        """Repliziert die Status-Update-Logik."""
+        """The status update logic."""
         has_data = has_data or ai_count > 0 or chatbot_count > 0 or serp_count > 0
         status = current_status
         status_changed = False
@@ -516,7 +516,7 @@ class TestCheckAndUpdateStatusLogic:
         assert status == 2
 
     def test_closed_study_status_4_unchanged(self):
-        # Status 4 liegt nicht in [0, 1, 3] → keine Transitions
+        # status 4 is not in [0, 1, 3] -> no transitions
         status, changed = self._compute_new_status(4, 10, 10, has_data=True)
         assert status == 4
         assert changed is False
@@ -532,11 +532,11 @@ class TestCheckAndUpdateStatusLogic:
 
 
 # ===========================================================================
-# 7. Template-Download-Logik
+# 7. Template download logic
 # ===========================================================================
 
 class TestDownloadTemplateLogic:
-    """Testet die Header-Spalten der CSV-Templates."""
+    """Tests the header columns of the CSV templates."""
 
     MANUAL_RESULTS_HEADER = ['query', 'engine', 'country', 'lang', 'page',
                               'type', 'rank', 'title', 'url', 'snippet', 'ai_full_text']

@@ -1,10 +1,9 @@
 """
-Zugriffsschutz für Studien.
+Access protection of studies.
 
-Eine Studie dürfen nur die eingetragenen Forschenden (study.users) und
-Super-Admins sehen oder ändern. Diese Tests prüfen, dass ein anderes
-eingeloggtes Konto überall 403 bekommt, ein Super-Admin überall durchkommt
-und nicht eingeloggte Aufrufe auf den Login umgeleitet werden.
+Only the researchers of a study (study.users) and super admins may see or change it.
+These tests check that another logged-in account gets 403 everywhere, a super admin
+gets through everywhere, and requests without login are redirected to the login.
 """
 from datetime import datetime
 
@@ -36,7 +35,7 @@ def _ensure_user(email, super_admin=False):
 def _login(app, email):
     c = app.test_client()
     r = c.post('/login', data={'email': email, 'password': PASSWORD}, follow_redirects=False)
-    assert r.status_code == 302, f'Login fehlgeschlagen für {email}'
+    assert r.status_code == 302, f'Login failed for {email}'
     return c
 
 
@@ -77,7 +76,7 @@ def serp_id(app, study_id):
         return s.id
 
 
-# GET-Routen, die eine Studie über die URL ansprechen
+# GET routes that address a study by its URL
 STUDY_GET_ROUTES = [
     '/study/{sid}',
     '/study/{sid}/edit',

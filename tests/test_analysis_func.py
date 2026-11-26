@@ -1,12 +1,12 @@
 """
 Unit tests for rat-frontend/app/views/analysis_func.py
 
-Testbar ohne Datenbank:
-  - convert_answer_stats_to_df  (reine Funktion)
-  - Statistik-Mathematik        (mean, std dev, min/max — inline in get_answer_stats)
-  - Overlap-Mathematik          (set intersection / union — inline in get_overlap_stats)
-  - Engine-Name-Formatierung    (string-Logik in get_overlap_stats)
-  - Early-Return-Zweige         (get_evaluation_stats, get_classifier_stats)
+Testable without a database:
+  - convert_answer_stats_to_df  (pure function)
+  - statistics                  (mean, std dev, min/max - inline in get_answer_stats)
+  - overlap                     (set intersection / union - inline in get_overlap_stats)
+  - engine name formatting      (string logic in get_overlap_stats)
+  - early returns               (get_evaluation_stats, get_classifier_stats)
 """
 import importlib.util
 import os
@@ -63,14 +63,14 @@ get_evaluation_stats        = _mod.get_evaluation_stats
 get_classifier_stats        = _mod.get_classifier_stats
 
 
-# ── Hilfsfunktionen für Test-Daten ───────────────────────────────────────────
+# ── Helpers for test data ─────────────────────────────────────────────────────
 
 def _question(title, q_type, by_type, qid=1, pos=1):
     return {'question_id': qid, 'title': title,
             'position': pos, 'type': q_type, 'by_type': by_type}
 
 def _dist(*items):
-    """Erstellt eine distribution-Liste aus (value, label, count, pct)-Tupeln."""
+    """Builds a distribution list from (value, label, count, pct) tuples."""
     return [{'value': v, 'label': l, 'count': c, 'percentage': p}
             for v, l, c, p in items]
 
@@ -89,7 +89,7 @@ class _MockStudy:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# convert_answer_stats_to_df — leere Eingaben
+# convert_answer_stats_to_df - empty input
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestConvertToDfEmpty(unittest.TestCase):
@@ -108,7 +108,7 @@ class TestConvertToDfEmpty(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# convert_answer_stats_to_df — Kategorische Fragen (Distribution)
+# convert_answer_stats_to_df - categorical questions (distribution)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestConvertToDfDistribution(unittest.TestCase):
@@ -159,7 +159,7 @@ class TestConvertToDfDistribution(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# convert_answer_stats_to_df — Numerische Fragen (scale_number)
+# convert_answer_stats_to_df - numeric questions (scale_number)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestConvertToDfScaleNumber(unittest.TestCase):
@@ -195,7 +195,7 @@ class TestConvertToDfScaleNumber(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# convert_answer_stats_to_df — Formatierung & Spalten
+# convert_answer_stats_to_df - formatting and columns
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestConvertToDfFormatting(unittest.TestCase):
@@ -249,8 +249,8 @@ class TestConvertToDfFormatting(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Statistik-Mathematik (mean, population std dev, min/max)
-# Repliziert exakt die Formeln aus get_answer_stats
+# Statistics (mean, population std dev, min/max)
+# The exact formulas of get_answer_stats
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestStatisticalMath(unittest.TestCase):
@@ -292,8 +292,8 @@ class TestStatisticalMath(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Overlap-Mathematik (set intersection / union)
-# Repliziert exakt die Formeln aus get_overlap_stats
+# Overlap (set intersection / union)
+# The exact formulas of get_overlap_stats
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestOverlapMath(unittest.TestCase):
@@ -360,7 +360,7 @@ class TestOverlapMath(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Engine-Name-Formatierung (string-Logik in get_overlap_stats)
+# Engine name formatting (string logic in get_overlap_stats)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestEngineNameFormatting(unittest.TestCase):
@@ -386,7 +386,7 @@ class TestEngineNameFormatting(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Early-Return-Zweige (kein DB-Zugriff nötig)
+# Early returns (no database access needed)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestEarlyReturns(unittest.TestCase):

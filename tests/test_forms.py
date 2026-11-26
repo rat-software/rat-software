@@ -1,10 +1,10 @@
 """
 Unit tests for rat-frontend/app/forms.py
 
-Testschwerpunkte:
-  - Pflichtfelder     (InputRequired / FileRequired)
-  - Dateiformat       (FileAllowed)
-  - Bereichsgrenzen   (NumberRange min=1)
+Focus:
+  - required fields   (InputRequired / FileRequired)
+  - file format       (FileAllowed)
+  - ranges            (NumberRange min=1)
 """
 import importlib.util
 import io
@@ -18,7 +18,7 @@ from flask_wtf import FlaskForm
 from werkzeug.datastructures import MultiDict
 from werkzeug.test import EnvironBuilder
 
-# ── flask_security stub (nicht installiert) ───────────────────────────────────
+# ── flask_security stub (not installed) ───────────────────────────────────────
 if 'flask_security' not in sys.modules:
     _fs = types.ModuleType('flask_security')
     _fs_forms = types.ModuleType('flask_security.forms')
@@ -28,7 +28,7 @@ if 'flask_security' not in sys.modules:
     sys.modules['flask_security'] = _fs
     sys.modules['flask_security.forms'] = _fs_forms
 
-# ── forms.py laden ───────────────────────────────────────────────────────────
+# ── load forms.py ────────────────────────────────────────────────────────────
 _FORMS_PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     'rat-frontend', 'app', 'forms.py',
@@ -47,7 +47,7 @@ KeywordsForm            = _mod.KeywordsForm
 QuerySamplerWizardForm  = _mod.QuerySamplerWizardForm
 EditQsStudyForm         = _mod.EditQsStudyForm
 
-# ── minimale Flask-App (CSRF deaktiviert) ─────────────────────────────────────
+# ── minimal Flask app (CSRF off) ─────────────────────────────────────────────
 _app = Flask(__name__)
 _app.config.update({
     'TESTING': True,
@@ -58,17 +58,17 @@ _app.config.update({
 })
 
 
-# ── Hilfsfunktionen ──────────────────────────────────────────────────────────
+# ── helpers ──────────────────────────────────────────────────────────────────
 
 def _ctx(data: dict | None = None):
-    """Request-Context mit optionalen POST-Textfeldern."""
+    """Request context with optional POST text fields."""
     if data is None:
         return _app.test_request_context('/')
     env = EnvironBuilder(method='POST', data=data).get_environ()
     return _app.request_context(env)
 
 def _file_ctx(field: str, filename: str, content: bytes = b'data'):
-    """Request-Context mit simuliertem Datei-Upload."""
+    """Request context with a simulated file upload."""
     env = EnvironBuilder(
         method='POST',
         data={field: (io.BytesIO(content), filename)},
@@ -76,7 +76,7 @@ def _file_ctx(field: str, filename: str, content: bytes = b'data'):
     return _app.request_context(env)
 
 def _text_form(FormClass, fields: dict):
-    """Instantiiert ein Formular mit Text-Felddaten (kein Datei-Upload)."""
+    """Creates a form with text field data (no file upload)."""
     return FormClass(formdata=MultiDict(list(fields.items())))
 
 def _errors(form, field: str):
@@ -84,7 +84,7 @@ def _errors(form, field: str):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# StudyForm — Pflichtfeld name
+# StudyForm - required field name
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestStudyFormRequired(unittest.TestCase):
@@ -112,7 +112,7 @@ class TestStudyFormRequired(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# UploadResultsForm — Pflichtfeld & erlaubte Dateiformate
+# UploadResultsForm - required field and allowed file formats
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestUploadResultsFileAllowed(unittest.TestCase):
@@ -158,7 +158,7 @@ class TestUploadResultsRequired(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# ImportQuestionsForm — nur JSON erlaubt
+# ImportQuestionsForm - JSON only
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestImportQuestionsFileAllowed(unittest.TestCase):
@@ -189,7 +189,7 @@ class TestImportQuestionsFileAllowed(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# RangeForm — Bereichsgrenzen (min=1)
+# RangeForm - ranges (min=1)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestRangeFormBounds(unittest.TestCase):
@@ -232,7 +232,7 @@ class TestRangeFormBounds(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# StudySettingsForm — Bereichsgrenzen & optionale Felder
+# StudySettingsForm - ranges and optional fields
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestStudySettingsFormBounds(unittest.TestCase):
@@ -268,7 +268,7 @@ class TestStudySettingsFormBounds(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# KeywordsForm — Pflichtfeld keywords
+# KeywordsForm - required field keywords
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestKeywordsFormRequired(unittest.TestCase):
@@ -297,7 +297,7 @@ class TestKeywordsFormRequired(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# QuerySamplerWizardForm — mehrere Pflichtfelder
+# QuerySamplerWizardForm - several required fields
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestQuerySamplerWizardRequired(unittest.TestCase):
@@ -335,7 +335,7 @@ class TestQuerySamplerWizardRequired(unittest.TestCase):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# EditQsStudyForm — Pflichtfeld name
+# EditQsStudyForm - required field name
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestEditQsStudyRequired(unittest.TestCase):

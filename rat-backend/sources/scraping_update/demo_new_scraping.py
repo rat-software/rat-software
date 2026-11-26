@@ -1,11 +1,11 @@
 """
 
-Drei Stufen:
+Three tiers:
 1. Selenium (SeleniumBase, uc=True)
 2. Playwright/patchright
 3. curl
 
-Nutzung:
+Usage:
     python demo_scraper.py failed_source.csv results.csv
 """
 
@@ -39,7 +39,7 @@ MIN_TEXT_LEN = 200
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
-# 404-Phrasen
+# 404 phrases
 SOFT_404_RE = re.compile(
     r"(?:404|page not found|seite nicht gefunden|not found)", re.IGNORECASE
 )
@@ -73,7 +73,7 @@ def _selenium_attempt_sync(url: str) -> dict:
         text_len = driver.execute_script(
             "return document.body ? document.body.innerText.trim().length : 0;"
         )
-        # kein verlaesslicher Status-Code aus Selenium -> rein inhaltliche Bewertung
+        # no reliable status code from Selenium -> judged by the content only
         return {"status_code": None, "text_sample": text_sample, "text_len": text_len}
     except Exception as e:
         return {"error": f"{type(e).__name__}: {e}"}
@@ -198,6 +198,6 @@ async def main(input_file, output_file):
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
-        print("Nutzung: python demo_new_scraping.py failed_source.csv results.csv")
+        print("Usage: python demo_new_scraping.py failed_source.csv results.csv")
         sys.exit(1)
     asyncio.run(main(sys.argv[1], sys.argv[2]))

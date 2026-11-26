@@ -2,11 +2,11 @@
 Unit tests for rat-storage/storage_service.py
 
 Covers:
-  - /upload:  API-Key-Validierung, fehlende Datei, erfolgreicher Upload,
-              Datei wird gespeichert, secure_filename sanitisiert Pfade
-  - /view:    Ticket fehlt / ungültig / abgelaufen / falscher Dateiname,
-              direktes PDF, ZIP-Extraktion (screenshot, HTML, PDF-in-ZIP,
-              PDF-Stub-Fallback), Zieldatei fehlt im ZIP, beschädigtes ZIP
+  - /upload:  API key check, missing file, successful upload,
+              file is saved, secure_filename cleans paths
+  - /view:    ticket missing / invalid / expired / wrong file name,
+              direct PDF, ZIP extraction (screenshot, HTML, PDF in ZIP,
+              PDF stub fallback), target file missing in the ZIP, broken ZIP
 """
 import importlib.util
 import io
@@ -70,7 +70,7 @@ class TestIndex(_Base):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Upload — API-Key-Validierung
+# Upload - API key check
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestUploadAPIKey(_Base):
@@ -95,7 +95,7 @@ class TestUploadAPIKey(_Base):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Upload — Datei-Upload
+# Upload - file upload
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestUploadFiles(_Base):
@@ -136,7 +136,7 @@ class TestUploadFiles(_Base):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# View — Ticket-Validierung
+# View - ticket check
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestViewTicket(_Base):
@@ -167,7 +167,7 @@ class TestViewTicket(_Base):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# View — direktes PDF
+# View - direct PDF
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestViewDirectPDF(_Base):
@@ -195,7 +195,7 @@ class TestViewDirectPDF(_Base):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# View — ZIP-Extraktion
+# View - ZIP extraction
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestViewZIPExtraction(_Base):
@@ -268,7 +268,7 @@ class TestViewZIPExtraction(_Base):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# View — ungültige Tickets (erweitert)
+# View - invalid tickets (more cases)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestViewInvalidTickets(_Base):
@@ -309,7 +309,7 @@ class TestViewInvalidTickets(_Base):
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# View — Datei-Auslieferung (Response-Details)
+# View - file delivery (response details)
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestViewFileDelivery(_Base):

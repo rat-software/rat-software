@@ -1,6 +1,6 @@
 """
-Tests für helpers.clean_filter_string – URL-Normalisierung für Filterstrings.
-Wurde aus assessment.py und participant.py nach helpers.py ausgelagert.
+Tests for helpers.clean_filter_string - URL normalisation of filter strings.
+Moved from assessment.py and participant.py to helpers.py.
 """
 
 import importlib.util
@@ -75,7 +75,7 @@ class TestCleanFilterStringWww:
         assert clean_filter_string("blog.example.com") == "blog.example.com"
 
     def test_wwwX_prefix_not_stripped(self):
-        # "www2.example.com" darf nicht abgeschnitten werden
+        # "www2.example.com" must not be cut
         assert clean_filter_string("www2.example.com") == "www2.example.com"
 
 
@@ -98,11 +98,11 @@ class TestCleanFilterStringEdgeCases:
         assert clean_filter_string("https://sub.example.com") == "sub.example.com"
 
     def test_empty_string_fallback(self):
-        # Leerer String: urlparse liefert leeres netloc → Fallback auf .lower()
+        # empty string: urlparse gives an empty netloc -> falls back to .lower()
         result = clean_filter_string("")
         assert isinstance(result, str)
 
     def test_plain_string_no_dot(self):
-        # Kein Dot: wird als Pfad interpretiert, netloc bleibt leer
+        # no dot: read as a path, netloc stays empty
         result = clean_filter_string("justsometext")
         assert isinstance(result, str)

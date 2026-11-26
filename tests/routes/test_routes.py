@@ -1,19 +1,19 @@
 """
-Flask Route-Tests für rat-frontend.
+Flask route tests for rat-frontend.
 
-Testet HTTP-Verhalten der Routen: Auth-Guards, CRUD, Status-Codes.
-Benötigt keinen echten PostgreSQL-Server — läuft auf SQLite In-Memory.
+Tests the HTTP behaviour of the routes: auth guards, CRUD, status codes.
+Needs no real PostgreSQL server - runs on in-memory SQLite.
 """
 import pytest
 from app import db
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Unauthentifizierte Zugriffsversuche
+# Access without login
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestUnauthenticatedRedirects:
-    """Alle geschützten Routen leiten unauthentifizierte Requests zum Login um."""
+    """All protected routes redirect requests without login to the login page."""
 
     def test_root_redirects(self, client):
         r = client.get('/', follow_redirects=False)
@@ -57,7 +57,7 @@ class TestUnauthenticatedRedirects:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Öffentliche Seiten
+# Public pages
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestPublicRoutes:
@@ -76,7 +76,7 @@ class TestPublicRoutes:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Eingeloggt: Dashboard & Navigation
+# Logged in: dashboard and navigation
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestAuthenticatedNavigation:
@@ -104,7 +104,7 @@ class TestAuthenticatedNavigation:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Eingeloggt: Studie erstellen
+# Logged in: create a study
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestStudyCreate:
@@ -126,14 +126,14 @@ class TestStudyCreate:
         assert r.status_code == 302
 
     def test_create_study_new_page_is_accessible_after_creation(self, auth_client):
-        # Formular-GET nach einem POST-Redirect ist weiterhin zugänglich
+        # the form (GET) is still reachable after a POST redirect
         auth_client.post('/study/new/create/', data={'name': 'X', 'id': '0'})
         r = auth_client.get('/study/new')
         assert r.status_code == 200
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Eingeloggt: Studie lesen & bearbeiten
+# Logged in: view and edit a study
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestStudyDetail:
@@ -177,7 +177,7 @@ class TestStudyDetail:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Eingeloggt: Fragen & Queries
+# Logged in: questions and queries
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestStudySubpages:
@@ -195,7 +195,7 @@ class TestStudySubpages:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Eingeloggt: Studie löschen
+# Logged in: delete a study
 # ─────────────────────────────────────────────────────────────────────────────
 
 class TestStudyDelete:

@@ -1,10 +1,10 @@
 """
-Tests für dashboard.py – fokussiert auf:
-  1. Dashboard-Daten (Studie-Filterung nach Sichtbarkeit & Besitz)
-  2. Zugriffsrechte (normaler User vs. Super Admin)
-  3. Leere Zustände (keine Studien, kein Super-Admin-Flag)
-  4. main()-Routing (authenticated vs. unauthenticated)
-  5. Contact-E-Mail-Formatierung
+Tests for dashboard.py - focused on:
+  1. dashboard data (studies filtered by visibility and ownership)
+  2. access rights (normal user vs. super admin)
+  3. empty states (no studies, no super admin flag)
+  4. main() routing (authenticated vs. unauthenticated)
+  5. contact e-mail formatting
 """
 
 import pytest
@@ -13,14 +13,14 @@ from types import SimpleNamespace
 
 
 # ---------------------------------------------------------------------------
-# Hilfsfunktionen – replizieren die Logik aus dashboard.py isoliert
+# Helpers - the logic of dashboard.py, copied for isolated tests
 # ---------------------------------------------------------------------------
 
 def get_dashboard_data(user, all_rat_studies, all_qs_studies):
     """
-    Repliziert die Daten-Auswahl aus der dashboard()-Route:
-      - Eigene sichtbare Studien filtern
-      - Super-Admin bekommt zusätzlich alle sichtbaren Studien
+    The data selection of the dashboard() route:
+      - filter the own visible studies
+      - a super admin also gets all visible studies
     """
     rat_studies = [s for s in all_rat_studies if user in s.users and s.visible]
     qs_studies  = [s for s in all_qs_studies  if user in s.users and s.visible]
@@ -41,12 +41,12 @@ def get_dashboard_data(user, all_rat_studies, all_qs_studies):
 
 
 def get_main_redirect(is_authenticated: bool) -> str:
-    """Repliziert die Routing-Logik aus main()."""
+    """The routing logic of main()."""
     return 'dashboard' if is_authenticated else 'security.login'
 
 
 def build_contact_email(name: str, email: str, message: str, sender: str) -> dict:
-    """Repliziert die E-Mail-Konstruktion aus contact()."""
+    """The e-mail construction of contact()."""
     subject = f"RAT Form Submission from {name}"
     body    = f"Name: {name}\nEmail: {email}\n\nMessage:\n{message}"
     html    = (
@@ -59,7 +59,7 @@ def build_contact_email(name: str, email: str, message: str, sender: str) -> dic
 
 
 # ---------------------------------------------------------------------------
-# Fixture-Helfer
+# Fixture helpers
 # ---------------------------------------------------------------------------
 
 def make_user(user_id=1, super_admin=False):
@@ -86,7 +86,7 @@ class TestMainRouteLogic:
 
 
 # ===========================================================================
-# 2. Dashboard-Daten: eigene Studien filtern
+# 2. Dashboard data: filter the own studies
 # ===========================================================================
 
 class TestDashboardStudyFiltering:
@@ -133,7 +133,7 @@ class TestDashboardStudyFiltering:
 
 
 # ===========================================================================
-# 3. Zugriffsrechte: Super-Admin sieht alle sichtbaren Studien
+# 3. Access rights: a super admin sees all visible studies
 # ===========================================================================
 
 class TestSuperAdminAccess:
@@ -174,14 +174,14 @@ class TestSuperAdminAccess:
         assert data['other_rat_studies'] == []
 
     def test_user_without_super_admin_attr_gets_empty_other_lists(self):
-        user = SimpleNamespace(id=1)  # kein super_admin-Attribut
+        user = SimpleNamespace(id=1)  # no super_admin attribute
         study = make_study(owner=make_user(user_id=99), visible=True)
         data  = get_dashboard_data(user, [study], [])
         assert data['other_rat_studies'] == []
 
 
 # ===========================================================================
-# 4. Leere Zustände
+# 4. Empty states
 # ===========================================================================
 
 class TestEmptyStates:
@@ -224,7 +224,7 @@ class TestEmptyStates:
 
 
 # ===========================================================================
-# 5. Contact-E-Mail-Formatierung
+# 5. Contact e-mail formatting
 # ===========================================================================
 
 class TestContactEmailFormatting:
