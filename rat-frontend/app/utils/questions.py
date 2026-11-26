@@ -100,7 +100,7 @@ def clean(questions, kind, stored=None):
                 v, l = _text(o.get('value')), _text(o.get('label'))
                 if v or l:
                     opts.append({'value': v, 'label': l})
-            unchanged = opts == (stored.get(qid) or {}).get('options')
+            unchanged = _same_options(opts, stored.get(qid))
             if len(opts) < 2 and not unchanged:
                 raise ValueError(f'Question {i} needs at least two answer options.')
             if any(not o['value'] or not o['label'] for o in opts) and not unchanged:
@@ -113,8 +113,8 @@ def clean(questions, kind, stored=None):
             c['options'] = opts
             if qtype == 'likert_scale' and kind != 'main':
                 c['orientation'] = 'vertical' if q.get('orientation') == 'vertical' else 'horizontal'
-        elif qtype == 'scale_number' and all(_text(q.get(k)) == _text((stored.get(qid) or {}).get(k))
-                                             for k in ('min', 'max', 'step')) and qid in stored:
+        elif qtype == 'scale_number' and qid in stored and all(
+                _as_number(q.get(k)) == _as_number(stored[qid].get(k)) for k in ('min', 'max', 'step')):
             c.update({k: _text(q.get(k)) for k in ('min', 'max', 'step', 'min_label', 'max_label')})
         elif qtype == 'scale_number':
             lo, hi, step = (_number(q.get(k, d), w, i) for k, d, w in
@@ -163,17 +163,27 @@ def main_questions(study):
     return out
 
 
-def survey_questions(study, kind):
+class StoredSurveyError(ValueError):
+    """The stored survey cannot be read: the editor must not show it as empty (saving would overwrite it)."""
+
+
+def survey_questions(study, kind, strict=False):
+    """The stored survey as a list; strict: raise StoredSurveyError instead of returning [] for unreadable JSON."""
     raw = study.pre_survey_json if kind == 'pre' else study.post_survey_json
     try:
         data = json.loads(raw) if raw and raw.strip() else []
     except ValueError:
+        data = None
+    if not isinstance(data, list) or not all(isinstance(q, dict) for q in data):
+        if strict:
+            raise StoredSurveyError(f'The stored {kind}-survey of this study cannot be read (no valid list of '
+                                    f'questions). It was left unchanged; export it from the database to repair it.')
         return []
-    return data if isinstance(data, list) else []
+    return data
 
 
 def questions_of(study, kind):
-    return main_questions(study) if kind == 'main' else survey_questions(study, kind)
+    return main_questions(study) if kind == 'main' else survey_questions(study, kind, strict=True)
 
 
 def answer_counts(study, kind):
@@ -211,8 +221,26 @@ def _fixed_part(q):
     if q['type'] in CHOICE_TYPES:
         return q['type'], tuple(sorted(o['value'] for o in q['options']))
     if q['type'] == 'scale_number':
-        return q['type'], tuple(float(q[k]) for k in ('min', 'max', 'step'))
+        return q['type'], tuple(_as_number(q.get(k)) for k in ('min', 'max', 'step'))
     return q['type'], None
+
+
+def _as_number(value):
+    """1, '1' and '1.0' are the same slider setting; an empty setting stays empty."""
+    try:
+        return float(_text(value))
+    except ValueError:
+        return _text(value)
+
+
+def _same_options(new, stored_question):
+    """The answer options as stored (values and labels compared as text: older surveys stored numbers)."""
+    old = (stored_question or {}).get('options')
+    if not isinstance(old, list):
+        return False
+    old = [{'value': _text(o.get('value')), 'label': _text(o.get('label'))} for o in old
+           if isinstance(o, dict) and (_text(o.get('value')) or _text(o.get('label')))]
+    return old == new
 
 
 def check_answered(old, new, counts, delete_answered=False):
@@ -224,7 +252,7 @@ def check_answered(old, new, counts, delete_answered=False):
         if not before or not counts.get(q['id']):
             continue
         try:
-            same = _fixed_part(clean([before], 'post')[0]) == _fixed_part(q)
+            same = _fixed_part(clean([before], 'post', {str(before.get('id')): before})[0]) == _fixed_part(q)
         except ValueError:
             same = before.get('type') == q['type']
         if not same:
@@ -275,7 +303,7 @@ def save_main(study, questions, delete_answered=False):
             by_key = {o.value: o for o in current}
         elif q['type'] == 'scale_number':
             # slider settings are rows labelled start/stop/step/start_text/stop_text holding the setting as value
-            wanted = [(q[key], db_key) for key, db_key in SLIDER_DB if q[key] != '' or db_key in ('start', 'stop', 'step')]
+            wanted = [(q[key], db_key) for key, db_key in SLIDER_DB if q[key] != '']      # empty: page default
             by_key = {o.label: o for o in current}
         else:
             wanted, by_key = [], {}
@@ -295,7 +323,7 @@ def save_main(study, questions, delete_answered=False):
 
 
 def save_survey(study, kind, questions, delete_answered=False):
-    stored = [q for q in survey_questions(study, kind) if isinstance(q, dict)]
+    stored = survey_questions(study, kind, strict=True)
     questions = clean(questions, kind, {str(q.get('id')): q for q in stored})
     check_answered(stored, questions, answer_counts(study, kind), delete_answered)
     value = json.dumps(questions, indent=2, ensure_ascii=False) if questions else ''

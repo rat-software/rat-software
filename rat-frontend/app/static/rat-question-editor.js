@@ -171,7 +171,8 @@
               <div class="row g-2">
                 ${[['min', 'Start', '1'], ['max', 'End', '5'], ['step', 'Step', '1']].map(([k, n, d]) => `
                 <div class="col-4"><label class="small text-muted">${n}</label>
-                  <input type="number" class="form-control form-control-sm rqe-${k}" value="${esc(q[k] !== undefined && q[k] !== '' ? q[k] : d)}" ${locked ? 'readonly' : ''}></div>`).join('')}
+                  <input type="number" class="form-control form-control-sm rqe-${k}" placeholder="${d}"
+                         value="${esc(q[k] !== undefined && (q[k] !== '' || q.id) ? q[k] : d)}" ${locked ? 'readonly' : ''}></div>`).join('')}
                 <div class="col-6 mt-2"><label class="small text-muted">Label at the start</label>
                   <input type="text" class="form-control form-control-sm rqe-min_label" value="${esc(q.min_label !== undefined ? q.min_label : 'Strongly disagree')}"></div>
                 <div class="col-6 mt-2"><label class="small text-muted">Label at the end</label>

@@ -271,6 +271,10 @@ sudo systemctl enable --now rat-export-worker.service
   change); deleting it asks with the number of answers. Import and export use one JSON format for all three
   sets; old exports of main questions and surveys still import. The old question pages (`/study/<id>/questions`
   and the pages behind it) still work but are no longer linked; they will be removed in a later version.
+  Older studies: survey ids (`q_pre_0` ...) are kept, so stored answers stay with their questions; answer options
+  or slider settings from older versions that the editor would not accept today (e.g. an option without label, a
+  slider without step) are kept as they are as long as they are not changed. A stored survey that is not valid JSON
+  is not shown as empty but refused, so it cannot be overwritten by mistake.
 - **Export, sheet "Assessments":** **Answer** now shows the label participants chose, as the codebook always said
   (a filter compared the wrong column, so it showed the stored value); the new column **Answer Value** holds the
   stored value. If your own scripts read "Answer" for calculations, switch them to "Answer Value".
