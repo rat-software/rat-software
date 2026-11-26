@@ -63,7 +63,7 @@
           <a class="small ms-auto" href="{{ url_for('help_page', page='README', _anchor='where-to-start') }}" target="_blank">How a study works</a>
         </div>
         <ul class="list-unstyled mb-0 small rat-ready-list">
-          {% for label, level, done, where, more in ready_items %}
+          {% for label, level, done, where, more, anchor in ready_items %}
           {% set icon = 'fa-solid fa-circle-check text-success' if done
                         else ('fa-regular fa-circle text-secondary' if done is none or level == 'optional'
                         else ('fa-solid fa-circle-exclamation text-danger' if level == 'required' else 'fa-solid fa-circle-exclamation text-warning')) %}
@@ -73,6 +73,7 @@
             {% if done %}{{ label }}{% elif level == 'required' %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}
             <span class="badge {{ 'bg-danger' if level == 'required' else ('bg-warning text-dark' if level == 'recommended' else 'bg-light text-secondary border') }} ms-1">{{ level }}</span>
             <span class="text-muted"> – {{ where }}</span>
+            {% if anchor and not done %}<a href="#{{ anchor }}" class="ms-1 rat-ready-go" data-rat-go="{{ anchor }}">Go there</a> ·{% endif %}
             <a href="{{ url_for('help_page', page=more.split('#')[0], _anchor=more.split('#')[1] if '#' in more else None) }}" target="_blank" class="ms-1">help</a>
           </li>
           {% endfor %}
@@ -523,7 +524,7 @@
 
               <div class="row mb-4 g-3 align-items-stretch">
                 <div class="col-md-12">
-                  <div class="card h-100">
+                  <div class="card h-100" id="step-questions">
                     <div class="card-body p-4 d-flex flex-column">
                       <h4 class="rat-subcard-title">
                           <i class="fa-solid fa-clipboard-list me-2 text-secondary"></i> Study Questionnaire
@@ -603,6 +604,7 @@
 
                       <hr class="text-secondary my-4">
 
+                      <div id="step-surveys">
                       {% for kind, label, icon, text in [('pre', 'Pre-survey', 'fa-arrow-right-to-bracket', 'before the assessment, e.g. demographics or search engine use'),
                                                           ('post', 'Post-survey', 'fa-arrow-right-from-bracket', 'after the assessment, e.g. feedback')] %}
                       <div class="mb-3">
@@ -617,6 +619,7 @@
                         </div>
                       </div>
                       {% endfor %}
+                      </div>
 					
 					  <hr class="text-secondary my-4">
                       <div class="mb-3">
@@ -826,7 +829,7 @@
               {% endif %}
 
               <div class="mb-4 p-3 bg-light border border-info rounded shadow-sm">
-              <h4 class="h6 fw-bold text-info mb-2"><i class="fa-solid fa-flask me-2"></i> Pretest & Preview</h4>
+              <h4 class="h6 fw-bold text-info mb-2" id="section-pretest"><i class="fa-solid fa-flask me-2"></i> Pretest & Preview</h4>
               <p class="text-muted small mb-3">Go through the whole study as a participant would: welcome page, pre-survey,
                 one assessment page per result type, post-survey and end page. Nothing is saved.</p>
               <a href="{{ url_for('pretest', study_id=study.id) }}" class="btn btn-outline-secondary mb-3" target="_blank">
@@ -2661,11 +2664,30 @@
     area.addEventListener('hidden.bs.collapse', e => { if (e.target === area) try { sessionStorage.removeItem(key); } catch (err) {} });
   })();
 
+  // --- "Ready to start?": "Go there" opens the collapsed card around the place, scrolls to it and marks it briefly
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[data-rat-go]');
+    if (!link) return;
+    const target = document.getElementById(link.dataset.ratGo);
+    if (!target) return;
+    e.preventDefault();
+    const opened = window.ratCards ? window.ratCards.reveal(target) : false;
+    if (target.offsetParent === null && !opened) return;                  // not shown in this scenario
+    setTimeout(() => {
+      // a part taller than the window starts at the top, so its heading is seen
+      const tall = target.getBoundingClientRect().height > window.innerHeight * 0.8;
+      target.scrollIntoView({block: tall ? 'start' : 'center', behavior: 'smooth'});
+      target.classList.add('rat-go-target');
+      setTimeout(() => target.classList.remove('rat-go-target'), 2200);
+      if (target.matches('input, select, textarea')) target.focus({preventScroll: true});
+    }, opened ? 380 : 0);                                                 // after the card has opened
+  });
+
   // --- Page tour: once for new researchers (getting-started help), any time from Actions -> Show the page tour
   (function () {
     const STEPS = [
       {target: '#next-steps', title: 'What is still missing',
-       text: 'This list shows what your study still needs. Red items are required; ticks appear as you go. Each item links to its help page.'},
+       text: 'This list shows what your study still needs. Red items are required; ticks appear as you go. "Go there" takes you to the setting, "help" to its help page.'},
       {target: '#data-collection-card', title: 'Step 1: your search results',
        text: 'Collect results with the RAT browser extension and upload the file here - or import your own list (CSV).'},
       {target: '#study-mode-selector', title: 'Choose the scenario',

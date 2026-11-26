@@ -587,3 +587,5 @@ a:focus-visible, .rat-card-toggle:focus-visible, .config-section-header:focus-vi
 .rat-badge-locked { background: var(--rat-warning-bg); color: var(--rat-warning-text); border: 1px solid var(--rat-warning-strong); font-weight: 600; }
 .rqe-toggle { min-width: 0; }
 .rqe-summary { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* "Ready to start?" -> "Go there": the place is marked for a moment */
+.rat-go-target { outline: var(--rat-focus); outline-width: 3px; outline-offset: 4px; border-radius: .375rem; }

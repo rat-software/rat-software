@@ -141,3 +141,20 @@ def test_import_error_is_plain(app, study, tmp_path):
     with app.app_context():
         ok, message = process_upload_file(sid, str(bad))
     assert not ok and 'Traceback' not in message and 'Error during processing' not in message
+
+
+def test_ready_list_links_to_the_settings(auth_client, study_id, app):
+    """Local test 2026-11-26: every open item of "Ready to start?" has a "Go there" link to an element on the page."""
+    import re
+    from app import db
+    from app.models import Study
+    with app.app_context():
+        s = db.session.get(Study, study_id)
+        s.study_mode, s.panel_completion_url = 'hybrid', None
+        db.session.commit()
+    page = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
+    anchors = re.findall(r'data-rat-go="([^"]+)"', page)
+    assert {'step-questions', 'consent_text', 'step-surveys', 'section-pretest', 'classifiers-card'} <= set(anchors)
+    for anchor in anchors:
+        assert page.count(f'id="{anchor}"') == 1, anchor                 # the place exists, exactly once
+    assert "document.addEventListener('click'" in page and 'window.ratCards.reveal(target)' in page

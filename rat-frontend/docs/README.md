@@ -40,7 +40,8 @@ Things to know:
 - **You want to reuse or close a study:** [Copy and archive](copy-archive.md).
 - **You run the RAT server:** [For administrators](admin.md).
 
-The "Ready to start?" box on every study page shows what is still missing.
+The "Ready to start?" box on every study page shows what is still missing. **Go there** next to an item opens the
+place on the page where you set it (folded cards open by themselves), **help** the matching help page.
 
 ## Getting started
 
