@@ -520,23 +520,32 @@ class DB:
         conn.commit()
         conn.close()
 
-    def reset(self, job_server):
+    def reset(self, job_server, before=None):
         """
-        Called when the sources controller stops: give the items this server had claimed and not
-        finished back to the queue (other servers' running items are left alone).
+        Give the items this server had claimed and not finished back to the queue (other servers' running items
+        are left alone). Called when the sources controller stops, and when the backend starts with
+        before = its start time: a scraper that was ended without stopping (window closed, restart) leaves its
+        items claimed, and they would wait STUCK_AFTER_MINUTES; items claimed after the start are not touched.
+        Returns the number of items given back.
         """
         conn = self.connect_to_db()
         cur = conn.cursor()
         now = datetime.now()
+        older = " AND created_at < %s" if before else ""
+        extra = (before,) if before else ()
+        released = 0
         try:
             for table in ('result_source', 'result_ai_source', 'result_image'):
                 cur.execute(f"""
                     UPDATE source SET progress = 0, created_at = %s
-                    WHERE progress = 2 AND id IN (SELECT source FROM {table} WHERE progress = 2 AND job_server = %s)""",
-                            (now, job_server))
-                cur.execute(f"UPDATE {table} SET progress = 0, created_at = %s WHERE progress = 2 AND job_server = %s",
-                            (now, job_server))
+                    WHERE progress = 2 AND id IN (SELECT source FROM {table}
+                                                  WHERE progress = 2 AND job_server = %s{older})""",
+                            (now, job_server) + extra)
+                cur.execute(f"UPDATE {table} SET progress = 0, created_at = %s WHERE progress = 2 AND job_server = %s{older}",
+                            (now, job_server) + extra)
+                released += max(cur.rowcount, 0)
             conn.commit()
+            return released
         except Exception:
             conn.rollback()
             raise

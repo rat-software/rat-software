@@ -457,3 +457,40 @@ class TestSQLParameterization(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestResetOwnClaims(unittest.TestCase):
+    """DB.reset: items this server claimed go back to the queue; with before= (backend start) only the items
+    claimed before that time, so the scrapers started just now keep theirs (local test 2026-11-27: after a restart
+    two pages waited 15 minutes as "running")."""
+
+    def setUp(self):
+        self.db, self.conn, self.cur = _mock_db()
+        self.cur.rowcount = 1
+        self.patcher = patch('lib_db.psycopg2.connect', return_value=self.conn)
+        self.patcher.start()
+
+    def tearDown(self):
+        self.patcher.stop()
+
+    def _updates(self):
+        return [(c[0][0], c[0][1]) for c in self.cur.execute.call_args_list]
+
+    def test_stop_gives_back_all_own_items(self):
+        released = self.db.reset(_JOB_SERVER)
+        for sql, params in self._updates():
+            self.assertIn('job_server = %s', sql)
+            self.assertNotIn('created_at <', sql)
+            self.assertEqual(params[1], _JOB_SERVER)
+        self.assertEqual(released, 3)                          # one per table (rowcount 1 in this mock)
+        self.conn.commit.assert_called_once()
+
+    def test_start_gives_back_only_items_claimed_before(self):
+        started = datetime(2026, 11, 27, 15, 4, 17)
+        self.db.reset(_JOB_SERVER, before=started)
+        updates = self._updates()
+        self.assertEqual(len(updates), 6)                      # source + item table, three tables
+        for sql, params in updates:
+            self.assertIn('created_at < %s', sql)
+            self.assertEqual(params[-1], started)
+            self.assertEqual(params[1], _JOB_SERVER)

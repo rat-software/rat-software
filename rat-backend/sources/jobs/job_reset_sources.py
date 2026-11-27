@@ -14,6 +14,7 @@ import time
 import os
 import sys
 import inspect
+from datetime import datetime
 
 currentdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))
 parentdir = os.path.dirname(currentdir)
@@ -25,6 +26,11 @@ from libs.lib_logger import *
 job_defaults = {
     'max_instances': 1
 }
+
+# the first run after the start gives back what this server had claimed before (see sources_reset.py --startup)
+STARTED = datetime.now()
+_first_run = [True]
+
 
 def job():
     """
@@ -39,6 +45,9 @@ def job():
         workingdir = currentdir
 
     sources_job = 'python '+workingdir+'/sources_reset.py'
+    if _first_run[0]:
+        _first_run[0] = False
+        sources_job += ' --startup ' + STARTED.isoformat(timespec='seconds')
 
     os.system(sources_job)
 

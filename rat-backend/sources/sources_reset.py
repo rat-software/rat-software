@@ -144,6 +144,18 @@ if __name__ == "__main__":
 
     db = DB(db_cnf, job_server, refresh_time, sources_cnf.get('save_pages_days', 14))
 
+    # First run after the backend started (job_reset_sources.py passes --startup <time>): items this server had
+    # claimed before the start belong to scrapers that no longer run; they go back to the queue at once
+    if '--startup' in sys.argv:
+        try:
+            started = datetime.fromisoformat(sys.argv[sys.argv.index('--startup') + 1])
+            released = db.reset(job_server, before=started)
+            if released:
+                rat_log.info(f"Backend start: {released} page(s) this server had taken before the start were given "
+                             f"back to the queue")
+        except Exception as e:
+            rat_log.error(f"Could not give back the pages taken before the start: {e}")
+
     # Initialize the SourcesReset object and perform the reset operation
     sources_reset = SourcesReset(db, logger)
     sources_reset.reset(db, job_server)
