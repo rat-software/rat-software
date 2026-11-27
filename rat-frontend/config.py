@@ -21,6 +21,9 @@ class Config(object):
 
     # --- Environment Settings ---
     DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
+    # Local tests (rat-update-kit/start-local.ps1): changed templates are used at the next page load, without a
+    # restart. Off on servers (templates are read once).
+    TEMPLATES_AUTO_RELOAD = os.environ.get('TEMPLATES_AUTO_RELOAD', 'False').lower() == 'true'
 
     # --- URL Generation Settings ---
     #SERVER_NAME = os.environ.get('SERVER_NAME')
