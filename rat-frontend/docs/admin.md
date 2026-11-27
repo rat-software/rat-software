@@ -29,6 +29,7 @@ Good to know:
 **System status** gives a quick overview:
 
 - **Servers**: every server and part that wrote into the central log in the last 7 days, with the time of its last line and the warnings and errors of the last 24 hours. **show problems** opens the matching log lines. "quiet" means nothing was logged for more than 30 minutes. That can be normal; if work is waiting at the same time, check that the services on that server are running.
+- **Saving result pages**: pages the backend still has to save, in how many studies, the largest study in the queue, the speed of all backend servers together (pages finished per hour while they were working in the last 6 hours) and how long the whole queue takes at that speed. It turns red if the queue takes longer than the time limit for saving pages (below). Studies share the speed evenly: each run takes one page of every study in turn, so a small study is not stuck behind a large one.
 - **Waiting work**: search result pages to scrape, result pages, AI source pages and images to save, classifier runs, exports and study deletions.
 - **Disk space and e-mail**: free space of the export, storage and log folders ("low" below 5 GB) and whether e-mail is set up.
 
@@ -61,6 +62,12 @@ pages are close to what the search showed. Set it with `"save_pages_days"` in `r
 on every server that runs the scraper and the reset job (default 14). Results that are older are marked as not
 saved (`job_server = 'expired_14_days'`); researchers see them on the study page and can recapture them with the
 extension. The age counts per result from its upload, not from the creation of the study.
+
+A backend server saves a few hundred pages per hour (Chrome, cookie banners, screenshot; it depends on the pages).
+A very large upload (e.g. 100,000 results) can therefore take longer than the time limit. Researchers are warned
+after such an upload and on the study page, with the measured speed (or about 300 pages per hour while nothing has
+been measured yet). Then start more backend servers (they share the queue) or raise `save_pages_days`, and set
+`SAVE_PAGES_DAYS` in the frontend's `.env` to the same number.
 
 ## Style guide
 

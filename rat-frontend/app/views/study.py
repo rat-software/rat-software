@@ -829,6 +829,15 @@ def confirm_study_upload(id):
             check_and_update_status(study)
             db.session.add(AnalyticsEvent(event_type='data_upload', user_id=current_user.id, study_id=study.id))
             db.session.commit()
+            # a very large upload: warn if the backend cannot save all pages before they are given up
+            from ..utils.save_capacity import save_estimate, warning_text
+            try:
+                capacity_warning = warning_text(save_estimate(study))
+            except Exception:
+                current_app.logger.exception('Estimate for saving the pages failed')
+                capacity_warning = None
+            if capacity_warning:
+                flash(capacity_warning, 'warning')
         if len(results) == 1:
             _, success, message = results[0]
             flash(message if success else f'Import failed: {message}', 'success' if success else 'danger')
@@ -990,9 +999,13 @@ def study(id):
     needed_types = needed_page_types(study)
     assess_pages = collection_progress(study.id, only=needed_page_types(study, for_assessment_only=True))
     ready_items = readiness(study, has_data, progress_percent)
+    deadline = save_deadline(study)
+    # how long saving the open pages takes at the backend's speed (only while pages are open)
+    from ..utils.save_capacity import save_estimate
+    estimate = save_estimate(study) if deadline else None
     return render_template('studies/study.html', study=study, participant_text_sources=participant_text_sources,
                            ready_items=ready_items, ready_summary=readiness_summary(study, ready_items),
-                           needed_types=needed_types, assess_pages=assess_pages, save_deadline=save_deadline(study),
+                           needed_types=needed_types, assess_pages=assess_pages, save_deadline=deadline, save_estimate=estimate,
                            question_counts=question_counts(study),
                            save_pages_days=app.config.get('SAVE_PAGES_DAYS', 14), now=datetime.now(),
                            participant_text_catalogs=participant_text_catalogs,

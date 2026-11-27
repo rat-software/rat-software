@@ -1,0 +1,158 @@
+"""
+Speed of saving result pages and whether a study's pages will be saved in time (app/utils/save_capacity.py):
+the warning after a very large upload, the note on the study page and the queue on the system status page.
+"""
+import io
+from datetime import datetime, timedelta
+
+import pytest
+
+from app import db
+from app.models import Source, Study, User
+from app.utils import save_capacity as cap
+
+from .test_assignment import make_study  # noqa: F401  (fixture)
+from .test_results_upload import part_zip, row, uploads  # noqa: F401  (fixture and helpers)
+
+OPEN = (lambda q, p: 0)          # make_study(progress=OPEN): every page still to be saved
+
+
+def _own(app, sid):
+    with app.app_context():
+        study = db.session.get(Study, sid)
+        study.users.append(User.query.filter_by(email='admin@example.com').first())
+        db.session.commit()
+
+
+@pytest.fixture
+def finished_sources(app):
+    """n pages finished by the backend, spread over the given hours before now."""
+    made = []
+
+    def make(n, hours, now=None):
+        now = now or datetime.now()
+        with app.app_context():
+            for i in range(n):
+                s = Source(url=f'https://speed.example/{i}', progress=1,
+                           created_at=now - timedelta(hours=hours * i / max(n - 1, 1)))
+                db.session.add(s)
+                db.session.flush()
+                made.append(s.id)
+            db.session.commit()
+    yield make
+    with app.app_context():
+        db.session.query(Source).filter(Source.id.in_(made or [-1])).delete(synchronize_session=False)
+        db.session.commit()
+
+
+# --- the queue -------------------------------------------------------------------------------------------
+
+def test_queue_counts_only_pages_the_backend_saves(app, make_study):
+    waiting = make_study(queries=2, results=5, progress=OPEN)
+    live = make_study(queries=2, results=5, progress=OPEN, live_link_mode=True)
+    no_types = make_study(queries=1, results=5, progress=OPEN, types='')
+    done = make_study(queries=1, results=5)                                  # all pages saved
+    with app.app_context():
+        queue = cap.open_pages_by_study()
+        assert queue.get(waiting) == 10
+        assert live not in queue and no_types not in queue and done not in queue
+
+
+def test_old_uploads_are_not_in_the_queue(app, make_study):
+    sid = make_study(queries=1, results=4, progress=OPEN)
+    with app.app_context():
+        from app.models import Result
+        db.session.query(Result).filter_by(study_id=sid).update({'created_at': datetime.now() - timedelta(days=20)})
+        db.session.commit()
+        assert sid not in cap.open_pages_by_study(days=14)
+
+
+# --- the speed -------------------------------------------------------------------------------------------
+
+def test_speed_needs_enough_pages(app, finished_sources):
+    finished_sources(5, 1)
+    with app.app_context():
+        assert cap.save_rate() is None
+
+
+def test_speed_over_the_working_time(app, finished_sources):
+    finished_sources(61, 2)                                   # 61 pages within 2 hours of work
+    with app.app_context():
+        assert cap.save_rate() == pytest.approx(30.5, rel=0.01)
+
+
+# --- the estimate ----------------------------------------------------------------------------------------
+
+def test_studies_share_the_speed(app, make_study):
+    big = make_study(queries=10, results=10, progress=OPEN)     # 100 pages
+    small = make_study(queries=1, results=4, progress=OPEN)     # 4 pages
+    with app.app_context():
+        queue = {big: 100, small: 4}
+        est_small = cap.save_estimate(db.session.get(Study, small), by_study=queue, rate=8)
+        est_big = cap.save_estimate(db.session.get(Study, big), by_study=queue, rate=8)
+        assert est_small['hours'] == pytest.approx(1.0)        # 4 of its own + 4 of the big study, at 8 per hour
+        assert est_big['hours'] == pytest.approx(13.0)         # 100 + 4
+        assert not est_small['too_late'] and est_small['studies'] == 2 and est_small['measured']
+
+
+def test_too_large_for_the_deadline(app, make_study):
+    sid = make_study(queries=10, results=10, progress=OPEN)
+    with app.app_context():
+        est = cap.save_estimate(db.session.get(Study, sid), by_study={sid: 100}, rate=0.2)   # 500 hours
+        assert est['too_late']
+        text = cap.warning_text(est)
+        assert '100 result page(s)' in text and 'about 21 day(s)' in text and '14 days after the upload' in text
+        assert cap.warning_text(cap.save_estimate(db.session.get(Study, sid), by_study={sid: 100}, rate=50)) is None
+
+
+def test_without_a_measured_speed_a_typical_speed_is_assumed(app, make_study):
+    sid = make_study(queries=1, results=3, progress=OPEN)
+    with app.app_context():
+        est = cap.save_estimate(db.session.get(Study, sid), by_study={sid: 3})
+        assert est['rate'] == cap.TYPICAL_RATE and not est['measured']
+
+
+# --- where researchers and admins see it -----------------------------------------------------------------
+
+def test_warning_after_a_too_large_upload(app, auth_client, make_study, uploads, monkeypatch):
+    sid = make_study(queries=1, results=1, progress=OPEN)
+    _own(app, sid)
+    monkeypatch.setattr(cap, 'save_rate', lambda **kw: 0.001)          # a very slow backend
+    r = auth_client.post(f'/study/{sid}/upload_results', content_type='multipart/form-data',
+                         data={'results_file': (io.BytesIO(part_zip([row(1, 1), row(1, 2)])), 'p.zip')})
+    batch = r.location.rstrip('/').rsplit('/', 1)[1]
+    auth_client.post(f'/study/{sid}/confirm_upload', data={'filename': batch})
+    with auth_client.session_transaction() as s:
+        messages = [m for _, m in s.get('_flashes', [])]
+    assert any('still have to be saved' in m and 'smaller parts' in m for m in messages), messages
+
+
+def test_study_page_shows_the_estimate(app, auth_client, make_study, monkeypatch):
+    sid = make_study(queries=1, results=3, progress=OPEN)
+    _own(app, sid)
+    monkeypatch.setattr(cap, 'save_rate', lambda **kw: 120.0)
+    page = ' '.join(auth_client.get(f'/study/{sid}').get_data(as_text=True).split())
+    assert 'id="save-estimate-note"' in page and 'about 120 pages per hour' in page
+    assert 'less than an hour' in page and 'given up' not in page[page.index('id="save-estimate-note"'):][:600]
+
+
+@pytest.fixture
+def super_admin(app):
+    with app.app_context():
+        u = User.query.filter_by(email='admin@example.com').first()
+        before = u.super_admin
+        u.super_admin = True
+        db.session.commit()
+    yield
+    with app.app_context():
+        User.query.filter_by(email='admin@example.com').first().super_admin = before
+        db.session.commit()
+
+
+def test_status_page_shows_queue_and_speed(app, auth_client, super_admin, make_study, finished_sources):
+    make_study(queries=2, results=5, progress=OPEN)
+    finished_sources(61, 2)
+    page = ' '.join(auth_client.get('/admin/status').get_data(as_text=True).split())
+    card = page[page.index('id="saving-pages"'):page.index('Waiting work')]
+    assert 'Pages waiting to be saved' in card and '30 pages per hour' in card
+    assert 'Time for the whole queue' in card and 'save_pages_days' in card

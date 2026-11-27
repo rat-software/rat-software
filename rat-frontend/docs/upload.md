@@ -18,7 +18,7 @@ Good to know:
 
 - You can upload before you choose a scenario.
 - You can upload more files later. Results that are already in the study are not imported twice.
-- RAT saves the page of a result only within 14 days after you uploaded it (your administrator can change the number of days). Later, a web page may no longer show what the search showed. Upload your results soon after you collected them; uploading later to an older study is fine. Results that were too old are counted under the pages that could not be saved on the study page, with a note.
+- RAT saves the page of a result only within 14 days after you uploaded it (your administrator can change the number of days). Later, a web page may no longer show what the search showed. Upload your results soon after you collected them; uploading later to an older study is fine. Results that were too old are counted under the pages that could not be saved on the study page, with a note. While pages are waiting, the study page shows how long saving them takes at the backend's current speed; after a very large upload RAT warns you if not all pages can be saved in time. Then ask your RAT administrators for more backend capacity, or upload the results in smaller parts, one after the other.
 - Besides extension ZIP files, RAT accepts a CSV file. A CSV with only a `url` column is imported as organic results under the search query "Manual Import".
 
 ## Check the preview

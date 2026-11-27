@@ -42,6 +42,27 @@
       </div>
     </div>
 
+    {# result pages the backend still has to save: queue, speed and how long it takes (utils/save_capacity.py) #}
+    <div class="card mb-3" id="saving-pages">
+      <h2 class="card-header crd-header">Saving result pages</h2>
+      <div class="card-body">
+        <table class="table table-sm mb-2">
+          <tr><td>Pages waiting to be saved</td><td class="text-end fw-bold">{{ saving.open }}</td></tr>
+          <tr><td>Studies with waiting pages</td><td class="text-end fw-bold">{{ saving.studies }}</td></tr>
+          <tr><td>Largest study in the queue</td><td class="text-end fw-bold">{{ saving.biggest }}</td></tr>
+          <tr><td>Speed (all backend servers, last {{ window_hours }} hours)</td>
+              <td class="text-end fw-bold">{{ '%d pages per hour' % saving.rate if saving.rate else 'not measured' }}</td></tr>
+          <tr><td>Time for the whole queue</td><td class="text-end fw-bold {{ 'text-danger' if saving.hours and saving.hours > saving.days * 24 }}">
+            {% if saving.hours %}{{ 'less than an hour' if saving.hours < 1 else ('about %d hour(s)' % (saving.hours|round)) if saving.hours < 36 else ('about %d day(s)' % ((saving.hours / 24)|round)) }}{% else %}–{% endif %}</td></tr>
+        </table>
+        <p class="small text-muted mb-0">Studies share the speed evenly (each run takes one page of every study in turn).
+          Pages are given up {{ saving.days }} days after their upload ("save_pages_days" in config_sources.ini). If the
+          whole queue takes longer, start more backend servers or raise save_pages_days. "Not measured": fewer than
+          20 pages were finished in the last {{ window_hours }} hours; the warning for researchers then assumes about
+          {{ typical_rate }} pages per hour.</p>
+      </div>
+    </div>
+
     <div class="row g-3">
       <div class="col-md-6">
         <div class="card h-100">

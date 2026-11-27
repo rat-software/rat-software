@@ -96,8 +96,10 @@ def admin_log_db_day(date):
 def admin_status():
     """System status: servers (central log), waiting work, disk space, e-mail (app/utils/system_status.py)."""
     from ..utils import system_status as st
+    from ..utils.save_capacity import status_summary, WINDOW_HOURS, TYPICAL_RATE
     return render_template('admin/status.html', servers=st.servers(), queues=st.queues(), disks=st.disks(),
-                           mail=st.mail_state(), quiet_minutes=st.QUIET_MINUTES)
+                           mail=st.mail_state(), quiet_minutes=st.QUIET_MINUTES, saving=status_summary(),
+                           window_hours=WINDOW_HOURS, typical_rate=TYPICAL_RATE)
 
 
 def design_tokens():

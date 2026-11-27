@@ -270,6 +270,17 @@
                   {{ open_pages }} page(s) can still be saved until {{ deadline.strftime('%Y-%m-%d %H:%M') }}
                   ({{ save_pages_days }} days after the upload); later only the extension can recapture them.
                   {% endif %}
+                  {% if save_estimate and deadline >= now %}
+                  {% set est = save_estimate %}
+                  {% set took = 'less than an hour' if est.hours < 1 else ('about %d hour(s)' % (est.hours|round)) if est.hours < 36 else ('about %d day(s)' % ((est.hours / 24)|round)) %}
+                  <div class="mt-1 {{ 'text-danger fw-bold' if est.too_late }}" id="save-estimate-note">
+                    At {{ 'the current speed' if est.measured else 'a typical speed (not measured yet)' }} of about
+                    {{ est.rate }} pages per hour this takes {{ took }}{% if est.studies > 1 %}, shared with
+                    {{ est.studies - 1 }} other stud{{ 'y' if est.studies == 2 else 'ies' }}{% endif %}.
+                    {% if est.too_late %}Part of the pages would be given up: ask the RAT administrators for more backend
+                    capacity, or upload the results in smaller parts.{% endif %}
+                  </div>
+                  {% endif %}
                 </div>
                 {% endif %}
                 <div id="failed-scrape-warning" class="text-danger small mt-2 fw-bold d-none">

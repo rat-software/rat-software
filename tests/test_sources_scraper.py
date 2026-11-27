@@ -44,6 +44,8 @@ for _sname, _attrs in [
         'get_working_proxy':    MagicMock(),
         'get_proxy_for_scraping': MagicMock(return_value=(None, None)),
     }),
+    # Google redirect links (libs/lib_redirects.py, tested in test_lib_redirects.py): none in these tests
+    ('libs.lib_redirects',     {'is_redirect_link': lambda url: False, 'resolve': lambda url, **kw: url}),
 ]:
     if _sname not in sys.modules:
         _m = types.ModuleType(_sname)
