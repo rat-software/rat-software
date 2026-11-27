@@ -846,13 +846,15 @@
             
               <div id="smart-lock-warnings-container" class="mb-4"></div>
 
-              {% if assess_pages.needed and assess_pages.pages_total and assess_pages.pages_finished >= assess_pages.pages_total and assess_pages.failed %}
-              <div class="mb-4 p-3 border border-warning rounded small" id="invite-choice">
-                <div class="fw-bold mb-1"><i class="fa-solid fa-signs-post me-1"></i> {{ assess_pages.failed }} of {{ assess_pages.pages_total }} result pages could not be saved. You can:</div>
+              {% if assess_pages.needed and assess_pages.pages_total %}
+              {% set choice_now = assess_pages.pages_finished >= assess_pages.pages_total and assess_pages.failed %}
+              {# shown at once when all pages are done and some failed; otherwise the progress polling shows it (updateInviteChoice) #}
+              <div class="mb-4 p-3 border border-warning rounded small {{ '' if choice_now else 'd-none' }}" id="invite-choice">
+                <div class="fw-bold mb-1"><i class="fa-solid fa-signs-post me-1"></i> <span id="invite-choice-failed">{{ assess_pages.failed }}</span> of {{ assess_pages.pages_total }} result pages could not be saved. You can:</div>
                 <ol class="mb-2 ps-3">
                   <li><strong>Invite now.</strong> These results are {{ 'opened live' if study.assess_failed else 'left out' }}
                     ({{ 'because "Also assess results whose page could not be saved" is on' if study.assess_failed else 'switch on "Also assess results whose page could not be saved" in step 1 to open them live instead' }}).</li>
-                  <li><strong>Recapture them first</strong> with the browser extension, then invite.
+                  <li><strong>Or, optionally, recapture them first</strong> with the browser extension, then invite.
                     <a href="{{ url_for('recapture', id=study.id) }}">Recapture pages</a></li>
                 </ol>
                 <div class="text-muted">Recapturing after the start is possible too: recaptured results are given to new participants
@@ -1519,6 +1521,17 @@
   const serverStatus = {{ study.status | default(0) }};
   let currentScrapingProgress = {{ progress_percent | default(0) }};
 
+  /** "n of m result pages could not be saved. You can: invite now / recapture first": appears when saving
+   *  reaches 100 % while the page is open (before, only after reloading the page). */
+  function updateInviteChoice(percent, failed) {
+    const box = document.getElementById('invite-choice');
+    if (!box) return;
+    const show = percent >= 100 && failed > 0;
+    box.classList.toggle('d-none', !show);
+    const n = document.getElementById('invite-choice-failed');
+    if (show && n) n.textContent = failed;
+  }
+
   /** Under the progress bar: how many pages are being saved right now, and that a page which does not finish (e.g.
    *  after a restart of the backend) is tried again by itself - so a bar that stands still for a while is explained. */
   function updateInWork(n, minutes) {
@@ -2073,6 +2086,13 @@
         uiElements.progressBar.setAttribute('aria-valuenow', percentage);
         if (uiElements.progressBarText) uiElements.progressBarText.textContent = percentage + '%';
         updateReadyPages(percentage);
+        // the invitation lock ("Pages are still being saved") checks this number: before, it kept the value of
+        // loading the page, so the invitation stayed locked at 100 % until the page was reloaded
+        if (percentage !== currentScrapingProgress) {
+          currentScrapingProgress = percentage;
+          updateUIState();
+        }
+        updateInviteChoice(percentage, data.failed_scrape_count || 0);
 
         if (percentage >= 100) {
           uiElements.progressBar.classList.remove('progress-bar-animated', 'progress-bar-striped', 'bg-primary');

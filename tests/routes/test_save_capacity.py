@@ -223,3 +223,16 @@ def test_failed_pages_are_listed_by_website(app, auth_client, make_study):
     assert sites['site0-1.org'] == 1 and len(data['failed_sites']) == 5 and data['failed_sites_more'] == 1
     page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
     assert 'id="failed-scrape-sites"' in page and 'data.failed_sites_more' in page
+
+
+def test_invitation_lock_and_choice_follow_the_live_progress(app, auth_client, make_study):
+    """The invitation stayed "locked" at 100 % until the page was reloaded (local test 2026-11-27): the lock checked
+    the progress of loading the page. The polling now updates it, and shows the invite-or-recapture box."""
+    sid = make_study(queries=1, results=3, progress=lambda q, p: 0 if p == 1 else 1, study_mode='human')
+    _own(app, sid)
+    page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
+    assert 'currentScrapingProgress = percentage;' in page and 'updateUIState();' in page
+    assert 'updateInviteChoice(percentage, data.failed_scrape_count || 0);' in page
+    box = page[page.index('id="invite-choice"') - 80:page.index('id="invite-choice"') + 400]
+    assert 'd-none' in box and 'id="invite-choice-failed"' in page          # rendered hidden, shown by the polling
+    assert 'Or, optionally, recapture them first' in page
