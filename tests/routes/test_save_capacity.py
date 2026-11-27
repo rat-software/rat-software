@@ -156,3 +156,15 @@ def test_status_page_shows_queue_and_speed(app, auth_client, super_admin, make_s
     card = page[page.index('id="saving-pages"'):page.index('Waiting work')]
     assert 'Pages waiting to be saved' in card and '30 pages per hour' in card
     assert 'Time for the whole queue' in card and 'save_pages_days' in card
+
+
+def test_ready_item_follows_the_live_progress(app, auth_client, make_study):
+    """"Ready to start?" kept the percentage of loading the page while the progress bar went on (local test
+    2026-11-27: item 0 %, bar 60 %). The item now has an id the polling script updates."""
+    sid = make_study(queries=2, results=3, progress=OPEN, study_mode='human')
+    _own(app, sid)
+    page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
+    assert 'id="ready-pages" data-done="0"' in page
+    assert '<span class="rat-ready-where">0% saved or given up' in page
+    assert 'id="ready-missing" data-missing=' in page
+    assert 'function updateReadyPages(percent)' in page and 'updateReadyPages(percentage);' in page

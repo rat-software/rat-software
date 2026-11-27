@@ -74,7 +74,7 @@
           {% if ready and mode in ('human', 'hybrid') %}
             <span class="badge bg-success">{{ 'Participants can join' if can_join else 'Everything required is done' }}</span>
           {% elif ready %}<span class="badge bg-success">Everything required is done</span>
-          {% else %}<span class="badge bg-warning text-dark">{{ missing }} required step(s) missing</span>{% endif %}
+          {% else %}<span class="badge bg-warning text-dark" id="ready-missing" data-missing="{{ missing }}">{{ missing }} required step(s) missing</span>{% endif %}
           <a class="small ms-auto" href="{{ url_for('help_page', page='README', _anchor='where-to-start') }}" target="_blank">How a study works</a>
         </div>
         <ul class="list-unstyled mb-0 small rat-ready-list">
@@ -82,12 +82,13 @@
           {% set icon = 'fa-solid fa-circle-check text-success' if done
                         else ('fa-regular fa-circle text-secondary' if done is none or level == 'optional'
                         else ('fa-solid fa-circle-exclamation text-danger' if level == 'required' else 'fa-solid fa-circle-exclamation text-warning')) %}
-          <li class="mb-1 {{ 'text-muted' if done or level == 'optional' }}">
+          {# the item about saved pages follows the live progress (updateReadyPages below) #}
+          <li class="mb-1 {{ 'text-muted' if done or level == 'optional' }}"{% if anchor == 'progress-container' %} id="ready-pages" data-done="{{ 1 if done else 0 }}"{% endif %}>
             <i class="{{ icon }} me-1" aria-hidden="true"></i>
             <span class="visually-hidden">{{ 'done' if done else level }}:</span>
             {% if done %}{{ label }}{% elif level == 'required' %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}
             <span class="badge {{ 'bg-danger' if level == 'required' else ('bg-warning text-dark' if level == 'recommended' else 'bg-light text-secondary border') }} ms-1">{{ level }}</span>
-            <span class="text-muted"> – {{ where }}</span>
+            <span class="text-muted"> – <span class="rat-ready-where">{{ where }}</span></span>
             {% if anchor and not done %}<a href="#{{ anchor }}" class="ms-1 rat-ready-go" data-rat-go="{{ anchor }}">Go there</a> ·{% endif %}
             <a href="{{ url_for('help_page', page=more.split('#')[0], _anchor=more.split('#')[1] if '#' in more else None) }}" target="_blank" class="ms-1">help</a>
           </li>
@@ -1504,6 +1505,39 @@
   const hasSavedTypes = {% if study.assessable_result_types_text %}true{% else %}false{% endif %};
   const serverStatus = {{ study.status | default(0) }};
   let currentScrapingProgress = {{ progress_percent | default(0) }};
+
+  /** "Ready to start?": the item "Wait until the result pages are saved" follows the live progress bar (before, it
+   *  kept the number from loading the page). At 100 % it is marked done and the count of missing steps goes down. */
+  function updateReadyPages(percent) {
+    const item = document.getElementById('ready-pages');
+    if (!item || item.dataset.done === '1') return;
+    const where = item.querySelector('.rat-ready-where');
+    if (where) where.textContent = percent + '% saved or given up - or use Live Link mode';
+    if (percent < 100) return;
+    item.dataset.done = '1';
+    item.classList.add('text-muted');
+    const icon = item.querySelector('i');
+    if (icon) icon.className = 'fa-solid fa-circle-check text-success me-1';
+    const hidden = item.querySelector('.visually-hidden');
+    if (hidden) hidden.textContent = 'done:';
+    const strong = item.querySelector('strong');
+    if (strong) strong.replaceWith(document.createTextNode(strong.textContent));
+    const go = item.querySelector('.rat-ready-go');
+    if (go) { const dot = go.nextSibling; go.remove(); if (dot && dot.textContent.trim() === '·') dot.remove(); }
+    const badge = document.getElementById('ready-missing');
+    if (badge) {
+      const left = Math.max(0, parseInt(badge.dataset.missing || '0', 10) - 1);
+      badge.dataset.missing = left;
+      if (left === 0) {
+        badge.className = 'badge bg-success';
+        badge.textContent = 'Everything required is done';
+        const card = document.getElementById('next-steps');
+        if (card) { card.classList.remove('border-warning'); card.classList.add('border-success'); }
+      } else {
+        badge.textContent = left + ' required step(s) missing';
+      }
+    }
+  }
   let isDirty = false;
 
   const studyTemplates = {
@@ -2010,6 +2044,7 @@
         uiElements.progressBar.style.width = percentage + '%';
         uiElements.progressBar.setAttribute('aria-valuenow', percentage);
         if (uiElements.progressBarText) uiElements.progressBarText.textContent = percentage + '%';
+        updateReadyPages(percentage);
 
         if (percentage >= 100) {
           uiElements.progressBar.classList.remove('progress-bar-animated', 'progress-bar-striped', 'bg-primary');
