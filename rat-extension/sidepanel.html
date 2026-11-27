@@ -363,6 +363,24 @@
     .tour-card { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 1000; background: #2c3e50; color: #fff; border-radius: 6px; padding: 10px 12px; font-size: 12px; line-height: 1.5; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
     .tour-actions { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
     .tour-actions button { width: auto; margin: 0; }
+
+    /* Start page buttons: one grid, the same height, font and padding at every panel width; the text never wraps
+       (before, "?" of the narrow buttons dropped below the label at the narrowest side panel) */
+    .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .action-grid + .action-grid { margin-top: 6px; }
+    .action-grid button {
+      margin: 0; padding: 8px 6px; font-size: 12px; line-height: 1.2; min-width: 0; white-space: nowrap;
+      display: flex; align-items: center; justify-content: center; gap: 2px;
+    }
+    .action-grid .wide { grid-column: 1 / -1; }
+    .action-grid .tooltip { flex: 0 0 14px; margin-left: 4px; }
+
+    /* heading with Help and zoom: one line down to the narrowest side panel */
+    .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .panel-head h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .panel-head-tools { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .panel-head-tools button { white-space: nowrap; }
+    @media (max-width: 300px) { .zoom-label { display: none; } }
     .tour-count { flex: 1; font-size: 10px; opacity: .8; }
 
     /* --- 11. TOOLTIP SYSTEM --- */
@@ -447,12 +465,12 @@
 <body>
 
   <div id="listView" class="view">
-  <div style="display:flex; justify-content:space-between; align-items:center">
+  <div class="panel-head">
       <h2>RAT Dashboard</h2>
       
-      <div style="display:flex; align-items:center; gap: 5px;">
+      <div class="panel-head-tools">
         <button id="helpBtn" class="btn-info help-btn help-open-btn" title="How to use the extension">❓ Help</button>
-        <label style="margin: 0;">Zoom</label>
+        <label class="zoom-label" style="margin: 0;">Zoom</label>
         <button id="zoomOutBtn" class="btn-secondary btn-sm zoom-out-btn" style="padding: 2px 8px; margin: 0; font-size: 14px; font-weight: bold;" title="Zoom out">-</button>
         <button id="zoomInBtn" class="btn-secondary btn-sm zoom-in-btn" style="padding: 2px 8px; margin: 0; font-size: 14px; font-weight: bold;" title="Zoom in">+</button>
       </div>
@@ -465,14 +483,13 @@
       The phone engines and the pages RAT saves itself are always light.
     </div>
 
-    <div class="row">
-      <button id="createSessionBtn" class="btn-primary" style="flex: 2;">+ New Study <span class="tooltip" data-tip="Create a new study: your search queries and where to collect them.">?</span></button>
-      <button id="importDesignBtn" class="btn-secondary" style="flex: 1; padding: 8px 4px; font-size: 11px; background-color: #6c757d; color: white;">📥 Import <span class="tooltip" data-tip="Import a study design blueprint file (.zip) containing only keywords and settings.">?</span></button>
-      <button id="manageEnginesBtn" class="btn-info" style="flex: 1; padding: 8px 4px; font-size: 11px;">⚙️ Scrapers <span class="tooltip" data-tip="Manage and test search engine scraping templates and CSS selectors.">?</span></button>
+    <div class="action-grid">
+      <button id="createSessionBtn" class="btn-primary wide">+ New Study <span class="tooltip" data-tip="Create a new study: your search queries and where to collect them.">?</span></button>
+      <button id="importDesignBtn" class="btn-secondary">📥 Import <span class="tooltip" data-tip="Import a study design file (.zip) with search queries and settings only.">?</span></button>
+      <button id="manageEnginesBtn" class="btn-info">⚙️ Scrapers <span class="tooltip" data-tip="Manage and test the search engine templates and their CSS selectors.">?</span></button>
+      <button id="openRecaptureBtn" class="btn-secondary wide">📸 Recapture failed pages <span class="tooltip" data-tip="Capture pages again that RAT could not capture automatically, using a task file from RAT.">?</span></button>
     </div>
-    
     <input type="file" id="importDesignInput" accept=".zip" style="display: none;">
-    <button id="openRecaptureBtn" class="btn-secondary" style="margin-top:8px; font-size:11px;">📸 Recapture failed pages <span class="tooltip" data-tip="Capture pages again that RAT could not capture automatically, using a task file from RAT.">?</span></button>
 
 
     <div style="margin-top:15px; font-size:12px; font-weight:bold; color:#666; margin-bottom:5px">Your studies</div>
@@ -480,9 +497,9 @@
     <div id="storageInfo" class="storage-info"></div>
     
     <hr style="margin: 15px 0; border: 0; border-top: 1px solid #eee;">
-    <div class="row">
-      <button id="exportAllBtn" class="btn-secondary" style="font-size:11px">Backup All <span class="tooltip" data-tip="Back up all studies with their results, screenshots and HTML. Large backups are split into several ZIP files (see file size below), saved in Downloads/RAT-Backup/.">?</span></button>
-      <button id="importBtn" class="btn-secondary" style="font-size:11px">Restore <span class="tooltip" data-tip="Restore a backup: select all ZIP files of the backup at once. Studies with the same ID are overwritten.">?</span></button>
+    <div class="action-grid">
+      <button id="exportAllBtn" class="btn-secondary">Backup All <span class="tooltip" data-tip="Back up all studies with their results, screenshots and HTML. Large backups are split into several ZIP files (see file size below), saved in Downloads/RAT-Backup/.">?</span></button>
+      <button id="importBtn" class="btn-secondary">Restore <span class="tooltip" data-tip="Restore a backup: select all ZIP files of the backup at once. Studies with the same ID are overwritten.">?</span></button>
     </div>
     <div class="part-mb-row">File size of backups and exports: <input type="number" class="part-mb-input" min="20" max="2000" step="10"> MB
       <span class="tooltip" data-tip="Large backups and exports are written as several ZIP files of about this size, one after another, so the browser never has to hold everything in memory at once. HTML and CSV are compressed, so the files end up smaller than this.">?</span></div>

@@ -37,11 +37,14 @@ if (!window.ratListenerAdded) {
         }
 
         if (msg.action === "GET_METRICS") {
+            const at = msg.payload && msg.payload.mouse;
             sendResponse({
                 scrollHeight: Math.max(document.body ? document.body.scrollHeight : 0, document.documentElement.scrollHeight),
                 innerHeight: window.innerHeight,
                 innerWidth: window.innerWidth,
-                scrollY: window.scrollY || 0
+                scrollY: window.scrollY || 0,
+                // where the mouse may stand for the next wheel scroll (null: nowhere, scroll by script)
+                wheelPoint: safeWheelPoint(at ? at.x : null, at ? at.y : null)
             });
             return true;
         }
@@ -111,6 +114,49 @@ if (!window.ratListenerAdded) {
             return true;
         }
     });
+
+    /**
+     * Wheel events go to the element under the mouse. Over a map (Google's local map), a picture, an embedded
+     * frame or a box with its own scrolling they zoom or scroll that element instead of the page: in a local test
+     * (2026-11-27) the page stood still while the map under the resting mouse zoomed in step by step, and the
+     * screenshot showed a green, extremely zoomed-in map. True if a wheel at (x, y) scrolls the page.
+     */
+    function wheelScrollsPage(x, y) {
+        const hit = document.elementFromPoint(x, y);
+        if (!hit) return false;
+        const MEDIA = /^(img|canvas|iframe|video|svg|embed|object|picture)$/i;
+        let depth = 0;
+        for (let el = hit; el && el !== document.body && el !== document.documentElement; el = el.parentElement, depth++) {
+            if (MEDIA.test(el.tagName)) return false;
+            if (el.getAttribute('role') === 'application' || /map|karte|carte|mapa|mappa|kaart/i.test(el.getAttribute('aria-roledescription') || '')) return false;
+            const style = getComputedStyle(el);
+            if (/(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 4) return false;
+            if (depth < 8) {
+                // a box that is mostly a picture (the static map, a pin on it): its own handlers may take the wheel
+                const box = el.getBoundingClientRect();
+                if (box.width >= 150 && box.height >= 100) {
+                    for (const m of [...el.querySelectorAll('img, canvas')].slice(0, 6)) {
+                        const r = m.getBoundingClientRect();
+                        if (r.width * r.height >= 0.6 * box.width * box.height) return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /** The mouse position if a wheel scrolls the page there, otherwise a free point (page margin first), or null. */
+    function safeWheelPoint(x, y) {
+        if (x != null && y != null && wheelScrollsPage(x, y)) return { x, y };
+        const w = window.innerWidth, h = window.innerHeight;
+        for (const fy of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+            for (const fx of [0.03, 0.95, 0.5, 0.25, 0.75, 0.12, 0.88]) {
+                const p = { x: Math.round(w * fx), y: Math.round(h * fy) };
+                if (wheelScrollsPage(p.x, p.y)) return p;
+            }
+        }
+        return null;
+    }
 
     /**
      * Phone pages (local test 2026-11-26, Bing mobile): a bottom sheet "Weiter in ... Microsoft Bing-App [Öffnen] /

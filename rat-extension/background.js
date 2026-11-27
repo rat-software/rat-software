@@ -1565,18 +1565,41 @@ async function dismissOverlays(tabId, engineConfig, guard, log) {
     }
 }
 
+/**
+ * Page metrics, with the mouse moved to a point where a wheel scrolls the page (not over a map, a picture or a box
+ * with its own scrolling: there the wheel zoomed Google's local map instead, local test 2026-11-27).
+ * Returns the metrics with scrollable = false if no such point exists.
+ */
+async function metricsForWheel(tabId) {
+    const m = await sendToTab(tabId, { action: "GET_METRICS", payload: { mouse: mousePos.get(tabId) || null } }, 5000);
+    if (!m) return null;
+    const p = m.wheelPoint, at = mousePos.get(tabId);
+    if (p && (!at || at.x !== p.x || at.y !== p.y)) await cdpMouseMove(tabId, p);
+    m.scrollable = !!p;
+    return m;
+}
+
+/** Scroll by script (no wheel event) where no free point for the mouse exists. */
+async function scriptScroll(tabId, px) {
+    await cdpSend(tabId, "Runtime.evaluate", { expression: `window.scrollBy(0, ${Math.round(px)})` });
+}
+
 async function trustedScroll(tabId) {
     for (let step = 0; step < 14; step++) {
-        const m = await sendToTab(tabId, { action: "GET_METRICS" }, 5000);
+        const m = await metricsForWheel(tabId);
         if (!m || m.scrollY + m.innerHeight >= m.scrollHeight - 40) break;
-        await cdpWheelScroll(tabId, rndInt(280, 650), 1);
+        const px = rndInt(280, 650);
+        if (m.scrollable) await cdpWheelScroll(tabId, px, 1);
+        else await scriptScroll(tabId, px);
         await sleep(lognormalMs(450, 0.5, 150, 1800));
     }
     await sleep(rndInt(600, 1400));
     for (let i = 0; i < 10; i++) {
-        const m = await sendToTab(tabId, { action: "GET_METRICS" }, 5000);
+        const m = await metricsForWheel(tabId);
         if (!m || m.scrollY < 30) break;
-        await cdpWheelScroll(tabId, Math.min(Math.ceil(m.scrollY), rndInt(500, 900)), -1);
+        const px = Math.min(Math.ceil(m.scrollY), rndInt(500, 900));
+        if (m.scrollable) await cdpWheelScroll(tabId, px, -1);
+        else await scriptScroll(tabId, -px);
         await sleep(rndInt(100, 300));
     }
 }
@@ -1684,6 +1707,13 @@ function generateUule(loc) {
     return `w+CAIQICI${secret[loc.length % 65]}${btoa(loc)}`;
 }
 
+/**
+ * Width of desktop result-page screenshots, the same as the backend's desktop captures. Before, the page was taken
+ * in the width of the browser window: on a small screen (or with the side panel open) the search engine drew a
+ * narrower layout, so screenshots of one study differed from computer to computer.
+ */
+const RAT_DESKTOP_CAPTURE_WIDTH = 1280;
+
 async function captureFullPage(tabId, engineConfig) {
     await sendToTab(tabId, { action: "GET_DIMENSIONS", payload: { config: engineConfig } }, 10000);
     await sleep(500);
@@ -1691,10 +1721,23 @@ async function captureFullPage(tabId, engineConfig) {
         // pages that switch their colours with CSS turn light at once; a design the search engine chose
         // on its server (from the browser's dark mode) stays: the side panel asks for Chrome in light mode
         await forceLightScheme(tabId);
-        await sleep(300);
-        const res = await cdpSend(tabId, "Page.captureScreenshot", { format: "jpeg", quality: RAT_SCREENSHOT_QUALITY, fromSurface: true, captureBeyondViewport: true });
-        if (!res || !res.data) throw new Error("No image data received");
-        return ratBase64ToBlob(res.data, "image/jpeg");    // binary: about a quarter smaller than base64 text
+        // desktop: the same width on every screen (phone engines keep their emulated phone, see emulatePhone)
+        const desktop = !engineDevice(engineConfig);
+        if (desktop) {
+            const m = await sendToTab(tabId, { action: "GET_METRICS" }, 5000);
+            await cdpSend(tabId, "Emulation.setDeviceMetricsOverride", {
+                width: RAT_DESKTOP_CAPTURE_WIDTH, height: Math.max(720, (m && m.innerHeight) || 800),
+                deviceScaleFactor: 1, mobile: false });
+            await sleep(1200);                      // new layout, pictures of the wider page
+        }
+        try {
+            await sleep(300);
+            const res = await cdpSend(tabId, "Page.captureScreenshot", { format: "jpeg", quality: RAT_SCREENSHOT_QUALITY, fromSurface: true, captureBeyondViewport: true });
+            if (!res || !res.data) throw new Error("No image data received");
+            return ratBase64ToBlob(res.data, "image/jpeg");    // binary: about a quarter smaller than base64 text
+        } finally {
+            if (desktop) await cdpSend(tabId, "Emulation.clearDeviceMetricsOverride", {}).catch(() => { });
+        }
     });
 }
 
