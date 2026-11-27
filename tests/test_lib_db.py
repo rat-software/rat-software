@@ -494,3 +494,16 @@ class TestResetOwnClaims(unittest.TestCase):
             self.assertIn('created_at < %s', sql)
             self.assertEqual(params[-1], started)
             self.assertEqual(params[1], _JOB_SERVER)
+
+
+class TestResetScriptNames(unittest.TestCase):
+    """sources_reset.py imports sys as _sys: a bare "sys" (local test 2026-11-27) made every first reset run after
+    the start fail with NameError, so neither the pages of the old scrapers nor any stuck page were given back."""
+
+    def test_no_bare_sys(self):
+        import ast
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            'rat-backend', 'sources', 'sources_reset.py')
+        tree = ast.parse(open(path, encoding='utf-8').read())
+        bare = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id == 'sys']
+        self.assertEqual(bare, [])

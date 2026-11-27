@@ -146,9 +146,9 @@ if __name__ == "__main__":
 
     # First run after the backend started (job_reset_sources.py passes --startup <time>): items this server had
     # claimed before the start belong to scrapers that no longer run; they go back to the queue at once
-    if '--startup' in sys.argv:
+    if '--startup' in _sys.argv:
         try:
-            started = datetime.fromisoformat(sys.argv[sys.argv.index('--startup') + 1])
+            started = datetime.fromisoformat(_sys.argv[_sys.argv.index('--startup') + 1])
             released = db.reset(job_server, before=started)
             if released:
                 rat_log.info(f"Backend start: {released} page(s) this server had taken before the start were given "
