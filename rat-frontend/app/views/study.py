@@ -896,8 +896,9 @@ def study_progress(id):
     else:
         clf_progress_percent = 0 if progress_percent < 100 else 100
 
-    from ..utils.collection import pages_in_work
+    from ..utils.collection import failed_sites, pages_in_work
     in_work, in_work_minutes = pages_in_work(study)
+    failed = failed_sites(study) if (n['failed_organic'] + n['failed_ai_source'] + n['failed_image']) else ([], 0)
     return jsonify({
         'status': status,
         'progress_percent': progress_percent,
@@ -912,6 +913,8 @@ def study_progress(id):
         'ai_source_count': n['ai_source'],
         'results_image': n['image'],
         'failed_scrape_count': n['failed_organic'] + n['failed_ai_source'] + n['failed_image'],
+        'failed_sites': failed[0],
+        'failed_sites_more': failed[1],
         'expired_count': n['expired'],
     })
 

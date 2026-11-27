@@ -157,7 +157,9 @@ class Answer(db.Model):
     status = db.Column(db.Integer)
     created_at = db.Column(db.DateTime)
     source_status_code = db.Column(db.Integer)
-    shown_device = db.Column(db.String(10))     # saved page the participant saw: desktop / mobile (None: no saved page)
+    # what the participant saw of a web page: saved copy desktop / mobile, or 'live' (the live website);
+    # None: no web page (AI answer, chatbot ...) or answered before RAT recorded it
+    shown_device = db.Column(db.String(10))
     resulttype = db.Column(db.Integer)
 
     participant_id = db.Column('participant', db.Integer, db.ForeignKey('participant.id'))

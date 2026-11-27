@@ -423,7 +423,7 @@
     </div>
     {% endif %}
 
-    <form method="POST" id="assessment-form" novalidate>
+    <form method="POST" id="assessment-form" novalidate data-page-result="{{ 1 if task_type in ('result', 'result_ai_source') else 0 }}">
       {{ form.hidden_tag() }}
       {# width of the browser window: saved once per participant (export, participants page) #}
       <input type="hidden" name="screen_width" id="rat-screen-width">
@@ -437,6 +437,8 @@
             document.querySelectorAll('.rat-capture').forEach(function (c) {
               if (c.getClientRects().length) shown = c.getAttribute('data-device');
             });
+            // a web page without a saved copy on the screen: the participant assessed the live website
+            if (!shown && document.getElementById('assessment-form').dataset.pageResult === '1') shown = 'live';
             document.getElementById('rat-shown-device').value = shown;
           }
           document.getElementById('assessment-form').addEventListener('submit', shownDevice);

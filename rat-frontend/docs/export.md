@@ -37,6 +37,12 @@ In the sheet "Assessments", **Answer** is what participants chose as they saw it
 multiple choice: the labels separated by commas), and **Answer Value** is the stored value (e.g. `4` on a 1 to 5
 scale), which you use for calculations. For text and slider questions both columns are the same.
 
+**Page Shown** says per answer whether the participant assessed a **saved copy** of the web page (as RAT saved it at
+the time of the search) or the **live website** (Live Link mode, or a page that could not be saved while "Also assess
+results whose page could not be saved" is on). The live website may have changed since the search and can look
+different for each participant: compare both groups in your analysis, or leave the live answers out. methods.md
+gives the numbers.
+
 Excluded participants stay in the export. Their answers are marked in the sheets "Assessments" and
 "Participants" (columns "Participant Excluded" and "Excluded" with the reason), so you can filter them out.
 

@@ -199,8 +199,27 @@ def test_failed_pages_note_follows_the_setting(app, auth_client, make_study):
     _own(app, assessed)
     page = ' '.join(auth_client.get(f'/study/{left_out}').get_data(as_text=True).split())
     note = page[page.index('id="failed-scrape-warning"'):][:900]
-    assert 'They are left out of the assessment.' in note and 'data-rat-go="assess_failed_checkbox"' in note
+    assert 'and are left out of the assessment.' in note and 'data-rat-go="assess_failed_checkbox"' in note
+    assert 'Optional: let participants assess them on the' in note          # recapture is one choice, not a must
     page = ' '.join(auth_client.get(f'/study/{assessed}').get_data(as_text=True).split())
     note = page[page.index('id="failed-scrape-warning"'):][:900]
-    assert 'Participants assess them on the live website' in note and 'left out' not in note
-    assert 'skipped' not in note
+    assert 'participants see the live website instead.' in note and 'left out' not in note
+    assert 'Optional: recapture them with the extension' in note and 'skipped' not in note
+
+
+def test_failed_pages_are_listed_by_website(app, auth_client, make_study):
+    failed = (lambda q, p: -1)
+    sid = make_study(queries=2, results=3, progress=failed, study_mode='human')
+    _own(app, sid)
+    with app.app_context():
+        from app.models import Result, ResultSource
+        ids = [r.id for r in db.session.query(Result).filter_by(study_id=sid)]
+        db.session.query(ResultSource).filter(ResultSource.result_id.in_(ids)).update({'counter': 3},
+                                                                                     synchronize_session=False)
+        db.session.commit()
+    data = auth_client.get(f'/study/{sid}/progress').get_json()
+    assert data['failed_scrape_count'] == 6
+    sites = dict(data['failed_sites'])
+    assert sites['site0-1.org'] == 1 and len(data['failed_sites']) == 5 and data['failed_sites_more'] == 1
+    page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
+    assert 'id="failed-scrape-sites"' in page and 'data.failed_sites_more' in page

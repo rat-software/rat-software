@@ -353,7 +353,8 @@ def assessment(participant_id, study_id):
                 shown = request.form.get('shown_device')
                 for answer in answers_to_update:
                     answer.value = submitted_values.get(answer.question_id, ''); answer.status = 1; answer.created_at = datetime.now(); answer.resulttype = rt_map.get(task_type, 1)
-                    if shown in ('desktop', 'mobile'):
+                    # what was on the screen: a saved copy (desktop / mobile) or the live website ('live')
+                    if shown in ('desktop', 'mobile', 'live'):
                         answer.shown_device = shown
                 db.session.commit()
                 return redirect(url_for('assessment', participant_id=participant_id, study_id=study_id))

@@ -117,6 +117,13 @@ def methods_markdown(study):
             out.append('- The same URL was assessed only once per participant across all search queries.')
         if study.assess_failed:
             out.append('- Results whose page could not be saved were assessed on the live website.')
+        shown = dict(db.session.query(Answer.shown_device, func.count(Answer.id)).filter(
+            Answer.study_id == study.id, Answer.status == 1, Answer.shown_device.isnot(None))
+            .group_by(Answer.shown_device).all())
+        saved, live = shown.get('desktop', 0) + shown.get('mobile', 0), shown.get('live', 0)
+        if saved or live:
+            out.append(f'- Web pages shown to participants: a saved copy in {saved} answer(s), the live website in '
+                       f'{live} answer(s) (export column "Page Shown").')
         out += ['', '### Questions', '']
         for q in sorted(study.questions, key=lambda q: (q.position or 0, q.id)):
             options = ', '.join(o.label or o.value for o in sorted(q.options, key=lambda o: o.position or 0)
@@ -204,6 +211,10 @@ DESCRIPTIONS = {
     'Answer': 'The answer (label of the chosen option, number or text).',
     'Answer Value': 'The stored value of the answer (value of the chosen option; multiple choice: values joined by commas; slider number or text).',
     'Status Code': '0 = assigned, not answered; 1 = answered; 2 = skipped.', 'Timestamp': 'Time of the answer.',
+    'Shown Version': 'Saved copy the participant saw: desktop or mobile (studies made for both devices).',
+    'Page Shown': 'saved copy = the page as RAT saved it at the time of the search; live website = the website as it '
+                  'was when the participant opened it (Live Link mode, or a page that could not be saved); '
+                  'empty = no web page (AI answer, chatbot, SERP) or answered before RAT recorded it.',
     'Participant ID': 'Id of the participant in RAT.', 'Panel': 'Panel the participant came from.',
     'Link Parameters': 'All parameters of the invitation link (JSON).', 'Joined': 'Time the participant joined.',
     'Consent Given': 'Time the participant agreed to the consent text (empty: no consent step or not agreed).',
