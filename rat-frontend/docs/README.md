@@ -47,7 +47,7 @@ place on the page where you set it (folded cards open by themselves), **help** t
 
 - **Example study.** A new account gets a ready-to-try example study: three search queries with web results and
   AI answers, a relevance question and short questionnaires. Run the pretest, take part yourself and look at the
-  analysis - then delete it. Account menu (your e-mail address) → **Add the example study** brings it back.
+  analysis - then delete it. **Try the example study** on the dashboard (as long as you have no study) or account menu (your e-mail address) → **Add the example study** brings it back.
   The example opens the live websites and has no saved pages, so it has no classifiers: to try
   [classifiers](classifiers.md), upload your own results from the browser extension.
 - **Setup assistant.** **New study** opens a short chat: what you want to find out, what participants see, how the

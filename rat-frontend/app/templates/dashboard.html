@@ -51,7 +51,15 @@
           <li><strong>Create a RAT study</strong> and upload the extension's results file.</li>
           <li><strong>Analyse</strong> the results with automatic classifiers, let participants rate them, or both - then export the data.</li>
         </ol>
-        <a href="{{ url_for('new_study') }}" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i> Create your first study</a>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <a href="{{ url_for('new_study') }}" class="btn btn-primary btn-sm"><i class="fa-solid fa-plus me-1"></i> Create your first study</a>
+          {# also in the account menu, for accounts that already have studies (this card is then hidden) #}
+          <form method="POST" action="{{ url_for('add_example_study') }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-flask me-1"></i> Try the example study</button>
+          </form>
+          <span class="small text-muted">A ready study with three search queries: run the pretest and take part yourself.</span>
+        </div>
       </div>
     </div>
   </div>

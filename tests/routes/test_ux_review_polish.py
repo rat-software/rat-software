@@ -73,6 +73,8 @@ def test_dashboard_without_the_email_card(app, auth_client, make_study):
     _own(app, sid)
     page = auth_client.get('/dashboard').get_data(as_text=True)
     assert 'E-Mail:' not in page and 'Welcome to RAT' not in page
+    assert 'Try the example study' not in page                    # with studies: only in the account menu
+    assert 'Add the example study' in page
     head = page[page.index('id="rat-studies"'):page.index('id="rat-studies"') + 600]
     assert '/study/new' in head and 'New study' in head
 
@@ -92,6 +94,8 @@ def test_dashboard_welcome_for_newcomers(app):
             s['_fresh'] = True
         page = c.get('/dashboard').get_data(as_text=True)
         assert 'Welcome to RAT' in page and 'Create your first study' in page and 'E-Mail:' not in page
+        card = page[page.index('Welcome to RAT'):page.index('Tools & Extensions')]
+        assert 'Try the example study' in card and 'action="/account/example-study"' in card
     finally:
         with app.app_context():
             db.session.delete(db.session.get(User, uid))
