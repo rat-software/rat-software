@@ -188,3 +188,19 @@ def test_pages_in_work_are_explained(app, auth_client, make_study):
     page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
     assert 'id="in-work-note"' in page and 'function updateInWork(n, minutes)' in page
     assert 'updateInWork(data.in_work || 0, data.in_work_minutes || 0);' in page
+
+
+def test_failed_pages_note_follows_the_setting(app, auth_client, make_study):
+    """"Without Live Link mode they are skipped" was wrong when "Also assess results whose page could not be saved"
+    is on: then participants assess them on the live website (local test 2026-11-27)."""
+    left_out = make_study(queries=1, results=2, progress=OPEN, study_mode='human', assess_failed=False)
+    assessed = make_study(queries=1, results=2, progress=OPEN, study_mode='human', assess_failed=True)
+    _own(app, left_out)
+    _own(app, assessed)
+    page = ' '.join(auth_client.get(f'/study/{left_out}').get_data(as_text=True).split())
+    note = page[page.index('id="failed-scrape-warning"'):][:900]
+    assert 'They are left out of the assessment.' in note and 'data-rat-go="assess_failed_checkbox"' in note
+    page = ' '.join(auth_client.get(f'/study/{assessed}').get_data(as_text=True).split())
+    note = page[page.index('id="failed-scrape-warning"'):][:900]
+    assert 'Participants assess them on the live website' in note and 'left out' not in note
+    assert 'skipped' not in note

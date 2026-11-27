@@ -45,7 +45,7 @@ The order of the files does not matter. If the upload stops at one file, the mes
 
 RAT saves only the pages your study needs: those of the result types participants assess (organic results, AI sources, images) and those the chosen classifiers or LLM tasks work on. AI Overviews need no saved page. Saving starts once these settings are saved - until then the study page says that RAT is waiting.
 
-RAT tries to save each page up to 3 times. Some websites block automatic saving, e.g. with a "verify you are human" check. The study page then shows how many results failed and will be skipped.
+RAT tries to save each page up to 3 times. Some websites block automatic saving, e.g. with a "verify you are human" check; such a page is given up at once, without further attempts. A page whose screenshot stays blank is saved without a screenshot (HTML only) and also offered for recapture. The study page shows how many pages could not be saved. In the assessment they are left out, unless you switch on **Also assess results whose page could not be saved** (step 1): then participants assess them on the live website.
 
 You can save these pages in your own browser:
 
