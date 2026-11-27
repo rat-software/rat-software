@@ -294,11 +294,11 @@
                     <span id="failed-scrape-sites" class="fw-normal"></span>
                     <div class="fw-normal text-secondary mt-1">
                       {% if study.assess_failed %}
-                      Optional: recapture them with the extension to show a saved copy instead.
+                      Optional: <a href="{{ url_for('recapture', id=study.id) }}">recapture them with the extension</a> to show a saved copy instead.
                       {% else %}
                       Optional: let participants assess them on the
                       <a href="#assess_failed_checkbox" class="rat-ready-go" data-rat-go="assess_failed_checkbox">live website (step 1)</a>,
-                      or recapture them with the extension.
+                      or <a href="{{ url_for('recapture', id=study.id) }}">recapture them with the extension</a>.
                       {% endif %}
                     </div>
                     <div id="expired-scrape-note" class="fw-normal text-secondary d-none mt-1">

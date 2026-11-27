@@ -201,10 +201,12 @@ def test_failed_pages_note_follows_the_setting(app, auth_client, make_study):
     note = page[page.index('id="failed-scrape-warning"'):][:900]
     assert 'and are left out of the assessment.' in note and 'data-rat-go="assess_failed_checkbox"' in note
     assert 'Optional: let participants assess them on the' in note          # recapture is one choice, not a must
+    assert f'or <a href="/study/{left_out}/recapture">recapture them with the extension</a>' in note
     page = ' '.join(auth_client.get(f'/study/{assessed}').get_data(as_text=True).split())
     note = page[page.index('id="failed-scrape-warning"'):][:900]
     assert 'participants see the live website instead.' in note and 'left out' not in note
-    assert 'Optional: recapture them with the extension' in note and 'skipped' not in note
+    assert f'Optional: <a href="/study/{assessed}/recapture">recapture them with the extension</a>' in note
+    assert 'skipped' not in note
 
 
 def test_failed_pages_are_listed_by_website(app, auth_client, make_study):
