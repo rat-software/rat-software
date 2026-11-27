@@ -31,6 +31,13 @@
           </h2>
           {% if study.is_example %}<span class="badge bg-light text-dark border mb-1"><i class="fa-solid fa-flask me-1"></i>Example study</span>{% endif %}
           {% if study.description %}<div class="text-secondary fs-6">{{ study.description }}</div>{% endif %}
+          {% if study.is_example %}
+          {# also for example studies created before this note: it is not part of the stored description #}
+          <div class="text-secondary small mt-1"><i class="fa-solid fa-circle-info me-1"></i>The example shows a study
+            with participants. Classifiers (SEO, readability, LLM tasks) need saved pages, which this example does not
+            have (it opens the live websites): upload your own results from the browser extension to try them.
+            <a href="{{ url_for('help_page', page='classifiers') }}" target="_blank">About classifiers</a></div>
+          {% endif %}
         </div>
 
         <div class="d-flex align-items-start gap-2 flex-shrink-0">

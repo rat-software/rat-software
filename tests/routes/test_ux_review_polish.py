@@ -123,3 +123,17 @@ def test_import_preview_leaves_out_empty_columns(app, auth_client, make_study, u
     assert '>url<' in head and '>title<' in head
     assert '>image_url<' not in head and '>ai_full_text<' not in head      # empty in every example row
     assert 'text-truncate' in page
+
+
+# --- example study --------------------------------------------------------------------------------------
+
+def test_example_study_says_why_it_has_no_classifiers(app, auth_client, make_study):
+    example = make_study(queries=1, results=1, live_link_mode=True, is_example=True)
+    other = make_study(queries=1, results=1)
+    _own(app, example)
+    _own(app, other)
+    page = auth_client.get(f'/study/{example}').get_data(as_text=True)
+    assert 'Classifiers (SEO, readability, LLM tasks) need saved pages' in page
+    assert '/help/classifiers' in page
+    assert 'Classifiers (SEO, readability, LLM tasks) need saved pages' not in \
+        auth_client.get(f'/study/{other}').get_data(as_text=True)
