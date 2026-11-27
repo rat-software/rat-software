@@ -23,6 +23,7 @@ from libs.lib_db import *
 from libs.lib_sources import *
 from libs.lib_helper import *
 from libs.lib_proxy_checker import check_proxy, get_working_proxy, get_proxy_for_scraping
+from libs import lib_redirects
 
 # Load standard Python libraries
 from datetime import datetime
@@ -245,6 +246,16 @@ class SourcesScraper:
             if claimed_at is not None and not self.db.start_item(result_id, claimed_at):
                 rat_log.warning(f"Skipping {result_id}: no longer assigned to this scraper")
                 continue
+
+            # Older uploads may hold Google redirect links (/goto?url=...): save the target page instead of
+            # whatever Google shows for the link (consent page, "Redirect notice"); see libs/lib_redirects.py
+            if not is_image_task and lib_redirects.is_redirect_link(url):
+                target = lib_redirects.resolve(url)
+                if target != url:
+                    rat_log.info(f"Redirect link resolved: {url[:60]}... -> {target[:100]}")
+                    url = target
+                else:
+                    rat_log.info(f"Redirect link could not be resolved, the browser follows it: {url[:80]}...")
 
             base_main = url
             base_ip = "-1"

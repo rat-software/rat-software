@@ -211,6 +211,24 @@ def check_and_update_status(study):
 OWN_DATA_MARK = ' (own data)'
 
 
+def web_address(value):
+    """
+    The web address of an imported result, or "" if it is none. Older extension versions also exported links
+    inside the search engine ("/s?tbm=map&..."); they are no web pages and are left out. Protocol-relative
+    links get https, an address without a scheme ("example.org/page", own data) gets https:// in front.
+    """
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return ""
+    url = str(value).strip()
+    if re.match(r'https?://', url, re.I):
+        return url
+    if url.startswith('//'):
+        return 'https:' + url
+    if not url or url[0] in '/?#' or ' ' in url or '.' not in url.split('/')[0]:
+        return ""
+    return 'https://' + url
+
+
 def process_upload_file(study_id, filepath):
     study = Study.query.get(study_id)
     if not study: return False, "Study not found"
@@ -352,7 +370,7 @@ def process_upload_file(study_id, filepath):
             res_type = str(row['type']).lower().strip()
             
             if res_type == 'organic':
-                url = row['url'] if pd.notna(row['url']) else ""
+                url = web_address(row['url'])
                 title = row['title'] if pd.notna(row['title']) else ""
                 snippet = row['snippet'] if pd.notna(row['snippet']) else ""
                 rank = int(row['rank']) if pd.notna(row['rank']) else 0
@@ -383,7 +401,7 @@ def process_upload_file(study_id, filepath):
                         ai_parent_cache[f"{query_id}_{engine_str}"] = existing_ai.id
 
             elif 'ai' in res_type and 'source' in res_type:
-                url = row['url'] if pd.notna(row['url']) else ""
+                url = web_address(row['url'])
                 title = row['title'] if pd.notna(row['title']) else ""
                 parent_ai_id = ai_parent_cache.get(f"{query_id}_{engine_str}")
                 source_type_val = str(row['source_type']).lower().strip() if 'source_type' in df.columns and pd.notna(row['source_type']) else 'carousel'
