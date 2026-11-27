@@ -122,6 +122,28 @@ def save_deadline(study, days=None):
     return earliest + timedelta(days=days), total
 
 
+def pages_in_work(study, now=None):
+    """
+    (pages the backend is saving right now, minutes since the oldest of them was taken). A page that does not
+    finish (e.g. the backend was restarted) stays "in work" until the reset job gives it back, at most about
+    20 minutes later (15 minutes without a sign of life, reset every 5 minutes); the study page says so.
+    """
+    from datetime import datetime
+    now = now or datetime.now()
+    rows = [
+        db.session.query(func.count(ResultSource.id), func.min(ResultSource.created_at))
+        .join(Result, ResultSource.result_id == Result.id)
+        .filter(Result.study_id == study.id, ResultSource.progress == 2).one(),
+        db.session.query(func.count(ResultAiSource.id), func.min(ResultAiSource.created_at))
+        .filter(ResultAiSource.study_id == study.id, ResultAiSource.progress == 2).one(),
+        db.session.query(func.count(ResultImage.id), func.min(ResultImage.created_at))
+        .filter(ResultImage.study_id == study.id, ResultImage.progress == 2).one(),
+    ]
+    n = sum(int(c or 0) for c, _ in rows)
+    oldest = min((t for c, t in rows if c and t), default=None)
+    return n, (int((now - oldest).total_seconds() // 60) if oldest else 0)
+
+
 def study_counts(study):
     """Number of items per type and of pages that failed for good (study page, classification progress)."""
     from ..models import ResultAi, ResultChatbot, Serp

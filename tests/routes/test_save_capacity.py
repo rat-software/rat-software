@@ -168,3 +168,23 @@ def test_ready_item_follows_the_live_progress(app, auth_client, make_study):
     assert '<span class="rat-ready-where">0% saved or given up' in page
     assert 'id="ready-missing" data-missing=' in page
     assert 'function updateReadyPages(percent)' in page and 'updateReadyPages(percentage);' in page
+
+
+def test_pages_in_work_are_explained(app, auth_client, make_study):
+    """Local test 2026-11-27: after a restart of the backend two pages stayed "in work" for 15 minutes and the bar
+    stood at 95 %. The progress answer counts them, the page explains it under the bar."""
+    sid = make_study(queries=1, results=3, progress=lambda q, p: 2 if p <= 2 else 1, study_mode='human')
+    _own(app, sid)
+    data = auth_client.get(f'/study/{sid}/progress').get_json()
+    assert data['in_work'] == 2 and data['in_work_minutes'] == 0
+    with app.app_context():
+        from app.models import Result, ResultSource
+        ids = [r.id for r in db.session.query(Result).filter_by(study_id=sid)]
+        db.session.query(ResultSource).filter(ResultSource.result_id.in_(ids), ResultSource.progress == 2) \
+            .update({'created_at': datetime.now() - timedelta(minutes=17)}, synchronize_session=False)
+        db.session.commit()
+    data = auth_client.get(f'/study/{sid}/progress').get_json()
+    assert data['in_work'] == 2 and data['in_work_minutes'] >= 17
+    page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
+    assert 'id="in-work-note"' in page and 'function updateInWork(n, minutes)' in page
+    assert 'updateInWork(data.in_work || 0, data.in_work_minutes || 0);' in page

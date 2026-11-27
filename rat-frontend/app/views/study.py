@@ -896,9 +896,13 @@ def study_progress(id):
     else:
         clf_progress_percent = 0 if progress_percent < 100 else 100
 
+    from ..utils.collection import pages_in_work
+    in_work, in_work_minutes = pages_in_work(study)
     return jsonify({
         'status': status,
         'progress_percent': progress_percent,
+        'in_work': in_work,
+        'in_work_minutes': in_work_minutes,
         'has_classifiers': has_classifiers,
         'clf_progress_percent': clf_progress_percent,
         'results': n['organic'],

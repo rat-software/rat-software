@@ -284,6 +284,10 @@
                   {% endif %}
                 </div>
                 {% endif %}
+                {# pages being saved right now (filled by the progress polling, updateInWork) #}
+                <div id="in-work-note" class="small text-muted mt-2 d-none">
+                  <i class="fa-solid fa-gears me-1"></i><span id="in-work-text"></span>
+                </div>
                 <div id="failed-scrape-warning" class="text-danger small mt-2 fw-bold d-none">
                     <i class="fa-solid fa-circle-exclamation me-1"></i> 
                     <span id="failed-scrape-count">0</span> result page(s) could not be saved. Without Live Link mode they are
@@ -1506,6 +1510,21 @@
   const serverStatus = {{ study.status | default(0) }};
   let currentScrapingProgress = {{ progress_percent | default(0) }};
 
+  /** Under the progress bar: how many pages are being saved right now, and that a page which does not finish (e.g.
+   *  after a restart of the backend) is tried again by itself - so a bar that stands still for a while is explained. */
+  function updateInWork(n, minutes) {
+    const note = document.getElementById('in-work-note');
+    const text = document.getElementById('in-work-text');
+    if (!note || !text) return;
+    note.classList.toggle('d-none', !n);
+    if (!n) return;
+    text.textContent = minutes >= 15
+      ? `${n} page(s) have been in work for ${minutes} minutes without finishing (e.g. the backend was restarted). ` +
+        'RAT gives them back to the queue within a few minutes and tries again; you do not need to do anything.'
+      : `${n} page(s) are being saved right now. A page that does not finish (e.g. when the backend restarts) is ` +
+        'tried again by itself after about 15-20 minutes.';
+  }
+
   /** "Ready to start?": the item "Wait until the result pages are saved" follows the live progress bar (before, it
    *  kept the number from loading the page). At 100 % it is marked done and the count of missing steps goes down. */
   function updateReadyPages(percent) {
@@ -2084,6 +2103,8 @@
               clfWrapper.classList.add('d-none');
           }
       }
+
+      updateInWork(data.in_work || 0, data.in_work_minutes || 0);
 
       // 4. Update Show Error
       const failedWarning = document.getElementById('failed-scrape-warning');
