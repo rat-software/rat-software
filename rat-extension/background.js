@@ -1120,6 +1120,8 @@ async function processNextTask(sessionId) {
 
         const phone = engineDevice(engineConfig);
         const tab = await new Promise(r => chrome.tabs.create({ url: phone ? "about:blank" : entryUrl, active: true }, r));
+        // the search tab never makes a sound (video results and previews start by themselves, e.g. for "iphone")
+        try { await chrome.tabs.update(tab.id, { muted: true }); } catch (e) { /* tab already gone */ }
         tabId = tab.id;
         await updateSession(sessionId, s => { s.activeTabId = tabId; });
         if (phone) {

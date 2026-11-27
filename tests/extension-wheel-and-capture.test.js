@@ -108,3 +108,13 @@ describe('side panel start buttons', () => {
         expect(panel).toMatch(/<div class="action-grid">\s*<button id="createSessionBtn" class="btn-primary wide">/);
     });
 });
+
+describe('no sound from the search tab', () => {
+    test('the tab is muted right after it is opened', () => {
+        const open = background.indexOf('const tab = await new Promise(r => chrome.tabs.create(');
+        const mute = background.indexOf('chrome.tabs.update(tab.id, { muted: true })');
+        expect(open).toBeGreaterThan(0);
+        expect(mute).toBeGreaterThan(open);
+        expect(mute - open).toBeLessThan(400);
+    });
+});

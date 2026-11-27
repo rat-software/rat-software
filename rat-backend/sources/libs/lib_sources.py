@@ -1810,7 +1810,10 @@ class Sources:
                           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36"),
                 "do_not_track": True,
                 "undetectable": True,
-                "no_sandbox": True
+                "no_sandbox": True,
+                # no sound and no videos that start by themselves (headless Chrome plays sound too: a YouTube or
+                # apple.com result was heard in the background); the screenshot shows the video's still picture
+                "chromium_arg": "--mute-audio,--autoplay-policy=user-gesture-required",
             }
                        
             if proxy:

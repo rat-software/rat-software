@@ -88,6 +88,10 @@ class TestUsedByTheScraper(unittest.TestCase):
         self.assertIn('"Blank screenshot (the page was not drawn); HTML kept, screenshot dropped; "', src)
         self.assertIn('status = "partial" if blank else "complete"', src)
 
+    def test_backend_chrome_is_muted_without_autoplay(self):
+        src = self._read('sources', 'libs', 'lib_sources.py')
+        self.assertIn('"chromium_arg": "--mute-audio,--autoplay-policy=user-gesture-required"', src)
+
     def test_block_pages_are_given_up_at_once(self):
         src = self._read('sources', 'sources_scraper.py')
         self.assertIn("if progress == -1 and result_dict.get('blocked'):", src)
