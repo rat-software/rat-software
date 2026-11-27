@@ -100,6 +100,7 @@ except Exception as e:
     cookie_rules = []
 
 from libs.lib_helper import Helper
+from libs.lib_capture_checks import INNER_SCROLL_SCRIPT, is_blank_screenshot
 
 
 # --- Lost browser window: detection and diagnostics ---------------------------
@@ -1341,6 +1342,17 @@ class Sources:
                 driver.set_window_size(target_w, 900)
                 time.sleep(10)
 
+            # Pages that scroll inside an element (e.g. a full-height <div> with overflow: auto) are only one
+            # screen high for the window: open that element so the whole page is in the screenshot
+            # (local test 2026-11-27: reolink.com was saved 805 px high, only its first screen)
+            try:
+                opened = driver.execute_script(INNER_SCROLL_SCRIPT)
+                if opened:
+                    rat_log.info(f"Opened {opened} inner scroll area(s) for the full-page screenshot")
+                    time.sleep(1)
+            except Exception as e:
+                rat_log.warning(f"Could not open inner scroll areas: {e}")
+
             # Dynamic Altitude Measurement
             total_height = driver.execute_script('return document.body.parentNode.scrollHeight')
             
@@ -1349,20 +1361,23 @@ class Sources:
             final_height = min(total_height, max_allowed)
 
             try:
-                screenshot_base64 = driver.execute_cdp_cmd('Page.captureScreenshot', {
-                    'format': 'png',
-                    'captureBeyondViewport': True, 
-                    'clip': {
-                        'width': target_w,
-                        'height': final_height, 
-                        'x': 0,
-                        'y': 0,
-                        'scale': 1
-                    }
-                })
-                
+                def capture_png():
+                    shot = driver.execute_cdp_cmd('Page.captureScreenshot', {
+                        'format': 'png',
+                        'captureBeyondViewport': True,
+                        'clip': {'width': target_w, 'height': final_height, 'x': 0, 'y': 0, 'scale': 1}
+                    })
+                    return base64.b64decode(shot['data'])
+
+                png = capture_png()
+                if is_blank_screenshot(png):
+                    # not drawn yet: one more picture a few seconds later (no new page load)
+                    rat_log.info("Screenshot came out blank: taking it once more")
+                    driver.execute_script("window.scrollTo(0,1)")
+                    time.sleep(4)
+                    png = capture_png()
                 with open(temp_png, "wb") as f:
-                    f.write(base64.b64decode(screenshot_base64['data']))
+                    f.write(png)
             except Exception as e:
                 rat_log.error(f"CDP Screenshot failed, using Fallback: {e}")
                 driver.set_window_size(target_w, final_height)
@@ -2362,6 +2377,7 @@ class Sources:
         rat_log.debug(f"Content-Type: {dict_request.get('content_type')}")
 
         blocked = detect_block_page(code if isinstance(code, str) else None, dict_request.get("status_code"))
+        blank = False
         if blocked:
             # an anti-bot page is not the website: do not archive it
             error_codes += f"Blocked by anti-bot page ({blocked}); page not archived; "
@@ -2369,11 +2385,21 @@ class Sources:
             dict_request["content_type"] = "error"
             file_path = None
         else:
+            if is_blank_screenshot(bin_data if isinstance(bin_data, (bytes, bytearray)) else None):
+                # the page stayed white also on the second picture: keep the HTML, drop the screenshot; the page
+                # counts as partial and is offered for recapture at once (no further attempts)
+                blank = True
+                bin_data = b""      # no screenshot (len() still works for the result)
+                error_codes += "Blank screenshot (the page was not drawn); HTML kept, screenshot dropped; "
             file_path = self.upload_to_storage(code, bin_data, dict_request.get("content_type"))
 
+        status = "failed"
+        if file_path and code != "error":
+            status = "partial" if blank else "complete"
         result_dict = {
             "blocked": blocked,
-            "capture": {"method": "browser", "status": "complete" if file_path and code != "error" else "failed"},
+            "blank_screenshot": blank,
+            "capture": {"method": "browser", "status": status},
             "file_path": file_path,
             "code": len(code), 
             "bin_data": len(bin_data),

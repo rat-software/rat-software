@@ -93,6 +93,15 @@ if 'libs.lib_helper' not in sys.modules:
     sys.modules['libs.lib_helper'] = _helper_mod
     setattr(_libs_pkg, 'lib_helper', _helper_mod)
 
+# The capture checks (no dependencies): the real module, also when another test registered "libs" first
+if 'libs.lib_capture_checks' not in sys.modules:
+    _cc_spec = importlib.util.spec_from_file_location('libs.lib_capture_checks',
+                                                      os.path.join(_LIBS_DIR, 'lib_capture_checks.py'))
+    _cc_mod = importlib.util.module_from_spec(_cc_spec)
+    _cc_spec.loader.exec_module(_cc_mod)
+    sys.modules['libs.lib_capture_checks'] = _cc_mod
+    setattr(_libs_pkg, 'lib_capture_checks', _cc_mod)
+
 # ── Load lib_sources ───────────────────────────────────────────────────────────
 
 _LIB_PATH = os.path.join(_LIBS_DIR, 'lib_sources.py')

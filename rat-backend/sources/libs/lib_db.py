@@ -252,7 +252,9 @@ class DB:
         """
         conn = DB.connect_to_db(self)
         cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
-        cur.execute("SELECT id, created_at from source where progress = 1 and url=%s and country=%s "
+        # IS NOT DISTINCT FROM: two empty countries count as the same (with "country = %s" a page without a
+        # country never matched and the same URL was saved again and again, 4 times in a local test)
+        cur.execute("SELECT id, created_at from source where progress = 1 and url=%s and country IS NOT DISTINCT FROM %s "
                     "and COALESCE(device, 'desktop') = %s ORDER by created_at DESC", (url, country, device))
         conn.commit()
         sc = cur.fetchone()
