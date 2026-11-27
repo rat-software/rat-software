@@ -42,7 +42,7 @@ def job():
     else:
         workingdir = currentdir
 
-    rat_log.info("%s", workingdir)
+    rat_log.debug("%s", workingdir)       # start of every run: only with debug logging
 
     # Construct the command to run the classifier script
     qs_job = 'python ' + os.path.join(workingdir, 'generate_keywords.py')

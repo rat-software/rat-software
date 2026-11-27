@@ -94,7 +94,7 @@ rules_path = os.path.abspath(os.path.join(parentdir, "config", "rules.json"))
 try:
     with open(rules_path, 'r', encoding='utf-8') as f:
         cookie_rules = json.load(f)
-        rat_log.info(f"{len(cookie_rules)} cookie rules loaded from '{rules_path}'")
+        rat_log.debug(f"{len(cookie_rules)} cookie rules loaded from '{rules_path}'")
 except Exception as e:
     rat_log.warning(f"rules.json could not be loaded from '{rules_path}' Use the global heuristics. Error: {e}")
     cookie_rules = []
@@ -318,7 +318,7 @@ class Sources:
         try:
             self.screenshot_folder = os.path.join(parentdir, "tmp")
             os.makedirs(self.screenshot_folder, exist_ok=True)
-            rat_log.info(f"Screenshot folder created/verified: {self.screenshot_folder}")
+            rat_log.debug(f"Screenshot folder created/verified: {self.screenshot_folder}")
         except Exception as e:
             # Fallback to current directory if parentdir/tmp fails
             self.screenshot_folder = os.path.join(os.getcwd(), "tmp")

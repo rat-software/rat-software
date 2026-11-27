@@ -526,7 +526,7 @@ if __name__ == "__main__":
 
     path_db_cnf = currentdir+"/../config/config_db.ini"
     path_sources_cnf = currentdir+"/../config/config_sources.ini"
-    rat_log.info("%s", path_db_cnf)
+    rat_log.debug("%s", path_db_cnf)      # every run: only with debug logging
 
     helper = Helper()
 
@@ -555,13 +555,13 @@ if __name__ == "__main__":
     try:
         # Extract the base URL (in case '/upload' was accidentally included in the config)
         base_url = storage_url.replace('/upload', '').rstrip('/')
-        rat_log.info(f"Pinging Storage Server at {base_url}...")
+        rat_log.debug(f"Pinging Storage Server at {base_url}...")
         
         # Short test call to the root route of the Flask server ("RAT Storage Service is running!")
         response = requests.get(base_url, timeout=10)
         if response.status_code != 200:
             raise Exception(f"Server returned status {response.status_code}")
-        rat_log.info("✅ Storage Server is online and ready.")
+        rat_log.debug("✅ Storage Server is online and ready.")
     except Exception as e:
         msg = f"CRITICAL ERROR: Storage Server at {base_url} is unreachable. Scraping aborted! ({e})"
         rat_log.warning("%s", msg)
