@@ -401,7 +401,11 @@ def test_invite_or_recapture_choice_is_shown(app, auth_client, make_study):
             {'progress': -1, 'counter': 3}, synchronize_session=False)
         db.session.commit()
     page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
-    assert 'id="invite-choice"' in page and '1 of 3 result pages could not be saved' in page and 'Recapture pages' in page
+    # the count sits in its own element (the progress polling updates it); the box is visible at once here
+    assert '<span id="invite-choice-failed">1</span> of 3 result pages could not be saved' in page
+    assert 'Recapture pages' in page
+    box = page[page.index('id="invite-choice"') - 80:page.index('id="invite-choice"')]
+    assert 'd-none' not in box
 
 
 def test_only_needed_pages_count(app, make_study):
