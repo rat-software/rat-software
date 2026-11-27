@@ -87,7 +87,7 @@ With **Human Assessment** and **Hybrid** you get the section **Human Assessment 
 
 You can switch the scenario later. What is already saved in the hidden sections is kept and comes back when you switch again. Changes you have not saved yet are lost.
 
-Some settings are only shown when you switch on **Show advanced options (filters, custom limits, etc.)**: URL filters, rank filters and most limits. The switch is on whenever advanced settings are in use, and lists them next to it ("In use: ..."). Switching it off only hides them: they keep applying.
+Some settings are only shown when you switch on **Show advanced options: limits, duplicates, URL and rank filters** at the top of step 4 ("How much each participant assesses"): URL filters, rank filters and most limits. The switch is on whenever advanced settings are in use, and lists them next to it ("In use: ..."). Switching it off only hides them: they keep applying.
 
 ## Live Link mode
 

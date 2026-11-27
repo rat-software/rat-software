@@ -238,3 +238,16 @@ def test_invitation_lock_and_choice_follow_the_live_progress(app, auth_client, m
     box = page[page.index('id="invite-choice"') - 80:page.index('id="invite-choice"') + 400]
     assert 'd-none' in box and 'id="invite-choice-failed"' in page          # rendered hidden, shown by the polling
     assert 'Or, optionally, recapture them first' in page
+
+
+def test_advanced_switch_sits_above_what_it_shows(app, auth_client, make_study):
+    """The switch stood above step 1, far from the options it shows and hides (all in step 4)."""
+    sid = make_study(queries=1, results=1, study_mode='human')
+    _own(app, sid)
+    page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
+    step1 = page.index('id="step-what-participants-assess"')
+    step4 = page.index('How much each participant assesses</span>')
+    switch = page.index('id="advanced_human_toggle"')
+    first_option = page.index('id="adv_workload_group_by_query"')
+    assert step1 < step4 < switch < first_option
+    assert 'Show advanced options: limits, duplicates, URL and rank filters' in page
