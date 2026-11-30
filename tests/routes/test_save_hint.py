@@ -213,3 +213,23 @@ def test_live_link_is_offered_as_a_way_out_only_in_human_assessment(app):
             study = Study(study_mode=mode, live_link_mode=False, assessable_result_types_text='organic')
             item = next(i for i in readiness(study, True, 40) if i[0] == 'Wait until the result pages are saved')
             assert ('or use Live Link mode' in item[3]) is offered, mode
+
+
+def test_ready_list_for_every_scenario_is_on_the_page(app, auth_client, study_with_open_results):
+    """"Ready to start?" changed only after saving the scenario, while the rest of the page followed the menu at
+    once. The page now holds the list of every scenario and shows the chosen one (marked "not saved yet")."""
+    from app.models import Study
+    study_id, _ = study_with_open_results
+    with app.app_context():
+        db.session.query(Study).filter_by(id=study_id).update({'study_mode': 'human'})
+        db.session.commit()
+    db.session.expire_all()
+    html = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
+    for mode in ('unselected', 'algorithmic', 'human', 'hybrid'):
+        assert f'data-rat-ready-mode="{mode}"' in html
+    start = html.index('data-rat-ready-mode="algorithmic"')
+    variant = html[start - 60:html.index('data-rat-ready-mode="human"')]
+    assert 'd-none' in variant and 'scenario not saved yet' in variant and 'Choose classifiers or LLM tasks' in variant
+    saved = html[html.index('data-rat-ready-mode="human"') - 60:html.index('data-rat-ready-mode="hybrid"')]
+    assert 'd-none' not in saved[:120] and 'scenario not saved yet' not in saved
+    assert html.count('id="ready-missing"') <= 1 and html.count('id="ready-pages"') <= 1    # ids only once

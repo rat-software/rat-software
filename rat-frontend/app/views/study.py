@@ -1006,12 +1006,20 @@ def study(id):
     needed_types = needed_page_types(study)
     assess_pages = collection_progress(study.id, only=needed_page_types(study, for_assessment_only=True))
     ready_items = readiness(study, has_data, progress_percent)
+    # the lists of the other scenarios: shown at once when another one is chosen in the menu (before saving)
+    from ..utils.readiness import MODES
+    saved_mode = study.study_mode or 'unselected'
+    ready_variants = []
+    for m in MODES:
+        items = ready_items if m == saved_mode else readiness(study, has_data, progress_percent, mode=m)
+        ready_variants.append((m, items, readiness_summary(study, items, mode=m)))
     deadline = save_deadline(study)
     # how long saving the open pages takes at the backend's speed (only while pages are open)
     from ..utils.save_capacity import save_estimate
     estimate = save_estimate(study) if deadline else None
     return render_template('studies/study.html', study=study, participant_text_sources=participant_text_sources,
                            ready_items=ready_items, ready_summary=readiness_summary(study, ready_items),
+                           ready_variants=ready_variants,
                            needed_types=needed_types, assess_pages=assess_pages, save_deadline=deadline, save_estimate=estimate,
                            question_counts=question_counts(study),
                            save_pages_days=app.config.get('SAVE_PAGES_DAYS', 14), now=datetime.now(),

@@ -67,23 +67,30 @@
     {% set mode = study.study_mode or 'unselected' %}
     {% set ready, missing, can_join = ready_summary %}
     {% if study.status != 4 and not (mode in ('human', 'hybrid') and study.participants) %}
-    <div class="card mb-4 {{ 'border-success' if ready else 'border-warning' }}" id="next-steps">
+    <div class="card mb-4 {{ 'border-success' if ready else 'border-warning' }}" id="next-steps"
+         data-saved-mode="{{ mode }}">
       <div class="card-body py-3">
+      {# one list per scenario: the one chosen in the menu is shown at once, also before it is saved #}
+      {% for v_mode, v_items, v_summary in ready_variants %}
+      {% set v_ready, v_missing, v_can_join = v_summary %}
+      {% set saved_variant = v_mode == mode %}
+      <div class="rat-ready-variant {{ '' if saved_variant else 'd-none' }}" data-rat-ready-mode="{{ v_mode }}" data-ready="{{ 1 if v_ready else 0 }}">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
           <div class="fw-bold"><i class="fa-solid fa-list-check me-2 text-primary"></i>Ready to start?</div>
-          {% if ready and mode in ('human', 'hybrid') %}
-            <span class="badge bg-success">{{ 'Participants can join' if can_join else 'Everything required is done' }}</span>
-          {% elif ready %}<span class="badge bg-success">Everything required is done</span>
-          {% else %}<span class="badge bg-warning text-dark" id="ready-missing" data-missing="{{ missing }}">{{ missing }} required step(s) missing</span>{% endif %}
+          {% if v_ready and v_mode in ('human', 'hybrid') %}
+            <span class="badge bg-success">{{ 'Participants can join' if v_can_join else 'Everything required is done' }}</span>
+          {% elif v_ready %}<span class="badge bg-success">Everything required is done</span>
+          {% else %}<span class="badge bg-warning text-dark"{% if saved_variant %} id="ready-missing" data-missing="{{ v_missing }}"{% endif %}>{{ v_missing }} required step(s) missing</span>{% endif %}
+          {% if not saved_variant %}<span class="badge bg-light text-dark border">scenario not saved yet</span>{% endif %}
           <a class="small ms-auto" href="{{ url_for('help_page', page='README', _anchor='where-to-start') }}" target="_blank">How a study works</a>
         </div>
         <ul class="list-unstyled mb-0 small rat-ready-list">
-          {% for label, level, done, where, more, anchor in ready_items %}
+          {% for label, level, done, where, more, anchor in v_items %}
           {% set icon = 'fa-solid fa-circle-check text-success' if done
                         else ('fa-regular fa-circle text-secondary' if done is none or level == 'optional'
                         else ('fa-solid fa-circle-exclamation text-danger' if level == 'required' else 'fa-solid fa-circle-exclamation text-warning')) %}
           {# the item about saved pages follows the live progress (updateReadyPages below) #}
-          <li class="mb-1 {{ 'text-muted' if done or level == 'optional' }}"{% if anchor == 'progress-container' %} id="ready-pages" data-done="{{ 1 if done else 0 }}"{% endif %}>
+          <li class="mb-1 {{ 'text-muted' if done or level == 'optional' }}"{% if anchor == 'progress-container' and saved_variant %} id="ready-pages" data-done="{{ 1 if done else 0 }}"{% endif %}>
             <i class="{{ icon }} me-1" aria-hidden="true"></i>
             <span class="visually-hidden">{{ 'done' if done else level }}:</span>
             {% if done %}{{ label }}{% elif level == 'required' %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}
@@ -94,6 +101,8 @@
           </li>
           {% endfor %}
         </ul>
+      </div>
+      {% endfor %}
       </div>
     </div>
     {% endif %}
@@ -1866,6 +1875,21 @@
 
         toggleSectionState(secStudyDesign, config.showHuman);
         toggleSectionState(secClassifiers, config.showClassifiers);
+        // "Ready to start?": the list of the chosen scenario, at once (before: only after saving)
+        const nextSteps = document.getElementById('next-steps');
+        if (nextSteps) {
+            let shown = null;
+            nextSteps.querySelectorAll('.rat-ready-variant').forEach(v => {
+                const on = v.dataset.ratReadyMode === selectedMode;
+                v.classList.toggle('d-none', !on);
+                if (on) shown = v;
+            });
+            if (shown) {
+                const ok = shown.dataset.ready === '1';
+                nextSteps.classList.toggle('border-success', ok);
+                nextSteps.classList.toggle('border-warning', !ok);
+            }
+        }
         // the note on saved pages in the classifier card: the sentence of this scenario
         document.querySelectorAll('#classifier-pages-note [data-rat-mode]').forEach(el => {
             el.style.display = el.dataset.ratMode === selectedMode ? '' : 'none';

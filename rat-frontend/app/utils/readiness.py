@@ -15,8 +15,13 @@ def _set(text):
     return bool((text or '').strip()) and (text or '').strip() not in ('[]', '{}')
 
 
-def readiness(study, has_data, pages_percent):
-    mode = study.study_mode or 'unselected'
+MODES = ('unselected', 'algorithmic', 'human', 'hybrid')
+
+
+def readiness(study, has_data, pages_percent, mode=None):
+    """The items for the saved scenario, or for `mode` (the study page shows the list of the scenario chosen in the
+    menu at once, before it is saved)."""
+    mode = mode or study.study_mode or 'unselected'
     items = [
         ('Collect search results and upload them', 'required', has_data, 'Data Collection & Upload', 'upload#upload-a-results-file',
          'data-collection-card'),
@@ -24,7 +29,7 @@ def readiness(study, has_data, pages_percent):
          'study-mode-selector'),
     ]
     if mode in ('human', 'hybrid'):
-        live = bool(study.live_link_mode)
+        live = bool(study.live_link_mode) and mode == 'human'      # no Live Link mode with classifiers
         items += [
             ('Choose the result types participants assess', 'required', _set(study.assessable_result_types_text),
              'Step 1', 'study-setup#result-types-to-assess', 'step-what-participants-assess'),
@@ -58,9 +63,10 @@ def readiness(study, has_data, pages_percent):
     return items
 
 
-def summary(study, items):
-    """(ready, number of missing required items) and whether participants can join now."""
+def summary(study, items, mode=None):
+    """(ready, number of missing required items) and whether participants can join now (saved settings only)."""
     missing = sum(1 for _, level, done, *_ in items if level == 'required' and done is False)
-    mode = study.study_mode or 'unselected'
-    can_join = mode in ('human', 'hybrid') and assignment.open_for_participants(study)
+    mode = mode or study.study_mode or 'unselected'
+    can_join = (mode in ('human', 'hybrid') and mode == (study.study_mode or 'unselected')
+                and assignment.open_for_participants(study))
     return missing == 0, missing, can_join
