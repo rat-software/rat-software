@@ -34,6 +34,7 @@ describe('the chooser in the side panel', () => {
         expect(html).toContain(`id="${p}DeviceRow" role="radiogroup"`);
         expect(html).toContain(`name="${p}Device" value="desktop" checked`);
         expect(html).toContain(`name="${p}Device" value="mobile"`);
+        expect(html).toContain(`name="${p}Device" value="both"`);
         expect(html).toMatch(new RegExp(`<select id="${p}EngineSelect" style="display:none"`));
         expect(js).toContain(`setupEngineChooser('${p}');`);
     });
@@ -52,7 +53,8 @@ describe('the chooser in the side panel', () => {
         hidden.addEventListener('change', () => hidden.changes++);
         const desktop = { value: 'desktop', checked: true, disabled: false };
         const phone = { value: 'mobile', checked: false, disabled: false };
-        const row = { querySelector: (s) => (s.includes('desktop') ? desktop : phone) };
+        const both = { value: 'both', checked: false, disabled: false };
+        const row = { dataset: {}, querySelector: (s) => (s.includes('desktop') ? desktop : s.includes('both') ? both : phone) };
         const note = { textContent: '' };
         const doc = { getElementById: (id) => ({ pEngineSelect: hidden, pEngineBase: base, pDeviceRow: row, pDeviceNote: note })[id],
                       createElement: (tag) => el(tag) };
@@ -61,10 +63,10 @@ describe('the chooser in the side panel', () => {
         fn('p');
         const pick = (id, device) => {
             base.value = id;
-            if (device) { phone.checked = device === 'mobile'; desktop.checked = !phone.checked; }
+            if (device) { phone.checked = device === 'mobile'; both.checked = device === 'both'; desktop.checked = device === 'desktop'; }
             base.onchange();
         };
-        return { base, hidden, phone, desktop, note, pick };
+        return { base, hidden, phone, desktop, both, row, note, pick };
     }
     const list = [
         { engine: { id: 'google', name: 'Google' } },
@@ -96,6 +98,75 @@ describe('the chooser in the side panel', () => {
         c.pick('custom', 'mobile');
         expect(c.hidden.value).toBe('custom');
         expect(c.phone.disabled).toBe(true);
+        expect(c.both.disabled).toBe(true);
         expect(c.note.textContent).toBe('no phone version');
+    });
+
+    test('Both: the form shows the desktop engine, the phone version is remembered for adding', () => {
+        const c = chooser(list);
+        c.pick('google', 'both');
+        expect(c.hidden.value).toBe('google');                         // countries and languages of the desktop engine
+        expect(c.row.dataset.phoneId).toBe('google_mobile');
+        expect(c.both.disabled).toBe(false);
+        c.pick('google', 'desktop');
+        expect(c.row.dataset.phoneId).toBe('');
+        c.pick('google', 'mobile');
+        expect(c.row.dataset.phoneId).toBe('');
+    });
+});
+
+describe('adding with "Both" and the device in the lists', () => {
+    const js = read('sidepanel.js');
+    const bg = read('background.js');
+    const source = (code, name) => {
+        const start = code.indexOf(`function ${name}(`);
+        let depth = 0, i = code.indexOf('{', start);
+        for (; i < code.length; i++) { if (code[i] === '{') depth++; else if (code[i] === '}' && --depth === 0) break; }
+        return code.slice(start, i + 1);
+    };
+    const country = (code, name) => ({ code, name, domain: '' });
+    const available = [
+        { engine: { id: 'google', name: 'Google' }, request: { supportedCountries: [country('de', 'Germany'), country('at', 'Austria')] } },
+        { engine: { id: 'google_mobile', name: 'Google (mobile)', phoneVersionOf: 'google' }, device: { type: 'mobile' },
+          request: { supportedCountries: [country('de', 'Germany')] } },
+    ];
+    function configsFor(phoneId, countryCode) {
+        const row = { dataset: { phoneId } };
+        const doc = { getElementById: () => row };
+        const code = [source(js, 'buildEngineConfig'), source(js, 'configsForChoice')].join('\n');
+        return new Function('document', 'availableEngines', `${code}; return configsForChoice;`)(doc, available)(
+            'conf', 'google', countryCode, 'de', 'Hamburg');
+    }
+
+    test('Both adds the desktop and the phone version with the same country, language and location', () => {
+        const { configs, missing } = configsFor('google_mobile', 'de');
+        expect(configs.map(c => [c.engineId, c.device, c.countryCode, c.langCode, c.location]))
+            .toEqual([['google', 'desktop', 'de', 'de', 'Hamburg'], ['google_mobile', 'mobile', 'de', 'de', 'Hamburg']]);
+        expect(missing).toBeNull();
+    });
+
+    test('one version when Both is not chosen', () => {
+        expect(configsFor('', 'de').configs.map(c => c.engineId)).toEqual(['google']);
+    });
+
+    test('a phone version without the country is named, the desktop version is still added', () => {
+        const { configs, missing } = configsFor('google_mobile', 'at');
+        expect(configs.map(c => c.engineId)).toEqual(['google']);
+        expect(missing).toBe('Google (mobile)');
+    });
+
+    test('both forms add through the same helper', () => {
+        expect(js).toContain("configsForChoice('conf', engineId, countryCode, langCode, location)");
+        expect(js).toContain("configsForChoice('editConf', engineId, countryCode, langCode, location)");
+        expect(js).toContain('newConfigs: configs');
+    });
+
+    test('device icon in the task list and both engine lists', () => {
+        const deviceIcon = new Function(`${source(js, 'deviceIcon')}; return deviceIcon;`)();
+        expect(deviceIcon({ device: 'mobile' })).toBe('📱');
+        expect(deviceIcon({ engineName: 'Bing (mobile)' })).toBe('📱');           // entries from before "device"
+        expect(deviceIcon({ engine: 'Google', device: 'desktop' })).toBe('💻');
+        expect(js.match(/\$\{deviceIcon\((c|conf|t)\)\}/g)).toHaveLength(3);
+        expect(bg).toContain('device: t.config.device === "mobile" || /\\(mobile\\)/i.test(t.config.engineName || "") ? "mobile" : "desktop",');
     });
 });

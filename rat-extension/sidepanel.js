@@ -866,27 +866,9 @@ document.addEventListener('DOMContentLoaded', () => {
         
         const engine = availableEngines.find(e => e.engine.id === engineId);
 		if (engine && countryCode) {
-            const countryData = engine.request.supportedCountries.find(c => c.code === countryCode);
-            const isGoogle = engine.request?.features?.requiresUuleEncoding || engine.engine.id.toLowerCase().includes('google');
-            const finalLocation = isGoogle ? location : "";
-            
-            // Format the location nicely (add pin and truncate long UULE strings)
-            let displayLoc = finalLocation;
-            if (displayLoc.startsWith("w+CAIQICI") && displayLoc.length > 20) {
-                displayLoc = displayLoc.substring(0, 15) + "...";
-            }
-            const finalEngineName = displayLoc ? `${engine.engine.name} (📍 ${displayLoc})` : engine.engine.name;
-
-            addConfig({
-                engineId: engine.engine.id,
-                engineName: finalEngineName, // <-- FIX: Now using finalEngineName!
-                countryName: countryData.name,
-                countryCode: countryData.code,
-                domain: countryData.domain || "",
-                langCode: langCode || "", 
-                location: finalLocation,
-                device: engine.device && engine.device.type === "mobile" ? "mobile" : "desktop"
-            });
+            const { configs, missing } = configsForChoice('conf', engineId, countryCode, langCode, location);
+            configs.forEach(addConfig);
+            if (missing) alert(`${missing} is not offered for this country; only the desktop version was added.`);
             document.getElementById('engineFormContainer').style.display = 'none';
             document.getElementById('showEngineFormBtn').style.display = 'block';
             document.getElementById('confLoc').value = ""; 
@@ -1048,32 +1030,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!countryCode) { errorDiv.innerText = "⚠️ Please select a Country to configure the search engine."; errorDiv.style.display = 'block'; return; }
 
 		if (countryCode && currentSessionId) {
-            const engine = availableEngines.find(e => e.engine.id === engineId);
-            const countryData = engine.request.supportedCountries.find(c => c.code === countryCode);
-            
-            const isGoogle = engine.request?.features?.requiresUuleEncoding || engine.engine.id.toLowerCase().includes('google');
-            const finalLocation = isGoogle ? location : "";
-            
-            // Format the location nicely
-            let displayLoc = finalLocation;
-            if (displayLoc.startsWith("w+CAIQICI") && displayLoc.length > 20) {
-                displayLoc = displayLoc.substring(0, 15) + "...";
-            }
-            const finalEngineName = displayLoc ? `${engine.engine.name} (📍 ${displayLoc})` : engine.engine.name;
-            
-            const newConfig = {
-                engineId: engine.engine.id,
-                engineName: finalEngineName, 
-                countryName: countryData.name,
-                countryCode: countryData.code, 
-                domain: countryData.domain || "",
-                langCode: langCode || "", 
-                location: finalLocation,
-                device: engine.device && engine.device.type === "mobile" ? "mobile" : "desktop"
-            };
-            
-            if(confirm(`Add ${engine.engine.name} ${countryData.name} and generate tasks for ALL existing keywords?`)) {
-                chrome.runtime.sendMessage({ action: "ADD_ITEMS", payload: { sessionId: currentSessionId, newConfigs: [newConfig] } });
+            const { configs, missing } = configsForChoice('editConf', engineId, countryCode, langCode, location);
+            if (!configs.length) return;
+            const names = configs.map(c => c.engineName).join(' and ');
+            const note = missing ? `\n\n${missing} is not offered for this country; only the desktop version is added.` : '';
+            if(confirm(`Add ${names} (${configs[0].countryName}) and generate tasks for ALL existing keywords?${note}`)) {
+                chrome.runtime.sendMessage({ action: "ADD_ITEMS", payload: { sessionId: currentSessionId, newConfigs: configs } });
                 document.getElementById('editEngineFormContainer').style.display = 'none';
                 document.getElementById('showEditEngineFormBtn').style.display = 'block';
                 document.getElementById('editConfLoc').value = "";
@@ -1669,6 +1631,7 @@ function setupEngineChooser(prefix) {
     });
     const desktopBox = row.querySelector('input[value="desktop"]');
     const phoneBox = row.querySelector('input[value="mobile"]');
+    const bothBox = row.querySelector('input[value="both"]');
     const note = document.getElementById(prefix + 'DeviceNote');
     // keep an earlier choice (e.g. after the engine list was reloaded)
     if (previous) {
@@ -1684,9 +1647,12 @@ function setupEngineChooser(prefix) {
         const phoneId = onlyPhone ? null : phoneOf(base.value);
         phoneBox.disabled = !phoneId && !onlyPhone;
         desktopBox.disabled = onlyPhone;
+        if (bothBox) bothBox.disabled = !phoneId;
         if (onlyPhone) phoneBox.checked = true;
         else if (!phoneId) desktopBox.checked = true;
         note.textContent = phoneBox.disabled ? 'no phone version' : '';
+        // "Both": the form shows the desktop engine's countries; adding takes the phone version as well
+        row.dataset.phoneId = bothBox && bothBox.checked && phoneId ? phoneId : '';
         const id = phoneBox.checked && phoneId ? phoneId : base.value;
         if (hidden.value !== id) {
             hidden.value = id;
@@ -1729,7 +1695,7 @@ function renderConfigs() {
 
     currentConfigs.forEach((c, i) => {
         const li = document.createElement('li');
-        li.innerHTML = `<span><strong>${c.engineName}</strong>: ${c.countryName} (${c.langCode || 'Auto'})</span> <span class="remove-engine-btn">×</span>`;
+        li.innerHTML = `<span>${deviceIcon(c)} <strong>${c.engineName}</strong>: ${c.countryName} (${c.langCode || 'Auto'})</span> <span class="remove-engine-btn">×</span>`;
         li.querySelector('.remove-engine-btn').onclick = () => { currentConfigs.splice(i, 1); renderConfigs(); };
         list.appendChild(li);
 
@@ -1867,7 +1833,7 @@ function updateStatus(data) {
         list.innerHTML = "";
         data.originalConfigs.forEach((conf, index) => {
             const li = document.createElement('li');
-            li.innerHTML = `<span><strong>${conf.engineName}</strong>: ${conf.countryName} (${conf.langCode || 'Auto'})</span>
+            li.innerHTML = `<span>${deviceIcon(conf)} <strong>${conf.engineName}</strong>: ${conf.countryName} (${conf.langCode || 'Auto'})</span>
                             <span class="remove-engine-btn" title="Remove engine & cancel pending tasks">×</span>`;
             li.querySelector('.remove-engine-btn').onclick = (e) => {
                 e.stopPropagation(); 
@@ -1976,6 +1942,52 @@ function addSingleLog(entry) {
 
 function addConfig(c) { currentConfigs.push(c); renderConfigs(); }
 
+/** 📱 for a phone engine, 💻 for desktop (older entries without "device" are recognised by their name). */
+function deviceIcon(c) {
+    const phone = c && (c.device === "mobile" || /\(mobile\)/i.test(c.engineName || c.engine || ""));
+    return phone ? "📱" : "💻";
+}
+
+/** One study entry for an engine, a country and a language (null if the engine does not offer the country). */
+function buildEngineConfig(engine, countryCode, langCode, location) {
+    const countryData = (engine.request.supportedCountries || []).find(c => c.code === countryCode);
+    if (!countryData) return null;
+    const isGoogle = engine.request?.features?.requiresUuleEncoding || engine.engine.id.toLowerCase().includes('google');
+    const finalLocation = isGoogle ? location : "";
+    // Format the location nicely (add pin and truncate long UULE strings)
+    let displayLoc = finalLocation;
+    if (displayLoc.startsWith("w+CAIQICI") && displayLoc.length > 20) displayLoc = displayLoc.substring(0, 15) + "...";
+    return {
+        engineId: engine.engine.id,
+        engineName: displayLoc ? `${engine.engine.name} (📍 ${displayLoc})` : engine.engine.name,
+        countryName: countryData.name,
+        countryCode: countryData.code,
+        domain: countryData.domain || "",
+        langCode: langCode || "",
+        location: finalLocation,
+        device: engine.device && engine.device.type === "mobile" ? "mobile" : "desktop"
+    };
+}
+
+/**
+ * The entries for the choice in the form: one engine, or with "Both" the desktop and the phone version (same
+ * country, language and location). `missing` names a phone version that does not offer the country.
+ */
+function configsForChoice(prefix, engineId, countryCode, langCode, location) {
+    const row = document.getElementById(prefix + 'DeviceRow');
+    const ids = [engineId];
+    if (row && row.dataset.phoneId && row.dataset.phoneId !== engineId) ids.push(row.dataset.phoneId);
+    const configs = [];
+    let missing = null;
+    ids.forEach(id => {
+        const engine = availableEngines.find(e => e.engine.id === id);
+        const conf = engine && buildEngineConfig(engine, countryCode, langCode, location);
+        if (conf) configs.push(conf);
+        else if (engine) missing = engine.engine.name;
+    });
+    return { configs, missing };
+}
+
 function resetCreateForm() { 
     document.getElementById('sessName').value = ""; 
     document.getElementById('sessQueries').value = ""; 
@@ -2030,7 +2042,7 @@ function renderTasks() {
         <div class="task-item">
             <div style="flex:1; overflow:hidden;">
                 <div style="font-weight:bold; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${esc(t.term)}">${esc(t.term)}</div>
-                <div style="color:#888; font-size:10px;"><strong>${esc(t.engine)}</strong> | ${esc(t.country)}</div>
+                <div style="color:#888; font-size:10px;"><span title="${t.device === 'mobile' ? 'Phone' : 'Desktop'}">${deviceIcon(t)}</span> <strong>${esc(t.engine)}</strong> | ${esc(t.country)}</div>
             </div>
             <div style="display:flex; align-items:center; gap:8px;">
                 <span class="btn-secondary btn-sm" 

@@ -98,7 +98,9 @@ describe('export', () => {
     });
 
     test('a config remembers its device', () => {
-        expect(sp.match(/device: engine\.device && engine\.device\.type === "mobile" \? "mobile" : "desktop"/g)).toHaveLength(2);
+        // one helper builds the entries of both forms (new study, add to a running study)
+        expect(sp.match(/device: engine\.device && engine\.device\.type === "mobile" \? "mobile" : "desktop"/g)).toHaveLength(1);
+        expect(sp.match(/configsForChoice\('(conf|editConf)'/g)).toHaveLength(2);
     });
 
     test('version and download package', () => {

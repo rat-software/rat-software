@@ -706,6 +706,7 @@ async function broadcastSessionTasks(sessionId) {
         index: index,
         term: t.term,
         engine: t.config.engineName || "Unknown",
+        device: t.config.device === "mobile" || /\(mobile\)/i.test(t.config.engineName || "") ? "mobile" : "desktop",
         country: t.config.countryCode,
         lang: t.config.langCode,
         status: t.status,

@@ -51,7 +51,10 @@ Set the device before the pages are saved: pages saved earlier keep their versio
 
 In the browser extension, add the search engine as usual and choose **📱 Phone** instead of **💻 Desktop** below
 it (every search engine of the extension has a phone version: Google, Bing, DuckDuckGo, YouTube and
-the image searches). In the study they appear as e.g. "Bing (mobile)". The extension then opens the search engine as an Android phone
+the image searches). **💻+📱 Both** adds the desktop and the phone version in one step, with the same country
+and language. In the study they appear as e.g. "Bing (mobile)", and the task list marks every task with 💻 or 📱.
+For each query the extension collects all search engines one after the other (in the order they were added),
+then moves on to the next query; so the desktop and phone version of a query are collected close together. The extension then opens the search engine as an Android phone
 (412 px wide, touch, phone user agent), so it sends its mobile result page, and saves that page. Keep Chrome's bar "RAT started debugging this browser" open while it
 collects: closing it ends the phone view, and the extension then does not save the page. Further pages are loaded
 by their address (on phones, Google shows no "next" button and Bing ignores a scripted click on it).
