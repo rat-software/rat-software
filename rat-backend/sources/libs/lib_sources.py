@@ -1340,7 +1340,15 @@ class Sources:
             else:
                 rat_log.info(f"Change Viewport Size ({target_w}x900)")
                 driver.set_window_size(target_w, 900)
-                time.sleep(10)
+                # wait until the page has its new layout (its height stays the same for a second), at most 10 s;
+                # before, always 10 s, which made long pages run out of the screenshot time
+                last, stable, waited = -1, 0, 0.0
+                while waited < 10 and stable < 2:
+                    time.sleep(0.5)
+                    waited += 0.5
+                    height = driver.execute_script('return document.body.parentNode.scrollHeight')
+                    stable = stable + 1 if height == last else 0
+                    last = height
 
             # Pages that scroll inside an element (e.g. a full-height <div> with overflow: auto) are only one
             # screen high for the window: open that element so the whole page is in the screenshot
@@ -2262,7 +2270,8 @@ class Sources:
                                     code = "error"
                                 else:
                                     # Use a timeout for screenshot
-                                    MAX_SCREENSHOT_TIME = min(60, timeout * 0.15)
+                                    # long pages (e.g. en.wikipedia.org, 10,000 px) need more than 45 s
+                                    MAX_SCREENSHOT_TIME = min(90, timeout * 0.25)
                                     screenshot_start = time.time()
                                     
                                     def take_screenshot_with_timeout():
@@ -2286,7 +2295,10 @@ class Sources:
                                                 except:
                                                     code = "error"
                                         except Exception as e:
-                                            error_codes += f"Screenshot timeout after {time.time() - screenshot_start:.2f}s: {str(e)}; "
+                                            # no "timeout" in the text: the HTML is kept and the page saved as
+                                            # partial (offered for recapture), not failed and tried again
+                                            error_codes += (f"Screenshot took too long ({time.time() - screenshot_start:.0f} s); "
+                                                            f"HTML kept without a screenshot; ")
                                             # Still try to encode the code even if screenshot fails
                                             try:
                                                 code = code
@@ -2405,7 +2417,9 @@ class Sources:
 
         status = "failed"
         if file_path and code != "error":
-            status = "partial" if blank else "complete"
+            # HTML without a screenshot (blank, or the screenshot took too long): partial, offered for recapture
+            no_shot = not (isinstance(bin_data, (bytes, bytearray)) and len(bin_data) > 0)
+            status = "partial" if (blank or no_shot) else "complete"
         result_dict = {
             "blocked": blocked,
             "blank_screenshot": blank,

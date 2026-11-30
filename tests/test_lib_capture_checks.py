@@ -86,7 +86,7 @@ class TestUsedByTheScraper(unittest.TestCase):
         self.assertIn('driver.execute_script(INNER_SCROLL_SCRIPT)', src)
         self.assertIn('if is_blank_screenshot(png):', src)
         self.assertIn('"Blank screenshot (the page was not drawn); HTML kept, screenshot dropped; "', src)
-        self.assertIn('status = "partial" if blank else "complete"', src)
+        self.assertIn('status = "partial" if (blank or no_shot) else "complete"', src)
 
     def test_backend_chrome_is_muted_without_autoplay(self):
         src = self._read('sources', 'libs', 'lib_sources.py')
@@ -100,6 +100,16 @@ class TestUsedByTheScraper(unittest.TestCase):
         part = src[src.index('def take_screenshot'):src.index('def _evaluate_content_quality')]
         handler = part[part.index('if is_lost_window_error(e) or'):]
         self.assertLess(handler.index('raise'), handler.index('rat_log.error(f"Error in take_screenshot'))
+
+    def test_long_pages_get_their_screenshot(self):
+        # en.wikipedia.org/wiki/Friedrich_Merz failed 3 times: "Screenshot timeout after 45.00s" (fixed 10 s wait
+        # after resizing, 45 s budget); without a screenshot the page was dropped although its HTML was there
+        src = self._read('sources', 'libs', 'lib_sources.py')
+        self.assertIn('MAX_SCREENSHOT_TIME = min(90, timeout * 0.25)', src)
+        self.assertIn('while waited < 10 and stable < 2:', src)
+        self.assertIn('"HTML kept without a screenshot; "', src)
+        self.assertNotIn('error_codes += f"Screenshot timeout after', src)   # "timeout" made the scraper fail the page
+        self.assertIn('status = "partial" if (blank or no_shot) else "complete"', src)
 
     def test_block_pages_are_given_up_at_once(self):
         src = self._read('sources', 'sources_scraper.py')
