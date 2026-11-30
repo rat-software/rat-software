@@ -68,7 +68,7 @@ describe("mouse movement and typing errors follow their options", () => {
 describe("collection settings in the export", () => {
     const collectionSettings = new Function(`${extractFunction(sidepanel, "collectionSettings")}; return collectionSettings;`)();
     test("defaults", () => {
-        const c = collectionSettings({ settings: {}, metrics: {}, delays: { min: 5, max: 10 } });
+        const c = collectionSettings({ settings: {}, metrics: {}, delays: { min: 5000, max: 10000 } });
         expect(c).toMatchObject({ real_clicks: true, mouse_movement: true, irregular_pacing: true, typing_errors: false, proxies: false,
                                   switch_proxy_after_captcha: false, captchas: 0, delays_seconds: { min: 5, max: 10 } });
     });
@@ -81,6 +81,11 @@ describe("collection settings in the export", () => {
         expect(c).toMatchObject({ mouse_movement: false, irregular_pacing: true, typed_search: true, typing_errors: true, proxies: true,
                                   proxy_mode: "gateway", switch_proxy_after_captcha: true, switch_proxy_after_requests: 50,
                                   captchas: 3, proxy_switches: 2 });
+    });
+    test("pauses are given in seconds (the session keeps milliseconds)", () => {
+        expect(collectionSettings({ settings: {}, metrics: {}, delays: { min: 5000, max: 15000 } }).delays_seconds)
+            .toEqual({ min: 5, max: 15 });
+        expect(collectionSettings({ settings: {}, metrics: {} }).delays_seconds).toBeNull();
     });
     test("the manifest of every export part carries them", () => {
         expect(sidepanel).toContain("collection: collectionSettings(session)");

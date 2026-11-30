@@ -64,7 +64,20 @@ def collection_of_upload(zip_ref):
         data = json.loads(zip_ref.read('export_manifest.json')).get('collection')
     except ValueError:
         return None
-    return data if isinstance(data, dict) else None
+    if not isinstance(data, dict):
+        return None
+    return dict(data, delays_seconds=_pauses_in_seconds(data.get('delays_seconds')))
+
+
+def _pauses_in_seconds(delays):
+    """Extension versions up to 2.6.0 wrote the pauses in milliseconds under "delays_seconds" (5000 for 5 s).
+    A pause of 1000 s or more between result pages is no real setting, so such values are milliseconds."""
+    if not isinstance(delays, dict):
+        return delays
+    values = [v for v in (delays.get('min'), delays.get('max')) if isinstance(v, (int, float))]
+    if values and max(values) >= 1000:
+        return {k: (v / 1000 if isinstance(v, (int, float)) else v) for k, v in delays.items()}
+    return delays
 
 
 def remember_collection(study, collection):
@@ -87,12 +100,17 @@ def remember_collection(study, collection):
     study.collection_settings = json.dumps(known)
 
 
+def _num(value):
+    """5.0 -> "5", 2.5 -> "2.5"."""
+    return f"{value:g}" if isinstance(value, (int, float)) else str(value)
+
+
 def describe_collection(entry):
     """One sentence for the methods record."""
     parts = []
-    d = entry.get('delays_seconds') or {}
+    d = _pauses_in_seconds(entry.get('delays_seconds')) or {}      # also settings saved before the fix
     if d.get('min') is not None:
-        parts.append(f"pauses of {d.get('min')}-{d.get('max')} s between result pages")
+        parts.append(f"pauses of {_num(d.get('min'))}-{_num(d.get('max'))} s between result pages")
     parts.append('real browser clicks on the result page (to expand AI answers and sources)' if entry.get('real_clicks')
                  else 'scripted clicks on the result page')
     if entry.get('typed_search'):

@@ -572,7 +572,8 @@ function collectionSettings(session) {
     const b = st.behavior || {};
     const m = session.metrics || {};
     return {
-        delays_seconds: session.delays || null,
+        // session.delays is kept in milliseconds; the manifest says seconds
+        delays_seconds: session.delays ? { min: session.delays.min / 1000, max: session.delays.max / 1000 } : null,
         real_clicks: b.trustedInput !== false,
         typed_search: !!b.typedSearch,
         mouse_movement: b.humanize !== false,
