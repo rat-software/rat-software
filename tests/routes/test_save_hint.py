@@ -119,3 +119,44 @@ def test_note_follows_the_scenario(app, auth_client, study_with_open_results):
     assert 'Choose result types (step 1)' in text and 'Choose classifiers' in text
     text = note('human')
     assert 'Choose result types (step 1)' in text and 'Choose classifiers' not in text
+
+
+def test_classification_study_saves_pages(app, auth_client, study_with_open_results):
+    """A new study starts with Live Link mode on; in "Automatic Classification" the switch is hidden and was not
+    saved, so the backend never saved a page (local test 2026-11-30, study 32). Saving the settings now switches
+    Live Link mode off in that scenario."""
+    from app.models import Study
+    study_id, _ = study_with_open_results
+    with app.app_context():
+        db.session.query(Study).filter_by(id=study_id).update({'live_link_mode': True, 'study_mode': 'unselected'})
+        db.session.commit()
+    db.session.expire_all()
+    r = auth_client.post(f'/study/{study_id}/update_settings',
+                         data={'study_mode': 'algorithmic', 'sections_sent': 'classifiers'})
+    assert r.status_code in (200, 302)
+    with app.app_context():
+        study = db.session.get(Study, study_id)
+        assert study.study_mode == 'algorithmic' and study.live_link_mode is False
+    from app.utils.readiness import readiness
+    with app.app_context():
+        items = readiness(db.session.get(Study, study_id), True, 0)
+        where = next(i[3] for i in items if i[0] == 'Choose classifiers or LLM tasks')
+    assert 'result pages are saved once a classifier needs them' in where
+
+
+def test_assistant_classification_study_saves_pages(app):
+    from app.models import Study
+    from app.utils import study_setup
+    with app.app_context():
+        study = Study(live_link_mode=True)
+        study_setup.apply_answers(study, {'goal': 'classify'}, dry_run=True)
+        assert study.study_mode == 'algorithmic' and study.live_link_mode is False
+
+
+def test_migration_switches_live_link_off_for_classification():
+    import os
+    path = os.path.join(os.path.dirname(__file__), '..', '..', 'rat-frontend', 'migrations', 'versions',
+                        '0022_classification_saved_pages.py')
+    text = open(path, encoding='utf-8').read()
+    assert "down_revision = '0021_mobile_sources'" in text
+    assert "UPDATE study SET live_link_mode = FALSE WHERE study_mode = 'algorithmic' AND live_link_mode" in text

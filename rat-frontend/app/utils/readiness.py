@@ -50,7 +50,9 @@ def readiness(study, has_data, pages_percent):
              'Launch & Invite Participants', 'participants#completion-link', 'panel_completion_url'),
         ]
     if mode in ('algorithmic', 'hybrid'):
-        items.append(('Choose classifiers or LLM tasks', 'required', bool(study.classifier), 'Automated Classifiers',
+        # RAT saves the result pages only for the chosen classifiers: say so, or it looks as if nothing happens
+        items.append(('Choose classifiers or LLM tasks', 'required', bool(study.classifier),
+                      'Automated Classifiers; result pages are saved once a classifier needs them',
                       'classifiers#built-in-classifiers', 'classifiers-card'))
     return items
 

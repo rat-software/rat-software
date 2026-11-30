@@ -1111,6 +1111,10 @@ def update_study_settings(id):
         update_design = 'design' in sent or not sent          # not sent at all: page without markers
         update_classifiers = 'classifiers' in sent or not sent
         study.study_mode = request.form.get('study_mode', 'unselected')
+        if study.study_mode == 'algorithmic':
+            # classifiers need saved pages: no Live Link mode (its switch is hidden in this scenario and not sent, so
+            # a new study kept the default "on" and the backend never saved a page)
+            study.live_link_mode = False
         key_encryption_failed = False
         llm_error = None
         if update_design:

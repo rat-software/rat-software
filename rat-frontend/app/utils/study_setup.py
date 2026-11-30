@@ -208,6 +208,8 @@ def apply_answers(study, answers, dry_run=False):
         if surveys in ('post', 'both'):
             study.post_survey_json = json.dumps(POST_SURVEY)
             done.append('Example post-survey (comments)')
+    if mode == 'algorithmic':
+        study.live_link_mode = False            # classifiers need saved pages
     if mode in ('algorithmic', 'hybrid'):
         done.append('Classifiers: choose them on the study page once your results are uploaded')
     source = 'own' if goal == 'experiment' else answers.get('data', 'extension')
