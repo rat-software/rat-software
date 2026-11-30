@@ -253,10 +253,25 @@
                   <i class="fa-solid fa-triangle-exclamation me-2 mt-1"></i>
                   <div>
                     <strong>No result pages are being saved yet.</strong>
+                    {# the way out depends on the scenario: classification has no step 1, human assessment no classifiers #}
+                    {% if study.study_mode == 'algorithmic' %}
+                    RAT saves only the pages your study needs: choose a classifier (e.g. SEO Score, Readability) or an LLM
+                    task under "Automated Classifiers", then save the settings. Saving starts within a minute.
+                    <div class="mt-2"><a class="btn btn-sm btn-outline-secondary rat-ready-go" href="#classifiers-card" data-rat-go="classifiers-card">
+                      <i class="fa-solid fa-arrow-down me-1"></i> Choose classifiers</a></div>
+                    {% elif study.study_mode == 'hybrid' %}
                     RAT saves only the pages your study needs: choose the result types participants assess (step 1) or
                     classifiers that need pages, then save the settings. AI Overviews need no saved pages.
+                    <div class="mt-2 d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary" href="#step-what-participants-assess">
+                      <i class="fa-solid fa-arrow-down me-1"></i> Choose result types (step 1)</a>
+                      <a class="btn btn-sm btn-outline-secondary rat-ready-go" href="#classifiers-card" data-rat-go="classifiers-card">
+                      <i class="fa-solid fa-arrow-down me-1"></i> Choose classifiers</a></div>
+                    {% else %}
+                    RAT saves only the pages your study needs: choose the result types participants assess (step 1), then
+                    save the settings. AI Overviews need no saved pages.
                     <div class="mt-2"><a class="btn btn-sm btn-outline-secondary" href="#step-what-participants-assess">
                       <i class="fa-solid fa-arrow-down me-1"></i> Choose result types (step 1)</a></div>
+                    {% endif %}
                   </div>
                 </div>
                 {% endif %}

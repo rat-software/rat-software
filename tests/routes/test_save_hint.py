@@ -95,3 +95,27 @@ def test_script_follows_the_same_rule():
                             'study.html'), encoding='utf-8').read()
     assert src.count('const showProgress = showArea && studyNeedsPages();') == 2     # scenario switch and status poll
     assert 'if (!showArea && !showFailed)' in src and 'if (!showArea && !hasVisibleFailedWarning)' in src
+
+
+def test_note_follows_the_scenario(app, auth_client, study_with_open_results):
+    """Automatic classification has no step 1: the note pointed there (local test 2026-11-30, "why does saving not
+    start?"). Now it names the classifiers there, and both ways in a hybrid study."""
+    from app.models import Study
+    study_id, _ = study_with_open_results
+
+    def note(mode):
+        with app.app_context():
+            db.session.query(Study).filter_by(id=study_id).update({'study_mode': mode})
+            db.session.commit()
+        db.session.expire_all()          # the test client's session still holds the study of the request before
+        html = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
+        start = html.index('id="pages-wait-note"')
+        return ' '.join(html[start:html.index('id="save-deadline-note"', start)].split())
+
+    text = note('algorithmic')
+    assert 'choose a classifier (e.g. SEO Score, Readability) or an LLM task' in text
+    assert 'data-rat-go="classifiers-card"' in text and 'step 1' not in text
+    text = note('hybrid')
+    assert 'Choose result types (step 1)' in text and 'Choose classifiers' in text
+    text = note('human')
+    assert 'Choose result types (step 1)' in text and 'Choose classifiers' not in text
