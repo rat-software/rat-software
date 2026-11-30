@@ -213,7 +213,8 @@ async function cdpPressChar(tabId, ch) {
 async function cdpPressSpecial(tabId, name) {
     const map = {
         Enter: { key: "Enter", code: "Enter", vk: 13, text: "\r" },
-        Backspace: { key: "Backspace", code: "Backspace", vk: 8 }
+        Backspace: { key: "Backspace", code: "Backspace", vk: 8 },
+        Escape: { key: "Escape", code: "Escape", vk: 27 }
     };
     const k = map[name];
     const down = { type: k.text ? "keyDown" : "rawKeyDown", key: k.key, code: k.code, windowsVirtualKeyCode: k.vk, nativeVirtualKeyCode: k.vk };

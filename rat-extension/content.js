@@ -36,6 +36,16 @@ if (!window.ratListenerAdded) {
             return true;
         }
 
+        if (msg.action === "VIEW_STATE") {
+            sendResponse(viewState(config));
+            return true;
+        }
+
+        if (msg.action === "CLOSE_VIEW") {
+            sendResponse({ clicked: clickCloseButton() });
+            return true;
+        }
+
         if (msg.action === "GET_METRICS") {
             const at = msg.payload && msg.payload.mouse;
             sendResponse({
@@ -100,14 +110,7 @@ if (!window.ratListenerAdded) {
             // phone pages: an "open in the app" sheet with a dark backdrop must not cover the screenshot
             if (config && config.device && config.device.type === "mobile") clearAppSheets();
             restoreFloating();
-            if (config && config.behavior && config.behavior.stickyHeaderSelectors) {
-                const style = document.createElement('style');
-                style.id = 'rat-capture-style';
-                style.innerHTML = config.behavior.stickyHeaderSelectors.join(', ') + ` { position: absolute !important; }`;
-                document.head.appendChild(style);
-                void document.documentElement.offsetHeight;
-            }
-            releaseFloating();
+            releaseFloating((config && config.behavior && config.behavior.stickyHeaderSelectors) || []);
             sendResponse({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight, deviceScaleFactor: window.devicePixelRatio });
             return true;
         }
@@ -168,6 +171,49 @@ if (!window.ratListenerAdded) {
     }
 
     /**
+     * Local test 2026-11-30 (Google on phones): "Mehr anzeigen" under the AI overview did not open it in the page but
+     * in a full-screen view, and "Mehr anzeigen" in the knowledge panel opened a sheet over a grey backdrop. The
+     * screenshot then showed that view instead of the result page. What the page looks like, to compare before and
+     * after an expand click: the address, whether the page is locked (no scrolling), the large fixed layers with
+     * text, and how many results are visible.
+     */
+    function viewState(config) {
+        const vw = window.innerWidth, vh = window.innerHeight;
+        const locked = [document.documentElement, document.body].some(n => n && getComputedStyle(n).overflowY === 'hidden');
+        const layers = [...document.body.querySelectorAll('*')].filter(el => {
+            const st = getComputedStyle(el);
+            const dialog = el.getAttribute('role') === 'dialog' || el.getAttribute('aria-modal') === 'true';
+            if (st.position !== 'fixed' && !dialog) return false;
+            if (!isVisible(el)) return false;
+            const r = el.getBoundingClientRect();
+            if (r.width * r.height < (dialog ? 0.3 : 0.5) * vw * vh) return false;
+            return (el.innerText || '').trim().length >= 20;
+        });
+        const outer = layers.filter(el => !layers.some(o => o !== el && o.contains(el)));
+        let results = 0;
+        const sel = config && config.selectors && config.selectors.organic && config.selectors.organic.container;
+        if (sel) { try { results = [...document.querySelectorAll(sel)].filter(isVisible).length; } catch (e) { } }
+        return { url: location.href, locked, layers: outer.length, results };
+    }
+
+    /** A visible close / back button (scripted click). Returns its label, or "" if there is none. */
+    function clickCloseButton() {
+        const WORDS = /^(schließen|close|zurück|back|fertig|done|ok|×|✕|x|cerrar|fermer|chiudi|sluiten|fechar|stäng|luk|sulje|zamknij|закрыть|閉じる)$/i;
+        const PART = /(schließen|close|zurück|back|cerrar|fermer|chiudi|sluiten|fechar)/i;
+        for (const el of document.querySelectorAll('button, [role="button"], a[aria-label], div[aria-label][jsaction]')) {
+            if (!isVisible(el)) continue;
+            const text = (el.innerText || '').trim();
+            const label = (el.getAttribute('aria-label') || el.title || '').trim();
+            if (!(WORDS.test(text) || WORDS.test(label) || (label && label.length < 40 && PART.test(label)))) continue;
+            const a = el.tagName === 'A' ? el : el.closest('a');
+            if (a && /^https?:/i.test(a.getAttribute('href') || '')) continue;         // never leave the page
+            el.click();
+            return (label || text).slice(0, 40);
+        }
+        return "";
+    }
+
+    /**
      * Phone pages (local test 2026-11-26, Bing mobile): a bottom sheet "Weiter in ... Microsoft Bing-App [Öffnen] /
      * Browser [Weiter]" with a dark backdrop covered the result page in the screenshot. Fixed elements that offer
      * an app are hidden, and so is a fixed backdrop without text that covers the window; nothing is clicked (a link
@@ -209,7 +255,7 @@ if (!window.ratListenerAdded) {
      * elements (floating boxes and buttons, bars at the bottom) are hidden. A layer that covers most of the window
      * holds the page itself and is left alone. restoreFloating() undoes it all. Returns the number of changed elements.
      */
-    function releaseFloating() {
+    function releaseFloating(headerSelectors = []) {
         window.scrollTo(0, 0);
         const vw = window.innerWidth, vh = window.innerHeight;
         // a layer that covers most of the window is left alone, but what floats inside it is handled
@@ -231,6 +277,20 @@ if (!window.ratListenerAdded) {
             else if (r.top <= 2) el.style.setProperty('position', 'absolute', 'important');   // header, side bar
             else el.style.setProperty('display', 'none', 'important');
             changed++;
+        }
+        // The engine's known headers: only those that are really fixed go to the top of the page. Before, a style
+        // set them all to "absolute"; a header in the flow of the page (Bing on phones, local test 2026-11-30) then
+        // took no room any more and covered the first lines of the results in the screenshot.
+        for (const sel of headerSelectors) {
+            let list = [];
+            try { list = document.querySelectorAll(sel); } catch (e) { }
+            for (const el of list) {
+                if (el.hasAttribute('data-rat-float') || el.closest('[data-rat-float]')) continue;
+                if (getComputedStyle(el).position !== 'fixed') continue;
+                el.setAttribute('data-rat-float', el.hasAttribute('style') ? 'style:' + el.getAttribute('style') : 'none');
+                el.style.setProperty('position', 'absolute', 'important');
+                changed++;
+            }
         }
         void document.documentElement.offsetHeight;
         return changed;

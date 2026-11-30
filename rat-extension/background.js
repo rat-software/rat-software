@@ -1619,17 +1619,67 @@ async function trustedScroll(tabId) {
     }
 }
 
-async function trustedExpand(tabId, engineConfig, guard, log) {
+async function trustedExpand(tabId, engineConfig, guard, log, startUrl) {
     if (!engineConfig.behavior || !engineConfig.behavior.aiExpandSelectors) return;
     for (let i = 0; i < 6; i++) {
         const t = await sendToTab(tabId, { action: "GET_CLICK_TARGET", payload: { config: engineConfig, kind: "expand" } }, 10000);
         if (!t || !t.found) break;
+        const before = await sendToTab(tabId, { action: "VIEW_STATE", payload: { config: engineConfig } }, 5000);
         const ok = await clickVerifiedTarget(tabId, log, "Expand target");
         if (log) log(ok ? `🖱️ Expand click: "${t.label || ''}"` : `🖱️ Expand target "${t.label || ''}" skipped (covered or moved)`, "INFO");
         if (!ok) continue;
         await sleep(rndInt(1200, 2200));
         if (guard && await guard()) break;
+        const after = await sendToTab(tabId, { action: "VIEW_STATE", payload: { config: engineConfig } }, 5000);
+        if (openedView(before, after)) {
+            const how = await closeOpenedView(tabId, engineConfig, before, startUrl);
+            if (log) log(how === "reload"
+                ? "⚠️ The expand click opened a full-screen view that could not be closed; the results page was loaded again."
+                : `🖱️ The expand click opened a full-screen view; closed it (${how}).`, how === "reload" ? "WARN" : "INFO");
+            if (how === "reload") break;                    // a fresh page: its expand buttons would open the view again
+        }
     }
+}
+
+/**
+ * True if an expand click opened another view instead of expanding in the page (Google on phones, local test
+ * 2026-11-30): the results are no longer visible, the page is locked, or a large layer with text appeared.
+ */
+function openedView(before, after) {
+    if (!before || !after) return false;
+    if (before.results > 0 && after.results === 0) return true;
+    if (after.locked && !before.locked) return true;
+    return after.layers > before.layers;
+}
+
+/**
+ * Closes the view an expand click opened, so the screenshot shows the results page: Escape, then back (if the
+ * address changed), then a close button, else the results page is loaded again. Returns how it was closed.
+ */
+async function closeOpenedView(tabId, engineConfig, before, startUrl) {
+    const state = () => sendToTab(tabId, { action: "VIEW_STATE", payload: { config: engineConfig } }, 5000);
+    const closed = (s) => s && !openedView(before, s);
+    await cdpPressSpecial(tabId, "Escape");
+    await sleep(900);
+    let now = await state();
+    if (closed(now)) return "Escape";
+    if (now && now.url !== before.url) {
+        await chrome.tabs.goBack(tabId).catch(() => { });
+        await sleep(1500);
+        now = await state();
+        if (closed(now)) return "back";
+    }
+    const button = await sendToTab(tabId, { action: "CLOSE_VIEW" }, 5000);
+    if (button && button.clicked) {
+        await sleep(1000);
+        now = await state();
+        if (closed(now)) return `button "${button.clicked}"`;
+    }
+    await chrome.tabs.update(tabId, { url: startUrl || before.url });
+    await sleep(800);
+    await waitForTabSmart(tabId);
+    await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] }).catch(() => { });
+    return "reload";
 }
 
 /** Cookie banners, scrolling and AI-overview expansion. Uses real (trusted) input events when possible. */
@@ -1656,7 +1706,7 @@ async function preparePage(tabId, engineConfig, settings, log) {
             log("🖱️ Step: scrolling.", "INFO");
             if (!infinite) await trustedScroll(tabId);
             log("🖱️ Step: expand.", "INFO");
-            if (!left) await trustedExpand(tabId, engineConfig, guard, log);
+            if (!left) await trustedExpand(tabId, engineConfig, guard, log, startUrl);
         });
         setCdpBudget(0);
         log("🖱️ Step: done.", "INFO");

@@ -31,7 +31,7 @@ function fakePage(specs) {
             hasAttribute: (k) => attrs.has(k), getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
             setAttribute: (k, v) => attrs.set(k, String(v)), removeAttribute: (k) => attrs.delete(k), attrs,
             style: { setProperty: (k, v) => { set.set(k, v); attrs.set('style', [...set].map(([a, b]) => `${a}: ${b} !important`).join('; ')); } },
-            getClientRects: () => [1], getBoundingClientRect: () => s.rect,
+            getClientRects: () => [1], getBoundingClientRect: () => s.rect, closest: () => null,
         };
     });
     const byName = Object.fromEntries(els.map(e => [e.name, e]));
@@ -43,7 +43,8 @@ function fakePage(specs) {
             body: { querySelectorAll: () => els },
             documentElement: { offsetHeight: 0 },
             querySelectorAll: (sel) => sel === '[data-rat-float]' ? els.filter(e => e.attrs.has('data-rat-float'))
-                : sel === '#rat-capture-style' ? [{ remove: () => removed.push('style') }] : [],
+                : sel === '#rat-capture-style' ? [{ remove: () => removed.push('style') }]
+                : els.filter(e => (e.spec.matches || []).includes(sel)),
         },
         getComputedStyle: (el) => ({ position: el.set.get('position') || el.spec.position || 'static',
                                      visibility: 'visible', display: el.set.get('display') || 'block', opacity: '1' }),
@@ -99,6 +100,18 @@ describe('floating elements before the screenshot', () => {
         expect(page.byName.logo.set.get('position')).toBe('static');
     });
 
+    test("the engine's headers: a fixed one goes to the top, one in the flow of the page stays (Bing on phones)", () => {
+        const page = fakePage([
+            { name: 'bingHeader', position: 'static', rect: box(0, 120, 1280), matches: ['#b_header'] },
+            { name: 'bigFixedHeader', position: 'fixed', rect: box(0, 800, 1280), matches: ['header'] },
+        ]);
+        expect(page.releaseFloating(['#b_header', 'header', 'not a [valid selector'])).toBe(1);
+        expect(page.byName.bingHeader.set.size).toBe(0);
+        expect(page.byName.bigFixedHeader.set.get('position')).toBe('absolute');
+        page.restoreFloating();
+        expect(page.byName.bigFixedHeader.attrs.has('style')).toBe(false);
+    });
+
     test('only the outermost floating element is changed', () => {
         const page = fakePage([
             { name: 'outer', position: 'fixed', rect: box(600, 80), children: ['inner'] },
@@ -126,10 +139,11 @@ describe('order of the capture', () => {
     const capture = source(background, 'captureFullPage');
     const dims = content.slice(content.indexOf('if (msg.action === "GET_DIMENSIONS")'), content.indexOf('if (msg.action === "RESTORE_AFTER_CAPTURE")'));
 
-    test('released when the screenshot is prepared, after the engine header style', () => {
-        expect(dims.indexOf("style.id = 'rat-capture-style';")).toBeGreaterThan(-1);
-        expect(dims.indexOf('releaseFloating();')).toBeGreaterThan(dims.indexOf('document.head.appendChild(style)'));
-        expect(dims.indexOf('releaseFloating();')).toBeLessThan(dims.indexOf('sendResponse({ width:'));
+    test('released when the screenshot is prepared, with the engine headers; no style sheet any more', () => {
+        const call = 'releaseFloating((config && config.behavior && config.behavior.stickyHeaderSelectors) || []);';
+        expect(dims.indexOf(call)).toBeGreaterThan(dims.indexOf('restoreFloating();'));
+        expect(dims.indexOf(call)).toBeLessThan(dims.indexOf('sendResponse({ width:'));
+        expect(dims).not.toContain('position: absolute !important; }');
     });
 
     test('restored after the screenshot, also when it fails, before the HTML is read', () => {
