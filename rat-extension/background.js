@@ -1128,7 +1128,7 @@ async function processNextTask(sessionId) {
             // before the first request: the search engine must see a phone from the start
             await emulatePhone(tabId, phone, task.config);
             await applySettingsCookie(tabId, engineConfig, task.config);
-            log(`📱 PHONE: ${phone.model || "phone"}, ${phone.width || 412} px wide${acceptLanguageFor(task.config) ? ", language " + acceptLanguageFor(task.config).split(",")[0] : ""}. Keep the debugging bar open.`);
+            log(`📱 PHONE: ${phone.model || "phone"}, ${phone.width || 412} px wide${acceptLanguageFor(task.config) ? ", language " + acceptLanguageFor(task.config).split(",")[0] : ""}.`);
             await chrome.tabs.update(tabId, { url: entryUrl });
         }
 
@@ -1170,7 +1170,8 @@ async function processNextTask(sessionId) {
             }
 
             if (engineDevice(engineConfig) && !(await tabIsPhone(tabId))) {
-                throw new Error("Phone emulation ended (was the debugging bar closed?). The page was not saved.");
+                throw new Error("The phone view ended because Chrome's bar \"RAT started debugging this browser\" was closed. "
+                    + "The page was not saved; start the study again and leave that bar open.");
             }
 
             log(`📜 BEHAVIOR: Executing human logic (Page ${currentPage})...`);

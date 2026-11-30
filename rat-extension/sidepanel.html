@@ -550,7 +550,7 @@
         <div class="row"><select id="confEngineBase" style="flex:1; font-weight:bold" aria-label="Search engine"></select></div>
         <div class="row device-choice" id="confDeviceRow" role="radiogroup" aria-label="Device">
           <label><input type="radio" name="confDevice" value="desktop" checked> 💻 Desktop</label>
-          <label title="The search engine as an Android phone sees it (prototype). Keep Chrome's debugging bar open while it runs."><input type="radio" name="confDevice" value="mobile"> 📱 Phone</label>
+          <label title="The search engine as an Android phone sees it."><input type="radio" name="confDevice" value="mobile"> 📱 Phone</label>
           <span class="device-note" id="confDeviceNote"></span>
         </div>
         <select id="confEngineSelect" style="display:none" aria-hidden="true" tabindex="-1"></select>
@@ -661,7 +661,7 @@
             <div class="row"><select id="editConfEngineBase" style="flex:1; font-weight:bold;" aria-label="Search engine"></select></div>
         <div class="row device-choice" id="editConfDeviceRow" role="radiogroup" aria-label="Device">
           <label><input type="radio" name="editConfDevice" value="desktop" checked> 💻 Desktop</label>
-          <label title="The search engine as an Android phone sees it (prototype). Keep Chrome's debugging bar open while it runs."><input type="radio" name="editConfDevice" value="mobile"> 📱 Phone</label>
+          <label title="The search engine as an Android phone sees it."><input type="radio" name="editConfDevice" value="mobile"> 📱 Phone</label>
           <span class="device-note" id="editConfDeviceNote"></span>
         </div>
         <select id="editConfEngineSelect" style="display:none" aria-hidden="true" tabindex="-1"></select>
@@ -1112,10 +1112,11 @@
           <i>Test proxies</i> shows whether they work.</li>
         <li><b>Behavior &amp; Unattended Operation</b>: human-like pacing and mouse movement, breaks, a webhook that
           reports when the study is finished or needs you, and repeating a study every few hours.</li>
-        <li><b>Phone versions</b> (prototypes): when you add a search engine, choose it in the list (web search,
+        <li><b>Phone versions</b>: when you add a search engine, choose it in the list (web search,
           image search, video) and then <b>📱 Phone</b> instead of <b>💻 Desktop</b>. The extension then collects the
-          search engine as an Android phone sees it, for studies about mobile search. The tab is narrow while it runs;
-          keep the debugging bar open, otherwise the page is not saved. The export marks these pages as phone pages,
+          search engine as an Android phone sees it, for studies about mobile search. The tab is narrow while it runs,
+          and Chrome shows the bar "RAT started debugging this browser": that is how the phone view works. If the bar
+          is closed, the phone view ends and the page is not saved. The export marks these pages as phone pages,
           and RAT shows them in phone size. Every built-in search engine has a phone version.</li>
         <li><b>Scrapers</b>: the rules for each search engine. Search engines change their pages; <i>Test Scraper</i>
           shows what the rules find right now.</li>

@@ -36,3 +36,24 @@ describe('plain words in the side panel', () => {
         }
     });
 });
+
+describe('phone versions are not called prototypes', () => {
+    const engines = fs.readdirSync(path.join(EXT, 'engines')).filter(f => f.endsWith('.json') && f !== 'index.json');
+
+    test('no "prototype" in the side panel, its help or the engine descriptions', () => {
+        expect(html.toLowerCase()).not.toContain('prototype');
+        expect(js.toLowerCase()).not.toContain('prototype');
+        for (const f of engines) {
+            const engine = JSON.parse(read(`engines/${f}`));
+            expect(String((engine.engine || {}).description || '')).not.toMatch(/prototype/i);
+        }
+    });
+
+    test('the device choice has no debugging-bar note; the bar is explained where it matters', () => {
+        expect(js).not.toContain('keep the debugging bar open');
+        expect(html).not.toContain("Keep Chrome's debugging bar open");
+        const background = read('background.js');
+        expect(background).toContain('The phone view ended because Chrome\'s bar \\"RAT started debugging this browser\\" was closed.');
+        expect(html).toContain('If the bar\n          is closed, the phone view ends and the page is not saved.');
+    });
+});

@@ -6,7 +6,7 @@
     "phoneVersionOf": "google_images_not_personalized",
     "author": "RAT System",
     "version": "1.0",
-    "description": "Prototype: Google image search as a phone sees it."
+    "description": "Google image search as a phone sees it."
   },
   "device": {
     "type": "mobile",

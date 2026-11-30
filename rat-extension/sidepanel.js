@@ -1685,7 +1685,7 @@ function setupEngineChooser(prefix) {
         desktopBox.disabled = onlyPhone;
         if (onlyPhone) phoneBox.checked = true;
         else if (!phoneId) desktopBox.checked = true;
-        note.textContent = phoneBox.disabled ? 'no phone version' : (phoneBox.checked ? 'prototype; keep the debugging bar open' : '');
+        note.textContent = phoneBox.disabled ? 'no phone version' : '';
         const id = phoneBox.checked && phoneId ? phoneId : base.value;
         if (hidden.value !== id) {
             hidden.value = id;

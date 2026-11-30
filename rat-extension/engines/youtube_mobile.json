@@ -6,7 +6,7 @@
     "phoneVersionOf": "youtube_search",
     "author": "RAT System",
     "version": "1.0",
-    "description": "Prototype: YouTube search as a phone sees it (m.youtube.com). Videos; Shorts are left out as on the desktop."
+    "description": "YouTube search as a phone sees it (m.youtube.com). Videos; Shorts are left out as on the desktop."
   },
   "device": {
     "type": "mobile",

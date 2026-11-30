@@ -6,7 +6,7 @@
     "phoneVersionOf": "google_not_personalized",
     "author": "RAT System",
     "version": "1.0",
-    "description": "Prototype: Google Search as a phone sees it, without personalization (peek_pws=0)."
+    "description": "Google Search as a phone sees it, without personalization (peek_pws=0)."
   },
   "device": {
     "type": "mobile",

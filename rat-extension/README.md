@@ -64,18 +64,18 @@ any studies; *Help → Show the tour again* repeats it.
 * **Limit**: target number of results or pages per task.
 * **Delays**: min/max seconds between requests (this is the median range for the lognormal pacing).
 * **Proxies**: tick "Use proxies" and paste one proxy per line.
-* **Google (mobile)** (prototype): Google Search as an Android phone sees it (412 px wide, touch, phone user agent
+* **Google (mobile)**: Google Search as an Android phone sees it (412 px wide, touch, phone user agent
   and client hints). The tab is set up as a phone before Google is opened, so Google sends its mobile result page;
   screenshots are phone-sized. Keep Chrome's bar "RAT started debugging this browser" open: closing it ends the
   phone view, and the page is then not saved. Google shows no "next" button on phones, so further pages are
   loaded by their address (`start=10`, `20`, ...). The export marks these pages with `device` = `mobile`.
-* **Bing (mobile)** (prototype, 2.5.2): Bing Search as the same Android phone sees it. Organic results, the AI
+* **Bing (mobile)** (2.5.2): Bing Search as the same Android phone sees it. Organic results, the AI
   answer with its sources, ads and videos follow Bing's mobile page. Bing ignores a scripted click on its "next"
   link on phones, so the extension opens the link's address (`first=9`, `19`, ... as Bing sets them).
 * **Choosing a phone engine** (2.6.0): the engine list shows each search engine once, grouped into web search,
   image search and video; below it, **Desktop** or **Phone** picks the version. A phone engine names its desktop
   engine in `engine.phoneVersionOf`; custom engines without a phone version can only be used as desktop engines.
-* **More phone engines** (prototypes, 2.6.0): every search engine has a phone version now: Google (not
+* **More phone engines** (2.6.0): every search engine has a phone version now: Google (not
   personalized, mobile), DuckDuckGo (mobile), YouTube (mobile), Bing Images (mobile) and Google Images (mobile,
   also not personalized). DuckDuckGo and Bing Images use the same markup on phones as on the desktop; YouTube's
   phone site (m.youtube.com) has its own rules, and its video links are saved as `www.youtube.com` addresses, so
@@ -189,9 +189,9 @@ volume/profile directory or use Backup All.
 * The extension cannot be validated against live Google/Bing behaviour automatically; captcha rates depend on IP quality, query volume and region. Datacenter proxies are flagged far more often than residential ones.
 * Typed search and trusted input have only been tested against a local mock server, not against live search engines.
 * There is no remote coordinator/worker mode; each browser runs its own studies.
-* Google (mobile) is a prototype: its rules were written against the mobile Google page of November 2026 and only
+* Google (mobile): its rules were written against the mobile Google page of November 2026 and only
   organic results are adapted; AI overviews, videos and ads use the desktop rules and may be missed.
-* Bing (mobile) and the other phone engines are prototypes too: their rules were checked against the mobile pages
+* Bing (mobile) and the other phone engines: their rules were checked against the mobile pages
   of November 2026 (German queries).
 * No bandwidth/volume counter for metered residential proxies (the request budget per IP counts requests, not bytes).
 * A study set to run only in certain hours ("active hours") is not implemented.

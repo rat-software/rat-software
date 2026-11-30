@@ -6,7 +6,7 @@
     "phoneVersionOf": "bing_images",
     "author": "RAT System",
     "version": "1.0",
-    "description": "Prototype: Bing image search as a phone sees it. Same rules as the desktop page."
+    "description": "Bing image search as a phone sees it. Same rules as the desktop page."
   },
   "device": {
     "type": "mobile",

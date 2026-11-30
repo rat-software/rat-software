@@ -6,7 +6,7 @@
     "phoneVersionOf": "google",
     "author": "RAT System",
     "version": "1.0",
-    "description": "Prototype: Google Search as a phone sees it (Android phone, 412 px). Organic results, AI overview and ads; more pages by URL."
+    "description": "Google Search as a phone sees it (Android phone, 412 px). Organic results, AI overview and ads; more pages by URL."
   },
   "device": {
     "type": "mobile",
