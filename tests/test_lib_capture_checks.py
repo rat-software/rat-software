@@ -92,6 +92,15 @@ class TestUsedByTheScraper(unittest.TestCase):
         src = self._read('sources', 'libs', 'lib_sources.py')
         self.assertIn('"chromium_arg": "--mute-audio,--autoplay-policy=user-gesture-required"', src)
 
+    def test_lost_window_during_the_screenshot_is_a_warning(self):
+        # Chrome losing its window is handled by loading the page once more (3 of 67 pages in a local test, all
+        # saved): no red ERROR for it, the exception goes on to that retry
+        src = self._read('sources', 'libs', 'lib_sources.py')
+        self.assertIn('rat_log.warning("Browser window lost while taking the screenshot; the page is loaded once more")', src)
+        part = src[src.index('def take_screenshot'):src.index('def _evaluate_content_quality')]
+        handler = part[part.index('if is_lost_window_error(e) or'):]
+        self.assertLess(handler.index('raise'), handler.index('rat_log.error(f"Error in take_screenshot'))
+
     def test_block_pages_are_given_up_at_once(self):
         src = self._read('sources', 'sources_scraper.py')
         self.assertIn("if progress == -1 and result_dict.get('blocked'):", src)

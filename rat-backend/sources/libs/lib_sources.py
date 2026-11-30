@@ -1351,6 +1351,8 @@ class Sources:
                     rat_log.info(f"Opened {opened} inner scroll area(s) for the full-page screenshot")
                     time.sleep(1)
             except Exception as e:
+                if is_lost_window_error(e) or 'invalid session id' in str(e).lower():
+                    raise                       # handled below (the page is loaded once more)
                 rat_log.warning(f"Could not open inner scroll areas: {e}")
 
             # Dynamic Altitude Measurement
@@ -1385,6 +1387,11 @@ class Sources:
 
             
         except Exception as e:
+            if is_lost_window_error(e) or 'invalid session id' in str(e).lower():
+                # Chrome lost its window: save_code() loads the page once more with a fresh browser (and logs
+                # whether that worked), so this is no error of its own (3 of 67 pages in a local test, all saved)
+                rat_log.warning("Browser window lost while taking the screenshot; the page is loaded once more")
+                raise
             rat_log.error(f"Error in take_screenshot: {e}")
             driver.save_screenshot(temp_png)
 
