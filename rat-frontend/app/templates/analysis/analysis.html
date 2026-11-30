@@ -10,6 +10,49 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/wordcloud2.js/1.2.2/wordcloud2.min.js"></script>
 {% endblock %}
 
+{# Top domains: one table; with results of both devices a tab per device (views/analysis_func.py by_device) #}
+{% macro domain_table(items, with_position) %}
+          <table class="table table-striped table-borderless table-sm rat-datatable" style="table-layout: fixed;">
+            <thead class="table-light">
+              <tr><th style="width: 55%;">Domain</th><th style="width: 15%;">Count</th><th style="width: 15%;">Share</th>{% if with_position %}<th style="width: 15%;">Avg. Pos</th>{% endif %}</tr>
+            </thead>
+            <tbody>
+              {% for item in items %}
+              <tr>
+                <td class="text-truncate" title="{{ item.domain }}">{{ item.domain }}</td>
+                <td>{{ item.count }}</td>
+                <td data-sort="{{ item.percentage }}">{{ item.percentage | round(1) }}%</td>
+                {% if with_position %}<td data-sort="{% if item.avg_position is not none %}{{ item.avg_position }}{% else %}999{% endif %}">{% if item.avg_position is not none %}{{ item.avg_position | round(1) }}{% else %}N/A{% endif %}</td>{% endif %}
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+{% endmacro %}
+{% macro domain_tabs(key, all_items, with_position) %}
+  {% set per = top_domains.by_device if top_domains and top_domains.by_device else none %}
+  {% if per %}
+          <ul class="nav nav-tabs small mb-2 rat-device-tabs" role="tablist">
+            {% for dev, label in [('all', 'All'), ('desktop', 'Desktop'), ('mobile', 'Phone')] %}
+            <li class="nav-item" role="presentation">
+              <button class="nav-link py-1 {% if loop.first %}active{% endif %}" data-bs-toggle="tab" type="button" role="tab"
+                      data-bs-target="#dom-{{ key }}-{{ dev }}">{{ label }}</button>
+            </li>
+            {% endfor %}
+          </ul>
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="dom-{{ key }}-all" role="tabpanel">{{ domain_table(all_items, with_position) }}</div>
+            {% for dev in ('desktop', 'mobile') %}
+            <div class="tab-pane fade" id="dom-{{ key }}-{{ dev }}" role="tabpanel">
+              {% set items = (per[dev] or {}).get(key) %}
+              {% if items %}{{ domain_table(items, with_position) }}{% else %}<p class="small text-muted mb-0">No results of this device.</p>{% endif %}
+            </div>
+            {% endfor %}
+          </div>
+  {% else %}
+{{ domain_table(all_items, with_position) }}
+  {% endif %}
+{% endmacro %}
+
 {% block content %}
 <h1 class="sr-only">RAT</h1>
 
@@ -429,21 +472,7 @@
             {{ help('analysis.domains') }}
         </div>
         <div class="py-2">
-          <table class="table table-striped table-borderless table-sm rat-datatable" style="table-layout: fixed;">
-            <thead class="table-light">
-              <tr><th style="width: 55%;">Domain</th><th style="width: 15%;">Count</th><th style="width: 15%;">Share</th><th style="width: 15%;">Avg. Pos</th></tr>
-            </thead>
-            <tbody>
-              {% for item in top_domains.standard_results %}
-              <tr>
-                <td class="text-truncate" title="{{ item.domain }}">{{ item.domain }}</td>
-                <td>{{ item.count }}</td>
-                <td data-sort="{{ item.percentage }}">{{ item.percentage | round(1) }}%</td>
-                <td data-sort="{% if item.avg_position is not none %}{{ item.avg_position }}{% else %}999{% endif %}">{% if item.avg_position is not none %}{{ item.avg_position | round(1) }}{% else %}N/A{% endif %}</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+{{ domain_tabs('standard_results', top_domains.standard_results, true) }}
           <div class="mt-4 pt-3 border-top">
             <p class="text-muted small fw-bold mb-2"><i class="fa-solid fa-chart-bar me-1"></i> Top 10 Overview</p>
             <canvas id="topDomainsChart"></canvas>
@@ -463,20 +492,7 @@
             {{ help('analysis.ai_domains') }}
         </div>
         <div class="py-2">
-          <table class="table table-striped table-borderless table-sm rat-datatable" style="table-layout: fixed;">
-            <thead class="table-light">
-              <tr><th style="width: 55%;">Domain</th><th style="width: 15%;">Count</th><th style="width: 15%;">Share</th></tr>
-            </thead>
-            <tbody>
-              {% for item in top_domains.ai_sources %}
-              <tr>
-                <td class="text-truncate" title="{{ item.domain }}">{{ item.domain }}</td>
-                <td>{{ item.count }}</td>
-                <td data-sort="{{ item.percentage }}">{{ item.percentage | round(1) }}%</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
+{{ domain_tabs('ai_sources', top_domains.ai_sources, false) }}
           <div class="mt-4 pt-3 border-top">
             <p class="text-muted small fw-bold mb-2"><i class="fa-solid fa-chart-bar me-1"></i> Top 10 Overview</p>
             <canvas id="topDomainsAiChart"></canvas>

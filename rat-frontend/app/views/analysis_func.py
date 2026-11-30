@@ -41,6 +41,25 @@ def classifier_rows_of_study(model, study_id):
           for column, target in paths],
     )
 
+DEVICE_LABELS = {'desktop': 'Desktop', 'mobile': 'Phone'}
+
+
+def study_devices(study):
+    """Devices of the searches the study's results come from (result, AI answer, AI source): {'desktop', 'mobile'}."""
+    found = set()
+    for model in (Result, ResultAi, ResultAiSource):
+        found |= {d or 'desktop' for (d,) in db.session.query(model.device).filter(model.study_id == study.id).distinct()}
+    return found
+
+
+def device_group(label, device, split):
+    """Group name of the dashboard: with the device when the study has results of both devices
+    ("Organic Results · Phone"). Chatbot answers and images have no device and keep their name."""
+    if not split or not device:
+        return label
+    return f"{label} · {DEVICE_LABELS.get(device, device)}"
+
+
 def get_result_stats(study):
     """
     Calculates scraping progress metrics and totals for all distinct source types.
@@ -70,6 +89,12 @@ def get_result_stats(study):
 
     if total_results_to_process > 0:
         result_stats["Organic Results"] = total_results_to_process
+        # results of desktop and phone searches (comparison studies): how many of each
+        by_device = dict(db.session.query(Result.device, func.count(Result.id))
+                         .filter(Result.study_id == study.id).group_by(Result.device).all())
+        if len(by_device) > 1:
+            result_stats["Organic Results (Desktop / Phone)"] = \
+                f"{by_device.get('desktop', 0)} / {by_device.get('mobile', 0)}"
 
         if not study.live_link_mode:
             processed_results_count = db.session.query(Result.id)\
@@ -216,6 +241,9 @@ def get_classifier_stats(study, use_limit=True):
     import json
     import re
     from collections import defaultdict
+    split = len(study_devices(study)) > 1
+    # device of the search the classified item comes from (chatbots and images: none)
+    device_col = func.coalesce(Result.device, ResultAiSource.device, ResultAi.device)
 
     def parse_llm_json(val):
         if not isinstance(val, str): return val
@@ -256,9 +284,10 @@ def get_classifier_stats(study, use_limit=True):
             
             stats_query = db.session.query(
                 source_type_case.label('source_type'),
+                device_col.label('device'),
                 ClassifierIndicator.indicator,
                 ClassifierIndicator.value,
-                func.count(target_id.distinct()) 
+                func.count(target_id.distinct())
             ).select_from(ClassifierIndicator) \
              .outerjoin(Result, ClassifierIndicator.result_id == Result.id) \
              .outerjoin(ResultAiSource, ClassifierIndicator.result_ai_source_id == ResultAiSource.id) \
@@ -268,10 +297,11 @@ def get_classifier_stats(study, use_limit=True):
              .filter(
                 ClassifierIndicator.classifier_id == classifier.id,
                 ClassifierIndicator.id.in_(classifier_rows_of_study(ClassifierIndicator, study.id))
-            ).group_by(source_type_case, ClassifierIndicator.indicator, ClassifierIndicator.value).all()
+            ).group_by(source_type_case, device_col, ClassifierIndicator.indicator, ClassifierIndicator.value).all()
 
             if stats_query:
-                for src_type, ind_name, val, count in stats_query:
+                for src_type, device, ind_name, val, count in stats_query:
+                    src_type = device_group(src_type, device, split)
                     clean_name = ind_name.replace("LLM_", "")
                     task_key = f"LLM: {clean_name}"
                     
@@ -304,8 +334,9 @@ def get_classifier_stats(study, use_limit=True):
             
             stats_query = db.session.query(
                 source_type_case.label('source_type'),
+                device_col.label('device'),
                 ClassifierResult.value,
-                func.count(target_id.distinct()) 
+                func.count(target_id.distinct())
             ).select_from(ClassifierResult) \
              .outerjoin(Result, ClassifierResult.result_id == Result.id) \
              .outerjoin(ResultAiSource, ClassifierResult.result_ai_source_id == ResultAiSource.id) \
@@ -315,11 +346,12 @@ def get_classifier_stats(study, use_limit=True):
              .filter(
                 ClassifierResult.classifier_id == classifier.id,
                 ClassifierResult.id.in_(classifier_rows_of_study(ClassifierResult, study.id))
-            ).group_by(source_type_case, ClassifierResult.value).all()
+            ).group_by(source_type_case, device_col, ClassifierResult.value).all()
 
             if stats_query:
                 task_key = classifier.display_name
-                for src_type, val, count in stats_query:
+                for src_type, device, val, count in stats_query:
+                    src_type = device_group(src_type, device, split)
                     if task_key not in all_classifier_stats:
                         all_classifier_stats[task_key] = {'is_json': False, 'source_types': defaultdict(lambda: {'raw_stats': {}})}
                         
@@ -345,14 +377,18 @@ def get_classifier_stats(study, use_limit=True):
         
     return default_to_regular(all_classifier_stats) if all_classifier_stats else None
 
-def get_top_main_domains(study, limit=10):
+def get_top_main_domains(study, limit=10, device=None, split=None):
     """
     Compiles visibility matrices highlighting domain presence across standard search and AI channels.
+    ``device``: only results of desktop or phone searches. Studies with results of both devices also get
+    ``by_device`` ({'desktop': {...}, 'mobile': {...}}, the same lists per device) for the tabs of the dashboard.
     """
     top_domains_data = {}
+    r_dev = [Result.device == device] if device else []
+    s_dev = [ResultAiSource.device == device] if device else []
 
     total_q = db.session.query(Result.id).filter(
-        Result.study_id == study.id, Result.main.isnot(None)
+        Result.study_id == study.id, Result.main.isnot(None), *r_dev
     )
     total_count = total_q.count()
 
@@ -363,7 +399,7 @@ def get_top_main_domains(study, limit=10):
             func.avg(Result.position).label('avg_pos')
         ).filter(
             Result.study_id == study.id,
-            Result.main.isnot(None)
+            Result.main.isnot(None), *r_dev
         ).group_by(Result.main).order_by(func.count(Result.id).desc())
 
         if limit:
@@ -380,7 +416,7 @@ def get_top_main_domains(study, limit=10):
         ]
 
     total_ai_sources_with_main = db.session.query(ResultAiSource.id).filter(
-        ResultAiSource.study_id == study.id, ResultAiSource.main.isnot(None)
+        ResultAiSource.study_id == study.id, ResultAiSource.main.isnot(None), *s_dev
     ).count()
 
     if total_ai_sources_with_main > 0:
@@ -390,7 +426,7 @@ def get_top_main_domains(study, limit=10):
             func.avg(ResultAiSource.position).label('avg_pos')
         ).filter(
             ResultAiSource.study_id == study.id,
-            ResultAiSource.main.isnot(None)
+            ResultAiSource.main.isnot(None), *s_dev
         ).group_by(ResultAiSource.main).order_by(func.count(ResultAiSource.id).desc())
         
         if limit:
@@ -407,6 +443,9 @@ def get_top_main_domains(study, limit=10):
             } for domain, count, avg_pos in top_ai_sources
         ]
 
+    if device is None and top_domains_data and (split if split is not None else len(study_devices(study)) > 1):
+        top_domains_data['by_device'] = {d: get_top_main_domains(study, limit, device=d) or {}
+                                         for d in ('desktop', 'mobile')}
     return top_domains_data if top_domains_data else None
 
 def get_answer_stats(study):
@@ -418,6 +457,8 @@ def get_answer_stats(study):
 
     all_question_stats = []
     questions = sorted(study.questions, key=lambda q: q.position)
+    split = len(study_devices(study)) > 1                  # results of both devices: answers per device
+    from ..models import Serp
     
     limit_val = int(study.result_count) if study.result_count else None
 
@@ -431,16 +472,20 @@ def get_answer_stats(study):
         }
         
         q_base = db.session.query(
-            Answer.value, 
-            ResultType.display, 
+            Answer.value,
+            ResultType.display,
             Result.position,
             Answer.result_id,
             Answer.result_ai_id,
             Answer.result_chatbot_id,
-            text("answer.result_serp")
+            text("answer.result_serp"),
+            func.coalesce(Result.device, ResultAi.device, ResultAiSource.device, Serp.device)
         ).select_from(Answer)\
          .outerjoin(ResultType, Answer.resulttype == ResultType.id)\
          .outerjoin(Result, Answer.result_id == Result.id)\
+         .outerjoin(ResultAi, Answer.result_ai_id == ResultAi.id)\
+         .outerjoin(ResultAiSource, Answer.result_ai_source_id == ResultAiSource.id)\
+         .outerjoin(Serp, Answer.result_serp_id == Serp.id)\
          .filter(
             Answer.study_id == study.id,
             Answer.question_id == question.id,
@@ -461,7 +506,7 @@ def get_answer_stats(study):
 
         grouped_data = {} 
 
-        for val, type_name, pos, r_id, ai_id, chat_id, serp_id in results:
+        for val, type_name, pos, r_id, ai_id, chat_id, serp_id, device in results:
             if limit_val and pos is not None and pos > limit_val:
                 continue 
             
@@ -476,6 +521,7 @@ def get_answer_stats(study):
             else:
                 t_name = "Organic Results"
                 
+            t_name = device_group(t_name, device, split)
             if t_name not in grouped_data:
                 grouped_data[t_name] = []
             
