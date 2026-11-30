@@ -563,13 +563,16 @@ if (!opts.skipInteractions && (config.behavior.aiExpandSelectors || config.behav
      * (e.g. "/s?tbm=map&...", "/maps/place/...") always points to the search
      * engine itself and is not a SERP element, so it is dropped (null).
      * Protocol-relative links ("//example.org/x") are external and kept as https.
+     * A web address needs a host with a dot: a missing link that the page wrote as text ("//null",
+     * "https://undefined/") is none (local test 2026-11-30: an AI source "https://null/" was saved).
      */
     function externalUrlOrNull(url) {
         if (!url || typeof url !== "string") return null;
         url = url.trim();
-        if (/^https?:\/\//i.test(url)) return url;
-        if (url.startsWith("//")) return "https:" + url;
-        return null;
+        if (url.startsWith("//")) url = "https:" + url;
+        if (!/^https?:\/\//i.test(url)) return null;
+        try { if (!new URL(url).hostname.includes(".")) return null; } catch (e) { return null; }
+        return url;
     }
 
     /** Split a selector list at top-level commas (keeps ":has(a, b)" and "[x='a,b']" intact). */

@@ -230,8 +230,14 @@ class SourcesScraper:
             # --- NEW: FAST FAIL FOR INVALID URLS ---
             # If the URL doesn't even start with http or https, it's impossible to scrape.
             safe_url = str(url).strip() if url else ""
-            if not safe_url.startswith(('http://', 'https://')):
-                msg = f"FAST FAIL: Invalid URL format (No HTTP/HTTPS): {safe_url[:80]}..."
+            # a web address needs a host with a dot: "https://null/" (a missing link written as text) is none
+            from urllib.parse import urlparse as _urlparse
+            try:
+                _host = _urlparse(safe_url).hostname or ''
+            except ValueError:
+                _host = ''
+            if not safe_url.startswith(('http://', 'https://')) or '.' not in _host:
+                msg = f"FAST FAIL: Invalid URL format (no web address): {safe_url[:80]}..."
                 rat_log.warning(f"🛑 {msg}")
                 
                 # Instantly mark as permanently dead (progress = -1, counter = 3)

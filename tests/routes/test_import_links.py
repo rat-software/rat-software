@@ -19,3 +19,10 @@ def test_engine_internal_links_are_left_out():
 def test_missing_scheme_gets_https():
     assert web_address('//cdn.example.org/x') == 'https://cdn.example.org/x'
     assert web_address('example.org/page') == 'https://example.org/page'
+
+
+def test_a_host_needs_a_dot():
+    """A missing link written as text ("//null", "https://null/") is no web page (DNS errors in the backend)."""
+    for value in ('https://null/', '//null', 'https://undefined/x', 'http://localhost/'):
+        assert web_address(value) == '', value
+    assert web_address('https://de.wikipedia.org/wiki/Kaffee') == 'https://de.wikipedia.org/wiki/Kaffee'

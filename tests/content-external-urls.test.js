@@ -38,6 +38,11 @@ describe('externalUrlOrNull (content.js)', () => {
     ['data:image/png;base64,AAA', null],
     ['', null],
     [null, null],
+    // a missing link written as text by the page (local test 2026-11-30: AI source "https://null/")
+    ['//null', null],
+    ['https://null/', null],
+    ['https://undefined/x', null],
+    ['http://localhost:8080/', null],
   ])('%p -> %p', (input, expected) => {
     expect(externalUrlOrNull(input)).toBe(expected);
   });

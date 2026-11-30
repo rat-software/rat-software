@@ -111,6 +111,11 @@ class TestUsedByTheScraper(unittest.TestCase):
         self.assertNotIn('error_codes += f"Screenshot timeout after', src)   # "timeout" made the scraper fail the page
         self.assertIn('status = "partial" if (blank or no_shot) else "complete"', src)
 
+    def test_addresses_without_a_real_host_fail_at_once(self):
+        # "https://null/" (a missing link written as text) made DNS errors on every attempt
+        src = self._read('sources', 'sources_scraper.py')
+        self.assertIn("if not safe_url.startswith(('http://', 'https://')) or '.' not in _host:", src)
+
     def test_block_pages_are_given_up_at_once(self):
         src = self._read('sources', 'sources_scraper.py')
         self.assertIn("if progress == -1 and result_dict.get('blocked'):", src)

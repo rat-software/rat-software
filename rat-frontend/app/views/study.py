@@ -220,13 +220,15 @@ def web_address(value):
     if value is None or (isinstance(value, float) and pd.isna(value)):
         return ""
     url = str(value).strip()
-    if re.match(r'https?://', url, re.I):
-        return url
     if url.startswith('//'):
-        return 'https:' + url
-    if not url or url[0] in '/?#' or ' ' in url or '.' not in url.split('/')[0]:
-        return ""
-    return 'https://' + url
+        url = 'https:' + url
+    elif not re.match(r'https?://', url, re.I):
+        if not url or url[0] in '/?#' or ' ' in url or '.' not in url.split('/')[0]:
+            return ""
+        url = 'https://' + url
+    # a host needs a dot: "https://null/" (a missing link written as text by the page) is no web page
+    host = urllib.parse.urlparse(url).hostname or ''
+    return url if '.' in host else ""
 
 
 def process_upload_file(study_id, filepath):
