@@ -211,6 +211,17 @@ def check_and_update_status(study):
 OWN_DATA_MARK = ' (own data)'
 
 
+def device_counts(study):
+    """Items per device of the search, {'serp' | 'organic' | 'ai' | 'ai_source': {'desktop': n, 'mobile': n}}, only
+    for a study with results of both devices (the collected data summary shows them); else {}."""
+    from sqlalchemy import func
+    out = {}
+    for key, model in (('serp', Serp), ('organic', Result), ('ai', ResultAi), ('ai_source', ResultAiSource)):
+        rows = db.session.query(model.device, func.count(model.id)).filter(model.study_id == study.id)             .group_by(model.device).all()
+        out[key] = {(d or 'desktop'): n for d, n in rows}
+    return out if {d for v in out.values() for d in v} >= {'desktop', 'mobile'} else {}
+
+
 def row_search_device(row, engine, has_column):
     """Device of the search a row comes from: the extension's column "device" (2.5+), else the engine name
     ("Google (mobile)"); own data without either is desktop. The result page is saved in this version
@@ -1045,6 +1056,7 @@ def study(id):
                            results=results, results_ai=results_ai, ai_source_count=ai_source_count,
                            results_image=results_image,  
                            results_chatbot=results_chatbot, results_serp=results_serp,
+                           device_counts=device_counts(study),
                            recent_queries=recent_queries, total_queries=total_queries, imported_engines=imported_engines,
                            answers=answers, max_answers=max_answers, a_pct=a_pct, 
                            upload_form=upload_form, settings_form=settings_form, base=request.url_root,

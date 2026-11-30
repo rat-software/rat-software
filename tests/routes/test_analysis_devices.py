@@ -88,3 +88,12 @@ def test_the_dashboard_shows_the_devices(app, auth_client, make_study):
     single = _two_devices(app, make_study, phone=False)
     page = auth_client.get(f'/{single}/analysis').get_data(as_text=True)
     assert 'rat-device-tabs' not in page and '· Phone' not in page
+
+
+def test_the_data_summary_counts_per_device(app, auth_client, make_study):
+    """Study page, "Collected Data Summary": with results of both devices each count has "(n desktop · m phone)"."""
+    sid = _two_devices(app, make_study)
+    page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
+    assert '<span id="results-count">4</span><span class="text-muted ms-1 rat-device-split">(2 desktop · 2 phone)</span>' in page
+    single = _two_devices(app, make_study, phone=False)
+    assert 'rat-device-split' not in auth_client.get(f'/study/{single}').get_data(as_text=True)

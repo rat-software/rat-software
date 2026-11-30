@@ -50,7 +50,8 @@ HELP = {
         'RAT saves a copy of each result page (screenshot and HTML) in the background. Participants can start '
         'once this is finished, unless you use Live Link mode.',
         'upload#pages-that-could-not-be-saved'),
-    'study.data_summary': ('What has been imported so far, by result type.', 'upload#check-the-preview'),
+    'study.data_summary': ('What has been imported so far, by result type; with results of desktop and phone '
+                           'searches also how many of each.', 'upload#check-the-preview'),
 
     # --- study page: human assessment -------------------------------------------------------------------
     'study.human_settings': (

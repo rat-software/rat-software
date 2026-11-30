@@ -358,12 +358,14 @@
                 Collected Data Summary
                 {{ help('study.data_summary') }}
               </h4>
+              {# studies with results of desktop and phone searches: how many of each (views/study.py device_counts) #}
+              {% macro device_split(key) %}{% set d = device_counts.get(key) if device_counts else none %}{% if d %}<span class="text-muted ms-1 rat-device-split">({{ d.get('desktop', 0) }} desktop · {{ d.get('mobile', 0) }} phone)</span>{% endif %}{% endmacro %}
               <div id="results-display" class="text-dark small d-flex flex-wrap gap-4">
                 {% if has_any_data %}
-                  {% if results_serp > 0 %}<div><i class="fa-solid fa-image text-secondary me-1"></i><b>SERPs: </b> <span id="results-serp-count">{{ results_serp }}</span></div>{% endif %}
-                  {% if results > 0 %}<div><i class="fa-solid fa-list text-secondary me-1"></i><b>Organic results: </b> <span id="results-count">{{ results }}</span></div>{% endif %}
-                  {% if results_ai > 0 %}<div><i class="fa-solid fa-robot text-secondary me-1"></i><b>AI Overviews: </b> <span id="results-ai-count">{{ results_ai }}</span></div>{% endif %}
-                  {% if ai_source_count > 0 %}<div><i class="fa-solid fa-link text-secondary me-1"></i><b>AI Sources: </b> <span id="ai-source-count">{{ ai_source_count }}</span></div>{% endif %}
+                  {% if results_serp > 0 %}<div><i class="fa-solid fa-image text-secondary me-1"></i><b>SERPs: </b> <span id="results-serp-count">{{ results_serp }}</span>{{ device_split('serp') }}</div>{% endif %}
+                  {% if results > 0 %}<div><i class="fa-solid fa-list text-secondary me-1"></i><b>Organic results: </b> <span id="results-count">{{ results }}</span>{{ device_split('organic') }}</div>{% endif %}
+                  {% if results_ai > 0 %}<div><i class="fa-solid fa-robot text-secondary me-1"></i><b>AI Overviews: </b> <span id="results-ai-count">{{ results_ai }}</span>{{ device_split('ai') }}</div>{% endif %}
+                  {% if ai_source_count > 0 %}<div><i class="fa-solid fa-link text-secondary me-1"></i><b>AI Sources: </b> <span id="ai-source-count">{{ ai_source_count }}</span>{{ device_split('ai_source') }}</div>{% endif %}
                   {% if results_chatbot > 0 %}<div><i class="fa-solid fa-message text-secondary me-1"></i><b>Chatbots: </b> <span id="results-chatbot-count">{{ results_chatbot }}</span></div>{% endif %}
                   {% if results_image > 0 %}<div><i class="fa-regular fa-images text-secondary me-1"></i><b>Images: </b> <span id="results-image-count">{{ results_image }}</span></div>{% endif %}
                 {% else %}
