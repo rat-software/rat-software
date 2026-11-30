@@ -186,8 +186,8 @@ def apply_answers(study, answers, dry_run=False):
         done.append('Task description for participants')
     if mode in ('human', 'hybrid'):
         view = answers.get('view')
-        study.live_link_mode = view == 'live' if view in ('live', 'saved') else ('ai_overview' in types
-                                                                                 and 'organic' not in types)
+        study.live_link_mode = mode == 'human' and (view == 'live' if view in ('live', 'saved') else
+                                                    ('ai_overview' in types and 'organic' not in types))
         if 'organic' in types:
             done.append('Web results are shown ' + ('live' if study.live_link_mode else 'as saved copies'))
         device = answers.get('device') if answers.get('device') in ('desktop', 'mobile', 'mixed') else 'desktop'
@@ -208,8 +208,8 @@ def apply_answers(study, answers, dry_run=False):
         if surveys in ('post', 'both'):
             study.post_survey_json = json.dumps(POST_SURVEY)
             done.append('Example post-survey (comments)')
-    if mode == 'algorithmic':
-        study.live_link_mode = False            # classifiers need saved pages
+    if mode in ('algorithmic', 'hybrid'):
+        study.live_link_mode = False            # classifiers need saved pages: Live Link only for human assessment
     if mode in ('algorithmic', 'hybrid'):
         done.append('Classifiers: choose them on the study page once your results are uploaded')
     source = 'own' if goal == 'experiment' else answers.get('data', 'extension')

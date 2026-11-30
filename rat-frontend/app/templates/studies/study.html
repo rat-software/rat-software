@@ -932,6 +932,20 @@
         
         <div id="collapseClassifiers" class="collapse show">
           <div class="card-body bg-light border-top p-4">
+            {# when RAT saves the result pages (no Live Link mode in these scenarios); the text follows the scenario #}
+            {% set has_clf = study.classifier or (study.llm_classifiers_json and study.llm_classifiers_json.strip() not in ('', '[]')) %}
+            <div class="alert {{ 'alert-info' if has_clf else 'alert-warning' }} small d-flex align-items-start mb-3" id="classifier-pages-note">
+              <i class="fa-solid fa-circle-info me-2 mt-1"></i>
+              <div>
+                <span data-rat-mode="algorithmic">RAT saves the result pages only once at least one classifier or LLM
+                  task is chosen and the settings are saved; then it saves the pages of the result types the chosen
+                  classifiers work on.</span>
+                <span data-rat-mode="hybrid">RAT saves the pages of the result types participants assess (step 1) and of
+                  those the chosen classifiers work on.</span>
+                Live Link mode is only available in "Human Assessment": classifiers need the saved pages.
+                {% if not has_clf %}<strong class="d-block mt-1">No classifier chosen yet.</strong>{% endif %}
+              </div>
+            </div>
             
             <!-- ADVANCED OPTIONS TOOLBAR (Inside Body) -->
             <div class="advanced-options-toolbar d-flex justify-content-between align-items-center shadow-sm">
@@ -1569,7 +1583,8 @@
     const item = document.getElementById('ready-pages');
     if (!item || item.dataset.done === '1') return;
     const where = item.querySelector('.rat-ready-where');
-    if (where) where.textContent = percent + '% saved or given up - or use Live Link mode';
+    const sel = document.getElementById('study-mode-selector');
+    if (where) where.textContent = percent + '% saved or given up' + (sel && sel.value === 'human' ? ' - or use Live Link mode' : '');
     if (percent < 100) return;
     item.dataset.done = '1';
     item.classList.add('text-muted');
@@ -1851,6 +1866,10 @@
 
         toggleSectionState(secStudyDesign, config.showHuman);
         toggleSectionState(secClassifiers, config.showClassifiers);
+        // the note on saved pages in the classifier card: the sentence of this scenario
+        document.querySelectorAll('#classifier-pages-note [data-rat-mode]').forEach(el => {
+            el.style.display = el.dataset.ratMode === selectedMode ? '' : 'none';
+        });
         toggleSectionState(secLaunch, config.showLaunch);
 
         const liveCard = document.getElementById('live-mode-banner-card');
@@ -1966,7 +1985,7 @@
         if (!isLiveModeActive && currentScrapingProgress < 100 && requiresScraping && studyTemplates[selectedMode].showHuman) {
             isLocked = true;
             warningsContainer.innerHTML += `
-                <div class="text-secondary fw-bold small mb-2"><i class="fa-solid fa-hourglass-half me-1"></i> <strong>Pages are still being saved:</strong> the invitation opens when RAT has saved all result pages (100%), or switch on Live Link mode.</div>`;
+                <div class="text-secondary fw-bold small mb-2"><i class="fa-solid fa-hourglass-half me-1"></i> <strong>Pages are still being saved:</strong> the invitation opens when RAT has saved all result pages (100%)${selectedMode === 'human' ? ', or switch on Live Link mode' : ''}.</div>`;
         }
 
         if (isLocked) {

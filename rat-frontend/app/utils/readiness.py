@@ -34,7 +34,8 @@ def readiness(study, has_data, pages_percent):
         from .collection import needed_page_types
         if not live and needed_page_types(study):
             items.append(('Wait until the result pages are saved', 'required', has_data and pages_percent >= 100,
-                          f'{pages_percent}% saved or given up - or use Live Link mode', 'upload#pages-that-could-not-be-saved',
+                          f'{pages_percent}% saved or given up' + (' - or use Live Link mode' if mode == 'human' else ''),
+                          'upload#pages-that-could-not-be-saved',
                           'progress-container'))
         items += [
             ('Write a consent text', 'recommended', _set(study.consent_text), 'Step 3', 'participants#consent', 'consent_text'),

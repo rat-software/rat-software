@@ -1111,16 +1111,17 @@ def update_study_settings(id):
         update_design = 'design' in sent or not sent          # not sent at all: page without markers
         update_classifiers = 'classifiers' in sent or not sent
         study.study_mode = request.form.get('study_mode', 'unselected')
-        if study.study_mode == 'algorithmic':
-            # classifiers need saved pages: no Live Link mode (its switch is hidden in this scenario and not sent, so
-            # a new study kept the default "on" and the backend never saved a page)
+        # Live Link mode only in "Human Assessment": classifiers need saved pages. Its switch is hidden in the other
+        # scenarios (in classification also not sent, so a new study kept the default "on" and nothing was saved).
+        no_live = study.study_mode in ('algorithmic', 'hybrid')
+        if no_live:
             study.live_link_mode = False
         key_encryption_failed = False
         llm_error = None
         if update_design:
             study.assessable_result_types_text = ",".join(form.assessment_result_types.data) if form.assessment_result_types.data else ""
         
-            study.live_link_mode = form.live_link_mode.data
+            study.live_link_mode = form.live_link_mode.data and not no_live
         
             if study.live_link_mode:
                 study.show_urls = True  

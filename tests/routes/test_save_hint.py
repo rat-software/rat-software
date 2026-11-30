@@ -160,3 +160,56 @@ def test_migration_switches_live_link_off_for_classification():
     text = open(path, encoding='utf-8').read()
     assert "down_revision = '0021_mobile_sources'" in text
     assert "UPDATE study SET live_link_mode = FALSE WHERE study_mode = 'algorithmic' AND live_link_mode" in text
+    assert "study_mode = 'hybrid' AND live_link_mode" in text and 'NOT EXISTS (SELECT 1 FROM answer' in text
+
+
+
+def test_no_live_link_in_hybrid_either(app, auth_client, study_with_open_results):
+    """Live Link mode only in "Human Assessment": hybrid studies keep saved pages also when the form says live."""
+    from app.models import Study
+    study_id, _ = study_with_open_results
+    r = auth_client.post(f'/study/{study_id}/update_settings',
+                         data={'study_mode': 'hybrid', 'sections_sent': ['design', 'classifiers'], 'live_link_mode': 'y'})
+    assert r.status_code in (200, 302)
+    db.session.expire_all()
+    with app.app_context():
+        assert db.session.get(Study, study_id).live_link_mode is False
+    r = auth_client.post(f'/study/{study_id}/update_settings',
+                         data={'study_mode': 'human', 'sections_sent': ['design'], 'live_link_mode': 'y'})
+    db.session.expire_all()
+    with app.app_context():
+        assert db.session.get(Study, study_id).live_link_mode is True          # human assessment may use it
+
+
+def test_classifier_card_says_when_pages_are_saved(app, auth_client, study_with_open_results):
+    from app.models import Study
+    study_id, _ = study_with_open_results
+    with app.app_context():
+        db.session.query(Study).filter_by(id=study_id).update({'study_mode': 'algorithmic', 'live_link_mode': False})
+        db.session.commit()
+    db.session.expire_all()
+    html = ' '.join(auth_client.get(f'/study/{study_id}').get_data(as_text=True).split())
+    note = html[html.index('id="classifier-pages-note"'):][:1500]
+    assert 'RAT saves the result pages only once at least one classifier or LLM task is chosen' in note
+    assert 'Live Link mode is only available in "Human Assessment"' in note
+    assert 'No classifier chosen yet.' in note and 'alert-warning' in html[html.index('id="classifier-pages-note"') - 80:
+                                                                            html.index('id="classifier-pages-note"')]
+
+
+def test_assistant_hybrid_study_has_no_live_link(app):
+    from app.models import Study
+    from app.utils import study_setup
+    with app.app_context():
+        study = Study(live_link_mode=True)
+        study_setup.apply_answers(study, {'goal': 'hybrid', 'view': 'live'}, dry_run=True)
+        assert study.study_mode == 'hybrid' and study.live_link_mode is False
+
+
+def test_live_link_is_offered_as_a_way_out_only_in_human_assessment(app):
+    from app.models import Study
+    from app.utils.readiness import readiness
+    with app.app_context():
+        for mode, offered in (('human', True), ('hybrid', False)):
+            study = Study(study_mode=mode, live_link_mode=False, assessable_result_types_text='organic')
+            item = next(i for i in readiness(study, True, 40) if i[0] == 'Wait until the result pages are saved')
+            assert ('or use Live Link mode' in item[3]) is offered, mode
