@@ -53,6 +53,17 @@ class TestScraperDevice(unittest.TestCase):
         phone_update = db.update_source.call_args_list[-1].args
         self.assertEqual((phone_update[0], phone_update[2]), (99, 1))   # saved, progress 1
 
+    def test_both_versions_of_a_phone_result_phone_first(self):
+        """page_device 'both' and a result of a phone search: the phone page is the main capture (classifiers read
+        it), the desktop page the second one."""
+        db = _make_db()
+        db.insert_source.return_value = (77,)
+        db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'mixed-mobile')], db=db)
+        self.assertEqual(devices(sources), ['mobile', 'desktop'])
+        self.assertEqual(db.get_source_check.call_args_list[0].args[-1], 'mobile')
+        self.assertEqual(db.insert_source.call_args.args[-1], 'desktop')
+        db.set_source_mobile.assert_called_once_with(1, 77)
+
     def test_failed_phone_capture_keeps_the_result(self):
         db = _make_db()
         db.insert_source.return_value = (99,)
@@ -173,7 +184,10 @@ class TestDatabase(unittest.TestCase):
             claimed = db.get_sources('w')
         self.assertEqual(claimed, [['result:1', 'https://a', 'Germany', 'de', 'mixed']])
         sql = cur.execute.call_args_list[1].args[0]
-        self.assertIn('s.device', sql)
+        # the version(s) to save follow study.page_device and the device of the search (since 0023_page_device)
+        self.assertIn("CASE COALESCE(s.page_device, 'search')", sql)
+        self.assertIn("WHEN 'both' THEN CASE WHEN r.device = 'mobile' THEN 'mixed-mobile' ELSE 'mixed' END", sql)
+        self.assertIn("ELSE COALESCE(ras.device, 'desktop') END AS device", sql)
 
     def test_phone_capture_is_linked(self):
         for composite, table in (('result:3', 'result_source'), ('result_ai_source:4', 'result_ai_source')):

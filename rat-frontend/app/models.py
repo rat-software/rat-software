@@ -398,6 +398,8 @@ class Result(db.Model):
 
     result_type_text = db.Column(db.String(50), nullable=True)
     engine_text = db.Column(db.String(100), nullable=True)
+    # device of the search this comes from: desktop / mobile (extension column "device", engine "... (mobile)")
+    device = db.Column(db.String(10), nullable=False, default='desktop', server_default='desktop')
 
     assignment_count = db.Column(db.Integer, default=0, nullable=True)
 
@@ -439,7 +441,9 @@ class ResultSource(db.Model):
     counter = db.Column(db.Integer, default=0, nullable=False)
 
     source = db.relationship("Source", foreign_keys=[source_id])
-    # studies made for both devices: the phone capture next to the desktop one
+    # studies that save both versions (page_device 'both'): the second capture, of the other device. The column
+    # kept its old name: the main capture is the version of the search device (a phone search: the phone page,
+    # and this is the desktop page). source.device tells which is which.
     source_mobile_id = db.Column('source_mobile', db.Integer, db.ForeignKey('source.id', ondelete='SET NULL'), nullable=True)
     source_mobile = db.relationship("Source", foreign_keys=[source_mobile_id])
 
@@ -625,7 +629,9 @@ class Study(db.Model):
     pre_survey_json = db.Column(db.Text, nullable=True)
     post_survey_json = db.Column(db.Text, nullable=True)
     is_example = db.Column(db.Boolean, default=False)        # the example study of a new account (not counted in statistics)
-    device = db.Column(db.String(10), nullable=False, default='desktop', server_default='desktop')  # desktop / mobile / mixed    
+    device = db.Column(db.String(10), nullable=False, default='desktop', server_default='desktop')  # desktop / mobile / mixed
+    # which version of the result pages is saved: search (the device of the search) / desktop / mobile / both
+    page_device = db.Column(db.String(10), nullable=False, default='search', server_default='search')    
     
 
 
@@ -701,6 +707,8 @@ class ResultAi(db.Model):
     sources = db.relationship('ResultAiSource', back_populates='result_ai', lazy='select')
     result_type_text = db.Column(db.String(50), nullable=True)
     engine_text = db.Column(db.String(100), nullable=True)
+    # device of the search this comes from: desktop / mobile (extension column "device", engine "... (mobile)")
+    device = db.Column(db.String(10), nullable=False, default='desktop', server_default='desktop')
     answers = db.relationship('Answer', back_populates='result_ai', lazy='select')
 
 
@@ -739,6 +747,8 @@ class ResultAiSource(db.Model):
     result_type_text = db.Column(db.String(50), nullable=True)
     engine_text = db.Column(db.String(100), nullable=True)
     source_type = db.Column(db.String(50), nullable=True, default='carousel')
+    # device of the search this comes from: desktop / mobile (extension column "device", engine "... (mobile)")
+    device = db.Column(db.String(10), nullable=False, default='desktop', server_default='desktop')
     answers = db.relationship('Answer', back_populates='result_ai_source', lazy='select')
 
 

@@ -423,6 +423,20 @@
           
           <div id="mode-description" class="p-3 bg-light border border-secondary rounded small text-dark fw-normal">
               </div>
+
+          {# which version of the result pages the backend saves; classifiers read it, participants see it #}
+          <div class="mt-3 d-flex flex-wrap align-items-center gap-2" id="page-device-setting">
+            <label class="form-label fw-bold text-dark mb-0" for="page_device">Saved result pages {{ help('study.page_device') }}</label>
+            {% set pd = study.page_device or 'search' %}
+            <select class="form-select form-select-sm w-auto border-secondary" id="page_device" name="page_device">
+              <option value="search" {{ 'selected' if pd == 'search' }}>Version of the search device (recommended)</option>
+              <option value="desktop" {{ 'selected' if pd == 'desktop' }}>Always the desktop version</option>
+              <option value="mobile" {{ 'selected' if pd == 'mobile' }}>Always the phone version</option>
+              <option value="both" {{ 'selected' if pd == 'both' }}>Both versions</option>
+            </select>
+            <span class="small text-muted">A result of a phone search ("Google (mobile)") is saved as a phone page, a
+              desktop result as a desktop page. Pages saved earlier keep their version.</span>
+          </div>
         </div>
       </div>
 

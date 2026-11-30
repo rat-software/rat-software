@@ -211,6 +211,20 @@ def check_and_update_status(study):
 OWN_DATA_MARK = ' (own data)'
 
 
+# versions of the result pages a study can save (study.page_device), see docs/study-setup.md#device
+PAGE_DEVICES = ('search', 'desktop', 'mobile', 'both')
+
+
+def row_search_device(row, engine, has_column):
+    """Device of the search a row comes from: the extension's column "device" (2.5+), else the engine name
+    ("Google (mobile)"); own data without either is desktop."""
+    if has_column:
+        value = str(row['device']).strip().lower() if pd.notna(row['device']) else ''
+        if value in ('mobile', 'desktop'):
+            return value
+    return 'mobile' if '(mobile)' in str(engine or '').lower() else 'desktop'
+
+
 def web_address(value):
     """
     The web address of an imported result, or "" if it is none. Older extension versions also exported links
@@ -370,6 +384,7 @@ def process_upload_file(study_id, filepath):
 
             serp_id = serp_cache[serp_key]
             res_type = str(row['type']).lower().strip()
+            row_device = row_search_device(row, engine_str, 'device' in df.columns)
             
             if res_type == 'organic':
                 url = web_address(row['url'])
@@ -380,7 +395,7 @@ def process_upload_file(study_id, filepath):
                     existing_res = db.session.query(Result).filter_by(study_id=study.id, query_id=query_id, position=rank, engine_text=engine_str).first()
                     if not existing_res:
                         norm_url = normalize_url(url)
-                        new_res = Result(study_id=study.id, query_id=query_id, serp_id=serp_id, url=url, normalized_url=norm_url, title=title, description=snippet, position=rank, created_at=datetime.now(), imported=True, result_type_text=res_type, engine_text=engine_str)
+                        new_res = Result(study_id=study.id, query_id=query_id, serp_id=serp_id, url=url, normalized_url=norm_url, title=title, description=snippet, position=rank, created_at=datetime.now(), imported=True, result_type_text=res_type, engine_text=engine_str, device=row_device)
                         db.session.add(new_res)
                         db.session.flush()
                         db.session.add(ResultSource(result_id=new_res.id, progress=0, counter=0))
@@ -394,7 +409,7 @@ def process_upload_file(study_id, filepath):
                     if not existing_ai:
                         # the extension's text keeps its layout; own texts may use Markdown
                         formatted_html = format_ai_text_to_html(ai_text) if is_zip else own_text_html(ai_text)
-                        new_ai = ResultAi(study_id=study.id, query_id=query_id, answer=ai_text, answer_html=formatted_html, created_at=datetime.now(), result_type_text=res_type, engine_text=engine_str)
+                        new_ai = ResultAi(study_id=study.id, query_id=query_id, answer=ai_text, answer_html=formatted_html, created_at=datetime.now(), result_type_text=res_type, engine_text=engine_str, device=row_device)
                         db.session.add(new_ai)
                         db.session.flush()
                         ai_parent_cache[f"{query_id}_{engine_str}"] = new_ai.id
@@ -415,7 +430,7 @@ def process_upload_file(study_id, filepath):
                             study_id=study.id, query_id=query_id, result_ai_id=parent_ai_id, 
                             url=url, title=title, main=main_domain, created_at=datetime.now(), 
                             progress=0, counter=0, result_type_text=res_type, engine_text=engine_str,
-                            source_type=source_type_val
+                            source_type=source_type_val, device=row_device
                         )
                         db.session.add(new_ai_source)
                         db.session.flush() 
@@ -1121,6 +1136,9 @@ def update_study_settings(id):
         update_design = 'design' in sent or not sent          # not sent at all: page without markers
         update_classifiers = 'classifiers' in sent or not sent
         study.study_mode = request.form.get('study_mode', 'unselected')
+        # which version of the result pages is saved, in every scenario (pages saved earlier keep theirs)
+        if request.form.get('page_device') in PAGE_DEVICES:
+            study.page_device = request.form['page_device']
         # Live Link mode only in "Human Assessment": classifiers need saved pages. Its switch is hidden in the other
         # scenarios (in classification also not sent, so a new study kept the default "on" and nothing was saved).
         no_live = study.study_mode in ('algorithmic', 'hybrid')

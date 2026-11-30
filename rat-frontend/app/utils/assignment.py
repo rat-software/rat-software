@@ -224,6 +224,14 @@ def _lock(model, item_id):
     return db.session.query(model).filter_by(id=item_id).with_for_update(skip_locked=True).first()
 
 
+def duplicates_per_device(study):
+    """True if the same address is a different page on desktop and phone for participants: the study saves every
+    page in the version of the search device (page_device 'search'). Then an answer is copied only between results
+    of the same device. Live websites, one version for all, or both versions (each participant sees the one that
+    fits the screen) show the same page, and answers are copied as before."""
+    return (getattr(study, 'page_device', None) or 'search') == 'search' and not study.live_link_mode
+
+
 def _copied_answers(study, participant, t, item):
     """Earlier answers of the participant for the same URL (duplicate filtering): {question id: (value, status)}."""
     if t.key == 'organic':
@@ -239,6 +247,8 @@ def _copied_answers(study, participant, t, item):
     same = select(t.model.id).where(t.model.study_id == study.id, column == url)
     if not study.global_duplicate_filtering:
         same = same.where(t.model.query_id == item.query_id)
+    if duplicates_per_device(study) and hasattr(t.model, 'device'):
+        same = same.where(t.model.device == (item.device or 'desktop'))
     fk = getattr(Answer, t.fk)
     earlier = db.session.query(Answer).filter(Answer.participant_id == participant.id, fk.in_(same), Answer.status.in_([1, 2])).all()
     return {a.question_id: (a.value, a.status) for a in earlier}

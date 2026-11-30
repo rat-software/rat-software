@@ -36,16 +36,35 @@ participants with a phone-sized screen get the quality hint "small screen".
 
 ### Saved pages on phones
 
-The backend saves the pages of the search results (and the pages an AI answer cites) for the device of the study:
+Which version of the result pages the backend saves (the pages of the search results and the pages an AI answer
+cites) is set under **Saved result pages**, next to the scenario at the top of the study page. It applies in every
+scenario:
 
-- **Desktop**: as a computer shows them (1280 px wide).
-- **Mobile**: as a phone shows them: 412 px wide, with touch and the user agent of an Android phone, so websites
-  send their mobile version.
-- **Both**: both versions. Participants on a screen narrower than 768 px see the phone version, all others the
-  desktop version. If the phone version of a page could not be saved, everyone sees the desktop version. Every
-  answer records the version the participant saw: column **Shown Version** in the export.
+- **Version of the search device** (recommended, the default of new studies): every page in the version of the
+  device it was found with. A result of a phone search (extension engine "Google (mobile)", column `device`) is
+  saved as a phone shows it: 412 px wide, with touch and the user agent of an Android phone, so websites send their
+  mobile version. A desktop result is saved as a computer shows it (1280 px wide). Classifiers read that version.
+- **Always the desktop version** / **Always the phone version**: one version for all results.
+- **Both versions**: both are saved, which takes twice as long. The version of the search device is the main
+  capture, and classifiers read it. Studies made for **Both** devices show participants on a screen narrower than
+  768 px the phone version and all others the desktop version; if one version could not be saved, everyone sees
+  the other. Every answer records the version the participant saw: column **Shown Version** in the export.
 
-Set the device before the pages are saved: pages saved earlier keep their version.
+Why this matters: the same address is often a different page on a phone (other layout, folded text, other ads
+and pop-ups). A result of a phone search judged or classified as a desktop page measures something else than what
+phone users saw.
+
+**Same address in desktop and phone results.** With duplicate filtering, an answer to a page is copied to other
+results with the same address. With "Version of the search device" this happens only between results of the same
+device, because the desktop and the phone page are different pages. With one version for all, both versions
+(each participant sees the one that fits the screen) or Live Link mode, answers are copied as before.
+
+**Export.** The columns **Search Device** (the device of the search) and **Page Version** (the version of the
+saved page, which classifiers read) are in the sheets of results, AI answers, AI sources and classifier results.
+
+Set this before the pages are saved: pages saved earlier keep their version. Studies made before this setting
+existed keep what they did: desktop studies save desktop pages, phone studies phone pages, studies for both
+devices both versions.
 
 ### Search results as a phone sees them
 

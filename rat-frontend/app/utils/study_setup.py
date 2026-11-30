@@ -46,12 +46,14 @@ STEPS = [
      'ask': 'On which device should participants take part?',
      'options': [
          {'value': 'desktop', 'label': 'Computer or tablet',
-          'hint': 'Saved pages are desktop pages. Participants on a phone are asked to use a larger screen.'},
+          'hint': 'Participants on a phone are asked to use a larger screen. Every result page is saved in the '
+                  'version of the device it was found with (desktop search: desktop page).'},
          {'value': 'mobile', 'label': 'Phone',
           'hint': 'For studies about mobile search. Result pages are saved as a phone shows them. '
                   'Collect the search results with a "(mobile)" engine of the extension, e.g. "Google (mobile)".'},
          {'value': 'mixed', 'label': 'Both', 'hint': 'Any device. Result pages are saved for desktop and phone; '
                                                      'every participant sees the version that fits the screen.'},
+         # page versions: "Both" saves both, the others the version of the device of the search (study.page_device)
      ]},
     {'id': 'view', 'when': {'goal': ['relevance', 'compare', 'hybrid', 'experiment', 'teaching']},
      'ask': 'When participants open a web result, what should they see?',
@@ -192,6 +194,7 @@ def apply_answers(study, answers, dry_run=False):
             done.append('Web results are shown ' + ('live' if study.live_link_mode else 'as saved copies'))
         device = answers.get('device') if answers.get('device') in ('desktop', 'mobile', 'mixed') else 'desktop'
         study.device = device
+        study.page_device = 'both' if device == 'mixed' else 'search'
         done.append({'desktop': 'Made for computers and tablets', 'mobile': 'Made for phones',
                      'mixed': 'Made for any device'}[device])
         whole = answers.get('grouping', 'whole') != 'single'

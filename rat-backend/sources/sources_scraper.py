@@ -169,19 +169,20 @@ class SourcesScraper:
                 return fallback
         return result
 
-    def capture_mobile_copy(self, result_id, url, proxy, country_proxy, country_code):
+    def capture_mobile_copy(self, result_id, url, proxy, country_proxy, country_code, device='mobile'):
         """
-        Studies made for both devices (study.device 'mixed'): after the desktop capture, save the page once
-        more as a phone sees it and link it to the result (source_mobile). A failed phone capture does not
-        change the result: participants on a phone then see the desktop capture.
+        Studies that save both versions (study.page_device 'both'): after the main capture (the version of the
+        device the result was found with), save the page once more for the other device and link it to the result
+        (column source_mobile, the second capture). A failed second capture does not change the result:
+        participants then see the main capture.
         """
-        existing = self.db.get_source_check(url, country_proxy, 'mobile')
+        existing = self.db.get_source_check(url, country_proxy, device)
         if existing:
             self.db.set_source_mobile(result_id, existing)
             return True
         created_at = datetime.now()
-        source_id = self.db.insert_source(url, 2, created_at, self.job_server, country_proxy, 'mobile')[0]
-        result = self.scrape_url(url, proxy, country_code, 300, False, device='mobile')
+        source_id = self.db.insert_source(url, 2, created_at, self.job_server, country_proxy, device)[0]
+        result = self.scrape_url(url, proxy, country_code, 300, False, device=device)
         ok = capture_ok(result)
         request = result.get('request') or {}
         try:
@@ -194,7 +195,7 @@ class SourcesScraper:
         status = capture.get('status', 'complete') if ok else ('blocked' if result.get('blocked') else 'failed')
         self.db.update_source_capture(source_id, capture.get('method', 'browser'), status)
         self.db.set_source_mobile(result_id, source_id)
-        rat_log.info(f"Phone capture {'saved' if ok else 'failed'} for {result_id}: {url[:80]}")
+        rat_log.info(f"{'Phone' if device == 'mobile' else 'Desktop'} copy {'saved' if ok else 'failed'} for {result_id}: {url[:80]}")
         return ok
 
     def scrape(self):
@@ -220,9 +221,10 @@ class SourcesScraper:
             url = source_to_scrape[1] 
             country_proxy = source_to_scrape[2] 
             country_code = source_to_scrape[3]
-            # device of the study: desktop / mobile / mixed (both: desktop capture, then a phone capture)
+            # which version(s) to save, from the study setting and the device of the search (lib_db.get_sources):
+            # desktop / mobile / mixed (desktop, then a phone copy) / mixed-mobile (phone, then a desktop copy)
             study_device = source_to_scrape[4] if len(source_to_scrape) > 4 else 'desktop'
-            device = 'mobile' if study_device == 'mobile' else 'desktop'
+            device = 'mobile' if study_device in ('mobile', 'mixed-mobile') else 'desktop'
             primary_ok = False
 
             is_image_task = isinstance(result_id, str) and result_id.startswith('result_image:') 
@@ -525,11 +527,12 @@ class SourcesScraper:
                         # BUGFIX for missing DB entry if generation crashes earlier
                         self.db.update_result_source_result(result_id, -1, counter, created_at)
 
-            if primary_ok and study_device == 'mixed' and not is_image_task:
+            if primary_ok and study_device in ('mixed', 'mixed-mobile') and not is_image_task:
+                other = 'desktop' if device == 'mobile' else 'mobile'
                 try:
-                    self.capture_mobile_copy(result_id, url, proxy, country_proxy, country_code)
+                    self.capture_mobile_copy(result_id, url, proxy, country_proxy, country_code, device=other)
                 except Exception as e:
-                    rat_log.error(f"Phone capture failed for {result_id}: {mask_credentials(str(e))}")
+                    rat_log.error(f"{other.capitalize()} copy failed for {result_id}: {mask_credentials(str(e))}")
 
 if __name__ == "__main__":
     """

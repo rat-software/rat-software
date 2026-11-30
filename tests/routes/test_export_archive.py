@@ -169,11 +169,12 @@ def test_capture_method_and_status_are_exported(app, study_with_pages):
         report = StudyReport(db.session.get(Study, study_with_pages))
         results = report.search_results()
         ai = report.ai_sources()
-    assert results.columns[-2:].tolist() == ['Capture Method', 'Capture Status']
+    # followed by the version of the saved page (desktop / mobile)
+    assert results.columns[-3:].tolist() == ['Capture Method', 'Capture Status', 'Page Version']
     by_position = results.set_index('Position')
     assert by_position.loc[1, 'Capture Status'] == 'partial' and by_position.loc[2, 'Capture Method'] == 'http'
     assert pd.isna(by_position.loc[3, 'Capture Status'])           # not scraped
-    assert ai.columns[-2:].tolist() == ['Capture Method', 'Capture Status']
+    assert ai.columns[-3:].tolist() == ['Capture Method', 'Capture Status', 'Page Version']
 
 
 def test_assessment_template_shows_partial_captures(app):

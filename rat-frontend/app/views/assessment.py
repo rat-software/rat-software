@@ -13,6 +13,7 @@ from .. import app, db, csrf
 from ..utils.access import study_access_required, study_id_of_serp
 from ..utils.participant_session import participant_required
 from ..utils import assignment
+from ..utils.assignment import duplicates_per_device
 from ..utils.i18n import set_language, tr
 from flask_security import login_required
 from ..models import Study, Participant, Answer, Question, Result, ResultAi, ResultChatbot, ResultSource, Serp, RangeStudy, Query, ResultType, ResultAiSource, ResultImage
@@ -184,19 +185,16 @@ def assessment(participant_id, study_id):
             all_duplicate_result_ids = set()
             
             if task_item.normalized_url:
-                if study.global_duplicate_filtering:
-                    duplicates = Result.query.filter(
-                        Result.study_id == study_id,
-                        Result.normalized_url == task_item.normalized_url, 
-                        Result.id != task_item.id
-                    ).all()
-                else:
-                    duplicates = Result.query.filter(
-                        Result.study_id == study_id,
-                        Result.query_id == task_item.query_id,
-                        Result.normalized_url == task_item.normalized_url, 
-                        Result.id != task_item.id
-                    ).all()
+                same = Result.query.filter(
+                    Result.study_id == study_id,
+                    Result.normalized_url == task_item.normalized_url,
+                    Result.id != task_item.id
+                )
+                if not study.global_duplicate_filtering:
+                    same = same.filter(Result.query_id == task_item.query_id)
+                if duplicates_per_device(study):          # a phone page and a desktop page are not the same page
+                    same = same.filter(Result.device == (task_item.device or 'desktop'))
+                duplicates = same.all()
                     
                 all_duplicate_result_ids = {d.id for d in duplicates}
                 
@@ -252,10 +250,12 @@ def assessment(participant_id, study_id):
             # Identify duplicates for reactive submission/skipping
             all_duplicate_ids = set()
             if task_item.url:
-                if study.global_duplicate_filtering:
-                    duplicates = ResultAiSource.query.filter(ResultAiSource.study_id == study_id, ResultAiSource.url == task_item.url, ResultAiSource.id != task_item.id).all()
-                else:
-                    duplicates = ResultAiSource.query.filter(ResultAiSource.study_id == study_id, ResultAiSource.query_id == task_item.query_id, ResultAiSource.url == task_item.url, ResultAiSource.id != task_item.id).all()
+                same = ResultAiSource.query.filter(ResultAiSource.study_id == study_id, ResultAiSource.url == task_item.url, ResultAiSource.id != task_item.id)
+                if not study.global_duplicate_filtering:
+                    same = same.filter(ResultAiSource.query_id == task_item.query_id)
+                if duplicates_per_device(study):
+                    same = same.filter(ResultAiSource.device == (task_item.device or 'desktop'))
+                duplicates = same.all()
                 all_duplicate_ids = {d.id for d in duplicates}
 
             if task_item.progress != 1 and not study.assess_failed and not study.live_link_mode:
@@ -365,23 +365,26 @@ def assessment(participant_id, study_id):
 
 def page_captures(study, task_item, task_type):
     """
-    Saved page(s) of a search result or AI source, the main capture first. Studies made for both devices
-    also get the phone capture when there is one: the assessment page shows the one that fits the screen
-    (phone below 768 px) and the answer records which one was seen (shown_device).
+    Saved page(s) of a search result or AI source. Studies made for both devices that save both versions also get
+    the second capture: the assessment page shows the one that fits the screen (phone below 768 px) and the answer
+    records which one was seen (shown_device). The main capture is the version of the search device (a phone
+    search: the phone page), so the desktop capture is put first when there are two.
     """
     if task_type == 'result':
         link = task_item.source_associations[0] if task_item.source_associations else None
-        main, phone = (link.source, link.source_mobile) if link else (None, None)
+        main, other = (link.source, link.source_mobile) if link else (None, None)
     elif task_type == 'result_ai_source':
-        main, phone = task_item.source, task_item.source_mobile
+        main, other = task_item.source, task_item.source_mobile
     else:
         return []
 
     def saved(source):
         return source is not None and source.progress == 1 and bool(source.file_path)
     captures = [main] if main is not None else []
-    if study.device == 'mixed' and saved(main) and saved(phone) and (main.device or 'desktop') != 'mobile':
-        captures.append(phone)
+    if (study.device == 'mixed' and saved(main) and saved(other)
+            and (main.device or 'desktop') != (other.device or 'desktop')):
+        captures.append(other)
+        captures.sort(key=lambda c: (c.device or 'desktop') == 'mobile')
     return captures
 
 

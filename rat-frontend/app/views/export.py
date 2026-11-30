@@ -548,34 +548,34 @@ class StudyReport:
             LEFT JOIN questiontype qt ON q.question_type = qt.id
         """
         blocks = [
-            f"""SELECT qry.id, qry.query, 'Search Result', r.engine_text, r.title, r.position, NULL, r.main, r.url, r.id,
+            f"""SELECT qry.id, qry.query, 'Search Result', r.engine_text, r.device, r.title, r.position, NULL, r.main, r.url, r.id,
                        {base_columns}
                 FROM answer a JOIN result r ON a.result = r.id LEFT JOIN query qry ON r.query = qry.id {common_joins}
                 WHERE a.study = :study_id AND a.result IS NOT NULL AND a.result_serp IS NULL""",
-            f"""SELECT NULL, NULL, COALESCE(a.result_type_text, 'SERP Result'), s.engine_text, 'SERP Layout', NULL,
+            f"""SELECT NULL, NULL, COALESCE(a.result_type_text, 'SERP Result'), s.engine_text, s.device, 'SERP Layout', NULL,
                        COALESCE(s.page, 1), NULL, NULL, s.id, {base_columns}
                 FROM answer a JOIN serp s ON a.result_serp = s.id {common_joins}
                 WHERE a.study = :study_id""",
-            f"""SELECT qry.id, qry.query, 'AI Overview', ra.engine_text, 'AI Answer', NULL, NULL, NULL, NULL, ra.id,
+            f"""SELECT qry.id, qry.query, 'AI Overview', ra.engine_text, ra.device, 'AI Answer', NULL, NULL, NULL, NULL, ra.id,
                        {base_columns}
                 FROM answer a JOIN result_ai ra ON a.result_ai = ra.id LEFT JOIN query qry ON ra.query = qry.id {common_joins}
                 WHERE a.study = :study_id""",
-            f"""SELECT qry.id, qry.query, 'Chatbot', rc.engine_text, 'Chatbot Answer', NULL, NULL, NULL, NULL, rc.id,
+            f"""SELECT qry.id, qry.query, 'Chatbot', rc.engine_text, NULL, 'Chatbot Answer', NULL, NULL, NULL, NULL, rc.id,
                        {base_columns}
                 FROM answer a JOIN result_chatbot rc ON a.result_chatbot = rc.id LEFT JOIN query qry ON rc.query = qry.id {common_joins}
                 WHERE a.study = :study_id""",
-            f"""SELECT qry.id, qry.query, 'Image Result', ri.engine_text, ri.title, ri.position, NULL, ri.source_name,
+            f"""SELECT qry.id, qry.query, 'Image Result', ri.engine_text, NULL, ri.title, ri.position, NULL, ri.source_name,
                        ri.source_url, ri.id, {base_columns}
                 FROM answer a JOIN result_image ri ON a.result_image = ri.id LEFT JOIN query qry ON ri.query = qry.id {common_joins}
                 WHERE a.study = :study_id""",
         ]
         # The first block names the columns for the whole UNION; column 10 is source_id, 12/13 the question position.
-        blocks[0] = blocks[0].replace("SELECT qry.id, qry.query, 'Search Result', r.engine_text, r.title, r.position, NULL, r.main, r.url, r.id,",
+        blocks[0] = blocks[0].replace("SELECT qry.id, qry.query, 'Search Result', r.engine_text, r.device, r.title, r.position, NULL, r.main, r.url, r.id,",
                                       "SELECT qry.id AS query_id, qry.query AS query_string, 'Search Result' AS source_type, "
-                                      "r.engine_text AS search_engine, r.title AS source_title, r.position AS source_position, "
+                                      "r.engine_text AS search_engine, r.device AS search_device, r.title AS source_title, r.position AS source_position, "
                                       "NULL AS serp_page, r.main AS source_domain, r.url AS source_url, r.id AS source_id,", 1)
         sql = f"SELECT * FROM ({' UNION ALL '.join(blocks)}) AS combined ORDER BY source_id, question_position"
-        labels = ['Query ID', 'Keyword (Query)', 'Source Type', 'Search Engine', 'Source Title', 'Source Position',
+        labels = ['Query ID', 'Keyword (Query)', 'Source Type', 'Search Engine', 'Search Device', 'Source Title', 'Source Position',
                   'SERP Page', 'Source Domain', 'Source URL', 'Source ID']
         if has_participants:
             labels += ['Participant Name', 'Panel ID', 'Participant Excluded']
@@ -607,30 +607,33 @@ class StudyReport:
 
     def search_results(self):
         sql = """
-            SELECT r.id, q.id, q.query, r.engine_text, r.title, r.description, r.url, r.main, r.position, r.ip, r.created_at,
+            SELECT r.id, q.id, q.query, r.engine_text, r.device, r.title, r.description, r.url, r.main, r.position, r.ip, r.created_at,
                    (SELECT src.capture_method FROM result_source rs JOIN source src ON src.id = rs.source
                      WHERE rs.result = r.id ORDER BY rs.id DESC LIMIT 1),
                    (SELECT src.capture_status FROM result_source rs JOIN source src ON src.id = rs.source
+                     WHERE rs.result = r.id ORDER BY rs.id DESC LIMIT 1),
+                   (SELECT src.device FROM result_source rs JOIN source src ON src.id = rs.source
                      WHERE rs.result = r.id ORDER BY rs.id DESC LIMIT 1)
             FROM result r LEFT JOIN query q ON r.query = q.id
             WHERE r.study = :study_id
             ORDER BY q.id, r.position
         """
-        labels = ['Result ID', 'Query ID', 'Keyword', 'Search Engine', 'Title', 'Description', 'URL', 'Main', 'Position', 'IP',
-                  'Timestamp', 'Capture Method', 'Capture Status']
+        # Search Device: the device of the search; Page Version: the version of the saved page (classifiers read it)
+        labels = ['Result ID', 'Query ID', 'Keyword', 'Search Engine', 'Search Device', 'Title', 'Description', 'URL', 'Main',
+                  'Position', 'IP', 'Timestamp', 'Capture Method', 'Capture Status', 'Page Version']
         return pd.DataFrame.from_records(self._rows(sql), columns=labels).drop_duplicates()
 
     def serp_results_master(self):
         rows = []
         query_map, serp_to_query = self.query_map, self.serp_to_query
         first_query = next(iter(query_map), None)
-        for s_id, page, created_at, engine_text in self._rows(
-                "SELECT id, page, created_at, engine_text FROM serp WHERE study = :study_id"):
+        for s_id, page, created_at, engine_text, device in self._rows(
+                "SELECT id, page, created_at, engine_text, device FROM serp WHERE study = :study_id"):
             q_id = serp_to_query.get(s_id, None)
             keyword = query_map.get(q_id, '') if q_id else ''
             if not q_id and first_query is not None:
                 q_id, keyword = first_query, query_map[first_query]
-            rows.append({'Query ID': q_id, 'Keyword': keyword, 'Search Engine': engine_text,
+            rows.append({'Query ID': q_id, 'Keyword': keyword, 'Search Engine': engine_text, 'Search Device': device,
                          'SERP Tracking ID': s_id, 'SERP Page': page, 'Timestamp': created_at})
         return pd.DataFrame(rows).drop_duplicates()
 
@@ -649,17 +652,24 @@ class StudyReport:
                 END AS source_type,
                 COALESCE(cr.result, cr.result_ai, cr.result_chatbot, cr.result_ai_source, cr.result_image) AS source_id,
                 COALESCE(r.url, ras.url, ri.source_url),
+                COALESCE(r.device, ra.device, ras.device),
+                COALESCE((SELECT src.device FROM result_source rs JOIN source src ON src.id = rs.source
+                           WHERE rs.result = r.id ORDER BY rs.id DESC LIMIT 1),
+                         (SELECT src.device FROM source src WHERE src.id = ras.source)),
                 cr.value, COALESCE(cr.version, '1'), cr.created_at
             FROM classifier_result cr
             JOIN rows ON rows.id = cr.id
             JOIN classifier c ON cr.classifier = c.id
             LEFT JOIN result r ON cr.result = r.id
+            LEFT JOIN result_ai ra ON cr.result_ai = ra.id
             LEFT JOIN result_ai_source ras ON cr.result_ai_source = ras.id
             LEFT JOIN result_image ri ON cr.result_image = ri.id
             ORDER BY c.display_name, source_type, source_id, cr.id
         """
+        # Page Version: the version of the saved page the classifier read (desktop / mobile)
         labels = ['Classifier Result ID', 'Classifier', 'Result ID', 'Result AI', 'Result Chatbot', 'Result AI Source',
-                  'Result Image', 'Source Type', 'Source ID', 'URL', 'Value', 'Score Version', 'Timestamp']
+                  'Result Image', 'Source Type', 'Source ID', 'URL', 'Search Device', 'Page Version', 'Value',
+                  'Score Version', 'Timestamp']
         df = pd.DataFrame.from_records(self._rows(sql), columns=labels).drop_duplicates()
         if df.empty:
             return df
@@ -701,11 +711,12 @@ class StudyReport:
 
     def ai_results(self):
         sql = """
-            SELECT ra.id, q.query, ra.engine_text, ra.answer, ra.created_at
+            SELECT ra.id, q.query, ra.engine_text, ra.device, ra.answer, ra.created_at
             FROM result_ai ra JOIN query q ON ra.query = q.id
             WHERE ra.study = :study_id ORDER BY ra.created_at
         """
-        return pd.DataFrame.from_records(self._rows(sql), columns=['AI Result ID', 'Keyword (Query)', 'Search Engine', 'Answer Text', 'Timestamp'])
+        return pd.DataFrame.from_records(self._rows(sql), columns=['AI Result ID', 'Keyword (Query)', 'Search Engine', 'Search Device',
+                                                                   'Answer Text', 'Timestamp'])
 
     def chatbot_results(self):
         sql = """
@@ -717,13 +728,14 @@ class StudyReport:
 
     def ai_sources(self):
         sql = """
-            SELECT ras.result_ai, ras.engine_text, ras.title, ras.description, ras.url, ras.position, ras.main,
-                   src.capture_method, src.capture_status
+            SELECT ras.result_ai, ras.engine_text, ras.device, ras.title, ras.description, ras.url, ras.position, ras.main,
+                   src.capture_method, src.capture_status, src.device
             FROM result_ai_source ras LEFT JOIN source src ON src.id = ras.source
             WHERE ras.study = :study_id ORDER BY ras.result_ai, ras.position
         """
-        return pd.DataFrame.from_records(self._rows(sql), columns=['AI Result ID', 'Search Engine', 'Title', 'Description', 'URL',
-                                                                   'Position', 'Main', 'Capture Method', 'Capture Status'])
+        return pd.DataFrame.from_records(self._rows(sql), columns=['AI Result ID', 'Search Engine', 'Search Device', 'Title', 'Description',
+                                                                   'URL', 'Position', 'Main', 'Capture Method', 'Capture Status',
+                                                                   'Page Version'])
 
     def image_results(self):
         sql = """
