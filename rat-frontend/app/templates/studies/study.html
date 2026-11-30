@@ -261,7 +261,17 @@
                     </div>
                 </div>
                 
-                {% if ((results or 0) + (results_ai or 0) + (ai_source_count or 0) + (results_image or 0)) > 0 and not study.live_link_mode and not needed_types %}
+                {# result types chosen that need no saved pages (e.g. only AI Overviews): nothing to wait for (before: the
+                   warning "No result pages are being saved yet ... choose result types", local test 2026-11-30) #}
+                {% set chosen_types = (study.assessable_result_types_text or '').strip() %}
+                {% set has_pageable = ((results or 0) + (results_ai or 0) + (ai_source_count or 0) + (results_image or 0)) > 0 %}
+                {% if has_pageable and not study.live_link_mode and not needed_types and chosen_types and study.study_mode == 'human' %}
+                <div class="alert alert-light border d-flex align-items-start mt-2 mb-0" id="pages-not-needed-note" role="status">
+                  <i class="fa-solid fa-circle-info me-2 mt-1"></i>
+                  <div>The result types participants assess need no saved pages (AI Overviews are shown as text), so
+                    participants can start at once. RAT saves pages only for web results, AI sources and images.</div>
+                </div>
+                {% elif has_pageable and not study.live_link_mode and not needed_types %}
                 <div class="alert alert-warning d-flex align-items-start mt-2 mb-0" id="pages-wait-note" role="status">
                   <i class="fa-solid fa-triangle-exclamation me-2 mt-1"></i>
                   <div>
@@ -288,7 +298,7 @@
                   </div>
                 </div>
                 {% endif %}
-                {% if save_deadline and not study.live_link_mode %}
+                {% if save_deadline and not study.live_link_mode and (needed_types or not chosen_types or study.study_mode != 'human') %}
                 {% set deadline, open_pages = save_deadline %}
                 <div class="small mt-2 {{ 'text-danger fw-bold' if deadline < now else 'text-muted' }}" id="save-deadline-note">
                   <i class="fa-regular fa-clock me-1"></i>

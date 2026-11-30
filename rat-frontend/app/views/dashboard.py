@@ -599,11 +599,11 @@ def export_statistics():
         def_ws.set_column('B:B', 45, wrap)
         def_ws.set_column('C:C', 110, wrap)
 
-        if not df_subs.empty:
-            df_subs.to_excel(writer, sheet_name='Newsletter List', index=False)
-            worksheet = writer.sheets['Newsletter List']
-            worksheet.set_column('A:A', 35) 
-            worksheet.set_column('B:B', 25)
+        # always written (also empty): "Column Definitions" describes it
+        df_subs.to_excel(writer, sheet_name='Newsletter List', index=False)
+        worksheet = writer.sheets['Newsletter List']
+        worksheet.set_column('A:A', 35)
+        worksheet.set_column('B:B', 25)
     
     response = make_response(output.getvalue())
     response.headers["Content-Disposition"] = "attachment; filename=rat_daily_analytics.xlsx"

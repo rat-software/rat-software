@@ -295,11 +295,13 @@ def process_upload_file(study_id, filepath):
             img_fn = row['screenshot_file'] if 'screenshot_file' in df.columns and pd.notna(row['screenshot_file']) else None
             html_fn = row['html_file'] if 'html_file' in df.columns and pd.notna(row['html_file']) else None
 
-            engine_str = f"{row['engine']}_{row['country']}_{row['lang']}".lower()
+            # engine, country and language; empty cells are left out (before: "nan_nan_nan (own data)")
+            engine_str = '_'.join(str(row.get(k)).strip() for k in ('engine', 'country', 'lang')
+                                  if pd.notna(row.get(k)) and str(row.get(k)).strip()).lower()
             if not is_zip:
                 # a CSV file is the researcher's own data (the extension delivers ZIP files): marked as such in the
                 # search engine column, so the export, the analysis and the methods record show it
-                engine_str += OWN_DATA_MARK
+                engine_str = (engine_str + OWN_DATA_MARK).strip()
             
             query_text = row['query']
             if query_text not in query_cache:
