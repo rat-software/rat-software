@@ -170,6 +170,15 @@ describe('adding with "Both" and the device in the lists', () => {
         expect(bg).toContain('device: taskDevice(t.config),');
     });
 
+    test('the metrics table names the device of every row', () => {
+        const variantLabel = new Function(`${source(js, 'deviceIcon')}\n${source(js, 'variantLabel')}; return variantLabel;`)();
+        expect(variantLabel('Google|de|de')).toBe('Google | 💻 desktop | de | de');
+        expect(variantLabel('Google (mobile)|de|de')).toBe('Google | 📱 phone | de | de');
+        expect(variantLabel('Bing (mobile)|us|en')).toBe('Bing | 📱 phone | us | en');
+        expect(js).toContain('<th>Engine | device | country | lang</th>');
+        expect(js).toContain('<td>${esc(variantLabel(k))}</td>');
+    });
+
     test('the status line and the log name the device of the current task', () => {
         const fns = new Function(`${source(bg, 'taskDevice')}\n${source(bg, 'taskEngineLabel')}; return { taskDevice, taskEngineLabel };`)();
         expect(fns.taskEngineLabel({ engineName: 'Google', device: 'desktop' })).toBe('Google, 💻 desktop');

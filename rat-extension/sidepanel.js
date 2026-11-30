@@ -1880,14 +1880,21 @@ function updateStatus(data) {
     if (data.limitType && document.activeElement !== limitTypeInput) limitTypeInput.value = data.limitType;
 }
 
+/** A row of the metrics table ("Google (mobile)|de|de"): "Google | 📱 phone | de | de". */
+function variantLabel(key) {
+    const [name, ...rest] = String(key).split('|');
+    const phone = deviceIcon({ engineName: name }) === "📱";
+    return [name.replace(/\s*\(mobile\)/i, ''), phone ? '📱 phone' : '💻 desktop', ...rest].join(' | ');
+}
+
 function renderMetrics(m) {
     const box = document.getElementById('metricsBox');
     if (!m) { box.innerHTML = ""; return; }
     let html = `📈 Pages: <b>${m.pages}</b> · Items: <b>${m.results}</b> · Empty pages: <b>${m.zeroPages}</b> · Captchas: <b>${m.captchas}</b> · IP rotations: <b>${m.rotations}</b>`;
     const keys = Object.keys(m.byVariant || {});
     if (keys.length > 1) {
-        html += `<table class="proxy-table" style="margin-top:4px"><tr><th>Engine | country | lang</th><th>Pages</th><th>Items</th><th>Empty</th><th>Captchas</th></tr>` +
-            keys.map(k => { const v = m.byVariant[k]; return `<tr><td>${esc(k.replace(/\|/g, ' | '))}</td><td>${v.pages}</td><td>${v.results}</td><td>${v.zeroPages}</td><td>${v.captchas}</td></tr>`; }).join("") + `</table>`;
+        html += `<table class="proxy-table" style="margin-top:4px"><tr><th>Engine | device | country | lang</th><th>Pages</th><th>Items</th><th>Empty</th><th>Captchas</th></tr>` +
+            keys.map(k => { const v = m.byVariant[k]; return `<tr><td>${esc(variantLabel(k))}</td><td>${v.pages}</td><td>${v.results}</td><td>${v.zeroPages}</td><td>${v.captchas}</td></tr>`; }).join("") + `</table>`;
     }
     box.innerHTML = html;
 }
