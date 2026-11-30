@@ -338,9 +338,9 @@
         ]
       },
       "inline_citations": {
-        "selector": "span.gs_cit_txt",
+        "selector": "span.gs_cit_txt, .md_citlink",
         "dataAttribute": "data-sups",
-        "wrapsText": true
+        "wrapsText": "span.gs_cit_txt"
       },
       "sources": [
         {

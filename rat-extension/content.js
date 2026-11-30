@@ -946,9 +946,13 @@ if (!opts.skipInteractions && (config.behavior.aiExpandSelectors || config.behav
                     }
                     
                     // a marker that wraps the cited sentence itself (Bing on phones: span.gs_cit_txt
-                    // data-sups="1,2"): the sentence belongs to the segment, the citation follows it
-                    if (inlineConfig.wrapsText) node.childNodes.forEach(child => walkDOM(child));
-                    currentCitations.push({ text: inlineConfig.wrapsText ? '' : citeText, url: externalUrlOrNull(url), uuid: uuid || null, isMedia: false });
+                    // data-sups="1,2"): the sentence belongs to the segment, the citation follows it.
+                    // wrapsText is true (every marker) or a selector (only those markers: Bing on phones
+                    // also shows the desktop answer, whose markers .md_citlink follow the sentence).
+                    const wraps = inlineConfig.wrapsText === true
+                        || (typeof inlineConfig.wrapsText === 'string' && node.matches(inlineConfig.wrapsText));
+                    if (wraps) node.childNodes.forEach(child => walkDOM(child));
+                    currentCitations.push({ text: wraps ? '' : citeText, url: externalUrlOrNull(url), uuid: uuid || null, isMedia: false });
                     return;
                 }
 

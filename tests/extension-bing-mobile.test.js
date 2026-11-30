@@ -35,7 +35,8 @@ describe('engine bing_mobile.json', () => {
         expect(s.ai_overview.container.startsWith('#b_genserp_container')).toBe(true);
         expect(s.ai_overview.text.selector.startsWith('#b_genserp_container .gs_text')).toBe(true);
         expect(s.ai_overview.text.uiElements).toContain('.gs_sm_cit');  // the number of sources, before segmenting
-        expect(s.ai_overview.inline_citations).toEqual({ selector: 'span.gs_cit_txt', dataAttribute: 'data-sups', wrapsText: true });
+        // local test 2026-11-30: Bing on phones also shows the desktop answer (markers .md_citlink after the sentence)
+        expect(s.ai_overview.inline_citations).toEqual({ selector: 'span.gs_cit_txt, .md_citlink', dataAttribute: 'data-sups', wrapsText: 'span.gs_cit_txt' });
         expect(s.ai_overview.sources[0].container).toContain('#b_genserp_container .gs_cit');
         expect(s.ai_overview.sources[0].title).toContain('.gs_cit_title_text');
     });
@@ -54,9 +55,12 @@ describe('engine bing_mobile.json', () => {
 
 describe('content.js options used by Bing (mobile)', () => {
     test('a citation marker that wraps its sentence keeps the sentence in the segment', () => {
-        const at = content.indexOf('if (inlineConfig.wrapsText) node.childNodes.forEach(child => walkDOM(child));');
+        const at = content.indexOf('if (wraps) node.childNodes.forEach(child => walkDOM(child));');
         expect(at).toBeGreaterThan(0);
-        expect(at).toBeLessThan(content.indexOf("currentCitations.push({ text: inlineConfig.wrapsText ? '' : citeText", at));
+        expect(at).toBeLessThan(content.indexOf("currentCitations.push({ text: wraps ? '' : citeText", at));
+        // true: every marker wraps; a selector: only the markers it names (the others follow their sentence)
+        expect(content).toContain("const wraps = inlineConfig.wrapsText === true");
+        expect(content).toContain("|| (typeof inlineConfig.wrapsText === 'string' && node.matches(inlineConfig.wrapsText));");
     });
 
     test('followHref opens the link instead of clicking it, only for web addresses', () => {
