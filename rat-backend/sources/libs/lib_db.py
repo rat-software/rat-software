@@ -367,29 +367,6 @@ class DB:
         finally:
             conn.close()
 
-    def set_source_mobile(self, result_id, source_id):
-        """
-        Studies that save both versions: link the second capture of a result (organic result or AI source), the
-        version of the other device, next to its main capture. Participants see the one that fits their screen.
-        """
-        fk_column, real_id = self._parse_id(result_id)
-        if fk_column == 'result':
-            sql = "UPDATE result_source SET source_mobile = %s WHERE result = %s"
-        elif fk_column == 'result_ai_source':
-            sql = "UPDATE result_ai_source SET source_mobile = %s WHERE id = %s"
-        else:
-            return
-        conn = self.connect_to_db()
-        cur = conn.cursor()
-        try:
-            cur.execute(sql, (source_id, real_id))
-            conn.commit()
-        except psycopg2.Error as e:
-            # database not migrated yet (frontend migration 0021): the desktop capture is enough
-            conn.rollback()
-            rat_log.warning(f"Could not link the phone capture of {result_id}: {e}")
-        finally:
-            conn.close()
 
     def replace_source_bin(self, source_id, bin):
         """
@@ -597,10 +574,7 @@ class DB:
                 -- 1. Organic results
                 SELECT 
                     'result:' || r.id AS composite_id, r.url, c.name AS country_name, c.code,
-                    CASE COALESCE(s.page_device, 'search')
-                        WHEN 'desktop' THEN 'desktop' WHEN 'mobile' THEN 'mobile'
-                        WHEN 'both' THEN CASE WHEN r.device = 'mobile' THEN 'mixed-mobile' ELSE 'mixed' END
-                        ELSE COALESCE(r.device, 'desktop') END AS device, s.created_at as study_date,
+                    COALESCE(r.device, 'desktop') AS device, s.created_at as study_date,
                     ROW_NUMBER() OVER(PARTITION BY r.study ORDER BY r.id ASC) as rank_within_study
                 FROM result r 
                 JOIN study s ON r.study = s.id 
@@ -619,10 +593,7 @@ class DB:
                 -- 2. AI Sources
                 SELECT 
                     'result_ai_source:' || ras.id AS composite_id, ras.url, c.name AS country_name, c.code,
-                    CASE COALESCE(s.page_device, 'search')
-                        WHEN 'desktop' THEN 'desktop' WHEN 'mobile' THEN 'mobile'
-                        WHEN 'both' THEN CASE WHEN ras.device = 'mobile' THEN 'mixed-mobile' ELSE 'mixed' END
-                        ELSE COALESCE(ras.device, 'desktop') END AS device, s.created_at as study_date,
+                    COALESCE(ras.device, 'desktop') AS device, s.created_at as study_date,
                     ROW_NUMBER() OVER(PARTITION BY ras.study ORDER BY ras.id ASC) as rank_within_study
                 FROM result_ai_source ras
                 JOIN study s ON ras.study = s.id
@@ -666,8 +637,7 @@ class DB:
             cur.execute(sql, {'days': self.save_pages_days})
             for row in cur.fetchall():
                 composite_id, url, country_name, code = row[:4]
-                # which version(s) to save (study.page_device and the device of the search the result comes
-                # from): desktop / mobile / mixed (desktop, then a phone copy) / mixed-mobile (phone, then desktop)
+                # the version to save: the device of the search the result was found with (desktop / mobile)
                 device = (row[4] if len(row) > 4 else None) or 'desktop'
                 if self._claim(cur, composite_id, claimed_at, job_server):
                     claimed.append([composite_id, url, country_name, code, device])

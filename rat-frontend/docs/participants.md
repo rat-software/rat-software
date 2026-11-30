@@ -59,12 +59,23 @@ Participants open the link, click **Start the study** and get their name and cod
 
 If you open your own link while signed in to RAT, you see a hint: starting there would sign you out. Use the [pretest](pretest.md) or open the link in a private browser window.
 
+## Phones
+
+Studies are made for a computer or tablet: on a phone neither the pages nor the questions can be shown well enough,
+and answers from phones would not be comparable. RAT checks the screen when someone opens the invitation link (the
+shorter side of the screen below 600 px counts as a phone; a narrow window on a laptop does not). On a phone the
+page says, in the study language, that the study is made for a computer or tablet, and offers the link to copy.
+Nobody is registered, so these visits do not count as participants. Results of phone searches are still possible:
+participants see the phone pages phone-sized on their computer.
+
 ## Panels such as Prolific
 
 Use the second link in the invitation dialog, under **For Prolific (or another panel)**. It adds `PROLIFIC_PID`, `STUDY_ID` and `SESSION_ID`.
 
 1. Copy the link and use it as the study URL in Prolific.
 2. Enter the Prolific completion URL as the [completion link](#completion-link).
+3. Allow only desktop devices in Prolific (screening for devices), so people on phones do not take the place
+   in the first place (see [Phones](#phones)).
 
 Panel participants go straight into the study; their panel ID is saved. Opening the link again continues where they stopped. For other panels, add the participant ID as `?pid=...` to the normal invitation link.
 

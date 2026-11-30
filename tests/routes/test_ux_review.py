@@ -53,10 +53,10 @@ def test_study_without_questions_takes_nobody(app, client, make_study):
     with app.app_context():
         db.session.query(Question).filter_by(study_id=sid).delete()
         db.session.commit()
-    page = client.get(f'/join/{sid}').get_data(as_text=True)
+    page = client.get(f'/join/{sid}?rat_screen=1280').get_data(as_text=True)
     assert 'This study is not open yet.' in page
     client.post(f'/join/{sid}', data={'new': 'y'})
-    client.get(f'/join/{sid}?PROLIFIC_PID=abc&STUDY_ID=x&SESSION_ID=y')
+    client.get(f'/join/{sid}?rat_screen=1280&PROLIFIC_PID=abc&STUDY_ID=x&SESSION_ID=y')
     assert _joined(app, sid) == []
     with app.app_context():
         assert db.session.query(Participant).filter_by(external_id='abc').count() == 0
@@ -64,12 +64,12 @@ def test_study_without_questions_takes_nobody(app, client, make_study):
 
 def test_study_without_result_types_takes_nobody(app, client, make_study):
     sid = make_study(queries=1, results=1, types='')
-    assert 'This study is not open yet.' in client.get(f'/join/{sid}').get_data(as_text=True)
+    assert 'This study is not open yet.' in client.get(f'/join/{sid}?rat_screen=1280').get_data(as_text=True)
 
 
 def test_study_whose_pages_are_not_saved_yet_takes_nobody(app, client, make_study):
     sid = make_study(queries=1, results=2, progress=lambda q, pos: 0)       # pages still waiting to be saved
-    assert 'This study is not open yet.' in client.get(f'/join/{sid}').get_data(as_text=True)
+    assert 'This study is not open yet.' in client.get(f'/join/{sid}?rat_screen=1280').get_data(as_text=True)
     client.post(f'/join/{sid}', data={'new': 'y'})
     assert _joined(app, sid) == []
 
@@ -79,7 +79,7 @@ def test_study_whose_pages_are_not_saved_yet_takes_nobody(app, client, make_stud
 def test_researcher_sees_a_hint_and_stays_signed_in(app, auth_client, make_study):
     sid = make_study(queries=1, results=1)
     _own(app, sid)
-    page = auth_client.get(f'/join/{sid}').get_data(as_text=True)
+    page = auth_client.get(f'/join/{sid}?rat_screen=1280').get_data(as_text=True)
     assert 'You are signed in as a researcher.' in page and f'/study/{sid}/pretest' in page
     assert auth_client.get(f'/study/{sid}').status_code == 200            # still signed in
     auth_client.post(f'/join/{sid}', data={'new': 'y'})                  # starting signs out
@@ -108,7 +108,7 @@ def test_consent_before_the_participant_is_stored(app, client, make_study):
 
 def test_panel_link_asks_for_consent_first(app, client, make_study):
     sid = make_study(queries=1, results=1, consent_text='Consent text.')
-    url = f'/join/{sid}?PROLIFIC_PID=p77&STUDY_ID=s&SESSION_ID=x'
+    url = f'/join/{sid}?rat_screen=1280&PROLIFIC_PID=p77&STUDY_ID=s&SESSION_ID=x'
     assert 'Consent text.' in client.get(url).get_data(as_text=True)
     with app.app_context():
         assert db.session.query(Participant).filter_by(external_id='p77').count() == 0
@@ -129,7 +129,7 @@ def test_login_ignores_capitals_and_spaces(app, client, make_study):
     with app.app_context():
         p = new_participant(sid, 1)
         name, code = p.name, p.password
-    page = client.get(f'/returning/{sid}').get_data(as_text=True)
+    page = client.get(f'/returning/{sid}?rat_screen=1280').get_data(as_text=True)
     assert 'autocapitalize="none"' in page and 'inputmode="numeric"' in page and 'for example user12' in page
     r = client.post(f'/returning/{sid}', data={'username': ' ' + name.upper() + ' ', 'password': str(code)})
     assert r.status_code == 302 and '/assessments/' in r.location
@@ -183,7 +183,7 @@ def test_participant_pages_use_the_title_and_a_slim_footer(app, client, auth_cli
     with app.app_context():
         assert db.session.get(Study, sid).participant_title == 'Suchmaschinen-Studie'
     visitor = app.test_client()
-    page = visitor.get(f'/join/{sid}').get_data(as_text=True)
+    page = visitor.get(f'/join/{sid}?rat_screen=1280').get_data(as_text=True)
     assert 'Suchmaschinen-Studie' in page and '<html lang="de">' in page
     assert 'Datenschutz' in page and 'Roadmap' not in page and 'github.com/rat-software' not in page
 
@@ -467,7 +467,7 @@ def test_collection_settings_reach_the_methods_record(app, make_study, tmp_path)
 def test_welcome_text_is_on_the_start_page(app, client, make_study):
     sid = make_study(queries=1, results=1, show_description_after_join=True,
                      participant_description='**Hello**, this study is about coffee.')
-    page = client.get(f'/join/{sid}').get_data(as_text=True)
+    page = client.get(f'/join/{sid}?rat_screen=1280').get_data(as_text=True)
     assert '<strong>Hello</strong>, this study is about coffee.' in page
     assert 'Welcome! In this study you rate search results.' not in page
     # who joined via the start page goes straight on: no second welcome page
@@ -480,7 +480,7 @@ def test_welcome_text_is_on_the_start_page(app, client, make_study):
 
 def test_panel_participants_still_see_the_welcome_text(app, client, make_study):
     sid = make_study(queries=1, results=1, show_description_after_join=True, participant_description='Panel hello.')
-    r = client.get(f'/join/{sid}?PROLIFIC_PID=w1&STUDY_ID=s&SESSION_ID=x')
+    r = client.get(f'/join/{sid}?rat_screen=1280&PROLIFIC_PID=w1&STUDY_ID=s&SESSION_ID=x')
     page = client.get(r.location).get_data(as_text=True)
     assert 'Panel hello.' in page and 'Welcome to the Study' in page
     with app.app_context():

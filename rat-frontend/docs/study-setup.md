@@ -22,49 +22,38 @@ a few questions with answer buttons and sets up the study from your answers:
 The assistant uses fixed rules, not an AI: the same answers always give the same setup. Before the study is made
 it shows a summary; **Change my last answer** goes back. All of it can be changed on the study page.
 
-## Device
+## Devices
 
-**Made for** (step 1 of the study page) says on which device participants should take part:
+There is nothing to set. RAT follows one rule:
 
-- **Desktop (computer or tablet)**, the default: participants on a phone see a request to use a larger screen
-  on the start page. They can still take part.
-- **Mobile (phone)** or **Both**: no request.
+- **Result pages are saved in the version of the device each result was found with.** In the extension every
+  search engine is collected for 💻 desktop or 📱 phone (see below); the export has a column `device`. A result of
+  a phone search ("Google (mobile)") is saved as a phone shows it: 412 px wide, with touch and the user agent of an
+  Android phone, so websites send their mobile version. A desktop result is saved as a computer shows it
+  (1280 px wide). Classifiers read this version, and participants see it.
+- **Participants take part on a computer or tablet.** Phone pages are shown phone-sized there, next to the
+  questions. Phones cannot take part: on a phone the start page says that the study is made for a computer or
+  tablet and offers the link to copy; nobody is registered (see [Participants](participants.md#phones)).
+
+For a comparison of desktop and phone results, collect with both devices in the extension (**💻+📱 Both** when
+you add a search engine). Every result keeps its device; the analysis can compare them by the export column
+**Search Device**.
+
+Why it matters: the same address is often another page on a phone (other layout, folded text, other ads and
+pop-ups). A result of a phone search assessed or classified as a desktop page would measure something else than
+what phone users saw.
+
+**Same address in desktop and phone results.** With duplicate filtering, an answer is copied to other results with
+the same address only if they come from the same device: the desktop page and the phone page are different
+pages. In Live Link mode participants open the live website on their own computer, and answers are copied as
+before.
+
+**Export.** **Search Device** (the device of the search) and **Page Version** (the version of the saved page) are in
+the sheets of results, AI answers, AI sources and classifier results.
 
 RAT saves the width of every participant's browser window with the first answer: on the
-[participant list](monitoring.md#screen-width), in the export and in the methods record. In desktop studies,
-participants with a phone-sized screen get the quality hint "small screen".
-
-### Saved pages on phones
-
-Which version of the result pages the backend saves (the pages of the search results and the pages an AI answer
-cites) is set under **Saved result pages**, next to the scenario at the top of the study page. It applies in every
-scenario:
-
-- **Version of the search device** (recommended, the default of new studies): every page in the version of the
-  device it was found with. A result of a phone search (extension engine "Google (mobile)", column `device`) is
-  saved as a phone shows it: 412 px wide, with touch and the user agent of an Android phone, so websites send their
-  mobile version. A desktop result is saved as a computer shows it (1280 px wide). Classifiers read that version.
-- **Always the desktop version** / **Always the phone version**: one version for all results.
-- **Both versions**: both are saved, which takes twice as long. The version of the search device is the main
-  capture, and classifiers read it. Studies made for **Both** devices show participants on a screen narrower than
-  768 px the phone version and all others the desktop version; if one version could not be saved, everyone sees
-  the other. Every answer records the version the participant saw: column **Shown Version** in the export.
-
-Why this matters: the same address is often a different page on a phone (other layout, folded text, other ads
-and pop-ups). A result of a phone search judged or classified as a desktop page measures something else than what
-phone users saw.
-
-**Same address in desktop and phone results.** With duplicate filtering, an answer to a page is copied to other
-results with the same address. With "Version of the search device" this happens only between results of the same
-device, because the desktop and the phone page are different pages. With one version for all, both versions
-(each participant sees the one that fits the screen) or Live Link mode, answers are copied as before.
-
-**Export.** The columns **Search Device** (the device of the search) and **Page Version** (the version of the
-saved page, which classifiers read) are in the sheets of results, AI answers, AI sources and classifier results.
-
-Set this before the pages are saved: pages saved earlier keep their version. Studies made before this setting
-existed keep what they did: desktop studies save desktop pages, phone studies phone pages, studies for both
-devices both versions.
+[participant list](monitoring.md#screen-width), in the export and in the methods record. Participants with a
+narrow window get the quality hint "small screen".
 
 ### Search results as a phone sees them
 

@@ -45,9 +45,9 @@ def test_translation_falls_back_to_english():
 
 def test_german_participant_pages(app, client, make_study):
     sid = make_study(queries=1, results=2, group_by_query=False, live_link_mode=True, participant_language='de')
-    join = client.get(f'/join/{sid}').get_data(as_text=True)
+    join = client.get(f'/join/{sid}?rat_screen=1280').get_data(as_text=True)
     assert 'In dieser Studie bewerten Sie Suchergebnisse' in join and 'value="Studie starten"' in join
-    login = client.get(f'/returning/{sid}').get_data(as_text=True)
+    login = client.get(f'/returning/{sid}?rat_screen=1280').get_data(as_text=True)
     assert 'Anmelden' in login and '>Name<' in login
     with app.app_context():
         pid = new_participant(sid, 1).id
@@ -236,7 +236,7 @@ def test_own_texts_on_the_participant_pages(app, client, auth_client, make_study
         assert s.participant_language == 'es' and json.loads(s.participant_texts) == json.loads(texts)
         pid = new_participant(sid, 1).id
     visitor = app.test_client()                          # the researcher stays logged in on auth_client
-    assert 'value="Comenzar"' in visitor.get(f'/join/{sid}').get_data(as_text=True)
+    assert 'value="Comenzar"' in visitor.get(f'/join/{sid}?rat_screen=1280').get_data(as_text=True)
     _as_participant(visitor, pid)
     page = visitor.get(f'/assessment/{pid}/{sid}', follow_redirects=True).get_data(as_text=True)
     assert 'Enviar ahora' in page and 'Saltar este resultado' in page and 'Resultado 1 de 2' in page

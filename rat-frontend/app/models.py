@@ -441,11 +441,6 @@ class ResultSource(db.Model):
     counter = db.Column(db.Integer, default=0, nullable=False)
 
     source = db.relationship("Source", foreign_keys=[source_id])
-    # studies that save both versions (page_device 'both'): the second capture, of the other device. The column
-    # kept its old name: the main capture is the version of the search device (a phone search: the phone page,
-    # and this is the desktop page). source.device tells which is which.
-    source_mobile_id = db.Column('source_mobile', db.Integer, db.ForeignKey('source.id', ondelete='SET NULL'), nullable=True)
-    source_mobile = db.relationship("Source", foreign_keys=[source_mobile_id])
 
 class ResultType(db.Model):
     __tablename__ = 'resulttype'
@@ -629,9 +624,6 @@ class Study(db.Model):
     pre_survey_json = db.Column(db.Text, nullable=True)
     post_survey_json = db.Column(db.Text, nullable=True)
     is_example = db.Column(db.Boolean, default=False)        # the example study of a new account (not counted in statistics)
-    device = db.Column(db.String(10), nullable=False, default='desktop', server_default='desktop')  # desktop / mobile / mixed
-    # which version of the result pages is saved: search (the device of the search) / desktop / mobile / both
-    page_device = db.Column(db.String(10), nullable=False, default='search', server_default='search')    
     
 
 
@@ -734,8 +726,6 @@ class ResultAiSource(db.Model):
     result_ai = db.relationship('ResultAi', back_populates='sources')
     source_id = db.Column('source', db.Integer, db.ForeignKey('source.id'))
     source = db.relationship('Source', foreign_keys=[source_id], backref=db.backref('result_ai_sources', lazy=True))
-    source_mobile_id = db.Column('source_mobile', db.Integer, db.ForeignKey('source.id', ondelete='SET NULL'), nullable=True)
-    source_mobile = db.relationship('Source', foreign_keys=[source_mobile_id])
     study_id = db.Column('study', db.Integer, db.ForeignKey('study.id', ondelete='CASCADE'), index=True)
     study = db.relationship('Study', backref=db.backref('result_ai_sources', lazy=True, cascade="all, delete-orphan"))
     scraper_id = db.Column('scraper', db.Integer, db.ForeignKey('scraper.id'))

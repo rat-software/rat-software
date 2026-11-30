@@ -580,17 +580,17 @@ class StudyReport:
         if has_participants:
             labels += ['Participant Name', 'Panel ID', 'Participant Excluded']
         labels += ['Question', 'Question Position', 'Question Type', 'Answer', 'Answer Value', 'Status Code',
-                   'Shown Version', 'Timestamp', '_question_id', '_display']
+                   '_shown', 'Timestamp', '_question_id', '_display']
         df = pd.DataFrame.from_records(self._rows(sql), columns=labels)
         df['Answer'] = [answer_label(self.option_labels, qid, display, value)
                         for qid, display, value in zip(df['_question_id'], df['_display'], df['Answer Value'])]
         df = df.drop(columns=['_question_id', '_display'])
         # "Page Shown": a saved copy of the web page or the live website (Live Link mode, or a page that could not be
         # saved with "Also assess results whose page could not be saved"); empty: no web page or not recorded
-        shown = df['Shown Version']
-        df.insert(df.columns.get_loc('Shown Version') + 1, 'Page Shown',
+        shown = df['_shown']
+        df.insert(df.columns.get_loc('_shown') + 1, 'Page Shown',
                   ['live website' if v == 'live' else ('saved copy' if v in ('desktop', 'mobile') else '') for v in shown])
-        df['Shown Version'] = [v if v in ('desktop', 'mobile') else None for v in shown]
+        df = df.drop(columns=['_shown'])
         return fill_serp_queries(df, self.serp_to_query, self.query_map)
 
     @property

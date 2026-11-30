@@ -1,6 +1,6 @@
 """
-Device of a study (desktop / mobile / both), screen width of participants, and own data: Excel files, chatbot
-answers and dialogues, Markdown in AI answers.
+Screen width of participants (phones cannot take part, see test_page_device.py), and own data: Excel files,
+chatbot answers and dialogues, Markdown in AI answers.
 """
 import io
 import json
@@ -14,23 +14,10 @@ from app.utils import study_setup
 
 from .test_assignment import make_study  # noqa: F401  (fixture)
 
-PHONE_TEXT = 'This study is made for a computer or tablet.'
+# --- screen width -------------------------------------------------------------------------------------------
 
 
-# --- device -----------------------------------------------------------------------------------------------
-
-def test_desktop_studies_ask_phone_users_for_a_larger_screen(app, client, make_study):
-    sid = make_study(queries=1, results=1, live_link_mode=True)
-    page = client.get(f'/join/{sid}').get_data(as_text=True)
-    assert PHONE_TEXT in page and 'rat-phone-only' in page          # only shown on phone-sized screens (CSS)
-    for device in ('mobile', 'mixed'):
-        with app.app_context():
-            db.session.get(Study, sid).device = device
-            db.session.commit()
-        assert PHONE_TEXT not in client.get(f'/join/{sid}').get_data(as_text=True)
-
-
-def test_screen_width_is_saved_once_and_flagged_in_desktop_studies(app, client, make_study):
+def test_screen_width_is_saved_once_and_flagged(app, client, make_study):
     sid = make_study(queries=1, results=2, group_by_query=False, live_link_mode=True)
     r = client.post(f'/join/{sid}', data={'new': 'y'})
     pid = int(r.location.rstrip('/').rsplit('/', 1)[1])
@@ -45,12 +32,10 @@ def test_screen_width_is_saved_once_and_flagged_in_desktop_studies(app, client, 
         from app.utils.quality import participant_quality
         study = db.session.get(Study, sid)
         assert 'small screen' in participant_quality(study)[0][pid]['flags']
-        study.device = 'mixed'
-        db.session.commit()
-        assert 'small screen' not in participant_quality(study)[0][pid]['flags']
         from app.utils.methods_record import methods_markdown
         record = methods_markdown(study)
-        assert 'Made for: desktop and mobile;' in record and '1 of them used a phone-sized screen' in record
+        assert 'Participants took part on a computer or tablet; phones were not admitted' in record
+        assert '1 of them used a phone-sized screen' in record
 
 
 def test_participants_page_shows_the_screen_width(app, auth_client, make_study):
@@ -66,10 +51,11 @@ def test_participants_page_shows_the_screen_width(app, auth_client, make_study):
     assert '375 px' in page and 'fa-mobile-screen' in page
 
 
-def test_assistant_sets_the_device():
-    done, _ = study_setup.preview({'goal': 'relevance', 'device': 'mobile'})
-    assert 'Made for phones' in done
-    assert 'device' in [s['id'] for s in study_setup.STEPS]
+def test_the_assistant_does_not_ask_for_a_device():
+    """One rule instead of a choice: pages follow the device of the search, participants use a computer or tablet."""
+    assert 'device' not in [s['id'] for s in study_setup.STEPS]
+    done, _ = study_setup.preview({'goal': 'relevance'})
+    assert not any('Made for' in d for d in done)
 
 
 # --- own data ------------------------------------------------------------------------------------------------

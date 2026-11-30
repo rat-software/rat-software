@@ -1,18 +1,16 @@
-"""Result pages in the version of the search device
+"""One version of every result page: the device of the search
 
-Before, study.device ("Made for": desktop / mobile / mixed) decided both which screen participants use and which
-version of every result page was saved: in a desktop study a result of a phone search ("Google (mobile)") got a
-desktop page, and classifiers read that. Now the two are separate:
+Before, study.device ("Made for": desktop / mobile / mixed) decided both the participants' device and the version of
+every saved result page; "mixed" saved two versions and showed the one that fits the screen. That could be set so
+that a result of a phone search was assessed and classified as a desktop page. Now there is one rule:
 
-study.page_device         which version of the result pages is saved:
-                          search  the version of the device the result was found with (new studies)
-                          desktop / mobile  always this version
-                          both    both versions; the one of the search device is the main capture (classifiers)
-result.device             device of the search the result comes from: desktop / mobile
-result_ai.device          (extension column "device", else an engine name with "(mobile)")
-result_ai_source.device
+- every result page is saved in the version of the device it was found with (the extension's 💻 / 📱):
+  result.device, result_ai.device, result_ai_source.device (from the extension's column "device", else an engine
+  name with "(mobile)"; backfilled here, also from serp.device)
+- participants take part on a computer or tablet; phones get a page with the link to copy (views/participant.py)
 
-Existing studies keep what they did: desktop -> desktop, mobile -> mobile, mixed -> both.
+Removed: study.device, the second capture (result_source.source_mobile, result_ai_source.source_mobile).
+answer.shown_device stays: it records whether a saved copy or the live website was on the screen.
 
 Revision ID: 0023_page_device
 Revises: 0022_classification_saved_pages
@@ -29,16 +27,19 @@ TABLES = ('result', 'result_ai', 'result_ai_source')
 
 
 def upgrade():
-    op.execute("ALTER TABLE study ADD COLUMN IF NOT EXISTS page_device VARCHAR(10) NOT NULL DEFAULT 'search'")
-    op.execute("UPDATE study SET page_device = CASE COALESCE(device, 'desktop') WHEN 'mobile' THEN 'mobile' "
-               "WHEN 'mixed' THEN 'both' ELSE 'desktop' END")
     for table in TABLES:
         op.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS device VARCHAR(10) NOT NULL DEFAULT 'desktop'")
         op.execute(f"UPDATE {table} SET device = 'mobile' WHERE engine_text ILIKE '%(mobile)%'")
     op.execute("UPDATE result SET device = 'mobile' FROM serp WHERE result.serp = serp.id AND serp.device = 'mobile'")
+    for table in ('result_source', 'result_ai_source'):
+        op.execute(f'ALTER TABLE {table} DROP COLUMN IF EXISTS source_mobile')
+    op.execute('ALTER TABLE study DROP COLUMN IF EXISTS device')
 
 
 def downgrade():
+    op.execute("ALTER TABLE study ADD COLUMN IF NOT EXISTS device VARCHAR(10) NOT NULL DEFAULT 'desktop'")
+    for table in ('result_source', 'result_ai_source'):
+        op.execute(f'ALTER TABLE {table} ADD COLUMN IF NOT EXISTS source_mobile INTEGER '
+                   f'REFERENCES source(id) ON DELETE SET NULL')
     for table in TABLES:
         op.execute(f'ALTER TABLE {table} DROP COLUMN IF EXISTS device')
-    op.execute('ALTER TABLE study DROP COLUMN IF EXISTS page_device')

@@ -364,28 +364,16 @@ def assessment(participant_id, study_id):
     return render_template('assessments/assessment.html', form=form, answers=answers_for_item, task_item=task_item, task_type=task_type, all=all_tasks_count, closed=closed_tasks_count, pct=pct, show_urls=study.show_urls, study=study, errors={}, submitted_data={}, query_info_text=query_info_text, new_query=new_query)
 
 def page_captures(study, task_item, task_type):
-    """
-    Saved page(s) of a search result or AI source. Studies made for both devices that save both versions also get
-    the second capture: the assessment page shows the one that fits the screen (phone below 768 px) and the answer
-    records which one was seen (shown_device). The main capture is the version of the search device (a phone
-    search: the phone page), so the desktop capture is put first when there are two.
-    """
+    """The saved page of a search result or AI source (one capture: the version of the device of the search; a
+    phone page is shown phone-sized). [] if there is none."""
     if task_type == 'result':
         link = task_item.source_associations[0] if task_item.source_associations else None
-        main, other = (link.source, link.source_mobile) if link else (None, None)
+        main = link.source if link else None
     elif task_type == 'result_ai_source':
-        main, other = task_item.source, task_item.source_mobile
+        main = task_item.source
     else:
         return []
-
-    def saved(source):
-        return source is not None and source.progress == 1 and bool(source.file_path)
-    captures = [main] if main is not None else []
-    if (study.device == 'mixed' and saved(main) and saved(other)
-            and (main.device or 'desktop') != (other.device or 'desktop')):
-        captures.append(other)
-        captures.sort(key=lambda c: (c.device or 'desktop') == 'mobile')
-    return captures
+    return [main] if main is not None else []
 
 
 @app.route('/serp_image/<int:id>')

@@ -163,7 +163,7 @@ HTTP_FALLBACK_HEADERS = {
 }
 
 
-# Phone the backend emulates for studies made for phones (study.device 'mobile' / 'mixed'):
+# Phone the backend emulates for the results of phone searches (result.device 'mobile'):
 # CSS size and pixel ratio of a common Android phone (Pixel 7 class). Pages see a phone: narrow
 # viewport, touch, a mobile user agent and the client hints (Sec-CH-UA-Mobile: ?1) Google and Bing look at.
 MOBILE_DEVICE = {'width': 412, 'height': 915, 'scale': 2, 'model': 'Pixel 7', 'android': '14'}

@@ -101,9 +101,11 @@ SPANISH = [
     'Aquí empieza una nueva consulta de búsqueda.',
     'Progreso',
     'Toque la imagen para ver la página a tamaño completo. En una pantalla más grande es más fácil de leer.',
-    'Este estudio está pensado para un ordenador o una tableta. Si puede, participe con una pantalla más grande.',
+    'Este estudio está pensado para un ordenador o una tableta. Abra este enlace allí para participar.',
     'Algunas preguntas antes de empezar',
     'Algunas preguntas para terminar',
+    'Copiar el enlace',
+    'Enlace copiado',
 ]
 
 FRENCH = [
@@ -203,9 +205,11 @@ FRENCH = [
     'Une nouvelle requête de recherche commence ici.',
     'Progression',
     "Touchez l'image pour voir la page en taille réelle. Sur un écran plus grand, elle est plus facile à lire.",
-    'Cette étude est conçue pour un ordinateur ou une tablette. Si possible, participez sur un écran plus grand.',
+    'Cette étude est conçue pour un ordinateur ou une tablette. Ouvrez ce lien sur l’un de ces appareils pour participer.',
     'Quelques questions avant de commencer',
     'Quelques questions pour terminer',
+    'Copier le lien',
+    'Lien copié',
 ]
 
 ITALIAN = [
@@ -305,9 +309,11 @@ ITALIAN = [
     'Qui inizia una nuova ricerca.',
     'Avanzamento',
     "Tocchi l'immagine per vedere la pagina a grandezza intera. Su uno schermo più grande è più facile da leggere.",
-    'Questo studio è pensato per un computer o un tablet. Se può, partecipi da uno schermo più grande.',
+    'Questo studio è pensato per un computer o un tablet. Apra questo link lì per partecipare.',
     'Alcune domande prima di iniziare',
     'Alcune domande per concludere',
+    'Copia il link',
+    'Link copiato',
 ]
 
 DUTCH = [
@@ -407,9 +413,11 @@ DUTCH = [
     'Hier begint een nieuwe zoekopdracht.',
     'Voortgang',
     'Tik op de afbeelding om de pagina op volledige grootte te zien. Op een groter scherm is die makkelijker te lezen.',
-    'Dit onderzoek is bedoeld voor een computer of tablet. Neem als het kan deel op een groter scherm.',
+    'Dit onderzoek is bedoeld voor een computer of tablet. Open deze link daar om deel te nemen.',
     'Een paar vragen vooraf',
     'Een paar vragen tot slot',
+    'Link kopiëren',
+    'Link gekopieerd',
 ]
 
 POLISH = [
@@ -509,7 +517,9 @@ POLISH = [
     'Tutaj zaczyna się nowe zapytanie.',
     'Postęp',
     'Dotknij obrazu, aby zobaczyć stronę w pełnym rozmiarze. Na większym ekranie łatwiej ją przeczytać.',
-    'To badanie jest przeznaczone na komputer lub tablet. Jeśli możesz, weź udział na większym ekranie.',
+    'To badanie jest przeznaczone na komputer lub tablet. Aby wziąć udział, otwórz ten link na jednym z tych urządzeń.',
     'Kilka pytań na początek',
     'Kilka pytań na koniec',
+    'Kopiuj link',
+    'Link skopiowany',
 ]

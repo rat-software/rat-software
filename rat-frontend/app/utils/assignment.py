@@ -225,11 +225,10 @@ def _lock(model, item_id):
 
 
 def duplicates_per_device(study):
-    """True if the same address is a different page on desktop and phone for participants: the study saves every
-    page in the version of the search device (page_device 'search'). Then an answer is copied only between results
-    of the same device. Live websites, one version for all, or both versions (each participant sees the one that
-    fits the screen) show the same page, and answers are copied as before."""
-    return (getattr(study, 'page_device', None) or 'search') == 'search' and not study.live_link_mode
+    """True if an answer is copied only between results of the same device: every page is saved in the version of
+    the device of the search, and the phone page of an address is another page than its desktop page. In Live Link
+    mode participants open the live website on their own computer, the same page for both."""
+    return not study.live_link_mode
 
 
 def _copied_answers(study, participant, t, item):

@@ -169,35 +169,6 @@ class SourcesScraper:
                 return fallback
         return result
 
-    def capture_mobile_copy(self, result_id, url, proxy, country_proxy, country_code, device='mobile'):
-        """
-        Studies that save both versions (study.page_device 'both'): after the main capture (the version of the
-        device the result was found with), save the page once more for the other device and link it to the result
-        (column source_mobile, the second capture). A failed second capture does not change the result:
-        participants then see the main capture.
-        """
-        existing = self.db.get_source_check(url, country_proxy, device)
-        if existing:
-            self.db.set_source_mobile(result_id, existing)
-            return True
-        created_at = datetime.now()
-        source_id = self.db.insert_source(url, 2, created_at, self.job_server, country_proxy, device)[0]
-        result = self.scrape_url(url, proxy, country_code, 300, False, device=device)
-        ok = capture_ok(result)
-        request = result.get('request') or {}
-        try:
-            content_dict = str(result.get('content_dict', {"": ""}))
-        except Exception:
-            content_dict = "{'': ''}"
-        self.db.update_source(source_id, result.get('file_path'), 1 if ok else -1, request.get('content_type', 'error'),
-                              result.get('error_codes', ''), request.get('status_code', -1), datetime.now(), content_dict)
-        capture = result.get('capture') or {}
-        status = capture.get('status', 'complete') if ok else ('blocked' if result.get('blocked') else 'failed')
-        self.db.update_source_capture(source_id, capture.get('method', 'browser'), status)
-        self.db.set_source_mobile(result_id, source_id)
-        rat_log.info(f"{'Phone' if device == 'mobile' else 'Desktop'} copy {'saved' if ok else 'failed'} for {result_id}: {url[:80]}")
-        return ok
-
     def scrape(self):
         """
         Main execution loop that scrapes URLs and updates the database with source code and metadata.
@@ -221,11 +192,8 @@ class SourcesScraper:
             url = source_to_scrape[1] 
             country_proxy = source_to_scrape[2] 
             country_code = source_to_scrape[3]
-            # which version(s) to save, from the study setting and the device of the search (lib_db.get_sources):
-            # desktop / mobile / mixed (desktop, then a phone copy) / mixed-mobile (phone, then a desktop copy)
-            study_device = source_to_scrape[4] if len(source_to_scrape) > 4 else 'desktop'
-            device = 'mobile' if study_device in ('mobile', 'mixed-mobile') else 'desktop'
-            primary_ok = False
+            # the version to save: the device of the search the result was found with (lib_db.get_sources)
+            device = 'mobile' if (source_to_scrape[4] if len(source_to_scrape) > 4 else None) == 'mobile' else 'desktop'
 
             is_image_task = isinstance(result_id, str) and result_id.startswith('result_image:') 
             
@@ -318,7 +286,6 @@ class SourcesScraper:
 
                         # Link the existing scraped source data to the current search result ID
                         self.db.update_result_source(result_id, source_id_check, 1, counter, created_at, self.job_server)
-                        primary_ok = True
 
                         try:
                             if self.db.get_result_content(source_id_check):
@@ -460,7 +427,6 @@ class SourcesScraper:
                                     else:
                                         capture_status = 'blocked' if result_dict.get('blocked') else 'failed'
                                     self.db.update_source_capture(source_id, capture.get('method', 'browser'), capture_status)
-                                    primary_ok = progress == 1
                                     
                                     # The second update to the Result table, in case the URL/domain changed due to a website redirect
                                     self.db.update_result(result_id, ip, main, final_url)
@@ -527,12 +493,6 @@ class SourcesScraper:
                         # BUGFIX for missing DB entry if generation crashes earlier
                         self.db.update_result_source_result(result_id, -1, counter, created_at)
 
-            if primary_ok and study_device in ('mixed', 'mixed-mobile') and not is_image_task:
-                other = 'desktop' if device == 'mobile' else 'mobile'
-                try:
-                    self.capture_mobile_copy(result_id, url, proxy, country_proxy, country_code, device=other)
-                except Exception as e:
-                    rat_log.error(f"{other.capitalize()} copy failed for {result_id}: {mask_credentials(str(e))}")
 
 if __name__ == "__main__":
     """

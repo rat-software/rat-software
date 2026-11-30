@@ -1,0 +1,30 @@
+{% extends "master.html" %}
+
+{% block content_width %}col-12 col-md-8 col-lg-6 col-xl-5 mx-auto{% endblock %}
+
+{% block title %}{{ study.participant_title or study.name }}{% endblock %}
+
+{% block content %}
+{# Phones cannot take part (docs/participants.md#phones): nobody is registered, the link can be copied. #}
+<h1 class="sr-only">RAT</h1>
+<div class="card shadow-sm mt-4" id="rat-phone-gate">
+  <h6 class="card-header">{{ study.participant_title or study.name }}</h6>
+  <div class="card-body">
+    <p class="mb-3"><i class="fa-solid fa-desktop me-2" aria-hidden="true"></i>{{ _t('This study is made for a computer or tablet. Please open this link there to take part.') }}</p>
+    <div class="input-group input-group-sm">
+      <input type="text" class="form-control" id="rat-study-link" value="{{ link }}" readonly aria-label="Link">
+      <button class="btn btn-primary" type="button" id="rat-copy-link">{{ _t('Copy the link') }}</button>
+    </div>
+    <div class="small text-success mt-2 d-none" id="rat-link-copied" role="status">{{ _t('Link copied') }}</div>
+  </div>
+</div>
+<script>
+  document.getElementById('rat-copy-link').addEventListener('click', function () {
+    var field = document.getElementById('rat-study-link');
+    var done = function () { document.getElementById('rat-link-copied').classList.remove('d-none'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(field.value).then(done, function () { field.select(); document.execCommand('copy'); done(); });
+    } else { field.select(); document.execCommand('copy'); done(); }
+  });
+</script>
+{% endblock %}

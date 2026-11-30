@@ -42,15 +42,6 @@ HELP = {
     'participants.screen': ('Width of the participant\'s browser window when they gave the first answer. Below 768 px '
                             'it is usually a phone. In desktop studies these participants get the hint "small screen".',
                             'monitoring#screen-width'),
-    'study.device': ('The device participants take part on. Desktop: participants on a phone are asked to use a '
-                     'larger screen. Mobile or Both: no request. With "Saved result pages: Both versions" every '
-                     'participant sees the version that fits the screen. Which version of a page is saved is set '
-                     'under "Saved result pages".', 'study-setup#device'),
-    'study.page_device': ('Which version of the result pages RAT saves. Version of the search device (recommended): '
-                          'results of a phone search ("Google (mobile)") as phone pages, desktop results as desktop '
-                          'pages. Always desktop / phone: one version for all. Both: both versions; classifiers read '
-                          'the one of the search device.',
-                          'study-setup#saved-pages-on-phones'),
     'study.own_data': (
         'Results that do not come from the extension: your own web addresses or texts. Presenting made-up texts as '
         'real AI answers is deception: plan a debriefing (e.g. in the text of the last page) and tell your ethics board.',

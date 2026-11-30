@@ -153,6 +153,10 @@ def new_participant(study_id):
     if not assignment.open_for_participants(study):
         return render_template('participants/not_open.html', study=study)
 
+    gate = phone_gate(study)
+    if gate is not None:
+        return gate
+
     form = JoinForm()
     form.new.label.text, form.returning.label.text = tr('Start the study'), tr('I have taken part before')
     consent = request.form.get('consent') if request.method == 'POST' else None
@@ -197,6 +201,34 @@ def new_participant(study_id):
         return redirect(url_for('participant', id=participant.id))
 
 
+# Shorter side of the screen below which a device counts as a phone (CSS pixels). Phones are about 360-430 px wide,
+# small tablets 600 px and more. The window width is not used: a narrow window on a laptop is no phone.
+PHONE_SCREEN = 600
+
+
+def phone_gate(study):
+    """
+    Studies are made for a computer or tablet: on a phone the pages and screenshots cannot be shown well enough to
+    assess them, and answers from phones would not be comparable. The screen size is only known in the browser:
+    the first visit gets a page that adds ?rat_screen=<shorter side in px> to the address (participants/
+    device_check.html). A phone then gets a page with the link to copy, and nobody is registered. Returns that
+    page, or None to go on. Without JavaScript (rat_screen=nojs) participants go on.
+    """
+    screen = request.args.get('rat_screen')
+    if screen is None:
+        if request.method != 'GET':
+            return None                                  # forms of the join page: it was checked when it was opened
+        args = request.args.to_dict(flat=False)
+        args['rat_screen'] = ['nojs']
+        return render_template('participants/device_check.html', study=study,
+                               nojs_url=url_for(request.endpoint, **request.view_args, **args))
+    if screen.isdigit() and int(screen) < PHONE_SCREEN:
+        args = {k: v for k, v in request.args.to_dict(flat=False).items() if k != 'rat_screen'}
+        link = url_for(request.endpoint, _external=True, **request.view_args, **args)
+        return render_template('participants/phone.html', study=study, link=link)
+    return None
+
+
 def _create_participant(study, **fields):
     # The name comes from the participant's own id, assigned by the database on insert: two people
     # joining at the same moment can no longer get the same name (before: max(id) + 1, read first).
@@ -225,6 +257,9 @@ def returning_participant(study_id):
     form = ParticipantLogInForm()
     study_obj = db.session.get(Study, study_id)
     set_language(study_obj)
+    gate = phone_gate(study_obj) if study_obj is not None else None   # continuing on a phone: the link to copy
+    if gate is not None:
+        return gate
     form.username.label.text, form.password.label.text, form.submit.label.text = tr('Username'), tr('Code'), tr('Log in')
 
     if form.is_submitted():

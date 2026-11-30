@@ -40,9 +40,9 @@ the [export](export.md) before you exclude someone. RAT never excludes anybody b
 ## Screen width
 
 The column **Screen** shows the width of the participant's browser window when they gave the first answer.
-Below 768 px it is usually a phone (phone icon). In studies made for desktop (see
-[Device](study-setup.md#device)) these participants get the quality hint **small screen**: the saved pages are
-desktop pages and harder to read on a phone. The export has the column "Screen Width (px)".
+Phones cannot take part (see [Devices](study-setup.md#devices)); below 768 px it is a narrow window on a computer
+or a small tablet (phone icon). These participants get the quality hint **small screen**: desktop pages are harder
+to read in a narrow window. The export has the column "Screen Width (px)".
 
 ## Exclude a participant
 

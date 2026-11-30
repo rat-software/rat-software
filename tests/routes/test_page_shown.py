@@ -55,6 +55,6 @@ def test_export_and_methods_name_what_was_shown(app, client, make_study):
         df = StudyReport(study).assessments()
         answered = df[df['Status Code'] == 1]
         assert set(answered['Page Shown']) == {'live website'}
-        assert answered['Shown Version'].isna().all()
+        assert 'Shown Version' not in df.columns                 # one page version per result (0023)
         text = methods_markdown(study)
         assert 'the live website in 2 answer(s)' in text and 'Page Shown' in text

@@ -34,11 +34,6 @@
       <form method="POST" {% if pretest %}action="{{ pretest.next_url or pretest.exit_url }}" onsubmit="event.preventDefault(); window.location.href = this.action;"{% endif %}>
         {{ form.hidden_tag() }}
         <div class="card-body">
-          {% if (study.device or 'desktop') == 'desktop' %}
-          <div class="alert alert-warning small rat-phone-only" role="note">
-            <i class="fa-solid fa-desktop me-1" aria-hidden="true"></i> {{ _t('This study is made for a computer or tablet. If you can, please take part on a larger screen.') }}
-          </div>
-          {% endif %}
           {# the researcher's welcome text replaces the general sentence (one welcome instead of two) #}
           {% if welcome_text %}
           <div class="mb-3" style="font-size: 1.05rem; line-height: 1.6;">{{ welcome_text | markdown }}</div>

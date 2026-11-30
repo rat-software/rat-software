@@ -1,10 +1,9 @@
 """
-Result pages in the version of the search device (migration 0023_page_device):
-- study.page_device: search (the device of the search, default of new studies) / desktop / mobile / both
-- result.device, result_ai.device, result_ai_source.device: the device of the search, from the extension's column
-  "device" or an engine name with "(mobile)"
-- duplicate filtering copies answers only between results of the same device when the pages differ
-- both versions: the main capture is the version of the search device; participants see the desktop page first
+Devices (migration 0023_page_device), one rule instead of settings:
+- every result page is saved in the version of the device it was found with: result.device, result_ai.device,
+  result_ai_source.device (the extension's column "device", else an engine name with "(mobile)")
+- duplicate filtering copies answers only between results of the same device (another page on a phone)
+- participants take part on a computer or tablet: a phone gets a page with the link to copy, nobody is registered
 - export: "Search Device" and "Page Version"
 """
 import io
@@ -15,10 +14,10 @@ from datetime import datetime
 import pandas as pd
 
 from app import db
-from app.models import Result, ResultAi, ResultAiSource, ResultSource, Source, Study
+from app.models import Participant, Result, ResultAi, ResultAiSource, ResultSource, Source, Study
 
 from .test_assignment import make_study  # noqa: F401  (fixture)
-from .test_results_upload import _flashes, uploads  # noqa: F401  (fixture)
+from .test_results_upload import uploads  # noqa: F401  (fixture)
 
 HEADER = 'query,engine,country,lang,page,type,rank,title,url,snippet,image_url,ai_full_text,source_type,device\n'
 
@@ -61,80 +60,41 @@ def test_upload_stores_the_device_of_every_item(app, auth_client, study_id, uplo
         assert results == {'google': 'desktop', 'google (mobile)': 'mobile'}
         assert {a.device for a in ResultAi.query.filter_by(study_id=study_id)} == {'mobile'}
         assert {s.device for s in ResultAiSource.query.filter_by(study_id=study_id)} == {'mobile'}
+        ids = [r.id for r in Result.query.filter_by(study_id=study_id)]
+        ResultSource.query.filter(ResultSource.result_id.in_(ids)).delete(synchronize_session=False)
         for model in (ResultAiSource, ResultAi, Result):
-            if model is Result:
-                ids = [r.id for r in Result.query.filter_by(study_id=study_id)]
-                ResultSource.query.filter(ResultSource.result_id.in_(ids)).delete(synchronize_session=False)
             model.query.filter_by(study_id=study_id).delete(synchronize_session=False)
         db.session.commit()
 
 
-# --- setting ------------------------------------------------------------------------------------------------------
+# --- no settings --------------------------------------------------------------------------------------------------
 
-def test_new_studies_save_the_version_of_the_search_device(app):
-    with app.app_context():
-        study = Study(name='new', created_at=datetime.now())
-        db.session.add(study)
-        db.session.flush()
-        assert study.page_device == 'search'
-        db.session.rollback()
-
-
-def test_the_setting_is_saved_in_every_scenario(app, auth_client, study_id):
-    for mode, value in (('algorithmic', 'both'), ('human', 'mobile'), ('hybrid', 'search')):
-        auth_client.post(f'/study/{study_id}/update_settings', data={'study_mode': mode, 'page_device': value,
-                                                                    'sections_sent': ['classifiers']})
-        with app.app_context():
-            db.session.expire_all()
-            assert db.session.get(Study, study_id).page_device == value, mode
-    auth_client.post(f'/study/{study_id}/update_settings', data={'study_mode': 'human', 'page_device': 'tablet'})
-    with app.app_context():
-        db.session.expire_all()
-        assert db.session.get(Study, study_id).page_device == 'search'            # unknown values change nothing
-
-
-def test_the_study_page_offers_the_setting(app, auth_client, study_id):
+def test_no_device_settings_any_more(app, auth_client, study_id):
+    assert not hasattr(Study, 'device') and not hasattr(Study, 'page_device')
+    assert not hasattr(ResultSource, 'source_mobile_id') and not hasattr(ResultAiSource, 'source_mobile_id')
     page = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
-    assert 'id="page-device-setting"' in page and 'name="page_device"' in page
-    for value in ('search', 'desktop', 'mobile', 'both'):
-        assert f'<option value="{value}"' in page
-    assert 'Version of the search device (recommended)' in page
+    assert 'name="page_device"' not in page and 'id="device-setting"' not in page and 'Made for' not in page
+    assert 'id="device-note"' in page and 'version of the device each result was found with' in page
 
 
-def test_the_assistant_saves_both_versions_only_for_both_devices(app):
-    from app.utils import study_setup
-    with app.app_context():
-        for device, expected in (('desktop', 'search'), ('mobile', 'search'), ('mixed', 'both')):
-            study = Study()
-            study_setup.apply_answers(study, {'goal': 'relevance', 'device': device}, dry_run=True)
-            assert study.page_device == expected, device
-
-
-def test_existing_studies_keep_what_they_did():
+def test_the_migration():
     path = os.path.join(os.path.dirname(__file__), '..', '..', 'rat-frontend', 'migrations', 'versions',
                         '0023_page_device.py')
     text = open(path, encoding='utf-8').read()
     assert "down_revision = '0022_classification_saved_pages'" in text
-    assert "WHEN 'mobile' THEN 'mobile' \"\n               \"WHEN 'mixed' THEN 'both' ELSE 'desktop' END" in text
     assert "ILIKE '%(mobile)%'" in text                                     # one % per side: plain SQL text
     assert "UPDATE result SET device = 'mobile' FROM serp WHERE result.serp = serp.id AND serp.device = 'mobile'" in text
+    assert "DROP COLUMN IF EXISTS source_mobile" in text and 'ALTER TABLE study DROP COLUMN IF EXISTS device' in text
 
 
 # --- duplicate filtering ------------------------------------------------------------------------------------------
 
-def test_answers_are_copied_only_within_one_device_when_the_pages_differ(app):
-    from app.utils.assignment import duplicates_per_device
-    assert duplicates_per_device(Study(page_device='search', live_link_mode=False))
-    assert duplicates_per_device(Study(page_device=None, live_link_mode=False))
-    for study in (Study(page_device='desktop', live_link_mode=False), Study(page_device='mobile', live_link_mode=False),
-                  Study(page_device='both', live_link_mode=False), Study(page_device='search', live_link_mode=True)):
-        assert not duplicates_per_device(study)
-
-
-def test_copied_answers_follow_the_device(app, make_study):
-    from app.models import Answer, Participant
+def test_answers_are_copied_only_within_one_device(app, make_study):
+    from app.models import Answer
     from app.utils import assignment
-    sid = make_study(queries=1, results=2, page_device='search')
+    assert assignment.duplicates_per_device(Study(live_link_mode=False))
+    assert not assignment.duplicates_per_device(Study(live_link_mode=True))   # the live website: one page for both
+    sid = make_study(queries=1, results=2)
     with app.app_context():
         first, second = Result.query.filter_by(study_id=sid).order_by(Result.position).all()
         second.normalized_url, second.device = first.normalized_url, 'mobile'
@@ -147,35 +107,57 @@ def test_copied_answers_follow_the_device(app, make_study):
                               value='true', created_at=datetime.now()))
         db.session.flush()
         organic = next(t for t in assignment.ITEM_TYPES if t.key == 'organic')
-        assert assignment._copied_answers(study, p, organic, second) == {}           # phone page: not the same page
-        study.page_device = 'both'
+        assert assignment._copied_answers(study, p, organic, second) == {}           # phone page: another page
+        second.device = 'desktop'
         assert assignment._copied_answers(study, p, organic, second) == {q.id: ('true', 1)}
         db.session.rollback()
 
 
-# --- both versions ------------------------------------------------------------------------------------------------
+# --- phones cannot take part --------------------------------------------------------------------------------------
 
-def test_both_versions_desktop_first_also_when_the_phone_page_is_the_main_capture(app, make_study):
-    from app.views.assessment import page_captures
-    sid = make_study(queries=1, results=1, device='mixed', page_device='both')
+def _count_participants(app):
     with app.app_context():
-        result = Result.query.filter_by(study_id=sid).one()
-        result.device = 'mobile'
-        link = ResultSource.query.filter_by(result_id=result.id).one()
-        phone = Source(url=result.url, file_path='p.zip', progress=1, device='mobile', created_at=datetime.now())
-        desk = Source(url=result.url, file_path='d.zip', progress=1, device='desktop', created_at=datetime.now())
-        db.session.add_all([phone, desk])
-        db.session.flush()
-        link.source_id, link.source_mobile_id = phone.id, desk.id           # phone search: the phone page is main
-        study = db.session.get(Study, sid)
-        assert [c.device for c in page_captures(study, result, 'result')] == ['desktop', 'mobile']
-        study.device = 'desktop'                                            # not made for both: the main page only
-        assert [c.device for c in page_captures(study, result, 'result')] == ['mobile']
-        link.source_id = link.source_mobile_id = None
-        db.session.flush()
-        db.session.delete(phone)
-        db.session.delete(desk)
-        db.session.commit()
+        return db.session.query(Participant).count()
+
+
+def test_the_first_visit_checks_the_screen(app, client, make_study):
+    sid = make_study(queries=1, results=1, live_link_mode=True)
+    page = client.get(f'/join/{sid}?PROLIFIC_PID=abc').get_data(as_text=True)
+    assert "url.searchParams.set('rat_screen', side)" in page and 'Math.min(window.screen.width' in page
+    assert 'rat_screen=nojs' in page                                   # without JavaScript: go on
+    assert 'PROLIFIC_PID=abc' in page                                  # the panel id is kept
+
+
+def test_a_phone_gets_the_link_and_nobody_is_registered(app, client, make_study):
+    sid = make_study(queries=1, results=1, live_link_mode=True, participant_language='de')
+    before = _count_participants(app)
+    for url in (f'/join/{sid}?rat_screen=412', f'/join/{sid}?rat_screen=390&PROLIFIC_PID=p1&STUDY_ID=s',
+                f'/returning/{sid}?rat_screen=412'):
+        page = client.get(url).get_data(as_text=True)
+        assert 'id="rat-phone-gate"' in page, url
+        assert 'Diese Studie ist für einen Computer oder ein Tablet gemacht.' in page   # the study language
+        assert 'Link kopieren' in page
+        assert 'rat_screen' not in page.split('id="rat-study-link" value="')[1].split('"')[0]
+    assert 'PROLIFIC_PID=p1' in client.get(f'/join/{sid}?rat_screen=390&PROLIFIC_PID=p1').get_data(as_text=True)
+    assert _count_participants(app) == before
+
+
+def test_computers_tablets_and_no_javascript_go_on(app, client, make_study):
+    sid = make_study(queries=1, results=1, live_link_mode=True)
+    for screen in ('1080', '768', '600', 'nojs', 'unknown'):
+        page = client.get(f'/join/{sid}?rat_screen={screen}').get_data(as_text=True)
+        assert 'rat-phone-gate' not in page and 'name="new"' in page, screen
+    r = client.get(f'/join/{sid}?rat_screen=800&PROLIFIC_PID=tab1&STUDY_ID=s&SESSION_ID=x')
+    assert r.status_code == 302 and '/assessment/' in r.location     # panel link on a tablet: straight in
+
+
+def test_the_gate_texts_exist_in_every_language():
+    from app.utils.i18n import CATALOGS, SOURCE_TEXTS
+    for text in ('This study is made for a computer or tablet. Please open this link there to take part.',
+                 'Copy the link', 'Link copied'):
+        assert text in SOURCE_TEXTS
+        for lang, catalog in CATALOGS.items():
+            assert catalog[text] and catalog[text] != text, (lang, text)
 
 
 # --- export -------------------------------------------------------------------------------------------------------
@@ -183,7 +165,7 @@ def test_both_versions_desktop_first_also_when_the_phone_page_is_the_main_captur
 def test_export_names_the_search_device_and_the_page_version(app, make_study):
     from app.views.export import StudyReport
     from app.utils.methods_record import DESCRIPTIONS, methods_markdown
-    sid = make_study(queries=1, results=2, page_device='search')
+    sid = make_study(queries=1, results=2)
     with app.app_context():
         first, second = Result.query.filter_by(study_id=sid).order_by(Result.position).all()
         second.device = 'mobile'
@@ -197,9 +179,9 @@ def test_export_names_the_search_device_and_the_page_version(app, make_study):
         assert sheet.loc[1, 'Search Device'] == 'desktop' and sheet.loc[2, 'Search Device'] == 'mobile'
         assert sheet.loc[2, 'Page Version'] == 'mobile'
         assessments = StudyReport(study).assessments()
-        assert 'Search Device' in assessments.columns
-        assert 'Search Device' in DESCRIPTIONS and 'Page Version' in DESCRIPTIONS
-        assert 'Saved result pages: in the version of the device each result was found with' in methods_markdown(study)
+        assert 'Search Device' in assessments.columns and 'Shown Version' not in assessments.columns
+        assert 'Search Device' in DESCRIPTIONS and 'Page Version' in DESCRIPTIONS and 'Shown Version' not in DESCRIPTIONS
+        assert 'every result page was saved in the version of the device the result was found with' in methods_markdown(study)
         ResultSource.query.filter_by(result_id=second.id).one().source_id = None
         db.session.flush()
         db.session.delete(src)

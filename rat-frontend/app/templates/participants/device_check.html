@@ -1,0 +1,25 @@
+{% extends "master.html" %}
+
+{% block content_width %}col-12 col-md-8 col-lg-6 col-xl-5 mx-auto{% endblock %}
+
+{% block title %}{{ study.participant_title or study.name }}{% endblock %}
+
+{% block content %}
+{# Studies are made for a computer or tablet (docs/participants.md#phones). The screen size is only known in the
+   browser: this page passes the shorter side of the screen on as ?rat_screen=<px>, the join page decides. #}
+<h1 class="sr-only">RAT</h1>
+<div class="text-center text-muted small mt-5" id="rat-device-check">
+  <i class="fa-solid fa-spinner fa-spin me-1" aria-hidden="true"></i>
+</div>
+<noscript>
+  <div class="text-center mt-4"><a class="btn btn-primary" href="{{ nojs_url }}">{{ _t('Continue') }}</a></div>
+</noscript>
+<script>
+  (function () {
+    var side = Math.round(Math.min(window.screen.width || 0, window.screen.height || 0)) || 'unknown';
+    var url = new URL(window.location.href);
+    url.searchParams.set('rat_screen', side);
+    window.location.replace(url.toString());
+  })();
+</script>
+{% endblock %}

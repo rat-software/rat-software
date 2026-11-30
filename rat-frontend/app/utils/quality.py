@@ -85,9 +85,9 @@ def participant_quality(study):
             q['flags'].append('fast')
         if q['same_answer_share'] is not None and q['same_answer_share'] >= SAME_SHARE:
             q['flags'].append('same answer')
-    if (study.device or 'desktop') == 'desktop':
-        small = {pid for (pid,) in db.session.query(Participant.id).join(participant_study)
-                 .filter(participant_study.c.study == study.id, Participant.screen_width < SMALL_SCREEN)}
-        for pid in small & set(out):
-            out[pid]['flags'].append('small screen')
+    # studies are made for a computer or tablet (phones cannot join): a narrow window is worth a look
+    small = {pid for (pid,) in db.session.query(Participant.id).join(participant_study)
+             .filter(participant_study.c.study == study.id, Participant.screen_width < SMALL_SCREEN)}
+    for pid in small & set(out):
+        out[pid]['flags'].append('small screen')
     return out, study_median

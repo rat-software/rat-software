@@ -1,8 +1,8 @@
 """
 Phone captures of result pages (rat-backend/sources):
-- studies made for phones (study.device 'mobile'): the backend loads every page as a phone
-- studies made for both devices ('mixed'): desktop capture first, then a phone capture linked as source_mobile;
-  a failed phone capture never changes the result
+- results of phone searches (result.device 'mobile'): the backend loads the page as a phone
+- every page is saved once, in the version of the device of the search (result.device, since 0023_page_device):
+  no second capture
 - captures are reused only for the same device
 - the browser looks like a phone before the first page is loaded (screen, touch, user agent, client hints)
 """
@@ -43,62 +43,31 @@ class TestScraperDevice(unittest.TestCase):
         self.assertEqual(db.insert_source.call_args.args[-1], 'mobile')
         db.set_source_mobile.assert_not_called()                       # the phone page is the main capture
 
-    def test_mixed_study_adds_a_phone_capture(self):
-        db = _make_db()
-        db.insert_source.return_value = (99,)
-        db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'mixed')], db=db)
-        self.assertEqual(devices(sources), ['desktop', 'mobile'])
-        self.assertEqual(db.insert_source.call_args.args[-1], 'mobile')
-        db.set_source_mobile.assert_called_once_with(1, 99)
-        phone_update = db.update_source.call_args_list[-1].args
-        self.assertEqual((phone_update[0], phone_update[2]), (99, 1))   # saved, progress 1
+    def test_one_capture_per_result_never_a_second_one(self):
+        """Since 0023 every page is saved once, in the version of the device of the search. Values of the old
+        study setting ("mixed") are no phone search: desktop, and no second capture."""
+        for device, expected in (('mobile', ['mobile']), ('desktop', ['desktop']), ('mixed', ['desktop'])):
+            db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', device)])
+            self.assertEqual(devices(sources), expected, device)
+            self.assertFalse(hasattr(type(db), 'set_source_mobile') and db.set_source_mobile.called)
 
-    def test_both_versions_of_a_phone_result_phone_first(self):
-        """page_device 'both' and a result of a phone search: the phone page is the main capture (classifiers read
-        it), the desktop page the second one."""
-        db = _make_db()
-        db.insert_source.return_value = (77,)
-        db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'mixed-mobile')], db=db)
-        self.assertEqual(devices(sources), ['mobile', 'desktop'])
-        self.assertEqual(db.get_source_check.call_args_list[0].args[-1], 'mobile')
-        self.assertEqual(db.insert_source.call_args.args[-1], 'desktop')
-        db.set_source_mobile.assert_called_once_with(1, 77)
-
-    def test_failed_phone_capture_keeps_the_result(self):
-        db = _make_db()
-        db.insert_source.return_value = (99,)
-        sources_results = iter([_GOOD_RESULT, BAD_RESULT])
-        with patch('test_sources_scraper._make_sources') as make:
-            src = MagicMock()
-            src.get_result_meta.return_value = {'ip': '1.2.3.4', 'main': _URL}
-            src.save_code.side_effect = lambda *a, **k: next(sources_results)
-            src.fetch_http_fallback.return_value = None
-            make.return_value = src
-            db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'mixed')], db=db)
-        progresses = [c.args[3] for c in db.update_result_source.call_args_list]
-        self.assertEqual(progresses[-1], 1)                             # the result stays complete
-        self.assertEqual(db.update_source.call_args_list[-1].args[2], -1)
-        db.set_source_mobile.assert_called_once_with(1, 99)             # the failed try is visible
-
-    def test_failed_desktop_capture_gets_no_phone_capture(self):
+    def test_a_failed_phone_capture_is_not_replaced_by_a_desktop_page(self):
         with patch('test_sources_scraper._make_sources') as make:
             src = MagicMock()
             src.get_result_meta.return_value = {'ip': '1.2.3.4', 'main': _URL}
             src.save_code.return_value = BAD_RESULT
             src.fetch_http_fallback.return_value = None
             make.return_value = src
-            db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'mixed')])
-        self.assertEqual(devices(sources), ['desktop'])
-        db.set_source_mobile.assert_not_called()
+            db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'mobile')])
+        self.assertEqual(devices(sources), ['mobile'])
 
     def test_phone_capture_is_reused_for_the_same_url(self):
         db = _make_db()
         db.get_source_check.side_effect = lambda url, country, device: 77 if device == 'mobile' else 33
-        db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'mixed')], db=db)
-        sources.save_code.assert_not_called()                          # both captures exist already
+        db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'mobile')], db=db)
+        sources.save_code.assert_not_called()                          # the phone page exists already
         db.update_result_source.assert_called_once()
-        self.assertEqual(db.update_result_source.call_args.args[1], 33)
-        db.set_source_mobile.assert_called_once_with(1, 77)
+        self.assertEqual(db.update_result_source.call_args.args[1], 77)
 
     def test_images_never_get_a_phone_capture(self):
         db, _, sources = _run(get_sources=[('result_image:4', 'https://x.org/a.jpg', None, 'DE', 'mixed')])
@@ -178,29 +147,19 @@ class TestDatabase(unittest.TestCase):
         self.assertIn("COALESCE(device, 'desktop') = %s", sql)
         self.assertEqual(params, ('https://a', 'Germany', 'mobile'))
 
-    def test_items_come_with_the_study_device(self):
-        db, conn, cur = self._db(fetchone=(1,), rows=[('result:1', 'https://a', 'Germany', 'de', 'mixed')])
+    def test_items_come_with_the_device_of_the_search(self):
+        db, conn, cur = self._db(fetchone=(1,), rows=[('result:1', 'https://a', 'Germany', 'de', 'mobile')])
         with patch.object(db, 'connect_to_db', return_value=conn):
             claimed = db.get_sources('w')
-        self.assertEqual(claimed, [['result:1', 'https://a', 'Germany', 'de', 'mixed']])
+        self.assertEqual(claimed, [['result:1', 'https://a', 'Germany', 'de', 'mobile']])
         sql = cur.execute.call_args_list[1].args[0]
-        # the version(s) to save follow study.page_device and the device of the search (since 0023_page_device)
-        self.assertIn("CASE COALESCE(s.page_device, 'search')", sql)
-        self.assertIn("WHEN 'both' THEN CASE WHEN r.device = 'mobile' THEN 'mixed-mobile' ELSE 'mixed' END", sql)
-        self.assertIn("ELSE COALESCE(ras.device, 'desktop') END AS device", sql)
+        # the version to save is the device of the search (since 0023_page_device), no study setting
+        self.assertIn("COALESCE(r.device, 'desktop') AS device", sql)
+        self.assertIn("COALESCE(ras.device, 'desktop') AS device", sql)
+        self.assertNotIn('s.device', sql.replace('ras.device', ''))
 
-    def test_phone_capture_is_linked(self):
-        for composite, table in (('result:3', 'result_source'), ('result_ai_source:4', 'result_ai_source')):
-            db, conn, cur = self._db()
-            with patch.object(db, 'connect_to_db', return_value=conn):
-                db.set_source_mobile(composite, 9)
-            sql, params = cur.execute.call_args.args
-            self.assertIn(f'UPDATE {table} SET source_mobile', sql)
-            self.assertEqual(params[0], 9)
-        db, conn, cur = self._db()
-        with patch.object(db, 'connect_to_db', return_value=conn):
-            db.set_source_mobile('result_image:5', 9)                  # images: nothing
-        cur.execute.assert_not_called()
+    def test_no_second_capture_any_more(self):
+        self.assertFalse(hasattr(DB, 'set_source_mobile'))
 
 
 if __name__ == '__main__':

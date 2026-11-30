@@ -24,11 +24,6 @@
       <div class="card-body p-4">
         
         <div class="text-dark" style="font-size: 1.1rem; line-height: 1.6;">
-            {% if (study.device or 'desktop') == 'desktop' %}
-            <div class="alert alert-warning small rat-phone-only" role="note">
-              <i class="fa-solid fa-desktop me-1" aria-hidden="true"></i> {{ _t('This study is made for a computer or tablet. If you can, please take part on a larger screen.') }}
-            </div>
-            {% endif %}
             {{ study.participant_description | markdown }}
         </div>
 

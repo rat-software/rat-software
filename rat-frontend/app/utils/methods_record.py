@@ -59,18 +59,10 @@ def methods_markdown(study):
            f'Study {study.id}, exported {datetime.now():%Y-%m-%d %H:%M} from RAT (Result Assessment Tool). '
            'Generated from the study settings and data; check and adapt it before you use it in a paper.', '',
            f'Workflow: {MODES.get(study.study_mode or "unselected", study.study_mode)}.',
-           'Made for: ' + {'desktop': 'desktop (computer or tablet); participants on a phone were asked to use a larger screen',
-                           'mobile': 'mobile (phone)',
-                           'mixed': 'desktop and mobile; where both versions of a page were saved, participants saw the '
-                                    'version that fits their screen (phone below 768 px), recorded with every answer'
-                           }.get(study.device or 'desktop', study.device) + '.',
-           'Saved result pages: ' + {
-               'search': 'in the version of the device each result was found with (results of phone searches as '
-                         'phone pages, 412 px wide, Android user agent; desktop results as desktop pages)',
-               'desktop': 'always the desktop version', 'mobile': 'always the phone version (412 px wide, Android '
-                                                                  'user agent)',
-               'both': 'both versions; classifiers read the version of the device each result was found with'
-           }.get(study.page_device or 'search', study.page_device) + '.',
+           'Devices: every result page was saved in the version of the device the result was found with '
+           '(results of phone searches as phone pages: 412 px wide, Android user agent; desktop results as desktop '
+           'pages: 1280 px wide). Participants took part on a computer or tablet; phones were not admitted (shorter '
+           'screen side below 600 px) and saw the phone pages phone-sized.',
            '']
 
     # data collection
@@ -217,10 +209,9 @@ DESCRIPTIONS = {
     'Answer': 'The answer (label of the chosen option, number or text).',
     'Answer Value': 'The stored value of the answer (value of the chosen option; multiple choice: values joined by commas; slider number or text).',
     'Status Code': '0 = assigned, not answered; 1 = answered; 2 = skipped.', 'Timestamp': 'Time of the answer.',
-    'Shown Version': 'Saved copy the participant saw: desktop or mobile (studies made for both devices).',
     'Search Device': 'Device of the search the item was found with: desktop or mobile (extension engine "... (mobile)").',
-    'Page Version': 'Version of the saved web page: desktop or mobile (see "Saved result pages" in the methods record). '
-                    'Classifiers read this version.',
+    'Page Version': 'Version of the saved web page: desktop or mobile, the device of the search. Classifiers read '
+                    'this version and participants see it.',
     'Page Shown': 'saved copy = the page as RAT saved it at the time of the search; live website = the website as it '
                   'was when the participant opened it (Live Link mode, or a page that could not be saved); '
                   'empty = no web page (AI answer, chatbot, SERP) or answered before RAT recorded it.',

@@ -34,7 +34,7 @@ def _flashes(client):
 
 def test_prolific_link_creates_and_resumes_the_same_participant(app, client, make_study):
     sid = make_study(queries=1, results=2, live_link_mode=True)
-    url = f'/join/{sid}?PROLIFIC_PID=5f8a1c&STUDY_ID=s1&SESSION_ID=x9'
+    url = f'/join/{sid}?rat_screen=1280&PROLIFIC_PID=5f8a1c&STUDY_ID=s1&SESSION_ID=x9'
     r = client.get(url)
     assert r.status_code == 302 and '/assessment/' in r.location          # straight into the study
     pid = int(r.location.split('/assessment/')[1].split('/')[0])
@@ -53,7 +53,7 @@ def test_prolific_link_creates_and_resumes_the_same_participant(app, client, mak
 
 def test_unfilled_placeholder_shows_the_normal_join_page(app, client, make_study):
     sid = make_study(queries=1, results=1)
-    r = client.get(f'/join/{sid}?PROLIFIC_PID={{{{%PROLIFIC_PID%}}}}')
+    r = client.get(f'/join/{sid}?rat_screen=1280&PROLIFIC_PID={{{{%PROLIFIC_PID%}}}}')
     assert r.status_code == 200 and b'I have taken part before' in r.data
 
 
@@ -64,8 +64,8 @@ def test_archived_study_takes_no_new_answers(app, client, make_study):
         pid = p.id
         db.session.get(Study, sid).status = 4
         db.session.commit()
-    assert b'This study has ended' in client.get(f'/join/{sid}').data
-    assert b'This study has ended' in client.get(f'/join/{sid}?PROLIFIC_PID=abc').data
+    assert b'This study has ended' in client.get(f'/join/{sid}?rat_screen=1280').data
+    assert b'This study has ended' in client.get(f'/join/{sid}?rat_screen=1280&PROLIFIC_PID=abc').data
     with client.session_transaction() as s:
         s['participant_ids'] = [pid]
     from app.utils import participant_session
@@ -76,7 +76,7 @@ def test_archived_study_takes_no_new_answers(app, client, make_study):
 
 def test_completion_link_only_when_everything_is_done(app, client, make_study):
     sid = make_study(queries=1, results=2, live_link_mode=True, panel_completion_url=COMPLETE)
-    r = client.get(f'/join/{sid}?PROLIFIC_PID=done1')
+    r = client.get(f'/join/{sid}?rat_screen=1280&PROLIFIC_PID=done1')
     pid = int(r.location.split('/assessment/')[1].split('/')[0])
     with app.app_context():
         p = db.session.get(Participant, pid)

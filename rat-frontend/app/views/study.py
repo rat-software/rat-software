@@ -211,13 +211,10 @@ def check_and_update_status(study):
 OWN_DATA_MARK = ' (own data)'
 
 
-# versions of the result pages a study can save (study.page_device), see docs/study-setup.md#device
-PAGE_DEVICES = ('search', 'desktop', 'mobile', 'both')
-
-
 def row_search_device(row, engine, has_column):
     """Device of the search a row comes from: the extension's column "device" (2.5+), else the engine name
-    ("Google (mobile)"); own data without either is desktop."""
+    ("Google (mobile)"); own data without either is desktop. The result page is saved in this version
+    (docs/study-setup.md#result-pages-on-phones)."""
     if has_column:
         value = str(row['device']).strip().lower() if pd.notna(row['device']) else ''
         if value in ('mobile', 'desktop'):
@@ -1136,9 +1133,6 @@ def update_study_settings(id):
         update_design = 'design' in sent or not sent          # not sent at all: page without markers
         update_classifiers = 'classifiers' in sent or not sent
         study.study_mode = request.form.get('study_mode', 'unselected')
-        # which version of the result pages is saved, in every scenario (pages saved earlier keep theirs)
-        if request.form.get('page_device') in PAGE_DEVICES:
-            study.page_device = request.form['page_device']
         # Live Link mode only in "Human Assessment": classifiers need saved pages. Its switch is hidden in the other
         # scenarios (in classification also not sent, so a new study kept the default "on" and nothing was saved).
         no_live = study.study_mode in ('algorithmic', 'hybrid')
@@ -1197,8 +1191,6 @@ def update_study_settings(id):
             
 
             study.global_duplicate_filtering = form.global_duplicate_filtering.data
-            if request.form.get('device') in ('desktop', 'mobile', 'mixed'):
-                study.device = request.form['device']
         
             RangeStudy.query.filter_by(study=study.id).delete()
             for r_data in form.ranges.data:

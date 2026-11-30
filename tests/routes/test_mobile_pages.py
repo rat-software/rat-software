@@ -1,7 +1,7 @@
 """
-Saved pages for phones (step 2 of mobile collection): studies made for both devices show the phone capture on
-narrow screens and the desktop capture on wide ones; every answer records the version that was seen
-(answer.shown_device, export column "Shown Version", methods record).
+Saved pages for phones: every result has one saved page, in the version of the device of the search (migration
+0023). A phone page is shown phone-sized; the answer records that a saved copy was seen (answer.shown_device,
+export column "Page Shown").
 """
 from datetime import datetime
 
@@ -11,24 +11,16 @@ from app.models import Answer, Participant, Result, ResultSource, Source, Study
 from .test_assignment import make_study  # noqa: F401  (fixture)
 
 
-def _with_pages(app, sid, desktop=True, phone=True, main_device='desktop'):
+def _with_pages(app, sid, main_device='desktop'):
     with app.app_context():
         result = db.session.query(Result).filter_by(study_id=sid).first()
         link = db.session.query(ResultSource).filter_by(result_id=result.id).one()
-        made = []
-        if desktop:
-            main = Source(url=result.url, file_path=f'main{sid}.zip', progress=1, device=main_device,
-                          created_at=datetime.now())
-            db.session.add(main)
-            db.session.flush()
-            link.source_id = main.id
-            made.append(main)
-        if phone:
-            mob = Source(url=result.url, file_path=f'phone{sid}.zip', progress=1, device='mobile', created_at=datetime.now())
-            db.session.add(mob)
-            db.session.flush()
-            link.source_mobile_id = mob.id
-            made.append(mob)
+        main = Source(url=result.url, file_path=f'main{sid}.zip', progress=1, device=main_device,
+                      created_at=datetime.now())
+        db.session.add(main)
+        db.session.flush()
+        link.source_id = main.id
+        made = [main]
         db.session.commit()
         return [s.id for s in made]
 
@@ -45,61 +37,42 @@ def _page(client, pid, sid):
 def _cleanup(app, sid, source_ids):
     with app.app_context():
         for link in db.session.query(ResultSource).join(Result).filter(Result.study_id == sid):
-            link.source_id = link.source_mobile_id = None
+            link.source_id = None
         db.session.flush()
         db.session.query(Source).filter(Source.id.in_(source_ids)).delete(synchronize_session=False)
         db.session.commit()
 
 
-def test_mixed_study_offers_both_versions_and_records_the_one_seen(app, client, make_study):
-    sid = make_study(queries=1, results=1, device='mixed')
+def test_a_desktop_result_shows_its_desktop_page(app, client, make_study):
+    sid = make_study(queries=1, results=1)
     made = _with_pages(app, sid)
+    page = _page(client, _join(client, sid), sid)
+    assert f'main{sid}.zip' in page and 'data-device="desktop"' in page and 'rat-phone-capture' not in page
+    _cleanup(app, sid, made)
+
+
+def test_a_phone_result_shows_its_phone_page_phone_sized(app, client, make_study):
+    sid = make_study(queries=1, results=1)
+    made = _with_pages(app, sid, main_device='mobile')
     pid = _join(client, sid)
     page = _page(client, pid, sid)
-    assert 'rat-capture rat-capture-desktop' in page and 'rat-capture rat-capture-mobile rat-phone-capture' in page
-    assert f'main{sid}.zip' in page and f'phone{sid}.zip' in page
-    assert page.count('rat-small-screen-hint') == 3            # CSS rule (2) + desktop capture only
-    assert 'name="shown_device"' in page
+    assert 'rat-phone-capture' in page and 'data-device="mobile"' in page
+    assert page.count('rat-small-screen-hint') == 2             # no "larger screen" hint under a phone page
     with app.app_context():
         q_ids = [a.question_id for a in db.session.query(Answer).filter_by(participant_id=pid, status=0)]
     client.post(f'/assessment/{pid}/{sid}', data={f'question_{q}': 'true' for q in q_ids}
                 | {'submit': '1', 'shown_device': 'mobile'})
     with app.app_context():
-        answers = db.session.query(Answer).filter_by(participant_id=pid, status=1).all()
-        assert answers and {a.shown_device for a in answers} == {'mobile'}
+        assert {a.shown_device for a in db.session.query(Answer).filter_by(participant_id=pid, status=1)} == {'mobile'}
         from app.views.export import StudyReport
         sheet = StudyReport(db.session.get(Study, sid)).assessments()
-        assert set(sheet['Shown Version'].dropna()) == {'mobile'}
-        from app.utils.methods_record import methods_markdown
-        assert 'participants saw the version that fits their screen' in methods_markdown(db.session.get(Study, sid))
-    _cleanup(app, sid, made)
-
-
-def test_without_a_phone_version_everyone_sees_the_desktop_page(app, client, make_study):
-    sid = make_study(queries=1, results=1, device='mixed')
-    made = _with_pages(app, sid, phone=False)
-    page = _page(client, _join(client, sid), sid)
-    assert 'data-device="desktop"' in page and 'rat-capture-desktop' not in page and 'data-device="mobile"' not in page
-    _cleanup(app, sid, made)
-
-
-def test_desktop_and_mobile_studies_show_one_version(app, client, make_study):
-    sid = make_study(queries=1, results=1)                     # desktop: the phone capture is ignored
-    made = _with_pages(app, sid)
-    page = _page(client, _join(client, sid), sid)
-    assert f'phone{sid}.zip' not in page and 'data-device="desktop"' in page
-    _cleanup(app, sid, made)
-
-    sid = make_study(queries=1, results=1, device='mobile')     # the main capture is the phone page
-    made = _with_pages(app, sid, phone=False, main_device='mobile')
-    page = _page(client, _join(client, sid), sid)
-    assert 'rat-phone-capture' in page and 'data-device="mobile"' in page
-    assert page.count('rat-small-screen-hint') == 2             # no "larger screen" hint under a phone page
+        assert 'Shown Version' not in sheet.columns                # one version: nothing to choose
+        assert set(sheet[sheet['Status Code'] == 1]['Page Shown']) == {'saved copy'}
     _cleanup(app, sid, made)
 
 
 def test_wrong_values_are_not_saved(app, client, make_study):
-    sid = make_study(queries=1, results=1, device='mixed')
+    sid = make_study(queries=1, results=1)
     made = _with_pages(app, sid)
     pid = _join(client, sid)
     _page(client, pid, sid)

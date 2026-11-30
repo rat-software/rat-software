@@ -185,7 +185,7 @@ def test_new_account_gets_the_example_study_once(app, newcomer):
         sid = study.id
     page = c.get(f'/study/{sid}').get_data(as_text=True)
     assert 'Example study' in page
-    assert 'This is the example study of RAT' in c.get(f'/join/{sid}').get_data(as_text=True)   # welcome text
+    assert 'This is the example study of RAT' in c.get(f'/join/{sid}?rat_screen=1280').get_data(as_text=True)   # welcome text
 
 
 def test_example_study_does_not_come_back_but_can_be_added(app, newcomer):

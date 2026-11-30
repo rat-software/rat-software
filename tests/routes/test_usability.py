@@ -105,7 +105,7 @@ def test_archive_needs_post_and_can_be_undone(app, auth_client, study):
 
 def test_join_page_shows_the_study_and_explains_the_code(app, client, study, open_studies):
     sid = study(name='Search and health')
-    raw = client.get(f'/join/{sid}').get_data(as_text=True)
+    raw = client.get(f'/join/{sid}?rat_screen=1280').get_data(as_text=True)
     page = text(raw)
     assert 'Search and health' in page and 'note both' in page
     assert 'value="Start the study"' in raw and 'value="I have taken part before"' in raw
