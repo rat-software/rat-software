@@ -1718,8 +1718,17 @@ function generateUule(loc) {
 const RAT_DESKTOP_CAPTURE_WIDTH = 1280;
 
 async function captureFullPage(tabId, engineConfig) {
+    // the page goes to the top and floating boxes are released (content.js releaseFloating), undone afterwards
     await sendToTab(tabId, { action: "GET_DIMENSIONS", payload: { config: engineConfig } }, 10000);
     await sleep(500);
+    try {
+        return await captureWithCdp(tabId, engineConfig);
+    } finally {
+        await sendToTab(tabId, { action: "RESTORE_AFTER_CAPTURE" }, 5000);
+    }
+}
+
+function captureWithCdp(tabId, engineConfig) {
     return withCdp(tabId, async () => {
         // pages that switch their colours with CSS turn light at once; a design the search engine chose
         // on its server (from the browser's dark mode) stays: the side panel asks for Chrome in light mode

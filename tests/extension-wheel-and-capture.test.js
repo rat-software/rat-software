@@ -81,7 +81,8 @@ describe('wheel scrolling never over a map', () => {
 });
 
 describe('desktop screenshots in a fixed width', () => {
-    const capture = source(background, 'captureFullPage');
+    // captureFullPage prepares the page; captureWithCdp sets the width and takes the picture
+    const capture = source(background, 'captureFullPage') + '\n' + source(background, 'captureWithCdp');
 
     test('1280 px wide, scale 1, cleared afterwards', () => {
         expect(background).toContain('const RAT_DESKTOP_CAPTURE_WIDTH = 1280;');

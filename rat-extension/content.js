@@ -99,16 +99,25 @@ if (!window.ratListenerAdded) {
         if (msg.action === "GET_DIMENSIONS") {
             // phone pages: an "open in the app" sheet with a dark backdrop must not cover the screenshot
             if (config && config.device && config.device.type === "mobile") clearAppSheets();
+            restoreFloating();
             if (config && config.behavior && config.behavior.stickyHeaderSelectors) {
                 const style = document.createElement('style');
+                style.id = 'rat-capture-style';
                 style.innerHTML = config.behavior.stickyHeaderSelectors.join(', ') + ` { position: absolute !important; }`;
                 document.head.appendChild(style);
                 void document.documentElement.offsetHeight;
             }
+            releaseFloating();
             sendResponse({ width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight, deviceScaleFactor: window.devicePixelRatio });
             return true;
         }
         
+        if (msg.action === "RESTORE_AFTER_CAPTURE") {
+            // the saved HTML is read after the screenshot: it shows the page as the search engine sent it
+            sendResponse({ restored: restoreFloating() });
+            return true;
+        }
+
         if (msg.action === "CHECK_CAPTCHA") {
             sendResponse({ isCaptcha: isCaptchaPage(config) });
             return true;
@@ -189,6 +198,56 @@ if (!window.ratListenerAdded) {
             });
         }
         return hidden;
+    }
+
+    /**
+     * Local test 2026-11-30 (Google "events in hamburg"): Google's floating "Frage stellen" box (a follow-up question
+     * for the AI overview) stood in the middle of the full-page screenshot and covered lines of the AI overview. The
+     * engine files list known headers by selector, but such boxes get their position from changing class names.
+     * Before the screenshot the page goes to the top, and every floating element the browser reports is released:
+     * a sticky one stays where it is in the page, a fixed bar at the top (header, side bar) goes to the top of the page once, other fixed
+     * elements (floating boxes and buttons, bars at the bottom) are hidden. A layer that covers most of the window
+     * holds the page itself and is left alone. restoreFloating() undoes it all. Returns the number of changed elements.
+     */
+    function releaseFloating() {
+        window.scrollTo(0, 0);
+        const vw = window.innerWidth, vh = window.innerHeight;
+        // a layer that covers most of the window is left alone, but what floats inside it is handled
+        // (Google: the sticky logo of the left bar sits in a fixed layer as large as the window)
+        const floating = [...document.body.querySelectorAll('*')].filter(el => {
+            const p = getComputedStyle(el).position;
+            if ((p !== 'fixed' && p !== 'sticky') || !isVisible(el)) return false;
+            const r = el.getBoundingClientRect();
+            return r.width * r.height < 0.5 * vw * vh;
+        });
+        const outer = floating.filter(el => !floating.some(o => o !== el && o.contains(el)));
+        let changed = 0;
+        for (const el of outer) {
+            const r = el.getBoundingClientRect();
+            const position = getComputedStyle(el).position;
+            // the element's own style attribute, to be put back ("none": it had none)
+            el.setAttribute('data-rat-float', el.hasAttribute('style') ? 'style:' + el.getAttribute('style') : 'none');
+            if (position === 'sticky') el.style.setProperty('position', 'static', 'important');
+            else if (r.top <= 2) el.style.setProperty('position', 'absolute', 'important');   // header, side bar
+            else el.style.setProperty('display', 'none', 'important');
+            changed++;
+        }
+        void document.documentElement.offsetHeight;
+        return changed;
+    }
+
+    /** Undoes releaseFloating() and the engine's header style. Returns the number of restored elements. */
+    function restoreFloating() {
+        let restored = 0;
+        document.querySelectorAll('[data-rat-float]').forEach(el => {
+            const before = el.getAttribute('data-rat-float');
+            if (before === 'none') el.removeAttribute('style');
+            else el.setAttribute('style', before.slice('style:'.length));
+            el.removeAttribute('data-rat-float');
+            restored++;
+        });
+        document.querySelectorAll('#rat-capture-style').forEach(s => s.remove());
+        return restored;
     }
 
     // --- ENHANCED HUMAN ACTIONS ---
