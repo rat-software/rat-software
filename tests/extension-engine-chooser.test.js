@@ -167,6 +167,16 @@ describe('adding with "Both" and the device in the lists', () => {
         expect(deviceIcon({ engineName: 'Bing (mobile)' })).toBe('📱');           // entries from before "device"
         expect(deviceIcon({ engine: 'Google', device: 'desktop' })).toBe('💻');
         expect(js.match(/\$\{deviceIcon\((c|conf|t)\)\}/g)).toHaveLength(3);
-        expect(bg).toContain('device: t.config.device === "mobile" || /\\(mobile\\)/i.test(t.config.engineName || "") ? "mobile" : "desktop",');
+        expect(bg).toContain('device: taskDevice(t.config),');
+    });
+
+    test('the status line and the log name the device of the current task', () => {
+        const fns = new Function(`${source(bg, 'taskDevice')}\n${source(bg, 'taskEngineLabel')}; return { taskDevice, taskEngineLabel };`)();
+        expect(fns.taskEngineLabel({ engineName: 'Google', device: 'desktop' })).toBe('Google, 💻 desktop');
+        expect(fns.taskEngineLabel({ engineName: 'Google (mobile)', device: 'mobile' })).toBe('Google, 📱 phone');
+        expect(fns.taskEngineLabel({ engineName: 'Bing (mobile)' })).toBe('Bing, 📱 phone');      // entries from before "device"
+        expect(fns.taskDevice({ engineName: 'Google (📍 Hamburg)' })).toBe('desktop');
+        expect(bg).toContain('currentQuery: current ? `${current.term} (${taskEngineLabel(current.config)})` : "Done",');
+        expect(bg).toContain('using ${engineConfig.engine.name} (${taskDevice(task.config) === "mobile" ? "📱 phone" : "💻 desktop"})');
     });
 });

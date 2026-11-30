@@ -697,6 +697,17 @@ async function closeTab(tabId) {
     try { await chrome.tabs.remove(tabId); } catch (e) { }
 }
 
+/** "mobile" or "desktop" for a study entry (older entries without "device" are recognised by their name). */
+function taskDevice(config) {
+    return config && (config.device === "mobile" || /\(mobile\)/i.test(config.engineName || "")) ? "mobile" : "desktop";
+}
+
+/** The engine of a task with its device, for the status line: "Google, 💻 desktop" / "Google, 📱 phone". */
+function taskEngineLabel(config) {
+    const name = String((config && config.engineName) || "Unknown").replace(/\s*\(mobile\)/i, "");
+    return `${name}, ${taskDevice(config) === "mobile" ? "📱 phone" : "💻 desktop"}`;
+}
+
 // --- 9. SESSION MANAGEMENT ---
 async function broadcastSessionTasks(sessionId) {
     const session = await getSession(sessionId);
@@ -706,7 +717,7 @@ async function broadcastSessionTasks(sessionId) {
         index: index,
         term: t.term,
         engine: t.config.engineName || "Unknown",
-        device: t.config.device === "mobile" || /\(mobile\)/i.test(t.config.engineName || "") ? "mobile" : "desktop",
+        device: taskDevice(t.config),
         country: t.config.countryCode,
         lang: t.config.langCode,
         status: t.status,
@@ -1109,7 +1120,7 @@ async function processNextTask(sessionId) {
     }
 
     const useTyped = typedSearchAllowed(settings, task, engineConfig, resumed);
-    log(`🚀 TASK START: "${task.term}" using ${engineConfig.engine.name}${useTyped ? " (typed search)" : ""} | RAT extension v${chrome.runtime.getManifest().version}`);
+    log(`🚀 TASK START: "${task.term}" using ${engineConfig.engine.name} (${taskDevice(task.config) === "mobile" ? "📱 phone" : "💻 desktop"})${useTyped ? " (typed search)" : ""} | RAT extension v${chrome.runtime.getManifest().version}`);
     broadcastSessionStatus(sessionId);
 
     let tabId = null;
@@ -1793,7 +1804,7 @@ async function doBroadcastSessionStatus(id) {
                 done: s.tasks.filter(t => t.status === "DONE").length,
                 total: s.tasks.length
             },
-            currentQuery: current ? `${current.term} (${current.config.engineName})` : "Done",
+            currentQuery: current ? `${current.term} (${taskEngineLabel(current.config)})` : "Done",
             logs: logs || [],
             delays: s.delays,
             originalConfigs: s.originalConfigs,
