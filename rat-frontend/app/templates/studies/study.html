@@ -1842,11 +1842,10 @@
     const liveToggle = document.getElementById('live_link_mode_checkbox');
     const saveBtn = document.getElementById('save-settings-btn');
 
-    // Load saved template mode
-    const savedMode = localStorage.getItem('rat_study_mode_' + studyId);
-    if (modeSelector.value === 'unselected' && savedMode && modeSelector.querySelector(`option[value="${savedMode}"]`)) {
-        modeSelector.value = savedMode;
-    }
+    // The scenario comes from the saved study only. (Before, a choice was also kept in the browser per study number
+    // and restored for a study without a scenario: a new study could start with the scenario of a deleted study
+    // that had the same number, e.g. "Automatic Classification" after a fresh test copy.)
+    try { Object.keys(localStorage).filter(k => k.startsWith('rat_study_mode_')).forEach(k => localStorage.removeItem(k)); } catch (e) { }
 
     function toggleSectionState(sectionEl, isActive) {
         if (!sectionEl) return;
@@ -1869,10 +1868,6 @@
         if (!modeSelector) return;
         const selectedMode = modeSelector.value;
         const config = studyTemplates[selectedMode];
-
-        if (selectedMode !== 'unselected') {
-            localStorage.setItem('rat_study_mode_' + studyId, selectedMode);
-        }
 
         if(saveBtn) saveBtn.disabled = (selectedMode === 'unselected');
 

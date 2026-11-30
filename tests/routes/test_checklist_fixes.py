@@ -79,3 +79,18 @@ def test_only_ai_overviews_need_no_pages_and_no_warning(app, auth_client, make_s
         db.session.commit()
     page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
     assert 'id="pages-wait-note"' in page and 'No result pages are being saved yet' in page
+
+
+def test_a_new_study_starts_without_a_scenario(app, auth_client):
+    """The scenario comes from the saved study only: the browser no longer remembers it per study number (a new
+    study could start with "Automatic Classification" of a deleted study with the same number)."""
+    r = auth_client.post('/study/new/create/', data={'id': '0', 'name': 'Blank', 'description': ''})
+    sid = int(r.location.rstrip('/').rsplit('/', 1)[1])
+    page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
+    assert '<option value="unselected" selected disabled>' in page
+    assert "localStorage.getItem('rat_study_mode_'" not in page
+    assert "localStorage.setItem('rat_study_mode_'" not in page
+    with app.app_context():
+        assert db.session.get(Study, sid).study_mode == 'unselected'
+        db.session.delete(db.session.get(Study, sid))
+        db.session.commit()
