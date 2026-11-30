@@ -426,6 +426,9 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 .card-header.rat-card-toggle { padding-right: 1rem; }
 .card-header.rat-card-toggle .rat-card-chevron { position: static; transform: none; margin-left: auto; padding-left: .75rem; }
 .rat-card-closed .card-header.rat-card-toggle .rat-card-chevron { transform: rotate(-90deg); }
+/* cards with tabs (analysis): title and arrow in the first row, the tabs in a row of their own, full width */
+.card-header.rat-card-toggle:has(> .card-header-tabs) { flex-wrap: wrap; }
+.card-header.rat-card-toggle > .card-header-tabs { order: 3; flex: 0 0 100%; margin-top: .5rem; }
 .rat-card-closed > :not(.rat-card-path):not(.rat-card-toggle),
 .rat-card-closed .rat-card-path > :not(.rat-card-path):not(.rat-card-toggle) { display: none !important; }
 .rat-card-closed.h-100 { height: auto !important; }
@@ -533,8 +536,9 @@ a:focus-visible, .rat-card-toggle:focus-visible, .config-section-header:focus-vi
 .advanced-options-toolbar { background-color: var(--rat-surface-3); border-radius: 6px; padding: 12px 20px; margin-bottom: 25px; border: 1px solid var(--rat-border); }
 /* analysis page: cards with tabs in the header, widgets moved by their title */
 .card-header:has(> .card-header-tabs) { background-color: var(--rat-surface) !important; padding-bottom: 0 !important; }
-.card-header-tabs { margin-bottom: -1px; border-bottom: 0; }
-.card-header-tabs .nav-link { color: var(--rat-muted); cursor: pointer; }
+/* tabs stay on one line (e.g. "Organic · Desktop"); more tabs than room: the row scrolls sideways */
+.card-header-tabs { margin-bottom: -1px; border-bottom: 0; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.card-header-tabs .nav-link { color: var(--rat-muted); cursor: pointer; white-space: nowrap; padding: .4rem .7rem; }
 .card-header-tabs .nav-link:hover { border-color: var(--rat-surface-3) var(--rat-surface-3) var(--rat-border); }
 .card-header-tabs .nav-link.active { color: var(--rat-text); font-weight: 600; background-color: var(--rat-surface); border-color: var(--rat-border) var(--rat-border) var(--rat-surface); }
 .crd-header-title { margin-bottom: 1rem; display: flex; align-items: center; }

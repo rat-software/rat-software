@@ -52,12 +52,16 @@ def study_devices(study):
     return found
 
 
+# short names of the result types for tabs with the device (two words fit on one line in a card)
+SHORT_TYPES = {'Organic Results': 'Organic', 'SERP Results': 'SERPs'}
+
+
 def device_group(label, device, split):
     """Group name of the dashboard: with the device when the study has results of both devices
-    ("Organic Results · Phone"). Chatbot answers and images have no device and keep their name."""
+    ("Organic · Phone"). Chatbot answers and images have no device and keep their name."""
     if not split or not device:
         return label
-    return f"{label} · {DEVICE_LABELS.get(device, device)}"
+    return f"{SHORT_TYPES.get(label, label)} · {DEVICE_LABELS.get(device, device)}"
 
 
 def get_result_stats(study):

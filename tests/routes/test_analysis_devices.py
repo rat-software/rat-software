@@ -44,8 +44,9 @@ def _two_devices(app, make_study, phone=True):
 
 
 def test_group_names():
-    assert device_group('Organic Results', 'mobile', True) == 'Organic Results · Phone'
-    assert device_group('Organic Results', 'desktop', True) == 'Organic Results · Desktop'
+    assert device_group('Organic Results', 'mobile', True) == 'Organic · Phone'          # short: one line in a tab
+    assert device_group('Organic Results', 'desktop', True) == 'Organic · Desktop'
+    assert device_group('AI Sources', 'mobile', True) == 'AI Sources · Phone'
     assert device_group('Organic Results', 'mobile', False) == 'Organic Results'        # one device: as before
     assert device_group('Chatbots', None, True) == 'Chatbots'                          # no device
 
@@ -56,10 +57,10 @@ def test_values_per_device(app, make_study):
         study = db.session.get(Study, sid)
         assert study_devices(study) == {'desktop', 'mobile'}
         stats = get_classifier_stats(study)[f'Readability {sid}']['source_types']
-        assert stats['Organic Results · Desktop']['raw_stats'] == {'hard': 2}
-        assert stats['Organic Results · Phone']['raw_stats'] == {'easy': 2}
+        assert stats['Organic · Desktop']['raw_stats'] == {'hard': 2}
+        assert stats['Organic · Phone']['raw_stats'] == {'easy': 2}
         answers = get_answer_stats(study)[0]['by_type']
-        assert set(answers) == {'Organic Results · Desktop', 'Organic Results · Phone'}
+        assert set(answers) == {'Organic · Desktop', 'Organic · Phone'}
         assert get_result_stats(study)['Organic Results (Desktop / Phone)'] == '2 / 2'
         domains = get_top_main_domains(study, limit=10)
         assert {d['domain'] for d in domains['standard_results']} == {'desk.org', 'phone.org'}
@@ -81,7 +82,7 @@ def test_one_device_looks_as_before(app, make_study):
 def test_the_dashboard_shows_the_devices(app, auth_client, make_study):
     sid = _two_devices(app, make_study)
     page = auth_client.get(f'/{sid}/analysis').get_data(as_text=True)
-    assert 'Organic Results · Phone' in page and 'Organic Results · Desktop' in page
+    assert 'Organic · Phone' in page and 'Organic · Desktop' in page
     assert 'Organic Results (Desktop / Phone)' in page
     assert 'rat-device-tabs' in page and 'id="dom-standard_results-mobile"' in page
     single = _two_devices(app, make_study, phone=False)

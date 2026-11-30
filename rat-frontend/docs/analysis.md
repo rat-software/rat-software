@@ -12,7 +12,7 @@ The page is made of cards. Which cards you see depends on the scenario and on th
 
 If the study has results of desktop and of phone searches (extension engines such as "Google" and
 "Google (mobile)", see [Devices](study-setup.md#devices)), the page keeps them apart: classifier results and
-answers have a tab per result type and device (e.g. **Organic Results · Desktop** and **Organic Results · Phone**),
+answers have a tab per result type and device (e.g. **Organic · Desktop** and **Organic · Phone**),
 the top domains have the tabs **All**, **Desktop** and **Phone**, and *Collected results* shows how many organic
 results each device has. The overlap between search engines compares e.g. "Google" with "Google (mobile)".
 Studies with results of one device look as before. In the [export](export.md) the column **Search Device** has
