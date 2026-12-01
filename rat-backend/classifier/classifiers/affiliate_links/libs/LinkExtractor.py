@@ -3,7 +3,6 @@ from functools import lru_cache
 import json
 import os
 import re
-#test
 import requests
 
 @lru_cache(maxsize=8589934592)
@@ -33,15 +32,15 @@ def extract_affiliate_links(html_content):
             continue
 
         link = tag['href']
-        if is_affiliate_link_regexp(link):
-            # Speichere den Link und den gesamten <a>-Tag als String
-            affiliate_links_with_tags.append({'link': link, 'tag': str(tag), 'location': get_parent_tags(tag)})
-        else:
+        network = get_affiliate_network(link)
+        if network is None:
             #print("resolving: "+ str(link))
-            resolved_link = resolve_url(link)  # Link vor der Überprüfung auflöse
-            if is_affiliate_link_regexp(resolved_link):
-                # Speichere den Link und den gesamten <a>-Tag als String
-                affiliate_links_with_tags.append({'link': resolved_link, 'tag': str(tag), 'location': get_parent_tags(tag)})
+            link = resolve_url(link)  # follow link
+            network = get_affiliate_network(link)
+
+        if network is not None:
+            # Speichere den Link, sein Netzwerk und den gesamten <a>-Tag als String
+            affiliate_links_with_tags.append({'link': link, 'network': network, 'tag': str(tag), 'location': get_parent_tags(tag)})
 
     # Gib die gefundenen Affiliate-Links zurück
     return affiliate_links_with_tags

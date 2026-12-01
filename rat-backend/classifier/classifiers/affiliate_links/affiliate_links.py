@@ -33,6 +33,7 @@ query = data["query"]
 import os
 import inspect
 import sys
+from collections import Counter
 
 # Add the /classifiers/lib/ directory to the Python path
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..', 'libs')))
@@ -56,7 +57,7 @@ class AffiliateLinks(Classifier):
             helper (object): Helper providing decode_code().
 
         Returns:
-            dict: Indicators (affiliate link count, links, text length).
+            dict: Indicators (affiliate link count, links, links per network, text length).
         """
         indicators = {}
 
@@ -66,6 +67,7 @@ class AffiliateLinks(Classifier):
         if not code:
             indicators['affiliate_links_count'] = 0
             indicators['affiliate_links'] = []
+            indicators['affiliate_links_per_network'] = {}
             indicators['text_length'] = 0
             return indicators
 
@@ -73,28 +75,29 @@ class AffiliateLinks(Classifier):
 
         indicators['affiliate_links_count'] = len(affiliate_links)
         indicators['affiliate_links'] = [link['link'] for link in affiliate_links]
+        # Number of affiliate links per network, e.g. {"aff_link_amazon": 3, "aff_link_awin": 1}.
+        # The "aff_link_" prefix keeps the export columns (Value_<key>) from colliding with
+        # keys of other classifiers in the same study.
+        indicators['affiliate_links_per_network'] = dict(Counter(f"aff_link_{link['network']}" for link in affiliate_links))
         indicators['text_length'] = getTextLength(code)
 
         return indicators
 
     def process_result(self, result, indicators):
         """
-        Classify a single result based on the extracted affiliate link indicators.
+        Classify a single result by its number of affiliate links.
 
         Args:
             result (object): The result to process.
             indicators (dict): A named list of values that help the classification process.
 
         Returns:
-            str: The classification value for the result.
+            int | str: The number of affiliate links, or "error".
         """
         classification_result = "error"
 
         try:
-            if indicators and indicators.get('affiliate_links_count', 0) > 0:
-                classification_result = "affiliate_links"
-            else:
-                classification_result = "no_affiliate_links"
+            classification_result = indicators['affiliate_links_count']
         except Exception as e:
             print(f"Classifier exception {e}")
 
