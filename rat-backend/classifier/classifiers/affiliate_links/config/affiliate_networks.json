@@ -297,5 +297,11 @@
             "https://www.notebooksbilliger.de/produkt?nbbct=1001_abc123",
             "https://www.example.com/out?url=https%3A%2F%2Fwww.notebooksbilliger.de%2Fprodukt%3Fnbbct%3D1001_abc"
         ]
+    },
+    {
+        "key": "bhphoto",
+        "name": "B&H Photo Affiliate Program",
+        "pattern": "(?i)^https?://bhpho\\.to/|^https?://(?:www\\.)?bhphotovideo\\.com/.*[?&]KBID=\\d+",
+        "examples": ["https://bhpho.to/3SIx7tv"]
     }
 ]
