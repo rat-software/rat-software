@@ -57,18 +57,18 @@ class AffiliateLinks(Classifier):
             helper (object): Helper providing decode_code().
 
         Returns:
-            dict: Indicators (affiliate link count, links, links per network, text length).
+            dict: Indicators (affiliate link count, links, links per network, text length),
+                or an empty dict if no HTML source is available.
         """
         indicators = {}
 
         file_path = result.get("file_path")
         code = helper.decode_code(file_path) if file_path else ""
 
+        # No HTML (e.g. storage error, missing source.html in the ZIP): return no indicators,
+        # so process_result() returns "error" and the result is retried instead of being
+        # stored as a page with 0 affiliate links.
         if not code:
-            indicators['affiliate_links_count'] = 0
-            indicators['affiliate_links'] = []
-            indicators['affiliate_links_per_network'] = {}
-            indicators['text_length'] = 0
             return indicators
 
         affiliate_links = extract_affiliate_links(code)
@@ -97,6 +97,9 @@ class AffiliateLinks(Classifier):
         classification_result = "error"
 
         try:
+            if not indicators or 'affiliate_links_count' not in indicators:
+                print(f"No HTML source available for result {result.get('id')}")
+                return classification_result
             classification_result = indicators['affiliate_links_count']
         except Exception as e:
             print(f"Classifier exception {e}")
