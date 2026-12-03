@@ -4,6 +4,7 @@ import json
 import os
 import re
 import requests
+from urllib.parse import urljoin, urlparse
 
 @lru_cache(maxsize=8589934592)
 def resolve_url(link):
@@ -14,8 +15,28 @@ def resolve_url(link):
         #print(f"Fehler beim Auflösen des Links {link}: {e}")
         return link
 
-def extract_affiliate_links(html_content):    
+# Network key for links marked rel="sponsored" that match no known affiliate network
+SPONSORED_UNKNOWN = "sponsored_unknown"
+
+def extract_affiliate_links(html_content, page_url=None):
+    """
+    Extract affiliate links from an HTML page.
+
+    Args:
+        html_content (str): The HTML source of the page.
+        page_url (str): URL of the page; used to make relative links absolute
+            (e.g. "/go/amazon/..."), so they can be followed to their target.
+
+    Returns:
+        list[dict]: Affiliate links with link, network, tag and location.
+    """
     soup = BeautifulSoup(html_content, 'html.parser')
+
+    # A <base href> in the page overrides the page URL for relative links
+    base_url = page_url
+    base_tag = soup.find('base', href=True)
+    if base_tag:
+        base_url = urljoin(page_url or "", base_tag['href'])
 
     # Finde alle <a>-Tags
     a_tags = soup.find_all('a', href=True)
@@ -31,12 +52,25 @@ def extract_affiliate_links(html_content):
         if not check_rel(tag):
             continue
 
-        link = tag['href']
+        link = tag['href'].strip()
+        # In-page anchors (e.g. "#top") point to the page itself
+        if not link or link.startswith('#'):
+            continue
+        if base_url:
+            link = urljoin(base_url, link)
+        # Skip mailto:, javascript:, tel: and relative links without a page URL
+        if urlparse(link).scheme not in ('http', 'https'):
+            continue
+
         network = get_affiliate_network(link)
         if network is None:
             #print("resolving: "+ str(link))
             link = resolve_url(link)  # follow link
             network = get_affiliate_network(link)
+
+        # Links explicitly marked as paid, but of no known network
+        if network is None and 'sponsored' in tag['rel']:
+            network = SPONSORED_UNKNOWN
 
         if network is not None:
             # Speichere den Link, sein Netzwerk und den gesamten <a>-Tag als String

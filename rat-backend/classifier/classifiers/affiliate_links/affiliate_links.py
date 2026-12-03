@@ -71,7 +71,9 @@ class AffiliateLinks(Classifier):
         if not code:
             return indicators
 
-        affiliate_links = extract_affiliate_links(code)
+        # Page URL after redirects, used to resolve relative links
+        page_url = result.get("final_url") or result.get("url")
+        affiliate_links = extract_affiliate_links(code, page_url)
 
         indicators['affiliate_links_count'] = len(affiliate_links)
         indicators['affiliate_links'] = [link['link'] for link in affiliate_links]
