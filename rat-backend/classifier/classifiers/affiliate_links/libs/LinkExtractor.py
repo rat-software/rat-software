@@ -18,6 +18,10 @@ def resolve_url(link):
 # Network key for links marked rel="sponsored" that match no known affiliate network
 SPONSORED_UNKNOWN = "sponsored_unknown"
 
+# Site-wide page areas; rel="sponsored" links of unknown networks in these areas are
+# partner placements of the site (e.g. in the navigation), not affiliate links of the content
+SITE_WIDE_TAGS = {'header', 'nav', 'footer'}
+
 def extract_affiliate_links(html_content, page_url=None):
     """
     Extract affiliate links from an HTML page.
@@ -44,6 +48,8 @@ def extract_affiliate_links(html_content, page_url=None):
     
     # Liste für Affiliate-Links mit Tags
     affiliate_links_with_tags = []
+    # Affiliate links already found on this page (after resolution)
+    seen_links = set()
     
     # Überprüfe jeden <a>-Tag
     for tag in a_tags:
@@ -68,13 +74,18 @@ def extract_affiliate_links(html_content, page_url=None):
             link = resolve_url(link)  # follow link
             network = get_affiliate_network(link)
 
-        # Links explicitly marked as paid, but of no known network
-        if network is None and 'sponsored' in tag['rel']:
+        location = get_parent_tags(tag)
+
+        # Links explicitly marked as paid, but of no known network,
+        # unless they sit in a site-wide area (header, navigation, footer)
+        if network is None and 'sponsored' in tag['rel'] and not SITE_WIDE_TAGS.intersection(location):
             network = SPONSORED_UNKNOWN
 
-        if network is not None:
+        # Count each affiliate link only once per page (e.g. logo and text linking to the same URL)
+        if network is not None and link not in seen_links:
+            seen_links.add(link)
             # Speichere den Link, sein Netzwerk und den gesamten <a>-Tag als String
-            affiliate_links_with_tags.append({'link': link, 'network': network, 'tag': str(tag), 'location': get_parent_tags(tag)})
+            affiliate_links_with_tags.append({'link': link, 'network': network, 'tag': str(tag), 'location': location})
 
     # Gib die gefundenen Affiliate-Links zurück
     return affiliate_links_with_tags
