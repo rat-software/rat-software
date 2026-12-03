@@ -13,5 +13,8 @@
     {"key": "medizinfuchs", "name": "medizinfuchs.de", "domains": ["medizinfuchs.de"]},
     {"key": "ladenzeile", "name": "Ladenzeile", "domains": ["ladenzeile.de"]},
     {"key": "shopping_com", "name": "Shopping.com", "domains": ["shopping.com"]},
-    {"key": "pricegrabber", "name": "PriceGrabber", "domains": ["pricegrabber.com"]}
+    {"key": "pricegrabber", "name": "PriceGrabber", "domains": ["pricegrabber.com"]},
+    {"key": "bizrate", "name": "Bizrate", "domains": ["bizrate.com"]},
+    {"key": "shopzilla", "name": "Shopzilla", "domains": ["shopzilla.com"]},
+    {"key": "shopsavvy", "name": "ShopSavvy", "domains": ["shopsavvy.com"]}
 ]
