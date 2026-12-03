@@ -10,12 +10,14 @@
     },
     {
         "key": "awin",
-        "name": "Awin",
-        "pattern": "(?i)^https?://(?:www\\.)?awin1\\.com/cread\\.php|^https?://tidd\\.ly/|[?&](?:awc|sv1)=",
+        "name": "Awin (incl. legacy Zanox and affilinet links)",
+        "pattern": "(?i)^https?://(?:www\\.)?awin1\\.com/cread\\.php|^https?://tidd\\.ly/|[?&](?:awc|sv1)=|^https?://ad\\.zanox\\.com/ppc/|^https?://partners\\.webmasterplan\\.com/click\\.asp",
         "examples": [
             "https://www.awin1.com/cread.php?awinmid=1234&awinaffid=5678&ued=https%3A%2F%2Fexample.com",
             "https://tidd.ly/3abcd",
-            "https://www.example.com/product?awc=1234_1700000000_abcdef"
+            "https://www.example.com/product?awc=1234_1700000000_abcdef",
+            "https://ad.zanox.com/ppc/?12345C67890&ULP=",
+            "https://partners.webmasterplan.com/click.asp?ref=123&site=456"
         ]
     },
     {
@@ -303,5 +305,87 @@
         "name": "B&H Photo Affiliate Program",
         "pattern": "(?i)^https?://bhpho\\.to/|^https?://(?:www\\.)?bhphotovideo\\.com/.*[?&]KBID=\\d+",
         "examples": ["https://bhpho.to/3SIx7tv"]
+    },
+    {
+        "key": "sovrn",
+        "name": "Sovrn Commerce (VigLink)",
+        "pattern": "(?i)^https?://(?:redirect\\.viglink\\.com|sovrn\\.co)/",
+        "examples": [
+            "https://redirect.viglink.com/?key=abc123&u=https%3A%2F%2Fexample.com",
+            "https://sovrn.co/1abcd23"
+        ]
+    },
+    {
+        "key": "ltk",
+        "name": "LTK (rewardStyle)",
+        "pattern": "(?i)^https?://(?:liketk\\.it|rstyle\\.me)/",
+        "examples": [
+            "https://liketk.it/4abcd",
+            "https://rstyle.me/+AbCdEfGh"
+        ]
+    },
+    {
+        "key": "howl",
+        "name": "Howl (Narrativ)",
+        "pattern": "(?i)^https?://shop-links\\.co/",
+        "examples": [
+            "https://shop-links.co/1234567890"
+        ]
+    },
+    {
+        "key": "mavely",
+        "name": "Mavely",
+        "pattern": "(?i)^https?://mavely\\.app\\.link/",
+        "examples": [
+            "https://mavely.app.link/e/abcd1234"
+        ]
+    },
+    {
+        "key": "adrecord",
+        "name": "Adrecord",
+        "pattern": "(?i)^https?://click\\.adrecord\\.com/",
+        "examples": [
+            "https://click.adrecord.com/?c=12345&p=678"
+        ]
+    },
+    {
+        "key": "adcell",
+        "name": "Adcell",
+        "pattern": "(?i)^https?://(?:www\\.)?adcell\\.de/(?:promotion/click|click\\.php)",
+        "examples": [
+            "https://www.adcell.de/promotion/click/promoId/123/slotId/456"
+        ]
+    },
+    {
+        "key": "belboon",
+        "name": "belboon",
+        "pattern": "(?i)^https?://(?:www\\d*\\.)?belboon\\.(?:de|com)/adtracking/",
+        "examples": [
+            "https://www1.belboon.de/adtracking/03abcd.html"
+        ]
+    },
+    {
+        "key": "financeads",
+        "name": "financeAds",
+        "pattern": "(?i)^https?://(?:www\\.)?financeads\\.net/tc\\.php",
+        "examples": [
+            "https://www.financeads.net/tc.php?t=123C456"
+        ]
+    },
+    {
+        "key": "digistore24",
+        "name": "Digistore24",
+        "pattern": "(?i)^https?://(?:www\\.)?digistore24\\.com/redir/",
+        "examples": [
+            "https://www.digistore24.com/redir/123/affiliate/"
+        ]
+    },
+    {
+        "key": "copecart",
+        "name": "CopeCart",
+        "pattern": "(?i)^https?://(?:www\\.)?copecart\\.com/products/[\\w-]+/p/[\\w-]+",
+        "examples": [
+            "https://www.copecart.com/products/abc123/p/affiliate1"
+        ]
     }
 ]
