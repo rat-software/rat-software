@@ -43,7 +43,7 @@ currentdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentfram
 sys.path.append(currentdir + "/libs/")
 sys.path.append(currentdir + "/../")
 
-from LinkExtractor import extract_affiliate_links, getTextLength
+from LinkExtractor import extract_affiliate_links, getTextLength, get_price_comparison_site
 from classifier import *
 
 class AffiliateLinks(Classifier):
@@ -57,7 +57,8 @@ class AffiliateLinks(Classifier):
             helper (object): Helper providing decode_code().
 
         Returns:
-            dict: Indicators (affiliate link count, links, links per network, text length),
+            dict: Indicators (affiliate link count, links, links per network, text length,
+                price comparison site),
                 or an empty dict if no HTML source is available.
         """
         indicators = {}
@@ -82,6 +83,8 @@ class AffiliateLinks(Classifier):
         # keys of other classifiers in the same study.
         indicators['affiliate_links_per_network'] = dict(Counter(f"aff_link_{link['network']}" for link in affiliate_links))
         indicators['text_length'] = getTextLength(code)
+        # Whether the page itself is a known price comparison site (e.g. idealo, billiger.de)
+        indicators['price_comparison_site'] = get_price_comparison_site(page_url) is not None
 
         return indicators
 

@@ -154,3 +154,46 @@ def is_affiliate_link_regexp(link):
         bool: True if the link matches a known affiliate network pattern.
     """
     return get_affiliate_network(link) is not None
+
+# Price comparison sites (e.g. idealo, billiger.de), loaded from config/price_comparison_sites.json.
+# A page is a price comparison site if its host is one of the listed domains or a subdomain of one.
+PRICE_COMPARISON_SITES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'config', 'price_comparison_sites.json')
+
+def load_price_comparison_sites(path=PRICE_COMPARISON_SITES_FILE):
+    """
+    Load the price comparison sites from the JSON config file.
+
+    Args:
+        path (str): Path to the JSON file.
+
+    Returns:
+        list[dict]: Sites with key, name and domains (lower case).
+    """
+    with open(path, 'r', encoding='utf-8') as f:
+        sites = json.load(f)
+    for site in sites:
+        site["domains"] = [d.lower().strip('.') for d in site["domains"]]
+    return sites
+
+PRICE_COMPARISON_SITES = load_price_comparison_sites()
+
+def get_price_comparison_site(url):
+    """
+    Determine whether a URL belongs to a known price comparison site.
+
+    Args:
+        url (str): The page URL.
+
+    Returns:
+        str | None: The key of the matching site (e.g. "idealo"), or None.
+    """
+    if not url:
+        return None
+    host = (urlparse(url).hostname or "").lower()
+    if not host:
+        return None
+    for site in PRICE_COMPARISON_SITES:
+        for domain in site["domains"]:
+            if host == domain or host.endswith("." + domain):
+                return site["key"]
+    return None
