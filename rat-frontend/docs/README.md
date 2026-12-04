@@ -15,7 +15,7 @@ The extension works without a study as well: you can collect results and only us
 
 ## Which scenario fits my study
 
-You choose the scenario on the study page under "Configuration & Design".
+You choose the scenario on the study page in the box **Choose the scenario**.
 
 | Scenario | In the menu | Use it when | Participants | Classifiers |
 | --- | --- | --- | --- | --- |

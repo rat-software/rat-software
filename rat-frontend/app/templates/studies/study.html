@@ -421,13 +421,11 @@
       </div>
     </div>
 
-    <h3 class="h5 mt-5 mb-3 text-secondary fw-bold" id="study-design-anchor"><i class="fa-solid fa-sliders me-2"></i> Configuration & Design</h3>
-    
     <form id="study-settings-form" action="{{ url_for('update_study_settings', id=study.id) }}" method="POST">
       <input type="hidden" name="next" id="settings-next" value="">
       {{ settings_form.hidden_tag() }}
 
-      <div class="card mb-4">
+      <div class="card mb-4 mt-4" id="study-design-anchor">
         <div class="card-header">
           <i class="fa-solid fa-wand-magic-sparkles me-2"></i> Choose the scenario
         </div>

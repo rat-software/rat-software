@@ -25,7 +25,7 @@ def readiness(study, has_data, pages_percent, mode=None):
     items = [
         ('Collect search results and upload them', 'required', has_data, 'Data Collection & Upload', 'upload#upload-a-results-file',
          'data-collection-card'),
-        ('Choose the scenario', 'required', mode != 'unselected', 'Configuration & Design', 'study-setup#choose-the-scenario',
+        ('Choose the scenario', 'required', mode != 'unselected', 'Scenario menu', 'study-setup#choose-the-scenario',
          'study-mode-selector'),
     ]
     if mode in ('human', 'hybrid'):
