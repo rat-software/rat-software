@@ -306,7 +306,7 @@
                   The time for saving {{ open_pages }} open page(s) has passed ({{ save_pages_days }} days after the upload,
                   {{ deadline.strftime('%Y-%m-%d %H:%M') }}): they will be marked as too old; recapture them with the extension.
                   {% else %}
-                  {{ open_pages }} page(s) can still be saved until {{ deadline.strftime('%Y-%m-%d %H:%M') }}
+                  <span id="save-deadline-count">{{ open_pages }}</span> page(s) can still be saved until {{ deadline.strftime('%Y-%m-%d %H:%M') }}
                   ({{ save_pages_days }} days after the upload); later only the extension can recapture them.
                   {% endif %}
                   {% if save_estimate and deadline >= now %}
@@ -2219,6 +2219,15 @@
           }
       } else {
           if (failedWarning) failedWarning.classList.add('d-none');
+      }
+
+      // the note on the time left for saving was written when the page was loaded: it follows the polling, and
+      // goes once no page is open any more (before, "4 page(s) can still be saved" stayed next to 100 %)
+      const deadlineNote = document.getElementById('save-deadline-note');
+      if (deadlineNote && data.open_pages !== undefined) {
+          deadlineNote.classList.toggle('d-none', data.open_pages === 0);
+          const deadlineCount = document.getElementById('save-deadline-count');
+          if (deadlineCount) deadlineCount.textContent = data.open_pages;
       }
 
       const htmlOnly = data.html_only_count || 0;

@@ -233,3 +233,19 @@ def test_ready_list_for_every_scenario_is_on_the_page(app, auth_client, study_wi
     saved = html[html.index('data-rat-ready-mode="human"') - 60:html.index('data-rat-ready-mode="hybrid"')]
     assert 'd-none' not in saved[:120] and 'scenario not saved yet' not in saved
     assert html.count('id="ready-missing"') <= 1 and html.count('id="ready-pages"') <= 1    # ids only once
+
+
+def test_open_pages_follow_the_polling(app, auth_client, study_with_open_results):
+    # local test 2026-12-04: "4 page(s) can still be saved until ..." stayed next to a progress bar at 100 %: the
+    # note was written when the page was loaded, the bar follows the polling
+    from app.models import Result, ResultSource
+    study_id, _ = study_with_open_results
+    assert auth_client.get(f'/study/{study_id}/progress').get_json()['open_pages'] == 1
+    page = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
+    assert '<span id="save-deadline-count">1</span> page(s) can still be saved' in page
+    assert "deadlineNote.classList.toggle('d-none', data.open_pages === 0);" in page
+    with app.app_context():
+        open_result = Result.query.filter_by(study_id=study_id, url='https://a.org/').one()
+        db.session.add(ResultSource(result_id=open_result.id, progress=1, counter=1))
+        db.session.commit()
+    assert auth_client.get(f'/study/{study_id}/progress').get_json()['open_pages'] == 0

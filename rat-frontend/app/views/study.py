@@ -933,6 +933,9 @@ def study_progress(id):
     html_only = html_only_count(study.id, only=assessed) if assessed else 0
     failed_count = n['failed_organic'] + n['failed_ai_source'] + n['failed_image'] + html_only
     failed = failed_sites(study, html_only=bool(html_only)) if failed_count else ([], 0)
+    from ..utils.collection import save_deadline
+    deadline = save_deadline(study)
+    open_pages = deadline[1] if deadline else 0          # pages not saved or given up yet
     return jsonify({
         'status': status,
         'progress_percent': progress_percent,
@@ -951,6 +954,7 @@ def study_progress(id):
         'failed_sites_more': failed[1],
         'expired_count': n['expired'],
         'html_only_count': html_only,
+        'open_pages': open_pages,
     })
 
 @app.route('/studies', methods=['GET', 'POST'])
