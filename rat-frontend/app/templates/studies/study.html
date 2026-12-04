@@ -242,7 +242,7 @@
 		{% set show_progress = show_area and needed_types %}
 
 
-		<div id="progress-container" class="{% if not has_scrapeable_data %}d-none{% endif %}" data-needs-pages="{{ 1 if needed_types else 0 }}">
+		<div id="progress-container" class="{% if not has_scrapeable_data %}d-none{% endif %}" data-needs-pages="{{ 1 if needed_types else 0 }}" data-rat-segment>
             <div id="download-progress-area" class="bg-light p-3 rounded border mb-4 {% if not show_area %}d-none{% endif %}">
 
                 <div id="progress-bar-elements" class="{% if not show_progress %}d-none{% endif %}">
@@ -621,6 +621,7 @@
                       </div>
 
 
+                      <div data-rat-segment>
                       <div class="form-check form-switch mb-3">
                         {{ settings_form.show_description_after_join(class="form-check-input border-secondary", id="show_introduction_checkbox") }}
                         <label class="form-check-label text-dark fw-bold" for="show_introduction_checkbox">
@@ -633,8 +634,9 @@
                         {{ settings_form.participant_description(class="form-control font-monospace text-dark", rows="4", placeholder="Example: Welcome! You will rate search results about ... It takes about 15 minutes.") }}
                         <div class="form-text mt-1"><i class="fa-brands fa-markdown me-1"></i> Supports Markdown.</div>
                       </div>
+                      </div>
 
-                      <div class="mb-4">
+                      <div class="mb-4" data-rat-segment>
                         <label for="consent_text" class="form-label mb-1 fw-bold text-dark">
                           Consent text (optional)
                           {{ help('study.consent') }}
@@ -646,7 +648,7 @@
 
                       <hr class="text-secondary my-4">
 
-                      <div id="step-surveys">
+                      <div id="step-surveys" data-rat-segment>
                       {% for kind, label, icon, text in [('pre', 'Pre-survey', 'fa-arrow-right-to-bracket', 'before the assessment, e.g. demographics or search engine use'),
                                                           ('post', 'Post-survey', 'fa-arrow-right-from-bracket', 'after the assessment, e.g. feedback')] %}
                       <div class="mb-3">
@@ -897,7 +899,7 @@
               </div>
               {% endif %}
 
-              <div class="mb-4 p-3 bg-light border border-info rounded shadow-sm">
+              <div class="mb-4 p-3 bg-light border border-info rounded shadow-sm" data-rat-segment>
               <h4 class="h6 fw-bold text-info mb-2" id="section-pretest"><i class="fa-solid fa-flask me-2"></i> Pretest & Preview</h4>
               <p class="text-muted small mb-3">Go through the whole study as a participant would: welcome page, pre-survey,
                 one assessment page per result type, post-survey and end page. Nothing is saved.</p>
@@ -913,7 +915,7 @@
         </div>
       </div>
 
-              <div class="d-flex flex-column flex-md-row gap-3 justify-content-between align-items-md-center p-3 bg-light border rounded shadow-sm">
+              <div class="d-flex flex-column flex-md-row gap-3 justify-content-between align-items-md-center p-3 bg-light border rounded shadow-sm" data-rat-segment>
                   <div>
                       <h4 class="h6 fw-bold text-dark mb-1">Participant Invitation</h4>
                       <span class="text-muted small">Distribute this link to invite participants for this study.</span>
@@ -2864,7 +2866,10 @@
     e.preventDefault();
     const opened = window.ratCards ? window.ratCards.reveal(target) : false;
     if (target.offsetParent === null && !opened) return;                  // not shown in this scenario
-    const segment = target.matches('.card') ? target : (target.closest('.card') || target);
+    // a part marked data-rat-segment inside a large card (consent text, welcome text, surveys, pretest, invitation),
+    // else the card itself
+    const segment = target.closest('[data-rat-segment]')
+      || (target.matches('.card') ? target : target.closest('.card')) || target;
     setTimeout(() => {
       // a part taller than the window starts at the top, so its heading is seen
       const tall = segment.getBoundingClientRect().height > window.innerHeight * 0.8;

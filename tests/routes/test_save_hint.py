@@ -258,7 +258,7 @@ def test_go_there_always_frames_the_card_of_the_setting(app, auth_client, study_
     study_id, _ = study_with_open_results
     page = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
     assert 'id="assessable-result-types-card"' in page
-    assert "const segment = target.matches('.card') ? target : (target.closest('.card') || target);" in page
+    assert "const segment = target.closest('[data-rat-segment]')" in page and page.count('data-rat-segment>') >= 4
     assert "segment.classList.add('rat-go-target');" in page
     assert page.count('data-rat-go="assessable-result-types-card"') >= 1          # also "Choose result types (step 1)"
     with app.app_context():
