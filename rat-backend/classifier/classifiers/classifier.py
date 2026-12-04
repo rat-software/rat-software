@@ -27,6 +27,13 @@ class Classifier:
         self.db = db
         self.job_server = job_server
 
+    @property
+    def name(self):
+        """The classifier's folder name (e.g. seo_score): shown in every log line, since several classifiers run at
+        the same time and their lines are mixed in the log."""
+        module = type(self).__module__.split('.')
+        return module[-2] if len(module) >= 2 and module[0] == 'classifiers' else type(self).__name__
+
     def page_skip_reason(self, result):
         """
         Why the saved page of a result cannot be classified, or None if it can.
@@ -100,7 +107,7 @@ class Classifier:
     def classify_results(self, results, helper):
         """Classify results and update database with scores and indicators"""
         
-        rat_log.debug(f"Classifier {self.classifier_id}: {len(results)} item(s) from the database")
+        rat_log.debug(f"{self.name} (classifier {self.classifier_id}): {len(results)} item(s) from the database")
 
         result_counter = len(results)
 
@@ -109,14 +116,14 @@ class Classifier:
             result_id = data["id"]
 
             result_counter -= 1
-            rat_log.info(f"Remaining: {result_counter} | ID: {result_id}")
+            rat_log.info(f"{self.name} | Remaining: {result_counter} | ID: {result_id}")
 
             try:
                 try:
                     # text extraction, only to report problems; each classifier reads the page itself
                     clean_text, extraction_error = self.extract_clean_text(data, helper)
                     if extraction_error:
-                        rat_log.warning(f"Text extraction for {result_id}: {extraction_error}")
+                        rat_log.warning(f"{self.name}: text extraction for {result_id}: {extraction_error}")
                 
                     indicators = self.get_indicators(data, helper)
 
@@ -137,17 +144,17 @@ class Classifier:
                     classification_value = self.process_result(result, indicators)
                     if classification_value is None:
                         # never store NULL: it counts neither as finished nor as to be retried (stuck at 99 %)
-                        rat_log.warning(f"No classification result for {result_id}; stored as error and retried")
+                        rat_log.warning(f"{self.name}: no classification result for {result_id}; stored as error and retried")
                         classification_value = 'error'
-                    rat_log.info(f"✅ Classification result for {result_id}: {classification_value}")
+                    rat_log.info(f"✅ {self.name}: classification result for {result_id}: {classification_value}")
                     self.db.update_classification_result(classification_value, result_id, self.classifier_id)
 
                 except Exception as e:
-                    rat_log.error(f"❌ Error in classification logic: {str(e)}")
+                    rat_log.error(f"❌ {self.name}: error in classification logic for {result_id}: {str(e)}")
                     self.db.update_classification_result('error', result_id, self.classifier_id)
 
             except Exception as e:
-                rat_log.error(f"❌ General error processing result {result_id}: {str(e)}")
+                rat_log.error(f"❌ {self.name}: general error processing result {result_id}: {str(e)}")
                 self.db.update_classification_result('error', result_id, self.classifier_id)
     
     def process_result(self, result, indicators=None):

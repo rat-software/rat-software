@@ -82,6 +82,42 @@ class TestSavedPagesAreClassified(unittest.TestCase):
         db.update_classification_result.assert_called_once_with('42', 'result:14274', 4)
 
 
+class TestLogNamesTheClassifier(unittest.TestCase):
+    """Local test 2026-12-04: with several classifiers at work, "Classification result for result:14344: 45.8" and
+    "...: 78.25" stood in the log without saying which classifier wrote them."""
+
+    def test_every_line_names_the_classifier(self):
+        Classifier = _base()
+
+        class SeoScore(Classifier):
+            def get_indicators(self, result, helper):
+                return {'n': 1}
+
+            def process_result(self, result, indicators=None):
+                return '45.8'
+        SeoScore.__module__ = 'classifiers.seo_score.seo_score'       # as the runner imports it
+        clf = SeoScore(classifier_id=4, db=MagicMock(), job_server='srv')
+        self.assertEqual(clf.name, 'seo_score')
+        log = MagicMock()
+        globals_ = Classifier.classify_results.__globals__
+        saved = globals_['rat_log']
+        globals_['rat_log'] = log
+        try:
+            clf.classify_results([_result()], MagicMock(decode_code=MagicMock(return_value='<p>x</p>')))
+        finally:
+            globals_['rat_log'] = saved
+        lines = [c.args[0] for c in log.info.call_args_list]
+        self.assertIn('seo_score | Remaining: 0 | ID: result:14274', lines)
+        self.assertIn('✅ seo_score: classification result for result:14274: 45.8', lines)
+
+    def test_a_class_outside_the_folders_is_named_by_its_class(self):
+        Classifier = _base()
+
+        class Probe(Classifier):
+            pass
+        self.assertEqual(Probe().name, 'Probe')
+
+
 class TestClassifierSources(unittest.TestCase):
 
     def _src(self, *rel):
