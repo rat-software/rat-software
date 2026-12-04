@@ -198,7 +198,9 @@ def assessment(participant_id, study_id):
                     
                 all_duplicate_result_ids = {d.id for d in duplicates}
                 
-            has_source = (task_item.sources and task_item.sources[0] and task_item.sources[0].file_path)
+            # a page saved as HTML only (no screenshot) is not shown: participants assess screenshots only
+            has_source = (task_item.sources and task_item.sources[0] and task_item.sources[0].file_path
+                          and task_item.sources[0].capture_status != 'partial')
             if not has_source and not study.assess_failed and not study.live_link_mode:
                 target_skip_ids = all_duplicate_result_ids.union({task_item.id})
                 if target_skip_ids:
@@ -258,7 +260,8 @@ def assessment(participant_id, study_id):
                 duplicates = same.all()
                 all_duplicate_ids = {d.id for d in duplicates}
 
-            if task_item.progress != 1 and not study.assess_failed and not study.live_link_mode:
+            html_only = task_item.source is not None and task_item.source.capture_status == 'partial'
+            if (task_item.progress != 1 or html_only) and not study.assess_failed and not study.live_link_mode:
                 target_skip_ids = all_duplicate_ids.union({task_item.id})
                 if target_skip_ids:
                     answers_to_skip = db.session.query(Answer).filter(

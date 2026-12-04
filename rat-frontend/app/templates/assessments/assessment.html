@@ -150,7 +150,8 @@
         {% set is_failed = False %}
 
         {# Define as failed if no source exists or progress is not 1 (success) #}
-        {% if not source or source.progress != 1 %}
+        {# a page saved as HTML only (no screenshot) counts as not saved: its layout and pictures are missing #}
+        {% if not source or source.progress != 1 or source.capture_status == 'partial' %}
             {% set is_failed = True %}
         {% endif %}
 
@@ -173,7 +174,7 @@
         {% endif %}
 
         {# Only render the image/PDF if file_path exists AND progress == 1 (success) #}
-        {% if source and source.file_path and source.progress == 1 %}
+        {% if source and source.file_path and source.progress == 1 and source.capture_status != 'partial' %}
           {% for source in captures %}
           {% set cap_device = source.device or 'desktop' %}
           <div class="rat-capture{% if captures|length > 1 %} rat-capture-{{ cap_device }}{% endif %}{% if cap_device == 'mobile' %} rat-phone-capture{% endif %}" data-device="{{ cap_device }}">
@@ -186,15 +187,6 @@
                 </div>
                 <div class="text-center text-muted small mt-2">
                     <i class="fa-solid fa-file-pdf"></i> {{ _t('PDF Document Preview') }}
-                </div>
-            {% elif source.capture_status == 'partial' %}
-                {# Only the HTML could be captured (no screenshot): show the stored page without scripts #}
-                <div class="alert alert-info small mb-2">
-                    <i class="fa-solid fa-circle-info me-1"></i> {{ _t('No screenshot could be taken of this page. Shown is the stored page text; layout and images may be missing. You can also open the website itself.') }}
-                </div>
-                <div class="card shadow-sm" style="height: 850px;">
-                    <iframe src="{{ get_storage_url(source.file_path, 'html') }}" sandbox title="Stored page"
-                            style="width: 100%; height: 100%; border: 0;"></iframe>
                 </div>
             {% else %}
                 <div class="image-preview-wrapper shadow-sm">

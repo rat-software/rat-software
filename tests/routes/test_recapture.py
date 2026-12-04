@@ -273,10 +273,33 @@ def test_reclassify_command_removes_only_older_versions(app, study_id, failed_pa
         db.session.commit()
 
 
-def test_study_page_names_pages_saved_without_a_screenshot(app, auth_client, study_id, failed_pages):
-    # local test 2026-12-04, study 29: the recapture page listed 27 pages "only HTML, no screenshot", the study page
-    # named only the 2 that failed; HTML-only pages count as saved and are assessed as stored text
+def test_html_only_pages_count_as_not_saved_for_the_assessment(app, auth_client, study_id, failed_pages):
+    # local test 2026-12-04, study 29: 27 pages were saved as HTML only. Participants assess screenshots only (the
+    # stored HTML loses layout and pictures): the study page counts them with the pages that could not be saved
+    from app.models import Study
+    with app.app_context():
+        db.session.get(Study, study_id).assessable_result_types_text = 'organic,ai_source'
+        db.session.commit()
     data = auth_client.get(f'/study/{study_id}/progress').get_json()
     assert data['html_only_count'] == 1                      # the AI source; blocked and failed pages are not in it
+    assert data['failed_scrape_count'] == 4                  # 3 failed organic results + the HTML-only AI source
+    assert ['ai.example', 1] in data['failed_sites']
     page = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
-    assert 'id="html-only-note"' in page and 'were saved without a screenshot (only the HTML)' in page
+    assert 'id="html-only-note"' in page and 'participants assess screenshots only' in page
+    with app.app_context():                                  # without an assessment the HTML is enough
+        db.session.get(Study, study_id).assessable_result_types_text = None
+        db.session.commit()
+    data = auth_client.get(f'/study/{study_id}/progress').get_json()
+    assert data['html_only_count'] == 0 and data['failed_scrape_count'] == 3
+
+
+def test_html_only_pages_are_not_assessed(app, study_id, failed_pages):
+    from app.models import ResultAiSource, Study
+    from app.utils.assignment import ITEM_TYPES, StudyRules
+    ai = next(t for t in ITEM_TYPES if t.key == 'ai_source')
+    with app.app_context():
+        study = db.session.get(Study, study_id)
+        assert failed_pages['ai_source'] not in {r[0] for r in db.session.execute(StudyRules(study).assessable(ai))}
+        study.assess_failed = True                           # then opened live, like a page that failed
+        assert failed_pages['ai_source'] in {r[0] for r in db.session.execute(StudyRules(study).assessable(ai))}
+        db.session.rollback()

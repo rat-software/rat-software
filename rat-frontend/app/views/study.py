@@ -925,8 +925,14 @@ def study_progress(id):
 
     from ..utils.collection import failed_sites, pages_in_work
     in_work, in_work_minutes = pages_in_work(study)
-    failed = failed_sites(study) if (n['failed_organic'] + n['failed_ai_source'] + n['failed_image']) else ([], 0)
+    # pages saved as HTML only (no screenshot): classifiers use their HTML, but participants assess screenshots
+    # only, so in a study with an assessment they count as not saved
+    from ..utils.collection import needed_page_types
     from ..utils.recapture import html_only_count
+    assessed = needed_page_types(study, for_assessment_only=True)
+    html_only = html_only_count(study.id, only=assessed) if assessed else 0
+    failed_count = n['failed_organic'] + n['failed_ai_source'] + n['failed_image'] + html_only
+    failed = failed_sites(study, html_only=bool(html_only)) if failed_count else ([], 0)
     return jsonify({
         'status': status,
         'progress_percent': progress_percent,
@@ -940,11 +946,11 @@ def study_progress(id):
         'results_serp': n['serp_files'],
         'ai_source_count': n['ai_source'],
         'results_image': n['image'],
-        'failed_scrape_count': n['failed_organic'] + n['failed_ai_source'] + n['failed_image'],
+        'failed_scrape_count': failed_count,
         'failed_sites': failed[0],
         'failed_sites_more': failed[1],
         'expired_count': n['expired'],
-        'html_only_count': html_only_count(study.id),
+        'html_only_count': html_only,
     })
 
 @app.route('/studies', methods=['GET', 'POST'])
@@ -1034,6 +1040,9 @@ def study(id):
     has_data = any((results, results_ai, ai_source_count, results_image, results_chatbot, results_serp))
     needed_types = needed_page_types(study)
     assess_pages = collection_progress(study.id, only=needed_page_types(study, for_assessment_only=True))
+    if assess_pages.get('failed') is not None and assess_pages.get('pages_total'):
+        from ..utils.recapture import html_only_count
+        assess_pages['failed'] += html_only_count(study.id, only=needed_page_types(study, for_assessment_only=True))
     ready_items = readiness(study, has_data, progress_percent)
     # the lists of the other scenarios: shown at once when another one is chosen in the menu (before saving)
     from ..utils.readiness import MODES

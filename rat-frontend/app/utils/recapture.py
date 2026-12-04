@@ -60,10 +60,12 @@ def recapture_items(study_id):
     return items
 
 
-def html_only_count(study_id):
-    """Pages of the study saved without a screenshot (only the HTML): participants see the stored text, which may lack
-    layout and pictures. They count as saved, so the study page names them apart from the pages that failed."""
-    return sum(1 for i in recapture_items(study_id) if i['reason'] == 'partial')
+def html_only_count(study_id, only=None):
+    """Pages of the study saved without a screenshot (only the HTML). Classifiers use their HTML, but participants
+    assess screenshots only: for the assessment they count as not saved. only: page types ('organic', 'ai_source')."""
+    kinds = {'result': 'organic', 'ai_source': 'ai_source'}
+    return sum(1 for i in recapture_items(study_id)
+               if i['reason'] == 'partial' and (only is None or kinds[i['key'].split(':')[0]] in only))
 
 
 def _is_web_url(url):

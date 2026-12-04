@@ -177,7 +177,10 @@ def test_capture_method_and_status_are_exported(app, study_with_pages):
     assert ai.columns[-3:].tolist() == ['Capture Method', 'Capture Status', 'Page Version']
 
 
-def test_assessment_template_shows_partial_captures(app):
+def test_assessment_template_never_shows_html_only_captures(app):
+    # participants assess screenshots only: a page saved as HTML only counts as not saved (link to the live page)
     source = app.jinja_env.loader.get_source(app.jinja_env, 'assessments/assessment.html')[0]
     app.jinja_env.get_template('assessments/assessment.html')     # compiles
-    assert "source.capture_status == 'partial'" in source and '<iframe' in source and 'sandbox' in source
+    assert "source.progress != 1 or source.capture_status == 'partial'" in source
+    assert "source.progress == 1 and source.capture_status != 'partial'" in source
+    assert "get_storage_url(source.file_path, 'html') }}\" sandbox" not in source and '<iframe' not in source

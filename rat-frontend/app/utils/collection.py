@@ -10,7 +10,7 @@ ResultAiSource, ResultImage). A task is finished when it succeeded (progress 1) 
 from sqlalchemy import and_, case, func, or_
 
 from .. import db
-from ..models import Result, ResultAiSource, ResultImage, ResultSource, Scraper
+from ..models import Result, ResultAiSource, ResultImage, ResultSource, Scraper, Source
 
 MAX_ATTEMPTS = 3
 
@@ -122,11 +122,12 @@ def save_deadline(study, days=None):
     return earliest + timedelta(days=days), total
 
 
-def failed_sites(study, limit=5):
+def failed_sites(study, limit=5, html_only=False):
     """
     ([(website, failed pages), ...] for the `limit` websites with the most pages that could not be saved, number of
     further websites). Failures are seldom random (shops, news sites with bot protection, paywalls): the study page
-    names them, so researchers see what leaving them out would remove.
+    names them, so researchers see what leaving them out would remove. html_only: also pages saved without a
+    screenshot (they are not assessed).
     """
     from collections import Counter
     from urllib.parse import urlparse
@@ -135,16 +136,25 @@ def failed_sites(study, limit=5):
         h = (urlparse(url or '').hostname or url or '?').lower()
         return h[4:] if h.startswith('www.') else h
 
-    rows = (db.session.query(Result.url).join(ResultSource, ResultSource.result_id == Result.id)
+    # one row per result (the same address can be a result of several queries or devices)
+    rows = (db.session.query(Result.id, Result.url).join(ResultSource, ResultSource.result_id == Result.id)
             .filter(Result.study_id == study.id, ResultSource.progress == -1, ResultSource.counter >= MAX_ATTEMPTS)
             .distinct().all()
-            + db.session.query(ResultAiSource.url).filter(
+            + db.session.query(ResultAiSource.id, ResultAiSource.url).filter(
                 ResultAiSource.study_id == study.id, ResultAiSource.progress == -1,
                 ResultAiSource.counter >= MAX_ATTEMPTS).all()
-            + db.session.query(ResultImage.source_url).filter(
+            + db.session.query(ResultImage.id, ResultImage.source_url).filter(
                 ResultImage.study_id == study.id, ResultImage.progress == -1,
-                ResultImage.counter >= MAX_ATTEMPTS).all())
-    counts = Counter(host(url) for (url,) in rows)
+                ResultImage.counter >= MAX_ATTEMPTS).all()
+            )
+    if html_only:
+        rows += (db.session.query(Result.id, Result.url).join(ResultSource, ResultSource.result_id == Result.id)
+                 .join(Source, Source.id == ResultSource.source_id)
+                 .filter(Result.study_id == study.id, Source.capture_status == 'partial').distinct().all()
+                 + db.session.query(ResultAiSource.id, ResultAiSource.url)
+                 .join(Source, Source.id == ResultAiSource.source_id)
+                 .filter(ResultAiSource.study_id == study.id, Source.capture_status == 'partial').all())
+    counts = Counter(host(url) for _, url in rows)
     top = counts.most_common(limit)
     return top, max(0, len(counts) - len(top))
 

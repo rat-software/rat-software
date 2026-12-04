@@ -27,7 +27,7 @@ from sqlalchemy import and_, func, or_, select, union_all
 from .. import db
 from ..helpers import clean_filter_string
 from ..models import (Answer, Participant, Query, RangeStudy, Result, ResultAi, ResultAiSource, ResultChatbot, ResultImage,
-                      ResultSource, ResultType, Serp)
+                      ResultSource, ResultType, Serp, Source)
 
 ItemType = namedtuple('ItemType', 'key model fk relation text names')
 
@@ -96,10 +96,18 @@ class StudyRules:
             conditions.append(or_(*[and_(column >= r.range_start, column <= r.range_end) for r in self.ranges]))
         return conditions
 
-    def _captured(self, progress_column):
+    def _captured(self, progress_column, source_relation=None):
+        """Only pages saved with a screenshot are assessed: a page saved as HTML only (capture_status 'partial')
+        loses its layout and pictures and is not shown to participants. With "Also assess results whose page could
+        not be saved" it is opened live, like a page that failed."""
         if self.study.live_link_mode:
             return []
-        return [progress_column.in_([1, -1])] if self.study.assess_failed else [progress_column == 1]
+        if self.study.assess_failed:
+            return [progress_column.in_([1, -1])]
+        c = [progress_column == 1]
+        if source_relation is not None:
+            c.append(~source_relation.has(Source.capture_status == 'partial'))
+        return c
 
     def conditions(self, t):
         """WHERE conditions (besides the study) for assessable items of one type."""
@@ -107,13 +115,15 @@ class StudyRules:
         if t.key == 'organic':
             c = [m.normalized_url.isnot(None), m.normalized_url != '']
             if not self.study.live_link_mode:
-                c.append(m.source_associations.any(and_(*self._captured(ResultSource.progress))))
+                c.append(m.source_associations.any(and_(*self._captured(ResultSource.progress, ResultSource.source))))
             c += self._positions(m.position)
             if self.include:
                 c.append(or_(*[m.normalized_url.contains(f) for f in self.include]))
             c += [~m.normalized_url.contains(f) for f in self.exclude]
             return c
-        if t.key in ('ai_source', 'image'):
+        if t.key == 'ai_source':
+            return self._captured(m.progress, m.source) + self._positions(m.position)
+        if t.key == 'image':
             return self._captured(m.progress) + self._positions(m.position)
         return []
 

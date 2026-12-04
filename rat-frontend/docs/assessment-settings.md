@@ -77,7 +77,7 @@ This works per participant: other participants still assess the address themselv
 
 Not relevant in [Live Link mode](study-setup.md#live-link-mode).
 
-Sometimes RAT cannot save a page, e.g. because the website blocks it. By default, such results are not given to participants.
+Sometimes RAT cannot save a page, e.g. because the website blocks it. Participants assess screenshots only: a page saved as HTML only (without a screenshot) counts as not saved here, because its layout and pictures are missing. By default, such results are not given to participants.
 
 To include them, tick **Also assess results whose page could not be saved** (under **What participants see**). Participants then open the live website instead of the saved page. The page may have changed since the search; note this in your methods section.
 
