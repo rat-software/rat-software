@@ -62,3 +62,24 @@ describe('recapture panel', () => {
     expect(html).toMatch(/id="recaptureView"/);
   });
 });
+
+describe('cookie banners in the recapture (same script as RAT\'s scraper)', () => {
+  const ext = fs.readFileSync(path.join(EXT, 'lib', 'cookie-banner.js'), 'utf8');
+  const backend = fs.readFileSync(path.join(__dirname, '..', 'rat-backend', 'sources', 'libs', 'cookie_banner.js'), 'utf8');
+  test('the extension copy is identical to the scraper\'s script', () => {
+    expect(ext).toBe(backend);
+    expect(() => new Function(ext)).not.toThrow();         // valid JavaScript
+  });
+  test('accept is clicked inside banners first, then the rest is hidden', () => {
+    expect(ext).toMatch(/for \(const b of banners\(\)\) \{ if \(clickIn\(b\)\) return true; \}/);
+    expect(ext.indexOf('clicked = clickAccept()')).toBeLessThan(ext.indexOf('try { hide(); }'));
+    expect(ext).toMatch(/:not\(html\):not\(body\)/);
+  });
+  test('the panel runs it after a check page is passed, before the capture', () => {
+    expect(lib).toMatch(/files: \['lib\/cookie-banner\.js'\]/);
+    const cookies = panel.indexOf("bg('RECAPTURE_COOKIES'");
+    expect(cookies).toBeGreaterThan(panel.indexOf('while (check.blocked && !captureAnyway)'));
+    expect(cookies).toBeLessThan(panel.indexOf("bg('RECAPTURE_CAPTURE'"));
+    expect(panel).toMatch(/entry\.cookie_banner = 'accepted'/);
+  });
+});

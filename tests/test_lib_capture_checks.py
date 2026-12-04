@@ -124,6 +124,12 @@ class TestCookieBannerRules(unittest.TestCase):
         for text in ('Facebook', 'Kochbuch', 'Booking', 'Bookmark'):
             self.assertFalse(pattern.search(text), text)
 
+    def test_the_extension_uses_the_same_script(self):
+        # recaptured pages must look like the pages RAT saved itself
+        ext = os.path.join(ROOT, 'rat-extension', 'lib', 'cookie-banner.js')
+        with open(ext, encoding='utf-8') as f:
+            self.assertEqual(f.read(), checks.COOKIE_BANNER_SCRIPT)
+
     def test_script_is_valid_javascript(self):
         node = shutil.which('node')
         if not node:

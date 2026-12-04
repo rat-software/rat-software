@@ -98,6 +98,19 @@
                 if (choice === 'capture') captureAnyway = true;
                 else check = await bg('RECAPTURE_INSPECT', { tabId });
             }
+            if (!captureAnyway) {
+                // cookie banners as RAT's scraper handles them: "accept" in the banner, the rest hidden
+                try {
+                    const cookies = await bg('RECAPTURE_COOKIES', { tabId });
+                    if (cookies && cookies.clicked) {
+                        entry.cookie_banner = 'accepted';
+                        entry.note += `cookie banner accepted ("${cookies.clicked}"); `;
+                        await sleep(1500);      // a page may reload or redraw after the consent
+                    }
+                } catch (e) {
+                    entry.note += 'cookie banner script failed; ';
+                }
+            }
             if ($('recaptureManual').checked && !captureAnyway) {
                 const choice = await waitForUser('Ready to capture this page? Close banners etc. if needed, then click Continue.');
                 if (choice === 'skip' || stopRequested) { entry.status = 'skipped'; entry.note += 'skipped'; return entry; }

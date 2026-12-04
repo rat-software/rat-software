@@ -288,6 +288,7 @@ async function handleMessage(msg) {
     switch (msg.action) {
         case "RECAPTURE_INSPECT": return await recaptureInspect(p.tabId);
         case "RECAPTURE_CAPTURE": return await recaptureCapture(p.tabId);
+        case "RECAPTURE_COOKIES": return { clicked: await recaptureCookieBanners(p.tabId) };
         case "GET_SESSIONS":
         case "REFRESH_SESSIONS": broadcastSessionList(); break;
         case "CREATE_SESSION": return await createNewSession(p);

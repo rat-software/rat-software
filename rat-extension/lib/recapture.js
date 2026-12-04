@@ -50,6 +50,29 @@ async function recaptureInspect(tabId) {
     return { url: page.url, title: page.title, blocked: recaptureDetectBlock(page) };
 }
 
+/**
+ * Cookie and consent banners, as RAT's scraper handles them (lib/cookie-banner.js is an identical copy of
+ * rat-backend/sources/libs/cookie_banner.js): "accept" is clicked inside a banner, the banners left are hidden.
+ * Recaptured pages then look like the pages RAT saved itself. Returns the text of the button clicked ('' if none).
+ */
+async function recaptureCookieBanners(tabId) {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['lib/cookie-banner.js'] });
+    for (let waited = 0; waited < 6000; waited += 500) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        let state;
+        try {
+            [state] = await chrome.scripting.executeScript({
+                target: { tabId },
+                func: () => ({ done: window.__ratCookieDone === true, clicked: window.__ratCookieClicked || '' }),
+            });
+        } catch (e) {
+            return '';      // the page reloads after the click (consent stored): nothing left to wait for
+        }
+        if (state && state.result && state.result.done) return state.result.clicked;
+    }
+    return '';
+}
+
 const RECAPTURE_MAX_WIDTH = 1920;     // wider pages are scaled down (not cut)
 const RECAPTURE_MAX_HEIGHT = 20000;   // CSS px; longer pages are cut
 
