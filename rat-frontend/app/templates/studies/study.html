@@ -345,6 +345,13 @@
                       <a href="{{ url_for('help_page', page='upload', _anchor='pages-that-could-not-be-saved') }}" target="_blank">Help</a>
                     </div>
                 </div>
+                {# saved, but without a screenshot: they are assessed, as stored text (filled by the progress polling) #}
+                <div id="html-only-note" class="small text-secondary mt-2 d-none">
+                    <i class="fa-solid fa-file-code me-1"></i>
+                    <span id="html-only-count">0</span> result page(s) were saved without a screenshot (only the HTML):
+                    participants see the saved text, layout and pictures may be missing.
+                    Optional: <a href="{{ url_for('recapture', id=study.id) }}">recapture them with the extension</a>.
+                </div>
 
             </div>
         </div>
@@ -1952,10 +1959,12 @@
 
         const failedWarning = document.getElementById('failed-scrape-warning');
         const hasVisibleFailedWarning = failedWarning && !failedWarning.classList.contains('d-none');
+        const htmlOnlyNote = document.getElementById('html-only-note');
+        const hasVisibleHtmlOnly = htmlOnlyNote && !htmlOnlyNote.classList.contains('d-none');
         const downloadProgressArea = document.getElementById('download-progress-area');
         
         if (downloadProgressArea) {
-            if (!showArea && !hasVisibleFailedWarning) {
+            if (!showArea && !hasVisibleFailedWarning && !hasVisibleHtmlOnly) {
                 downloadProgressArea.classList.add('d-none');
             } else {
                 downloadProgressArea.classList.remove('d-none');
@@ -2219,9 +2228,16 @@
           if (failedWarning) failedWarning.classList.add('d-none');
       }
 
+      const htmlOnly = data.html_only_count || 0;
+      const htmlOnlyNote = document.getElementById('html-only-note');
+      if (htmlOnlyNote) {
+          htmlOnlyNote.classList.toggle('d-none', htmlOnly === 0);
+          document.getElementById('html-only-count').textContent = htmlOnly;
+      }
+
       const downloadProgressArea = document.getElementById('download-progress-area');
       if (downloadProgressArea) {
-          if (!showArea && !showFailed) {
+          if (!showArea && !showFailed && !htmlOnly) {
               downloadProgressArea.classList.add('d-none');
           } else {
               downloadProgressArea.classList.remove('d-none');

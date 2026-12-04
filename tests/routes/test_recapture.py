@@ -271,3 +271,12 @@ def test_reclassify_command_removes_only_older_versions(app, study_id, failed_pa
         db.session.query(ClassifierResult).filter_by(classifier_id=clf_id).delete()
         db.session.delete(db.session.get(Classifier, clf_id))
         db.session.commit()
+
+
+def test_study_page_names_pages_saved_without_a_screenshot(app, auth_client, study_id, failed_pages):
+    # local test 2026-12-04, study 29: the recapture page listed 27 pages "only HTML, no screenshot", the study page
+    # named only the 2 that failed; HTML-only pages count as saved and are assessed as stored text
+    data = auth_client.get(f'/study/{study_id}/progress').get_json()
+    assert data['html_only_count'] == 1                      # the AI source; blocked and failed pages are not in it
+    page = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
+    assert 'id="html-only-note"' in page and 'were saved without a screenshot (only the HTML)' in page

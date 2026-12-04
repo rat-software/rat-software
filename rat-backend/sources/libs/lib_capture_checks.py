@@ -27,6 +27,38 @@ INNER_SCROLL_SCRIPT = """
 """
 
 
+def _selector_list(text):
+    return ', '.join(s.strip() for s in text.split(',') if s.strip())
+
+
+# Cookie and consent banners that Sources.bypass_cookie_banners hides with CSS on every page. Pages also put such
+# names on <html> or <body> ("cookies" from Modernizr, "cookie-banner-visible", "ccm-blocked", "show--consent"):
+# those two are never hidden (local test 2026-12-04: the whole page was hidden and the screenshot came out white).
+# Known banners by their exact name: always hidden.
+COOKIE_BANNER_SELECTORS = _selector_list("""
+    .cmpboxcontainer, .cmpboxinner, .cmpboxbtns,
+    #cookie, .cookie, #cookies, .cookies, #gdpr, .gdpr, #gdpr-modal, .gdpr-modal, #GDPR, .GDPR,
+    #consent, .consent, .elementor-popup-modal, #cookie-consent, .cookie-consent,
+    #privacy, .privacy, #cookie-modal, .cookie-modal, #cnil, .cnil, #CNIL,
+    #privacy-policy, .privacy-policy, [class*="ccm-modal"], [class*="ccm-widget"],
+    #cookies-modal, .cookies-modal, #modal-cookie, .modal-cookie, #modal-cookies,
+    .cc_container, .cookie-container, .cookies-wrapper, .cookie-box, .cookie__wrap, .consent-container,
+    [id^="sp_message_container"], iframe[id^="sp_message_iframe"], [id^="sp_message_"],
+    #usercentrics-root, #cookiebanner, #cookie-notice, #BorlabsCookieBox,
+    #onetrust-consent-sdk, #onetrust-banner-sdk, .onetrust-pc-dark-filter,
+    #didomi-host, #didomi-popup, .didomi-popup-backdrop, .didomi-notice-popup,
+    #tarteaucitronRoot, #tarteaucitronAlertBig, #CybotCookiebotDialog,
+    .modal-backdrop, .ui-widget-overlay, .reveal-modal-bg, .cdk-overlay-container, .optin__backdrop
+""")
+# Names that only contain such a word: they also match wrappers of the whole page, so an element that holds the
+# page's content (a <main> or <article>, or more than half of all elements) is kept.
+COOKIE_BANNER_PATTERNS = _selector_list("""
+    [class^="cmpwelcome"], [class^="cmp-"], [id^="cmp-"], [id^="cmpbox"], [class^="cmpbox"],
+    [id*="cookie" i], [class*="cookie" i], [id*="consent" i], [class*="consent" i],
+    [id*="gdpr" i], [class*="gdpr" i], [id*="cmp" i], [class*="cmp" i], [class*="ccm-"], [id*="ccm-"]
+""")
+
+
 def is_blank_screenshot(image_bytes, threshold=3.0):
     """
     True if a screenshot is one plain colour (the page was not drawn yet, or only a white layer was shown): in a

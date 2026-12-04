@@ -60,6 +60,12 @@ def recapture_items(study_id):
     return items
 
 
+def html_only_count(study_id):
+    """Pages of the study saved without a screenshot (only the HTML): participants see the stored text, which may lack
+    layout and pictures. They count as saved, so the study page names them apart from the pages that failed."""
+    return sum(1 for i in recapture_items(study_id) if i['reason'] == 'partial')
+
+
 def _is_web_url(url):
     return isinstance(url, str) and url.strip().lower().startswith(('http://', 'https://'))
 

@@ -100,7 +100,8 @@ except Exception as e:
     cookie_rules = []
 
 from libs.lib_helper import Helper
-from libs.lib_capture_checks import INNER_SCROLL_SCRIPT, is_blank_screenshot
+from libs.lib_capture_checks import (COOKIE_BANNER_PATTERNS, COOKIE_BANNER_SELECTORS, INNER_SCROLL_SCRIPT,
+                                     is_blank_screenshot)
 
 
 # --- Lost browser window: detection and diagnostics ---------------------------
@@ -1094,8 +1095,7 @@ class Sources:
                 # Check if the current domain is part of the rule's URLs
                 if any(domain in u for u in urls):
                     if 'css' in rule:
-                        # Append a comma so it merges cleanly with our Nuke CSS
-                        specific_css = rule['css'] + ", " 
+                        specific_css = rule['css']
                     
                     if 'sel' in rule:
                         # The 'sel' list in IDCAC contains objects like {"c": ".button-class", "ac": "click"}
@@ -1130,33 +1130,23 @@ class Sources:
             // ==========================================
             const style = document.createElement('style');
             style.type = 'text/css';
-            style.innerHTML = `
-                /* DOMAIN-SPECIFIC RULES FROM JSON: */
-                {specific_css}
-                
-                /* GLOBAL RULES: */
-                [class^="cmpwelcome"], [class^="cmp-"], [id^="cmp-"], .cmpboxcontainer, .cmpboxinner,
-                [id^="cmpbox"], [class^="cmpbox"], [class^="cmpwelcome"], .cmpboxinner, .cmpboxbtns,
-                #cookie, .cookie, #cookies, .cookies, #gdpr, .gdpr, #gdpr-modal, .gdpr-modal, #GDPR, .GDPR,
-                #consent, .consent, .elementor-popup-modal, #cookie-consent, .cookie-consent,
-                #privacy, .privacy, #cookie-modal, .cookie-modal, #cnil, .cnil, #CNIL,
-                #privacy-policy, .privacy-policy, [class*="ccm-modal"], [class*="ccm-widget"],
-                #cookies-modal, .cookies-modal, #modal-cookie, .modal-cookie, #modal-cookies,
-                .cc_container, .cookie-container, .cookies-wrapper, .cookie-box, .cookie__wrap, .consent-container,
-                [id^="sp_message_container"], iframe[id^="sp_message_iframe"], [id^="sp_message_"],
-                #usercentrics-root, #cookiebanner, #cookie-notice, [id^="cmpbox"], #BorlabsCookieBox,
-                #onetrust-consent-sdk, #onetrust-banner-sdk, .onetrust-pc-dark-filter,
-                #didomi-host, #didomi-popup, .didomi-popup-backdrop, .didomi-notice-popup,
-                #tarteaucitronRoot, #tarteaucitronAlertBig, #CybotCookiebotDialog,
-                [id*="cookie" i], [class*="cookie" i], 
-                [id*="consent" i], [class*="consent" i], 
-                [id*="gdpr" i], [class*="gdpr" i],
-                [id*="cmp" i], [class*="cmp" i],
-                [class*="ccm-"], [id*="ccm-"],
-                .modal-backdrop, .ui-widget-overlay, .reveal-modal-bg, .cdk-overlay-container, .optin__backdrop {{ 
-                    display: none !important; visibility: hidden !important; opacity: 0 !important; 
+            // Pages put classes like "cookies" (Modernizr), "cookie-banner-visible", "ccm-blocked" or
+            // "show--consent" on <html> or <body>: these rules then hid the whole page and the screenshot came out
+            // white (local test 2026-12-04: pokemon.com, fandom.com, roastmarket.de, wasgehtinhamburg.de,
+            // planetarium-hamburg.de). <html> and <body> are never hidden; an element that only matches by a
+            // part of its name is kept if it holds the page's content (checked by the browser at any time,
+            // also for content that loads later).
+            const notPage = ':not(html):not(body)';
+            const notContent = ':not(:has(main, article, [role="main"], h1))';
+            const hide = `{{
+                    display: none !important; visibility: hidden !important; opacity: 0 !important;
                     pointer-events: none !important; z-index: -9999 !important; height: 0 !important; width: 0 !important;
-                }}
+                }}`;
+            // :is() ignores a selector it cannot read, so one bad domain rule does not cancel the others
+            const specificRules = {json.dumps(specific_css)};
+            style.innerHTML = (specificRules ? `:is(${{specificRules}})${{notPage}} ${{hide}}` : '') + `
+                :is({COOKIE_BANNER_SELECTORS})${{notPage}} ${{hide}}
+                :is({COOKIE_BANNER_PATTERNS})${{notPage}}${{notContent}} ${{hide}}
                 /* Scroll Restoration */
                 html, body, html.noscroll, body.modal-open, body.sp-message-open, body[style*="overflow"] {{
                     overflow: auto !important; overflow-y: auto !important; overflow-x: hidden !important;

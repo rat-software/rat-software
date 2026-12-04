@@ -94,7 +94,9 @@ def test_script_follows_the_same_rule():
     src = open(os.path.join(os.path.dirname(__file__), '..', '..', 'rat-frontend', 'app', 'templates', 'studies',
                             'study.html'), encoding='utf-8').read()
     assert src.count('const showProgress = showArea && studyNeedsPages();') == 2     # scenario switch and status poll
-    assert 'if (!showArea && !showFailed)' in src and 'if (!showArea && !hasVisibleFailedWarning)' in src
+    # the area also stays for its notes: pages that failed, pages saved without a screenshot
+    assert 'if (!showArea && !showFailed && !htmlOnly)' in src
+    assert 'if (!showArea && !hasVisibleFailedWarning && !hasVisibleHtmlOnly)' in src
 
 
 def test_note_follows_the_scenario(app, auth_client, study_with_open_results):

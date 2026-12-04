@@ -926,6 +926,7 @@ def study_progress(id):
     from ..utils.collection import failed_sites, pages_in_work
     in_work, in_work_minutes = pages_in_work(study)
     failed = failed_sites(study) if (n['failed_organic'] + n['failed_ai_source'] + n['failed_image']) else ([], 0)
+    from ..utils.recapture import html_only_count
     return jsonify({
         'status': status,
         'progress_percent': progress_percent,
@@ -943,6 +944,7 @@ def study_progress(id):
         'failed_sites': failed[0],
         'failed_sites_more': failed[1],
         'expired_count': n['expired'],
+        'html_only_count': html_only_count(study.id),
     })
 
 @app.route('/studies', methods=['GET', 'POST'])

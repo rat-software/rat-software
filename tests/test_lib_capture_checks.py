@@ -76,13 +76,42 @@ class TestInnerScrollScript(unittest.TestCase):
         self.assertIn('[document.body, ...document.querySelectorAll', script)   # the body as scroll area (reolink)
 
 
+class TestCookieBannerRules(unittest.TestCase):
+    """Local test 2026-12-04, study 29: 25 pages were saved without a screenshot ("blank"), always the same sites on
+    both devices. <html> or <body> had a class like "cookies" (Modernizr, pokemon.com), "cookie-banner-visible"
+    (fandom.com), "ccm-blocked" (roastmarket.de), "show--consent" or "fe-page-consent-manager", and the cookie rules
+    hid the whole page."""
+
+    def test_exact_names_and_name_parts_are_separate(self):
+        exact = [s.strip() for s in checks.COOKIE_BANNER_SELECTORS.split(',')]
+        parts = [s.strip() for s in checks.COOKIE_BANNER_PATTERNS.split(',')]
+        self.assertIn('#onetrust-consent-sdk', exact)
+        self.assertIn('.cookies', exact)
+        self.assertIn('[class*="cookie" i]', parts)
+        self.assertIn('[class*="ccm-"]', parts)
+        self.assertFalse([s for s in exact if '*="' in s and 'ccm-' not in s])   # name parts only in PATTERNS
+        self.assertFalse(set(exact) & set(parts))
+
+    def test_html_body_and_page_content_are_never_hidden(self):
+        src = open(os.path.join(ROOT, 'rat-backend', 'sources', 'libs', 'lib_sources.py'), encoding='utf-8').read()
+        part = src[src.index('def bypass_cookie_banners'):src.index('def take_screenshot')]
+        self.assertIn(":not(html):not(body)", part)
+        self.assertIn(':not(:has(main, article, [role="main"], h1))', part)
+        self.assertIn(':is({COOKIE_BANNER_SELECTORS})${{notPage}} ${{hide}}', part)
+        self.assertIn(':is({COOKIE_BANNER_PATTERNS})${{notPage}}${{notContent}} ${{hide}}', part)
+        self.assertIn('const specificRules = {json.dumps(specific_css)};', part)
+        self.assertNotIn("rule['css'] + \", \"", part)
+
+
 class TestUsedByTheScraper(unittest.TestCase):
     def _read(self, *parts):
         return open(os.path.join(ROOT, 'rat-backend', *parts), encoding='utf-8').read()
 
     def test_take_screenshot_retakes_a_blank_picture_and_opens_scroll_areas(self):
         src = self._read('sources', 'libs', 'lib_sources.py')
-        self.assertIn('from libs.lib_capture_checks import INNER_SCROLL_SCRIPT, is_blank_screenshot', src)
+        self.assertIn('from libs.lib_capture_checks import (COOKIE_BANNER_PATTERNS, COOKIE_BANNER_SELECTORS, '
+                      'INNER_SCROLL_SCRIPT,', src)
+        self.assertIn('                                     is_blank_screenshot)', src)
         self.assertIn('driver.execute_script(INNER_SCROLL_SCRIPT)', src)
         self.assertIn('if is_blank_screenshot(png):', src)
         self.assertIn('"Blank screenshot (the page was not drawn); HTML kept, screenshot dropped; "', src)
