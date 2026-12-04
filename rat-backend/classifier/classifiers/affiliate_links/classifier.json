@@ -1,0 +1,11 @@
+{
+  "name": "affiliate_links",
+  "display_name": "Affiliate Links: Extract the number of affiliate links from a search result.",
+  "description": "This classifier can be used to identify affiliate links in URLs. The classifier returns the total number of affiliate links found.",
+  "description_url": null,
+  "display": true,
+  "result_types": [
+    "Organic",
+    "AI Sources"
+  ]
+}
