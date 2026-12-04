@@ -32,7 +32,7 @@ def readiness(study, has_data, pages_percent, mode=None):
         live = bool(study.live_link_mode) and mode == 'human'      # no Live Link mode with classifiers
         items += [
             ('Choose the result types participants assess', 'required', _set(study.assessable_result_types_text),
-             'Step 1', 'study-setup#result-types-to-assess', 'step-what-participants-assess'),
+             'Step 1', 'study-setup#result-types-to-assess', 'assessable-result-types-card'),
             ('Write at least one question', 'required', bool(study.questions), 'Step 2', 'questionnaire#question-types',
              'step-questions'),
         ]

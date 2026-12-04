@@ -249,3 +249,19 @@ def test_open_pages_follow_the_polling(app, auth_client, study_with_open_results
         db.session.add(ResultSource(result_id=open_result.id, progress=1, counter=1))
         db.session.commit()
     assert auth_client.get(f'/study/{study_id}/progress').get_json()['open_pages'] == 0
+
+
+def test_go_there_always_frames_the_card_of_the_setting(app, auth_client, study_with_open_results):
+    # local test 2026-12-04: "Go there" for step 2 framed the question card, for step 1 only a heading
+    from app.models import Study
+    from app.utils.readiness import readiness
+    study_id, _ = study_with_open_results
+    page = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
+    assert 'id="assessable-result-types-card"' in page
+    assert "const segment = target.matches('.card') ? target : (target.closest('.card') || target);" in page
+    assert "segment.classList.add('rat-go-target');" in page
+    assert page.count('data-rat-go="assessable-result-types-card"') >= 1          # also "Choose result types (step 1)"
+    with app.app_context():
+        items = readiness(db.session.get(Study, study_id), True, 100, mode='human')
+    step1 = next(i for i in items if i[0] == 'Choose the result types participants assess')
+    assert step1[-1] == 'assessable-result-types-card'

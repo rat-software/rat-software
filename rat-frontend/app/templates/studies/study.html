@@ -285,14 +285,14 @@
                     {% elif study.study_mode == 'hybrid' %}
                     RAT saves only the pages your study needs: choose the result types participants assess (step 1) or
                     classifiers that need pages, then save the settings. AI Overviews need no saved pages.
-                    <div class="mt-2 d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary" href="#step-what-participants-assess">
+                    <div class="mt-2 d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary rat-ready-go" href="#step-what-participants-assess" data-rat-go="assessable-result-types-card">
                       <i class="fa-solid fa-arrow-down me-1"></i> Choose result types (step 1)</a>
                       <a class="btn btn-sm btn-outline-secondary rat-ready-go" href="#classifiers-card" data-rat-go="classifiers-card">
                       <i class="fa-solid fa-arrow-down me-1"></i> Choose classifiers</a></div>
                     {% else %}
                     RAT saves only the pages your study needs: choose the result types participants assess (step 1), then
                     save the settings. AI Overviews need no saved pages.
-                    <div class="mt-2"><a class="btn btn-sm btn-outline-secondary" href="#step-what-participants-assess">
+                    <div class="mt-2"><a class="btn btn-sm btn-outline-secondary rat-ready-go" href="#step-what-participants-assess" data-rat-go="assessable-result-types-card">
                       <i class="fa-solid fa-arrow-down me-1"></i> Choose result types (step 1)</a></div>
                     {% endif %}
                   </div>
@@ -488,7 +488,7 @@
               <div class="row mb-4 g-3 align-items-stretch">
                 
                 <div class="col-md-6" id="assessable-result-types-card-wrapper">
-                  <div class="card h-100">
+                  <div class="card h-100" id="assessable-result-types-card">
                     <div class="card-body p-4 d-flex flex-column justify-content-between">
                       <div>
                         <h4 class="rat-subcard-title">
@@ -2853,7 +2853,9 @@
     area.addEventListener('hidden.bs.collapse', e => { if (e.target === area) try { sessionStorage.removeItem(key); } catch (err) {} });
   })();
 
-  // --- "Ready to start?": "Go there" opens the collapsed card around the place, scrolls to it and marks it briefly
+  // --- "Ready to start?": "Go there" opens the collapsed card around the place, scrolls to it and frames it.
+  // Always the card in which the setting is made (before: the target itself, so step 2 framed its card, step 1 only
+  // a heading and other targets a single field); a field in it gets the focus.
   document.addEventListener('click', (e) => {
     const link = e.target.closest('a[data-rat-go]');
     if (!link) return;
@@ -2862,12 +2864,13 @@
     e.preventDefault();
     const opened = window.ratCards ? window.ratCards.reveal(target) : false;
     if (target.offsetParent === null && !opened) return;                  // not shown in this scenario
+    const segment = target.matches('.card') ? target : (target.closest('.card') || target);
     setTimeout(() => {
       // a part taller than the window starts at the top, so its heading is seen
-      const tall = target.getBoundingClientRect().height > window.innerHeight * 0.8;
-      target.scrollIntoView({block: tall ? 'start' : 'center', behavior: 'smooth'});
-      target.classList.add('rat-go-target');
-      setTimeout(() => target.classList.remove('rat-go-target'), 2200);
+      const tall = segment.getBoundingClientRect().height > window.innerHeight * 0.8;
+      segment.scrollIntoView({block: tall ? 'start' : 'center', behavior: 'smooth'});
+      segment.classList.add('rat-go-target');
+      setTimeout(() => segment.classList.remove('rat-go-target'), 3000);
       if (target.matches('input, select, textarea')) target.focus({preventScroll: true});
     }, opened ? 380 : 0);                                                 // after the card has opened
   });
