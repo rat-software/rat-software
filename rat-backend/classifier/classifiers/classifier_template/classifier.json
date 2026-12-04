@@ -1,0 +1,9 @@
+{
+  "name": "classifier_template",
+  "display_name": "Template: copy this folder, rename it and the .py file to the new name, then fill in this file",
+  "description": "One or two sentences for researchers: what the classifier finds and what its value means.",
+  "description_url": null,
+  "display": false,
+  "result_types": ["Organic", "AI Sources"],
+  "register": false
+}

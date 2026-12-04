@@ -1,0 +1,11 @@
+{
+  "name": "seo_score",
+  "display_name": "SEO Score: Calculate a score from 0-100 of the probability of SEO of a search result",
+  "description": "With the help of the SEO Score, you can easily determine on a scale from 0 to 100 how likely it is that a search result collected by RAT is optimized for search engines. RAT examines known criteria and factors used by search engines, such as Google, to rank results, thus playing a crucial role in search engine optimization. Additionally, RAT offers various other SEO-relevant insights about the search results, including keyword density and the labeling of individual HTML tags.",
+  "description_url": "https://result-assessment-tool-rat.gitbook.io/result-assessment-tool-rat-docs/the-rat-extensions/seo-score",
+  "display": true,
+  "result_types": [
+    "Organic",
+    "AI Sources"
+  ]
+}

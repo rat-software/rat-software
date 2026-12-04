@@ -1,7 +1,8 @@
 """
 Template for a new RAT classifier. Copy this folder, rename folder and file to the name of your
 classifier (e.g. my_analyzer/my_analyzer.py) and rename the class to the CamelCase form of that
-name (MyAnalyzer). See rat-backend/classifier/README.md, section 3.
+name (MyAnalyzer). Then fill in classifier.json (name, texts, result types) and register it from rat-frontend:
+flask --app app classifier-register my_analyzer. See rat-backend/classifier/README.md, section 3.
 
 How RAT runs it (classifier_runner.py):
 1. db.get_results() picks up to 10 open results of a study and marks them 'in process'

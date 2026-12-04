@@ -54,30 +54,49 @@ The Classifier interacts with several key tables to perform its duties:
 
 RAT uses dynamic importing to execute your code. The easiest way to build a new classifier is to use the provided template files.
 
+**In short**, for a classifier called `my_analyzer`:
+
+1. Copy `classifiers/classifier_template/` to `classifiers/my_analyzer/`, rename `classifier_template.py`
+   to `my_analyzer.py` and the class to `MyAnalyzer` (3.1, 3.2).
+2. Write your rules in `get_indicators()` and `process_result()` and test them without a database (3.3 to 3.5).
+3. Fill in `classifiers/my_analyzer/classifier.json`: name, the texts researchers see and the result types
+   it works on (3.6).
+4. Register it in the database, from the `rat-frontend` folder (3.7):
+   ```bash
+   flask --app app classifier-register my_analyzer
+   ```
+5. Restart the classifier (section 4). Researchers can now choose it on the study page.
+
 ### 3.1. The Template Folder (Your Starting Point)
 Start from `classifiers/classifier_template/`:
 *   **`classifier_template.py`**: a complete, runnable classifier with comments on every step.
+*   **`classifier.json`**: the description for the database (3.6). It has `"register": false`, so the
+    template itself is never registered.
 *   **`example_for_classifier_01.html` / `_02.html`**: two pages for testing your rules without a database.
 
 ### 3.2. Architecture & Folder Structure
 RAT imports `classifiers/<name>/<name>.py` and creates the class with the CamelCase form of the name.
-Folder, file and class name must match.
+Folder, file and class name must match, and so must `"name"` in `classifier.json`.
 
 To create a new tool called `my_analyzer`:
 1. Copy the folder `classifiers/classifier_template/` to `classifiers/my_analyzer/`.
 2. Rename `classifier_template.py` to `my_analyzer.py`.
 3. Rename the class `ClassifierTemplate` to `MyAnalyzer`.
+4. In `classifier.json`, set `"name": "my_analyzer"` and remove `"register": false`.
 
 ```text
 rat-backend/classifier/
 └── classifiers/
     └── my_analyzer/
-        └── my_analyzer.py      # class MyAnalyzer(Classifier)
+        ├── my_analyzer.py      # class MyAnalyzer(Classifier)
+        └── classifier.json     # name, texts, result types (for the database)
 ```
 
 ### 3.3. How RAT Runs a Classifier
 1. `db.get_results()` picks up to 10 open results of a study and marks them `in process`. This happens
    under a database lock, so several classifier processes or servers never get the same result.
+   It only picks results of the **result types linked to the classifier** (3.6): without them the
+   classifier gets no data at all.
 2. The runner creates `MyAnalyzer(classifier_id=..., db=..., job_server=...)` and calls
    `classify_results(results, helper)` of the base class (`classifiers/classifier.py`). For every result it
    * calls your **`get_indicators(result, helper)`** and stores each returned key/value as an indicator
@@ -123,18 +142,61 @@ Keep the rules in a plain function (see `analyze()` in the template); you can th
 If you change the rules later, set a module constant `SCORE_VERSION = '2'`: every result stores the
 version it was computed with (export column "Score Version").
 
-### 3.6. Database Registration
-Add your classifier to the `classifier` table and link the result types it handles:
-```sql
-INSERT INTO classifier (id, name, display_name, display, description)
-VALUES (10, 'my_analyzer', 'My Analyzer: short description for researchers', true, 'Longer description');
+### 3.6. The Description for the Database: `classifier.json`
+A classifier needs two things in the database: a row in the table `classifier`, and one row in
+`classifier_resulttype` for every result type it works on. Both are described in
+`classifiers/<name>/classifier.json`:
 
-INSERT INTO classifier_resulttype (classifier, resulttype)
-SELECT 10, id FROM resulttype WHERE lower(name) IN ('organic');
+```json
+{
+  "name": "my_analyzer",
+  "display_name": "My Analyzer: short description for researchers",
+  "description": "One or two sentences: what the classifier finds and what its value means.",
+  "description_url": null,
+  "display": true,
+  "result_types": ["Organic", "AI Sources"]
+}
 ```
-*   **`name`**: exactly the folder and file name (`my_analyzer`).
-*   **`display_name`**: the name researchers see when they choose classifiers for a study.
-*   **`display`**: `false` hides the classifier in the frontend.
+
+| Field | Meaning |
+|---|---|
+| `name` | exactly the folder and file name (`my_analyzer`) |
+| `display_name` | the name researchers see when they choose classifiers for a study |
+| `description` | the text below that name on the study page |
+| `description_url` | optional link to more information (`null` for none) |
+| `display` | `false` registers the classifier but does not offer it on the study page |
+| `result_types` | the data it works on, by the names in the table `resulttype`: `Organic` (web results), `AI Sources` (pages cited in AI answers), `AI` (AI overviews, as text), `Chatbot`, `SERP`, `image`, `Snippets of Organic Results` |
+| `register` | optional; `false` means never register (used by the template folder) |
+
+Classifiers that read the saved page (HTML or screenshot) need result types with pages: `Organic`
+and `AI Sources`. Text rules can also work on `AI` and `Chatbot` (`result["answer"]`).
+An empty list is only right for a classifier that chooses its data itself (`universal_llm`: per LLM task).
+
+### 3.7. Registering it: `flask classifier-register`
+Run the command from the `rat-frontend` folder, with the frontend's database connection (`.env`):
+
+```bash
+flask --app app classifier-register my_analyzer             # one classifier (or several names)
+flask --app app classifier-register --all                   # every folder with a classifier.json
+flask --app app classifier-register --all --dry-run         # only show what would change
+```
+
+* A missing classifier is added; the database picks its id. The texts, `display` and the result types
+  are brought in line with `classifier.json`. Running it again changes nothing that is already right.
+* A result type that is linked in the database but not listed in `classifier.json` is only reported;
+  `--prune` removes it.
+* A typo in `result_types` stops with a message that lists the valid names, instead of silently linking
+  nothing.
+* `--all` also lists classifier folders without a `classifier.json`.
+* For a classifier that is already in the database but has no `classifier.json` yet,
+  `flask --app app classifier-register --write-json <name>` writes the file from the database.
+* The command looks for the folders in `rat-backend/classifier/classifiers` of the same checkout. If the
+  frontend runs on another server than the backend, point it to a copy of the folders with
+  `--dir <path>` or the environment variable `CLASSIFIERS_DIR` (it reads the `classifier.json` files and
+  checks that `<name>.py` exists).
+
+**On a server**: deploy the new folder with the backend, run the command once on the frontend server,
+then restart the classifier. No SQL by hand, and no database migration per classifier.
 
 A classifier that is registered but has no runnable plugin (e.g. the former `seo_rule_based`) is skipped
 with one warning in the backend log.

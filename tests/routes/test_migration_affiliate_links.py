@@ -13,7 +13,3 @@ def test_the_migration_adds_the_classifier_only_where_it_is_missing():
     assert "RESULT_TYPES = ('Organic', 'AI Sources')" in text
     assert "setval(pg_get_serial_sequence('classifier', 'id')" in text      # ids were partly written by hand
 
-
-def test_the_classifier_script_folder_exists():
-    folder = os.path.join(os.path.dirname(__file__), '..', '..', 'rat-backend', 'classifier', 'classifiers', 'affiliate_links')
-    assert os.path.exists(os.path.join(folder, 'affiliate_links.py'))

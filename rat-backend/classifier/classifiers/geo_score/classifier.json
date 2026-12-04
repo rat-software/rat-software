@@ -1,0 +1,11 @@
+{
+  "name": "geo_score",
+  "display_name": "GEO Score: Calculate a score from 0-100 of the probability of GEO of a result",
+  "description": "With the help of the GEO Score, you can determine on a scale from 0 to 100 how likely it is that a search result and source used to generate AI answers in search engines collected by RAT is optimized for generative AI models like ChatGPT, Gemini, and Perplexity.",
+  "description_url": null,
+  "display": true,
+  "result_types": [
+    "Organic",
+    "AI Sources"
+  ]
+}

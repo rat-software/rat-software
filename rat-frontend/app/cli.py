@@ -101,6 +101,69 @@ def schema_check(fix):
     click.echo("Done. Next: flask --app app db upgrade")
 
 
+@app.cli.command("classifier-register")
+@click.argument("names", nargs=-1)
+@click.option("--all", "all_", is_flag=True, help="All classifier folders with a classifier.json.")
+@click.option("--dir", "base", default=None, help="Folder of the classifiers (default: rat-backend/classifier/classifiers "
+              "of this checkout, or CLASSIFIERS_DIR).")
+@click.option("--dry-run", is_flag=True, help="Only show what would change.")
+@click.option("--prune", is_flag=True, help="Also remove result types that are linked but not in classifier.json.")
+@click.option("--write-json", is_flag=True, help="Write classifier.json from the database (to describe a classifier "
+              "that is already registered); an existing file is kept.")
+def classifier_register_command(names, all_, base, dry_run, prune, write_json):
+    """
+    Register classifiers in the database from their folder: the row in classifier and the result types it works on
+    (classifier_resulttype), both from <folder>/classifier.json. Safe to run again: only what is missing or
+    different changes. Example: flask --app app classifier-register affiliate_links  (or --all)
+    """
+    import json as _json
+    import os as _os
+    from .utils import classifier_registry as reg
+    base = base or reg.default_dir()
+    if not _os.path.isdir(base):
+        raise click.ClickException(f"No classifier folder {base} (use --dir or CLASSIFIERS_DIR).")
+    if not names and not all_:
+        raise click.ClickException("Name one or more classifiers (folder names) or use --all.")
+    if write_json:
+        for name in names:
+            path = _os.path.join(base, name, reg.MANIFEST)
+            if _os.path.exists(path):
+                click.echo(f"{name}: {reg.MANIFEST} exists, kept")
+                continue
+            data = reg.manifest_from_db(db.session, name)
+            open(path, "w", encoding="utf-8").write(_json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+            click.echo(f"{name}: wrote {path}")
+        return
+    failed = False
+    for folder in reg.folders(base, None if all_ else names):
+        try:
+            manifest = reg.read_manifest(folder)
+            if not manifest["register"]:
+                click.echo(f"{manifest['name']}: skipped (\"register\": false)")
+                continue
+            changes = reg.plan(db.session, manifest, prune) if dry_run else reg.apply(db.session, manifest, prune)
+        except reg.ManifestError as e:
+            click.echo(f"ERROR {e}", err=True)
+            failed = True
+            continue
+        done = [c for c in changes if c[0] != "extra"]
+        click.echo(f"{manifest['name']}: " + ("up to date" if not done else
+                                              ("would " if dry_run else "") + "; ".join(t for _, t in done)))
+        for kind, t in changes:
+            if kind == "extra":
+                click.echo(f"  note: {t}")
+    if all_:
+        for name in reg.without_manifest(base):
+            click.echo(f"{name}: no {reg.MANIFEST} (not registered by --all)")
+    if dry_run:
+        db.session.rollback()
+        click.echo("Dry run: nothing changed.")
+    else:
+        db.session.commit()
+    if failed:
+        raise SystemExit(1)
+
+
 @app.cli.command("reclassify")
 @click.argument("study_id", type=int)
 @click.option("--classifier", "classifier_name", default=None,
