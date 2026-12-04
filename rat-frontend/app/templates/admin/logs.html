@@ -128,8 +128,11 @@
     {% if day %}
     <div class="d-flex flex-wrap align-items-center gap-3 mb-2 small facet">
       <span><strong>{{ day.matched }}</strong> of {{ day.total }} entries match{% if day.matched > filters.limit %}, newest {{ filters.limit }} shown{% endif %}</span>
+      {# "all" undoes a click on a level below (the same as "all" in the Level menu above) #}
+      <a href="{{ with_level('') }}" title="Show all levels" id="level-all"
+         class="{{ 'fw-bold text-decoration-none text-dark' if not filters.level }}">all</a>
       {% for l in levels if day.counts.level[l] %}
-        <a href="{{ with_level(l) }}" title="Show {{ l }} and above">
+        <a href="{{ with_level(l) }}" title="Show {{ l }} and above"{% if l == filters.level %} class="fw-bold"{% endif %}>
           {{ level_badge(l) }} {{ day.counts.level[l] }}</a>
       {% endfor %}
       <span class="ms-auto">

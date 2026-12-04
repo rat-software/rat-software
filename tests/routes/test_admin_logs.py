@@ -96,6 +96,14 @@ def test_filters(app, auth_client, super_admin, logs):
     assert 'older day' in html
 
 
+def test_all_levels_again_after_a_level_click(app, auth_client, super_admin, logs):
+    # local test 2026-12-04: after a click on "WARNING 6" there was no way back to all levels in that row
+    raw = auth_client.get('/admin/logs', query_string={'level': 'WARNING', 'component': 'classifier'}).get_data(as_text=True)
+    link = re.search(r'<a href="([^"]+)" title="Show all levels" id="level-all"', raw)
+    assert link and 'level=&' in link.group(1).replace('&amp;', '&') + '&' and 'component=classifier' in link.group(1)
+    assert '6 of 6' in _page(auth_client, level='')
+
+
 def test_limit_keeps_the_newest(app, auth_client, super_admin, logs):
     html = _page(auth_client, limit='200')
     assert 'newest 200 shown' not in html
