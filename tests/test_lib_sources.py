@@ -548,6 +548,32 @@ class TestSaveCodeRetryAfterLostWindow(unittest.TestCase):
         self.assertEqual(src._save_code_once.call_count, 1)
 
 
+class TestScreenshotErrorText(unittest.TestCase):
+    """Local test 2026-12-04, study 29: a page was reported as "Screenshot took too long (10 s)" although the limit
+    was 75 s: every error was reported that way. The error is now named, without words that mark a timeout."""
+
+    def test_names_the_error_without_timeout_words(self):
+        class TimeoutException(Exception):
+            pass
+        text = _mod.screenshot_error_text(
+            TimeoutException('Message: timeout: Timed out receiving message from renderer: 9.8' + chr(10) + 'Stacktrace'))
+        self.assertIn('receiving message from renderer', text)
+        self.assertNotIn('timeout', text.lower())
+        self.assertNotIn('timed out', text.lower())
+        self.assertNotIn('Stacktrace', text)
+
+    def test_a_lost_window_is_still_recognised(self):
+        text = _mod.screenshot_error_text(Exception('no such window: target window already closed'))
+        self.assertTrue(_mod.is_lost_window_error(text))
+
+    def test_the_real_limit_is_named(self):
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'rat-backend', 'sources', 'libs',
+                                'lib_sources.py'), encoding='utf-8').read()
+        self.assertIn('if isinstance(e, FutureTimeoutError):', src)
+        self.assertIn('f"Screenshot took too long (limit {MAX_SCREENSHOT_TIME:.0f} s); "', src)
+        self.assertIn('timeout_screenshot = min(20, ', src)
+
+
 class TestLostWindowHelpers(unittest.TestCase):
 
     def test_markers(self):

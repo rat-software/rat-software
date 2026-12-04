@@ -226,6 +226,15 @@ def is_lost_window_error(text):
     return any(marker in text for marker in LOST_WINDOW_MARKERS)
 
 
+def screenshot_error_text(error, limit=160):
+    """Short text of a screenshot error for error_codes: its first line, without the words that make the scraper
+    treat the page as timed out and try it again ("timeout", "timed out"); markers of a lost window stay."""
+    text = f"{type(error).__name__}: {str(error).strip().splitlines()[0] if str(error).strip() else ''}"
+    text = re.sub(r'(?i)timed\s*out', 'too slow', text)
+    text = re.sub(r'(?i)time\s*out', 'slow', text)
+    return text[:limit]
+
+
 def _scrape_failed(result):
     """
     True if a save_code result holds no usable content. The worker returns the
@@ -2075,8 +2084,9 @@ class Sources:
                                     # Try to take a screenshot if we don't already have one
                                     try:
                                         if not bin_data:
-                                            # Use a very short timeout since we're already at the timeout boundary
-                                            timeout_screenshot = min(10, (timeout - (time.time() - start_time)) * 0.8)
+                                            # short, since we're already at the timeout boundary (20 s: long pages
+                                            # rarely made it in 10 s)
+                                            timeout_screenshot = min(20, (timeout - (time.time() - start_time)) * 0.8)
                                             if timeout_screenshot > 3:  # Only attempt if we have at least 3 seconds
                                                 def quick_screenshot():
                                                     return self.take_screenshot(driver)
@@ -2286,9 +2296,17 @@ class Sources:
                                                     code = "error"
                                         except Exception as e:
                                             # no "timeout" in the text: the HTML is kept and the page saved as
-                                            # partial (offered for recapture), not failed and tried again
-                                            error_codes += (f"Screenshot took too long ({time.time() - screenshot_start:.0f} s); "
-                                                            f"HTML kept without a screenshot; ")
+                                            # partial (offered for recapture), not failed and tried again.
+                                            # Before, every error was reported as "took too long" with the time it
+                                            # ran (a page of study 29: "10 s", the limit was 75 s) and a lost
+                                            # browser window was not recognised, so the page was not loaded again
+                                            elapsed = time.time() - screenshot_start
+                                            if isinstance(e, FutureTimeoutError):
+                                                error_codes += (f"Screenshot took too long (limit {MAX_SCREENSHOT_TIME:.0f} s); "
+                                                                f"HTML kept without a screenshot; ")
+                                            else:
+                                                error_codes += (f"Screenshot failed after {elapsed:.0f} s: "
+                                                                f"{screenshot_error_text(e)}; HTML kept without a screenshot; ")
                                             # Still try to encode the code even if screenshot fails
                                             try:
                                                 code = code
