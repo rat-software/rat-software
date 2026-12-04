@@ -99,7 +99,9 @@ from libs.lib_capture_checks import COOKIE_BANNER_SCRIPT, INNER_SCROLL_SCRIPT, b
 # save_code() then retries once with a fresh browser, and the diagnostics below
 # are logged to narrow down the cause.
 LOST_WINDOW_MARKERS = ("no such window", "web view not found", "target window already closed",
-                       "invalid session id", "chrome not reachable", "not connected to devtools")
+                       "invalid session id", "chrome not reachable", "not connected to devtools",
+                       # the driver itself is gone (its port refuses connections)
+                       "max retries exceeded with url: /session/")
 
 
 # --- Pages that are not the website but an anti-bot challenge or block page ---------------
@@ -218,6 +220,13 @@ def http_headers(device='desktop'):
         return HTTP_FALLBACK_HEADERS
     return dict(HTTP_FALLBACK_HEADERS, **{'User-Agent': mobile_user_agent(), 'Sec-CH-UA-Mobile': '?1',
                                           'Sec-CH-UA-Platform': '"Android"'})
+
+
+def free_debug_port():
+    """A free TCP port for Chrome's debugging connection, chosen by the system (never 9222, see driver_options)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
 
 
 def is_lost_window_error(text):
@@ -1690,7 +1699,12 @@ class Sources:
                 "no_sandbox": True,
                 # no sound and no videos that start by themselves (headless Chrome plays sound too: a YouTube or
                 # apple.com result was heard in the background); the screenshot shows the video's still picture
-                "chromium_arg": "--mute-audio,--autoplay-policy=user-gesture-required",
+                # an own debugging port for every browser: by default SeleniumBase's UC mode takes 9222 when nothing
+                # answers there within 2 s, so a second scraper on the same machine took it while the first Chrome
+                # was busy or still starting, and steered that Chrome: a page was saved under the address of another
+                # (local test 2026-12-04: apple.com was saved with the pokemon.com page)
+                "chromium_arg": f"--mute-audio,--autoplay-policy=user-gesture-required,"
+                                f"--remote-debugging-port={free_debug_port()}",
             }
                        
             if proxy:
@@ -2269,7 +2283,10 @@ class Sources:
         rat_log.debug(f"Length of 'bin_data': {len(bin_data) if bin_data and bin_data != 'error' else 0} Bytes")
         rat_log.debug(f"Content-Type: {dict_request.get('content_type')}")
 
-        blocked = detect_block_page(code if isinstance(code, str) else None, dict_request.get("status_code"))
+        # only a page that was read can be a block page: without HTML (code "error", e.g. the browser crashed) an
+        # error status of the header check is no proof (local test: fandom.com was given up as "blocked")
+        page_html = code if isinstance(code, str) and code != "error" else None
+        blocked = detect_block_page(page_html, dict_request.get("status_code"))
         browser_error = None if blocked else browser_error_page(code if isinstance(code, str) else None)
         blank = False
         if browser_error:

@@ -548,6 +548,33 @@ class TestSaveCodeRetryAfterLostWindow(unittest.TestCase):
         self.assertEqual(src._save_code_once.call_count, 1)
 
 
+class TestCrashedBrowserIsNoBlockPage(unittest.TestCase):
+    """Local test 2026-12-04: Chrome crashed while saving fandom.com (no HTML, the header check said 403); the page
+    was given up as "blocked by anti-bot page (http 403)" instead of being tried again."""
+
+    def test_no_block_verdict_without_html(self):
+        src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'rat-backend', 'sources', 'libs',
+                                'lib_sources.py'), encoding='utf-8').read()
+        self.assertIn('page_html = code if isinstance(code, str) and code != "error" else None', src)
+        self.assertIn('blocked = detect_block_page(page_html, dict_request.get("status_code"))', src)
+
+    def test_a_gone_driver_counts_as_lost_window(self):
+        self.assertTrue(_mod.is_lost_window_error(
+            "Content evaluation failed: HTTPConnectionPool(host='localhost', port=60205): Max retries exceeded with "
+            "url: /session/b21ad1e5/source (Caused by NewConnectionError(...))"))
+
+
+class TestFreeDebugPort(unittest.TestCase):
+    def test_a_free_port_that_is_not_9222(self):
+        import socket
+        ports = {_mod.free_debug_port() for _ in range(5)}
+        self.assertNotIn(9222, ports)
+        for port in ports:
+            self.assertTrue(1024 < port < 65536)
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.bind(('127.0.0.1', port))           # really free
+
+
 class TestBlockPageWithLongText(unittest.TestCase):
     """Local test 2026-12-04: zeit.de answered 403 with a page that explains the block at length ("Ihre Anfrage wurde
     blockiert ... Scraper"); only 403 pages under 300 characters counted as blocked, so it was tried 3 times."""

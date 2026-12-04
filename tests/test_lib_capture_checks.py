@@ -190,7 +190,17 @@ class TestUsedByTheScraper(unittest.TestCase):
 
     def test_backend_chrome_is_muted_without_autoplay(self):
         src = self._read('sources', 'libs', 'lib_sources.py')
-        self.assertIn('"chromium_arg": "--mute-audio,--autoplay-policy=user-gesture-required"', src)
+        self.assertIn('"chromium_arg": f"--mute-audio,--autoplay-policy=user-gesture-required,"', src)
+
+    def test_every_browser_gets_its_own_debugging_port(self):
+        # local test 2026-12-04: a second scraper took port 9222 while the first Chrome was busy and steered it,
+        # so apple.com was saved with the pokemon.com page; the classifiers' Chrome (robots.txt) could do the same
+        src = self._read('sources', 'libs', 'lib_sources.py')
+        self.assertIn('f"--remote-debugging-port={free_debug_port()}"', src)
+        for parts in (('classifier', 'classifiers', 'seo_score', 'libs', 'indicators.py'),
+                      ('classifier', 'classifiers', 'geo_score', 'libs', 'indicators.py'),
+                      ('classifier', 'classifiers', 'geo_score', 'libs', 'geo_indicators.py')):
+            self.assertIn('chromium_arg=f"--remote-debugging-port={_free_debug_port()}"', self._read(*parts), parts)
 
     def test_lost_window_during_the_screenshot_is_a_warning(self):
         # Chrome losing its window is handled by loading the page once more (3 of 67 pages in a local test, all

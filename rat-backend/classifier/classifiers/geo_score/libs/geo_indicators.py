@@ -155,6 +155,15 @@ def get_clean_body_soup(html_source):
         
     return soup
 
+def _free_debug_port():
+    """A free port for Chrome's debugging connection. SeleniumBase's UC mode otherwise takes 9222 when nothing answers
+    there within 2 s and could steer the Chrome of a scraper running on the same server (see lib_sources.py)."""
+    import socket
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
+
+
 def create_webdriver():
     driver = Driver(
             browser="chrome",
@@ -167,6 +176,7 @@ def create_webdriver():
             undetectable=True,
             locale_code="de",
             no_sandbox=True,
+            chromium_arg=f"--remote-debugging-port={_free_debug_port()}",
             )
     return driver
 
