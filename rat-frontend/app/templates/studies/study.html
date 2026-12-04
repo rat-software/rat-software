@@ -2875,7 +2875,7 @@
       const tall = segment.getBoundingClientRect().height > window.innerHeight * 0.8;
       segment.scrollIntoView({block: tall ? 'start' : 'center', behavior: 'smooth'});
       segment.classList.add('rat-go-target');
-      setTimeout(() => segment.classList.remove('rat-go-target'), 3000);
+      setTimeout(() => segment.classList.remove('rat-go-target'), 6000);   // long enough to find it after scrolling
       if (target.matches('input, select, textarea')) target.focus({preventScroll: true});
     }, opened ? 380 : 0);                                                 // after the card has opened
   });
