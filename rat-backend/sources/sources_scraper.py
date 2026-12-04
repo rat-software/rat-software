@@ -275,7 +275,7 @@ class SourcesScraper:
 
                     if source_id_check:
                         rat_log.info(f"♻️ Deduplication: URL already scraped -> Mapping Source ID {source_id_check}")
-                        log = str(source_id_check)+"_"+str(result_id)+"\t"+url+"\tupdate result"
+                        log = f"Source {source_id_check}, result {result_id}: {url} (already saved, result linked)"
                         rat_log.info(log)
                         
                         try:
@@ -331,7 +331,7 @@ class SourcesScraper:
                                     progress = -1
                                     status_code = -1
                                     error = "error"
-                                    log = f"{source_id}_{result_id}\t{url}\t{progress}\t{error_code}"
+                                    log = f"Source {source_id}, result {result_id}: {url} -> progress {progress}: {error_code}"
                                     rat_log.info(log)
                                     created_at = datetime.now()
                                     self.db.update_source(source_id, None, progress, error, error_code, status_code, created_at, content_dict)                                    
@@ -435,8 +435,8 @@ class SourcesScraper:
                                     self.db.update_result(result_id, ip, main, final_url)
 
                                 except Exception as e:
-                                    rat_log.error("Updating source table failed \t \t \t"+str(e))
-                                    log = str(source_id)+"_"+str(result_id)+"\t"+url+"\t"+str(progress)+"\t"+error_code
+                                    rat_log.error(f"Updating source table failed: {e}")
+                                    log = f"Source {source_id}, result {result_id}: {url} -> progress {progress}: {error_code}"
                                     rat_log.info(log)
 
                                     proxy_info = f" (Proxy: {mask_credentials(proxy)})" if proxy else ""
@@ -448,7 +448,7 @@ class SourcesScraper:
                                     progress = -1
                                     status_code = -1
                                     content_dict = "error"
-                                    log = str(source_id)+"_"+str(result_id)+"\t"+url+"\t"+str(progress)+"\t"+error_code
+                                    log = f"Source {source_id}, result {result_id}: {url} -> progress {progress}: {error_code}"
                                     created_at = datetime.now()
                                     rat_log.info(log)
                                     self.db.update_source(source_id, None, progress, error, error_code, status_code, created_at, content_dict)
@@ -469,7 +469,7 @@ class SourcesScraper:
                                 error = "error"
                                 progress = -1
                                 status_code = -1
-                                log = str(source_id)+"_"+str(result_id)+"\t"+url+"\t"+str(progress)+"\t"+error_code
+                                log = f"Source {source_id}, result {result_id}: {url} -> progress {progress}: {error_code}"
                                 created_at = datetime.now() 
                                 rat_log.info(log)
                                 self.db.update_source(source_id, None, progress, error, error_code, status_code, created_at, content_dict)                                
@@ -486,7 +486,7 @@ class SourcesScraper:
                     progress = -1
                     status_code = -1
                     content_dict = "error"  
-                    log = "Skipped Result:"+str(result_id)+"\t"+str(e)+"\t \t \t "
+                    log = f"Skipped result {result_id}: {e}"
                     rat_log.info(log)
                     created_at = datetime.now() 
                     if source_id:  

@@ -46,7 +46,7 @@ def job():
 if __name__ == '__main__':
 
     logger = Logger()
-    logger.write_to_log("Source\t scraper\t started\t ")
+    logger.write_to_log("Sources: scraper job started (every 60 seconds)")
     scheduler = BackgroundScheduler(job_defaults=job_defaults, timezone='Europe/Berlin')
     scheduler.add_job(job, 'interval', seconds=60, next_run_time=datetime.now())
     scheduler.start()

@@ -125,7 +125,7 @@ if __name__ == "__main__":
     """
     # Initialize the logger
     logger = Logger()
-    rat_log.info("Reset \t \t sources \t ")
+    rat_log.info("Sources: resetting pages that are stuck or due for another attempt")
 
     # Determine the directory containing the configuration files
     currentdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentframe())))

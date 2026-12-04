@@ -54,7 +54,7 @@ def job():
 if __name__ == '__main__':
 
     logger = Logger()
-    logger.write_to_log("Source\t reset\t \t ")
+    logger.write_to_log("Sources: reset job started (every 5 minutes)")
     scheduler = BackgroundScheduler(job_defaults=job_defaults, timezone='Europe/Berlin')
     scheduler.add_job(job, 'interval', minutes=5, next_run_time=datetime.now())
     scheduler.start()
