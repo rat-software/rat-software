@@ -16,7 +16,9 @@
 <div class="card">
   <h2 class="card-header h6 d-flex flex-wrap align-items-center gap-2">
     <span><i class="fa-solid fa-comments me-2 text-primary"></i>Set up a new study</span>
-    <a class="ms-auto small fw-normal" href="{{ url_for('new_study', start='empty') }}">Start empty instead (just a name)</a>
+    {# the same switch button as on the empty form (studies/new_study.html) #}
+    <a class="btn btn-sm btn-outline-secondary ms-auto fw-normal" href="{{ url_for('new_study', start='empty') }}">
+      <i class="fa-regular fa-file me-1"></i>Start empty instead (just a name)</a>
   </h2>
   <div class="card-body">
     <div class="rat-chat" id="chat" aria-live="polite"></div>

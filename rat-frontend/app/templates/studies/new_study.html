@@ -1,6 +1,6 @@
 {% extends "master.html" %}
 
-{% block content_width %}col-12 col-xl-10 mx-auto{% endblock %}
+{% block content_width %}{% if study and study.id %}col-12 col-xl-10 mx-auto{% else %}col-12 col-lg-10 col-xl-8 mx-auto{% endif %}{% endblock %}
 
 {% block title %}{{ title }}{% endblock %}
 
@@ -28,6 +28,11 @@
 {% endmacro %}
 
 <h1 class="sr-only">RAT</h1>
+{% if not (study and study.id) %}
+<div class="pb-3">
+  <a class="text-secondary fw-bold" href="{{ url_for('dashboard') }}"><i class="fa-solid fa-angle-left me-2"></i> Back to Dashboard</a>
+</div>
+{% endif %}
 
 <div class="row">
   <div class="col-12">
@@ -38,18 +43,16 @@
       <div style="display:none;">{{ form.id }}</div>
 
       <div class="card">
-        <h2 class="card-header crd-header d-flex justify-content-between align-items-center">
-          <span>
-            {% if study and study.id %}
-            Edit Study
-            {% else %}
-            Create Study
-            {% endif %}
-          </span>
-          {% if not (study and study.id) %}
-          <a class="small fw-normal" href="{{ url_for('new_study', start='assistant') }}"><i class="fa-solid fa-comments me-1"></i>Set it up with the assistant instead</a>
-          {% endif %}
+        {% if study and study.id %}
+        <h2 class="card-header crd-header d-flex justify-content-between align-items-center"><span>Edit Study</span></h2>
+        {% else %}
+        {# the same header as the assistant (studies/assistant.html), with the switch as a button #}
+        <h2 class="card-header h6 d-flex flex-wrap align-items-center gap-2">
+          <span><i class="fa-regular fa-file me-2 text-primary"></i>Create an empty study</span>
+          <a class="btn btn-sm btn-outline-secondary ms-auto fw-normal" href="{{ url_for('new_study', start='assistant') }}">
+            <i class="fa-solid fa-comments me-1"></i>Set it up with the assistant instead</a>
         </h2>
+        {% endif %}
 
         <div class="card-body">
 
