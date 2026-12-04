@@ -50,14 +50,15 @@ body {
   font-size: 1rem;
 }
 
-/* Cards: clearly separated from the page background */
+/* Cards: clearly separated from the page background, every card with the same frame and shadow (also with
+   Bootstrap's shadow-sm or border-0); a coloured frame only with a meaning, see "Cards" in the style rules below */
 .card {
-  border: 1px solid var(--rat-border-card);
-  box-shadow: 0 1px 3px rgba(16, 24, 40, .08), 0 1px 2px rgba(16, 24, 40, .04);
+  border: 1px solid var(--rat-border-card) !important;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, .08), 0 1px 2px rgba(16, 24, 40, .04) !important;
 }
-.card.shadow-sm {
-  box-shadow: 0 1px 4px rgba(16, 24, 40, .10), 0 1px 2px rgba(16, 24, 40, .05) !important;
-}
+.card.border-success { border-color: var(--bs-success) !important; }
+.card.border-warning { border-color: var(--bs-warning) !important; }
+.card.border-danger { border-color: var(--bs-danger) !important; }
 .card > .card-header.bg-white,
 .card > .card-header:not([class*="bg-"]) {
   background-color: var(--rat-surface-2) !important;
@@ -520,7 +521,7 @@ a:focus-visible, .rat-card-toggle:focus-visible, .config-section-header:focus-vi
 .alert-info { background-color: var(--rat-info-bg); }
 .alert-secondary { background-color: var(--rat-surface-2); }
 .alert-warning { background-color: var(--rat-warning-bg); }
-.rat-info-card { border: 2px solid var(--rat-link); background-color: var(--rat-info-bg); }
+.rat-info-card { background-color: var(--rat-info-bg); }   /* the frame of every card (.card above) */
 /* study page */
 .extension-box { background-color: var(--rat-surface-2); border: 1px solid var(--rat-border-strong); border-radius: 8px; padding: 20px; margin-bottom: 20px; }
 .accordion-button:not(.collapsed) .fa-chevron-down { transform: rotate(180deg); }

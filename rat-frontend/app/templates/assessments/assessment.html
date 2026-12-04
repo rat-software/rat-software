@@ -157,7 +157,7 @@
 
         {# Show URL: Either if globally allowed, OR if the scraping failed #}
         {% if show_urls or is_failed %}
-        <div class="card mb-4 shadow-sm px-3 py-2 border-primary">
+        <div class="card mb-4 px-3 py-2">
             <div class="d-flex align-items-center">
                 <span class="fw-bold me-2 flex-shrink-0">URL:</span>
                 <div class="text-truncate">
@@ -314,7 +314,7 @@
     </div>
 
     {% elif task_type == 'result_image' %}
-    <div class="card shadow-sm border-secondary">
+    <div class="card">
       <div class="card-header bg-white">
         <h6 class="mb-0 fw-bold"><i class="fa-regular fa-image text-secondary me-2"></i> {{ _t('Image Search Result') }}</h6>
       </div>

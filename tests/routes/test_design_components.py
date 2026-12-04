@@ -63,3 +63,22 @@ def test_pages_render(auth_client, study_id):
         html = auth_client.get(url).get_data(as_text=True)
         assert 'rat-card-title' in html or 'crd-header-title' in html, url
         assert 'btn-outline-info' not in html and 'btn-outline-success' not in html, url
+
+
+def test_every_card_has_the_same_frame_also_on_participant_pages():
+    # local test 2026-12-04: participant, survey and assessment pages had cards without a frame (border-0), with a
+    # blue or grey frame, and the launch card a 2 px frame; now one frame everywhere, coloured only with a meaning
+    found = []
+    for root, _, files in os.walk(TEMPLATES):
+        for f in files:
+            if not f.endswith('.html'):
+                continue
+            src = open(os.path.join(root, f), encoding='utf-8').read()
+            for m in re.finditer(r'<(?:div|form|section)\b([^>]*)class="(card(?: [^"]*)?)"([^>]*)>', src):
+                extra = {c for c in m.group(2).split() if c.startswith('border')} - CARD_FRAMES_WITH_MEANING
+                style = re.search(r'style="([^"]*)"', m.group(1) + m.group(3))
+                if extra or (style and 'border' in style.group(1)):
+                    found.append(f'{f}: {m.group(0)[:100]}')
+    assert found == [], found
+    css = open(os.path.join(APP, 'static', 'custom.css'), encoding='utf-8').read()
+    assert 'border: 1px solid var(--rat-border-card) !important;' in css     # also over shadow-sm / border-0
