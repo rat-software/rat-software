@@ -89,19 +89,8 @@ currentdir = os.path.dirname(os.path.abspath(inspect.getfile(inspect.currentfram
 parentdir = os.path.dirname(currentdir)
 parentdir = os.path.dirname(parentdir)
 
-rules_path = os.path.abspath(os.path.join(parentdir, "config", "rules.json"))
-
-try:
-    with open(rules_path, 'r', encoding='utf-8') as f:
-        cookie_rules = json.load(f)
-        rat_log.debug(f"{len(cookie_rules)} cookie rules loaded from '{rules_path}'")
-except Exception as e:
-    rat_log.warning(f"rules.json could not be loaded from '{rules_path}' Use the global heuristics. Error: {e}")
-    cookie_rules = []
-
 from libs.lib_helper import Helper
-from libs.lib_capture_checks import (COOKIE_BANNER_PATTERNS, COOKIE_BANNER_SELECTORS, INNER_SCROLL_SCRIPT,
-                                     is_blank_screenshot)
+from libs.lib_capture_checks import COOKIE_BANNER_SCRIPT, INNER_SCROLL_SCRIPT, browser_error_page, is_blank_screenshot
 
 
 # --- Lost browser window: detection and diagnostics ---------------------------
@@ -126,6 +115,11 @@ STRONG_BLOCK_MARKERS = {
     'ddos-guard': ('ddos-guard',),
     'akamai': ('errors.edgesuite.net',),
 }
+# phrases of block pages with an error status (they are given up at once, not tried 3 times)
+BLOCK_PAGE_PHRASES = ('anfrage wurde blockiert', 'request was blocked', 'request has been blocked',
+                      'request blocked', 'access to this page has been denied', 'zugriff verweigert',
+                      'zugriff wurde verweigert', 'automatisierte zugriff', 'automated access', 'automated requests',
+                      'automatisiert abgerufen', 'scraper', 'bot detected', 'you have been blocked')
 WEAK_BLOCK_MARKERS = ('just a moment...', 'verify you are human', 'checking your browser',
                       'are you a robot', 'unusual traffic', 'access denied', 'enable javascript and cookies',
                       'please complete the security check', 'bot verification', 'captcha')
@@ -152,6 +146,11 @@ def detect_block_page(html, status_code=None):
         return 'challenge page'
     if status_code in (403, 429, 503) and text_len < 300:
         return f'http {status_code}'
+    # a block page that explains itself at length (zeit.de, 403: "Ihre Anfrage wurde blockiert ... Scraper")
+    if status_code in (401, 403, 429, 503) and text_len < 6000:
+        text_lower = text.lower()
+        if any(p in text_lower for p in BLOCK_PAGE_PHRASES):
+            return f'http {status_code}'
     return None
 
 
@@ -508,24 +507,8 @@ class Sources:
 
             try:
                 driver.execute_cdp_cmd("Network.enable", {})
-                
-                driver.execute_cdp_cmd('Network.setBlockedURLs', {
-                    "urls": [
-                        "*cdn.cookielaw.org*",      # OneTrust
-                        "*consent.cookiebot.com*",  # Cookiebot
-                        "*trustarc.com*",           # TrustArc
-                        "*quantcast.com*",          # Quantcast
-                        "*usercentrics.eu*",        # Usercentrics
-                        "*app.usercentrics.eu*",    # Usercentrics App
-                        "*cmp.inmobi.com*",         # InMobi CMP
-                        "*sourcepoint.com*",        # Sourcepoint
-                        "*cdn.privacy-mgmt.com*",   # Privacy Manager
-                        "*cookie-script.com*"       # Cookie-Script
-                    ]
-                })
-                rat_log.info("CDP: Cookie consent provider successfully blocked.")
             except Exception as e:
-                cdp_log_failure("CDP Network enable/block failed", e, driver)
+                cdp_log_failure("CDP Network enable failed", e, driver)
 
             driver.execute_script("""
                 window._networkResponses = [];
@@ -1084,152 +1067,25 @@ class Sources:
 
     def bypass_cookie_banners(self, driver):
         """
-        Hybrid Cookie Bypass: Uses domain-specific rules from rules.json (if applicable)
-        AND global IDCAC heuristics (Shadow-DOM piercing, Nuke CSS).
-        """
-        current_url = driver.current_url
-        domain = urlparse(current_url).hostname
-        if not domain:
-            domain = ""
-            
-        domain = domain.replace("www.", "")
-
-        # 1. Search for specific rules for this domain in the rules.json
-        specific_css = ""
-        specific_click_selectors = []
-        
-        if hasattr(self, 'cookie_rules'):
-            for rule in self.cookie_rules:
-                urls = rule.get('urls', [])
-                # Check if the current domain is part of the rule's URLs
-                if any(domain in u for u in urls):
-                    if 'css' in rule:
-                        specific_css = rule['css']
-                    
-                    if 'sel' in rule:
-                        # The 'sel' list in IDCAC contains objects like {"c": ".button-class", "ac": "click"}
-                        for action in rule['sel']:
-                            if 'c' in action and action.get('ac') == 'click':
-                                specific_click_selectors.append(action['c'])
-                    break # Rule found, stop searching
-
-        # Convert the Python list into a JS array string for the script
-        js_specific_clicks = json.dumps(specific_click_selectors)
-
-        # 2. Assemble the JS payload
-        js_payload = f"""
-            // ==========================================
-            // 1. STORAGE FORGERY (Global)
-            // ==========================================
-            const fakeConsent = {{
-                'cookieconsent_status': 'dismiss', 'sp_message_open': 'false', 'sp_consent': 'true',
-                'OptanonAlertBoxClosed': new Date().toISOString(),
-                'CookieConsent': '{{stamp:%27'+new Date().toISOString()+'%27%2Cnecessary%3Atrue%2Cpreferences%3Atrue%2Cstatistics%3Atrue%2Cmarketing%3Atrue%2Cmethod%3A%27implied%27%2Cver%3A1%2Cutc%3A1600000000000%2Cregion%3A%27de%27}}',
-                'usercentrics': '{{"consents":[]}}'
-            }};
-            try {{
-                for (let key in fakeConsent) {{
-                    window.localStorage.setItem(key, fakeConsent[key]);
-                    window.sessionStorage.setItem(key, fakeConsent[key]);
-                }}
-            }} catch(e) {{}}
-
-            // ==========================================
-            // 2. HYBRID CSS (Domain-specific + Global Nuke)
-            // ==========================================
-            const style = document.createElement('style');
-            style.type = 'text/css';
-            // Pages put classes like "cookies" (Modernizr), "cookie-banner-visible", "ccm-blocked" or
-            // "show--consent" on <html> or <body>: these rules then hid the whole page and the screenshot came out
-            // white (local test 2026-12-04: pokemon.com, fandom.com, roastmarket.de, wasgehtinhamburg.de,
-            // planetarium-hamburg.de). <html> and <body> are never hidden; an element that only matches by a
-            // part of its name is kept if it holds the page's content (checked by the browser at any time,
-            // also for content that loads later).
-            const notPage = ':not(html):not(body)';
-            const notContent = ':not(:has(main, article, [role="main"], h1))';
-            const hide = `{{
-                    display: none !important; visibility: hidden !important; opacity: 0 !important;
-                    pointer-events: none !important; z-index: -9999 !important; height: 0 !important; width: 0 !important;
-                }}`;
-            // :is() ignores a selector it cannot read, so one bad domain rule does not cancel the others
-            const specificRules = {json.dumps(specific_css)};
-            style.innerHTML = (specificRules ? `:is(${{specificRules}})${{notPage}} ${{hide}}` : '') + `
-                :is({COOKIE_BANNER_SELECTORS})${{notPage}} ${{hide}}
-                :is({COOKIE_BANNER_PATTERNS})${{notPage}}${{notContent}} ${{hide}}
-                /* Scroll Restoration */
-                html, body, html.noscroll, body.modal-open, body.sp-message-open, body[style*="overflow"] {{
-                    overflow: auto !important; overflow-y: auto !important; overflow-x: hidden !important;
-                    position: static !important; height: auto !important; padding: 0 !important; margin: 0 !important;
-                }}
-            `;
-            document.head.appendChild(style);
-
-            // ==========================================
-            // 3. TARGETED CLICKS & HEURISTICS
-            // ==========================================
-            // A) First, execute exact clicks from rules.json (Highest Priority)
-            const specificSelectors = {js_specific_clicks};
-            specificSelectors.forEach(sel => {{
-                try {{
-                    const el = document.querySelector(sel);
-                    if (el) {{
-                        el.click();
-                        el.dispatchEvent(new MouseEvent('click', {{ view: window, bubbles: true, cancelable: true }}));
-                    }}
-                }} catch(e) {{}}
-            }});
-
-            // B) Fallback: Our global Shadow-DOM & Heuristics clicker
-            const acceptRegex = /(akzeptieren|alles akzeptieren|alle akzeptieren|verstanden|zustimmen|ok|okay|zulassen|alle zulassen|alles zulassen|einverstanden|accept|accept all|allow|allow all|got it|agree|i agree|consent|accepter|tout accepter|j'accepte|compris|aceptar|aceptar todo|estoy de acuerdo|entendido|accetta|accetta tutto|acconsento|capito|accepteren|alles accepteren|akkoord|begrepen|akceptuj|zaakceptuj wszystko|zgadzam się|rozumiem|alles klar)/i;
-            const negativeRegex = /(ablehnen|manage|settings|einstellungen|anpassen|configure|customize|reject|deny|decline|refuse|options|optionen|mehr|more|read|lesen)/i;
-            
-            function findAndClick(rootElement) {{
-                if (!rootElement) return false;
-                
-                // Shadow-DOM iteration
-                const allNodes = rootElement.querySelectorAll('*');
-                for (let i = 0; i < allNodes.length; i++) {{
-                    if (allNodes[i].shadowRoot) {{
-                        if (findAndClick(allNodes[i].shadowRoot)) return true;
-                    }}
-                }}
-                
-                const clickables = rootElement.querySelectorAll('button, a, input[type="button"], input[type="submit"], div[role="button"], span[role="button"], div[class*="accept"], span[class*="accept"]');
-                for (let el of clickables) {{
-                    const rect = el.getBoundingClientRect();
-                    if (rect.width === 0 || rect.height === 0) continue; 
-                    
-                    let text = (el.innerText || el.value || el.getAttribute('aria-label') || el.title || '').trim().replace(/\\n/g, ' ');
-                    if (!text || text.length > 35) continue; 
-                    
-                    if (el.tagName.toLowerCase() === 'a' && el.href && !el.href.startsWith('javascript:') && !el.href.includes('#')) continue; 
-                    if (negativeRegex.test(text)) continue;
-                    
-                    // Match text or data-full-consent attribute
-                    if (acceptRegex.test(text) || text.toLowerCase() === 'alle' || text.toLowerCase() === 'all' || el.getAttribute('data-full-consent') === 'true') {{
-                        el.click();
-                        el.dispatchEvent(new MouseEvent('click', {{ view: window, bubbles: true, cancelable: true }}));
-                        return true;
-                    }}
-                }}
-                return false;
-            }}
-            
-            // Loop up to 4 times to catch slow-loading or async banners
-            let attempts = 0;
-            const searchInterval = setInterval(() => {{
-                attempts++;
-                if (findAndClick(document) || attempts >= 4) {{
-                    clearInterval(searchInterval);
-                }}
-            }}, 1000);
+        Cookie and consent banners: "accept" is clicked inside a banner, the banners left are hidden, and the scroll
+        lock of a banner is lifted (lib_capture_checks.COOKIE_BANNER_SCRIPT). Waits until the script is done (at
+        most 6 s; a page that reloads after the click ends the wait early).
         """
         try:
-            driver.execute_script(js_payload)
-            driver.sleep(2) 
+            driver.execute_script(COOKIE_BANNER_SCRIPT)
         except Exception as e:
-            rat_log.warning(f"Cookie heuristics failed: {e}")
-    
+            rat_log.warning(f"Cookie banner script failed: {e}")
+            return
+        waited = 0.0
+        while waited < 6:
+            time.sleep(0.5)
+            waited += 0.5
+            try:
+                if driver.execute_script("return window.__ratCookieDone === true"):
+                    return
+            except Exception:
+                return
+
     def take_screenshot(self, driver):
         screenshot_folder = os.path.join(parentdir, "tmp")
         screenshot_file = os.path.join(screenshot_folder, f"{uuid.uuid1()}")
@@ -1297,6 +1153,13 @@ class Sources:
                 driver.execute_script("""
                     // List of common classes that lock the scroll
                     const lockClasses = ['modal-open', 'is-locked', 'no-scroll', 'fixed', 'sp-message-open'];
+                    // only a page that locks scrolling is changed (before: html and body of every page got
+                    // position: static and height: auto, which changed the layout of normal pages)
+                    const de = document.documentElement, body = document.body;
+                    const locked = [de, body].some(el => el && (/hidden|clip/.test(getComputedStyle(el).overflowY)
+                                                               || lockClasses.some(c => el.classList.contains(c))))
+                                   || (body && getComputedStyle(body).position === 'fixed');
+                    if (!locked) return;
                     
                     // Targeted elements: html and body
                     [document.documentElement, document.body].forEach(el => {
@@ -2407,8 +2270,17 @@ class Sources:
         rat_log.debug(f"Content-Type: {dict_request.get('content_type')}")
 
         blocked = detect_block_page(code if isinstance(code, str) else None, dict_request.get("status_code"))
+        browser_error = None if blocked else browser_error_page(code if isinstance(code, str) else None)
         blank = False
-        if blocked:
+        if browser_error:
+            # Chrome's own error page ("This site can't be reached"), shown with status 200: the website was not
+            # reached; not archived, and tried again like any failed page
+            error_codes += f"Website not reached ({browser_error}); browser error page not archived; "
+            code, bin_data = "error", "error"
+            dict_request["content_type"] = "error"
+            dict_request["status_code"] = -1
+            file_path = None
+        elif blocked:
             # an anti-bot page is not the website: do not archive it
             error_codes += f"Blocked by anti-bot page ({blocked}); page not archived; "
             code, bin_data = "error", "error"

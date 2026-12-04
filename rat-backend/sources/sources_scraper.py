@@ -420,6 +420,9 @@ class SourcesScraper:
                                         # an anti-bot page: further attempts from this server rarely get through,
                                         # so the page is given up at once and offered for recapture (no 2 more tries)
                                         counter = 3
+                                    elif progress == -1 and status_code in (404, 410):
+                                        # the page does not exist (any more): trying again changes nothing
+                                        counter = 3
                                     self.db.update_result_source(result_id, source_id, progress, counter, created_at, self.job_server)
                                     capture = result_dict.get('capture') or {}
                                     if progress == 1:

@@ -85,6 +85,10 @@ def methods_markdown(study):
                            .filter(Result.study_id == study.id).group_by(Source.capture_status).all()))
     if capture:
         out.append('- Pages of the results saved: ' + ', '.join(f'{n} {status or "unknown"}' for status, n in capture.most_common()))
+        out.append('- Saving the pages: RAT opened each page in Chrome, clicked "accept" in cookie and consent banners '
+                   '(the pages show the state after consent, e.g. with advertising), hid banners that were left, and '
+                   'saved a full-page screenshot and the HTML. Pages saved as HTML only (no screenshot) were not shown '
+                   'to participants; classifiers used their HTML.')
     own = [e for e in engines if e.endswith(' (own data)')]
     if own:
         n_own = sum(db.session.query(func.count(m.id)).filter(m.study_id == study.id, m.engine_text.like('% (own data)')).scalar()

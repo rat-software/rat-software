@@ -548,6 +548,22 @@ class TestSaveCodeRetryAfterLostWindow(unittest.TestCase):
         self.assertEqual(src._save_code_once.call_count, 1)
 
 
+class TestBlockPageWithLongText(unittest.TestCase):
+    """Local test 2026-12-04: zeit.de answered 403 with a page that explains the block at length ("Ihre Anfrage wurde
+    blockiert ... Scraper"); only 403 pages under 300 characters counted as blocked, so it was tried 3 times."""
+
+    def test_explained_block_page(self):
+        text = ('<html><body><h1>Ihre Anfrage wurde blockiert.</h1><p>Wir schützen unsere Inhalte vor unbefugten '
+                'und automatisierten Zugriffen. ' + 'Erklärung. ' * 120 + 'Sie verwenden einen Bot oder Scraper.</p>'
+                '</body></html>')
+        self.assertEqual(_mod.detect_block_page(text, 403), 'http 403')
+
+    def test_a_normal_page_and_a_paywall_are_not_blocks(self):
+        article = '<html><body><h1>Wie Scraper das Netz verändern</h1>' + '<p>Text.</p>' * 2000 + '</body></html>'
+        self.assertIsNone(_mod.detect_block_page(article, 200))
+        self.assertIsNone(_mod.detect_block_page('<html><body><h1>Login</h1>' + 'Bitte anmelden. ' * 40 + '</body></html>', 403))
+
+
 class TestScreenshotErrorText(unittest.TestCase):
     """Local test 2026-12-04, study 29: a page was reported as "Screenshot took too long (10 s)" although the limit
     was 75 s: every error was reported that way. The error is now named, without words that mark a timeout."""
