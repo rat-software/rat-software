@@ -1750,10 +1750,12 @@ class Sources:
                     return {"code": "error", "bin_data": "error", "request": dict_request, "final_url": url, 
                         "meta": meta, "error_codes": error_codes, "content_dict": content_dict}
 
+                # the device of the version that is saved: "phone" (412 px, Android user agent) or "desktop"
+                shown_as = 'phone' if capture_device(device) == 'mobile' else 'desktop'
                 if proxy:
-                    rat_log.info(f"Using proxy {mask_credentials(proxy)} for scraping {url}")
+                    rat_log.info(f"Using proxy {mask_credentials(proxy)} for scraping {url} ({shown_as})")
                 else:
-                    rat_log.info(f"Direct connection (no proxy) for scraping {url}")
+                    rat_log.info(f"Direct connection (no proxy) for scraping {url} ({shown_as})")
 
                 # Phone studies: look like a phone before the first page is loaded
                 try:

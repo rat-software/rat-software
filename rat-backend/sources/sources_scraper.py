@@ -274,7 +274,8 @@ class SourcesScraper:
                     source_id_check = self.db.get_source_check(url, country_proxy, device) 
 
                     if source_id_check:
-                        rat_log.info(f"♻️ Deduplication: URL already scraped -> Mapping Source ID {source_id_check}")
+                        rat_log.info(f"♻️ Deduplication: URL already scraped ({'phone' if device == 'mobile' else 'desktop'}) "
+                                     f"-> Mapping Source ID {source_id_check}")
                         log = f"Source {source_id_check}, result {result_id}: {url} (already saved, result linked)"
                         rat_log.info(log)
                         
@@ -387,7 +388,8 @@ class SourcesScraper:
                                 else:
                                     progress = 1
 
-                                log_msg = f"Progress set to {progress} for {url}: status={status_code}, content_type={content_type}"
+                                log_msg = (f"Progress set to {progress} for {url} ({'phone' if device == 'mobile' else 'desktop'}): "
+                                           f"status={status_code}, content_type={content_type}")
                                 if progress == -1:
                                     reasons = []
                                     if status_code != 200:

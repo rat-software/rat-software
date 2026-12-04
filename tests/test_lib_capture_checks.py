@@ -192,6 +192,15 @@ class TestUsedByTheScraper(unittest.TestCase):
         src = self._read('sources', 'libs', 'lib_sources.py')
         self.assertIn('"chromium_arg": f"--mute-audio,--autoplay-policy=user-gesture-required,"', src)
 
+    def test_the_log_names_the_device(self):
+        # local test 2026-12-04: the log did not say whether the phone or the desktop version of a page was saved
+        src = self._read('sources', 'libs', 'lib_sources.py')
+        self.assertIn('rat_log.info(f"Direct connection (no proxy) for scraping {url} ({shown_as})")', src)
+        self.assertIn("shown_as = 'phone' if capture_device(device) == 'mobile' else 'desktop'", src)
+        scraper = self._read('sources', 'sources_scraper.py')
+        self.assertIn('''log_msg = (f"Progress set to {progress} for {url} ({'phone' if device == 'mobile' else 'desktop'}): "''',
+                      scraper)
+
     def test_every_browser_gets_its_own_debugging_port(self):
         # local test 2026-12-04: a second scraper took port 9222 while the first Chrome was busy and steered it,
         # so apple.com was saved with the pokemon.com page; the classifiers' Chrome (robots.txt) could do the same
