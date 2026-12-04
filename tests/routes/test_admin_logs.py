@@ -76,6 +76,7 @@ def test_newest_day_and_merged_entries(app, auth_client, super_admin, logs):
                                      'E-mail sent to a@example.com', 'Timeout after 300 s', 'Scraper started')]
     assert order == sorted(order)                       # newest first, both files merged
     assert '3 more line(s)' in html and 'ZeroDivisionError' in html
+    assert f'{DAY} 10:00:00' in html                        # every row shows its date, not only the time
     assert 'older day' not in html
 
 

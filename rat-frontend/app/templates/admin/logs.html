@@ -160,13 +160,13 @@
       <div class="table-responsive">
         <table class="table table-sm mb-0 log-table">
           <thead class="table-light">
-            <tr><th style="width: 6.5rem">Time</th><th style="width: 6rem">Level</th><th style="width: 9rem">Component</th>
+            <tr><th style="width: 10.5rem">Date and time</th><th style="width: 6rem">Level</th><th style="width: 9rem">Component</th>
                 <th style="width: 8rem">Server</th><th>Message</th></tr>
           </thead>
           <tbody>
             {% for e in day.entries %}
               <tr class="log-row-{{ e.level }}">
-                <td class="text-nowrap" title="{{ e.time }} | {{ e.source }} | pid {{ e.pid }}">{{ e.time[11:] }}</td>
+                <td class="text-nowrap" title="{{ e.time }} | {{ e.source }} | pid {{ e.pid }}">{{ e.time[:19] }}</td>
                 <td>{{ level_badge(e.level) }}</td>
                 <td class="text-nowrap">{{ e.component }}</td>
                 <td class="text-nowrap text-muted">{{ e.server }}</td>
