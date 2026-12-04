@@ -76,7 +76,8 @@ class TestScraperDevice(unittest.TestCase):
 
 class TestEmulation(unittest.TestCase):
     def setUp(self):
-        self.ns = _definitions(_LIB, {'MOBILE_DEVICE', 'mobile_user_agent', 'capture_device', 'emulate_device'}, {})
+        self.ns = _definitions(_LIB, {'MOBILE_DEVICE', 'mobile_user_agent', 'desktop_user_agent', 'capture_device',
+                                      'emulate_device'}, {'rat_log': MagicMock()})
 
     def test_phone_before_the_first_page(self):
         driver = MagicMock(capabilities={'browserVersion': '157.0.8103.78'})
@@ -92,12 +93,21 @@ class TestEmulation(unittest.TestCase):
         self.assertEqual(ua['userAgentMetadata']['platform'], 'Android')
         self.assertEqual(driver.rat_device, 'mobile')
 
-    def test_desktop_and_mixed_drivers_are_not_changed(self):
-        # only the light design (local test 2026-11-26: screenshots in dark mode), nothing of a phone
+    def test_desktop_and_mixed_drivers_get_no_phone_but_the_real_chrome_version(self):
+        # the light design (local test 2026-11-26: screenshots in dark mode) and the user agent of the real Chrome
+        # version (local test 2026-12-04: the fixed "Chrome/119" did not match the client hints of Chrome 158)
         for device in ('desktop', 'mixed', None):
-            driver = MagicMock()
+            driver = MagicMock(capabilities={'browserVersion': '158.0.8127.107'})
             self.ns['emulate_device'](driver, device)
-            self.assertEqual([c.args[0] for c in driver.execute_cdp_cmd.call_args_list], ['Emulation.setEmulatedMedia'])
+            calls = {c.args[0]: c.args[1] for c in driver.execute_cdp_cmd.call_args_list}
+            self.assertEqual(sorted(calls), ['Emulation.setEmulatedMedia', 'Network.setUserAgentOverride'])
+            ua = calls['Network.setUserAgentOverride']
+            self.assertEqual(ua['userAgent'], 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+                                              '(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36')
+            self.assertFalse(ua['userAgentMetadata']['mobile'])
+            self.assertEqual(ua['userAgentMetadata']['platform'], 'Windows')
+            self.assertEqual(ua['userAgentMetadata']['brands'][1], {'brand': 'Google Chrome', 'version': '158'})
+            self.assertIn({'brand': 'Google Chrome', 'version': '158.0.8127.107'}, ua['userAgentMetadata']['fullVersionList'])
             self.assertEqual(driver.rat_device, 'desktop')
 
     def test_always_the_light_design(self):

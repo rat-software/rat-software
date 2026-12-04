@@ -177,6 +177,14 @@ def mobile_user_agent(chrome_version='131.0.0.0'):
             f"AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{major}.0.0.0 Mobile Safari/537.36")
 
 
+def desktop_user_agent(chrome_version='131.0.0.0'):
+    """User agent of desktop Chrome on Windows, with the major version of the real browser (Chrome itself reports
+    only the major version in the user agent)."""
+    major = str(chrome_version or '131').split('.')[0]
+    return (f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+            f"Chrome/{major}.0.0.0 Safari/537.36")
+
+
 def capture_device(device):
     """The device to emulate for one capture: 'mobile' or 'desktop' (anything else)."""
     return 'mobile' if device == 'mobile' else 'desktop'
@@ -197,10 +205,28 @@ def emulate_device(driver, device):
             'features': [{'name': 'prefers-color-scheme', 'value': 'light'}]})
     except Exception:
         pass                                    # an older driver: the page keeps the browser's setting
-    if driver.rat_device != 'mobile':
-        return
     version = (getattr(driver, 'capabilities', None) or {}).get('browserVersion') or '131.0.0.0'
+    if not isinstance(version, str):
+        version = '131.0.0.0'
     major = version.split('.')[0]
+    brands = [{'brand': 'Chromium', 'version': major}, {'brand': 'Google Chrome', 'version': major},
+              {'brand': 'Not=A?Brand', 'version': '24'}]
+    # the full versions, as a real Chrome reports them (navigator.userAgentData.getHighEntropyValues)
+    full_versions = [{'brand': 'Chromium', 'version': version}, {'brand': 'Google Chrome', 'version': version},
+                     {'brand': 'Not=A?Brand', 'version': '24.0.0.0'}]
+    if driver.rat_device != 'mobile':
+        # the user agent of the real Chrome version: the fixed "Chrome/119" of the driver options did not match the
+        # version Chrome reports in its client hints (local test 2026-12-04: Chrome 158), a mismatch that anti-bot
+        # systems look for; headless Chrome would otherwise send "HeadlessChrome"
+        try:
+            driver.execute_cdp_cmd('Network.setUserAgentOverride', {
+                'userAgent': desktop_user_agent(version), 'platform': 'Win32',
+                'userAgentMetadata': {
+                    'brands': brands, 'fullVersionList': full_versions, 'fullVersion': version, 'platform': 'Windows', 'platformVersion': '10.0.0',
+                    'architecture': 'x86', 'model': '', 'mobile': False}})
+        except Exception as e:
+            rat_log.warning(f"Desktop user agent not set (the driver's user agent is used): {e}")
+        return
     driver.execute_cdp_cmd('Emulation.setDeviceMetricsOverride', {
         'width': MOBILE_DEVICE['width'], 'height': MOBILE_DEVICE['height'],
         'deviceScaleFactor': MOBILE_DEVICE['scale'], 'mobile': True})
@@ -208,8 +234,7 @@ def emulate_device(driver, device):
     driver.execute_cdp_cmd('Network.setUserAgentOverride', {
         'userAgent': mobile_user_agent(version), 'platform': 'Android',
         'userAgentMetadata': {
-            'brands': [{'brand': 'Chromium', 'version': major}, {'brand': 'Google Chrome', 'version': major},
-                       {'brand': 'Not=A?Brand', 'version': '24'}],
+            'brands': brands, 'fullVersionList': full_versions,
             'fullVersion': version, 'platform': 'Android', 'platformVersion': MOBILE_DEVICE['android'] + '.0.0',
             'architecture': '', 'model': MOBILE_DEVICE['model'], 'mobile': True}})
 
@@ -1757,7 +1782,8 @@ class Sources:
                 else:
                     rat_log.info(f"Direct connection (no proxy) for scraping {url} ({shown_as})")
 
-                # Phone studies: look like a phone before the first page is loaded
+                # Look like the device of the search before the first page is loaded (phone, or desktop with the
+                # user agent of the real Chrome version)
                 try:
                     emulate_device(driver, device)
                 except Exception as e:

@@ -41,7 +41,8 @@ def _definitions(path, names, namespace, cls=None):
     return namespace
 
 
-NS = _definitions(_LIB, {'STRONG_BLOCK_MARKERS', 'WEAK_BLOCK_MARKERS', 'detect_block_page', 'HTTP_FALLBACK_HEADERS',
+NS = _definitions(_LIB, {'STRONG_BLOCK_MARKERS', 'WEAK_BLOCK_MARKERS', 'BLOCK_PAGE_PHRASES', 'detect_block_page',
+                        'HTTP_FALLBACK_HEADERS',
                         'MOBILE_DEVICE', 'mobile_user_agent', 'capture_device', 'http_headers'},
                   {'BeautifulSoup': BeautifulSoup, 're': re})
 detect = NS['detect_block_page']
