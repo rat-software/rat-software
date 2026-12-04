@@ -197,6 +197,8 @@ class TestUsedByTheScraper(unittest.TestCase):
         src = self._read('sources', 'libs', 'lib_sources.py')
         self.assertIn('rat_log.info(f"Direct connection (no proxy) for scraping {url} ({shown_as})")', src)
         self.assertIn("shown_as = 'phone' if capture_device(device) == 'mobile' else 'desktop'", src)
+        self.assertIn('rat_log.info(f"Desktop screenshot: window set to {target_w}x900")', src)
+        self.assertIn('rat_log.info(f"Phone screenshot: {target_w} px wide (emulated phone screen)")', src)
         scraper = self._read('sources', 'sources_scraper.py')
         self.assertIn('''log_msg = (f"Progress set to {progress} for {url} ({'phone' if device == 'mobile' else 'desktop'}): "''',
                       scraper)

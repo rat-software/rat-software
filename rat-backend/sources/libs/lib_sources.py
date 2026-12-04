@@ -1232,9 +1232,10 @@ class Sources:
 
             
             if mobile:
+                rat_log.info(f"Phone screenshot: {target_w} px wide (emulated phone screen)")
                 time.sleep(3)           # the emulated screen keeps its size: no resize, less waiting
             else:
-                rat_log.info(f"Change Viewport Size ({target_w}x900)")
+                rat_log.info(f"Desktop screenshot: window set to {target_w}x900")
                 driver.set_window_size(target_w, 900)
                 # wait until the page has its new layout (its height stays the same for a second), at most 10 s;
                 # before, always 10 s, which made long pages run out of the screenshot time
