@@ -26,6 +26,18 @@ mail = Mail()
 app = Flask(__name__)
 
 
+@app.url_defaults
+def static_file_version(endpoint, values):
+    """Every link to a static file carries the file's modification time (?v=...): after an update the browser
+    loads the new CSS and JavaScript instead of its cached copy (local test 2026-12-04: a card still showed
+    its old frame after the change)."""
+    if endpoint == 'static' and 'filename' in values and 'v' not in values:
+        try:
+            values['v'] = int(os.stat(os.path.join(app.static_folder, values['filename'])).st_mtime)
+        except OSError:
+            pass
+
+
 # HTML allowed in researcher-written texts shown to participants (welcome text, task,
 # completion text): formatting, links, images and tables, nothing that runs code.
 MARKDOWN_TAGS = {

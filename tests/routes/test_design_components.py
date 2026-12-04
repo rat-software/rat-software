@@ -82,3 +82,12 @@ def test_every_card_has_the_same_frame_also_on_participant_pages():
     assert found == [], found
     css = open(os.path.join(APP, 'static', 'custom.css'), encoding='utf-8').read()
     assert 'border: 1px solid var(--rat-border-card) !important;' in css     # also over shadow-sm / border-0
+
+
+def test_static_files_carry_their_version(app, client):
+    # after an update the browser must load the new CSS, not its cached copy
+    html = client.get('/login').get_data(as_text=True)
+    assert re.search(r'/static/custom\.css\?v=\d+"', html)
+    with app.test_request_context():
+        from flask import url_for
+        assert url_for('static', filename='no-such-file.css') == '/static/no-such-file.css'   # missing file: no version

@@ -18,7 +18,7 @@
   --rat-surface-2: #f6f8fa;          /* card headers, light boxes */
   --rat-surface-3: #e9ecef;          /* toolbars, neutral badges */
   --rat-border: #dee2e6;             /* lines, tables */
-  --rat-border-card: #d3d9e0;        /* card frames */
+  --rat-border-card: #7d8a97;        /* card frames: 3.1:1 against the page, visible also on a projector */
   --rat-border-strong: #adb5bd;      /* form fields, inactive marks */
   --rat-dark: #343a40;               /* the super admin area */
   --rat-dark-hover: #23272b;
@@ -26,6 +26,7 @@
   --rat-info-bg: #e9f5ff;
   --rat-warning-bg: #fff3cd;
   --rat-warning-strong: #ffd666;     /* yellow badges */
+  --rat-warning-frame: #a37b00;      /* frame of a card where something is missing (3.4:1; Bootstrap's yellow: 1.4:1) */
   --rat-warning-text: #664d03;
   --rat-danger: #dc3545;
   --rat-danger-bg: #f8d7da;
@@ -57,7 +58,7 @@ body {
   box-shadow: 0 1px 3px rgba(16, 24, 40, .08), 0 1px 2px rgba(16, 24, 40, .04) !important;
 }
 .card.border-success { border-color: var(--bs-success) !important; }
-.card.border-warning { border-color: var(--bs-warning) !important; }
+.card.border-warning { border-color: var(--rat-warning-frame) !important; }
 .card.border-danger { border-color: var(--bs-danger) !important; }
 .card > .card-header.bg-white,
 .card > .card-header:not([class*="bg-"]) {
