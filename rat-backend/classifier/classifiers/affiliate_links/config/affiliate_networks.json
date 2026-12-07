@@ -167,6 +167,14 @@
         ]
     },
     {
+        "key": "geniuslink",
+        "name": "Geniuslink",
+        "pattern": "(?i)^https?://(?:www\\.)?geni\\.us/",
+        "examples": [
+            "https://geni.us/DtTAZ"
+        ]
+    },
+    {
         "key": "ebay",
         "name": "eBay Partner Network",
         "pattern": "(?i)^https?://(?:www\\.)?ebay\\.[a-z.]+/.*[?&](?:campid=\\d+|mkcid=1\\b)|^https?://rover\\.ebay\\.com/rover/",
