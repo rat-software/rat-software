@@ -23,9 +23,10 @@
     {
         "key": "impact",
         "name": "Impact",
-        "pattern": "(?i)^https?://[\\w.-]+\\.(?:sjv\\.io|pxf\\.io|7eer\\.net|evyy\\.net|ojrq\\.net)/|/c/\\d+/\\d+/\\d+(?:[/?#]|$)|[?&](?:irclickid|irgwc|im_ref|irmp)=",
+        "pattern": "(?i)^https?://[\\w.-]+\\.(?:sjv\\.io|pxf\\.io|7eer\\.net|evyy\\.net|ojrq\\.net|tnu8\\.net)/|/c/\\d+/\\d+/\\d+(?:[/?#]|$)|[?&](?:irclickid|irgwc|im_ref|irmp)=",
         "examples": [
             "https://example.sjv.io/c/123456/789012/3456",
+            "https://backcountry.tnu8.net/raEnzv",
             "https://www.example.com/product?irclickid=abc123"
         ]
     },
@@ -95,9 +96,11 @@
     {
         "key": "avantlink",
         "name": "AvantLink",
-        "pattern": "(?i)^https?://(?:www\\.)?avantlink\\.com/click\\.php|[?&]avad=",
+        "pattern": "(?i)^https?://(?:[\\w-]+\\.)?avantlink\\.com/click\\.php|^https?://alnk\\.to/|[?&]avad=",
         "examples": [
             "https://www.avantlink.com/click.php?tt=cl&mi=123&pw=456&url=https%3A%2F%2Fexample.com",
+            "https://classic.avantlink.com/click.php?shortened_url_id=dAq9zai",
+            "https://alnk.to/dAq9zai",
             "https://www.example.com/product?avad=123_abc"
         ]
     },
@@ -233,6 +236,14 @@
         "pattern": "(?i)[?&]rfsn=",
         "examples": [
             "https://www.example.com/product?rfsn=1234567.abcdef"
+        ]
+    },
+    {
+        "key": "uppromote",
+        "name": "UpPromote",
+        "pattern": "(?i)[?&]sca_ref=",
+        "examples": [
+            "https://ablecarry.com/?sca_ref=4360360.h6Git95ShK&utm_source=elixandra-roman&utm_medium=affiliates&utm_campaign=uppromote"
         ]
     },
     {

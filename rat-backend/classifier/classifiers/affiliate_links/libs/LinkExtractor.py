@@ -53,11 +53,6 @@ def extract_affiliate_links(html_content, page_url=None):
     
     # Überprüfe jeden <a>-Tag
     for tag in a_tags:
-        # Only tags with a rel attribute containing "sponsored", "nofollow" or "noopener"
-        # can be affiliate links; skip all others before any (expensive) URL resolution
-        if not check_rel(tag):
-            continue
-
         link = tag['href'].strip()
         # In-page anchors (e.g. "#top") point to the page itself
         if not link or link.startswith('#'):
@@ -68,8 +63,11 @@ def extract_affiliate_links(html_content, page_url=None):
         if urlparse(link).scheme not in ('http', 'https'):
             continue
 
+        # Every link is matched against the known network patterns (cheap). Only links with a
+        # rel attribute containing "sponsored", "nofollow" or "noopener" are followed to their
+        # target, because the (expensive) URL resolution is not worth it for plain links
         network = get_affiliate_network(link)
-        if network is None:
+        if network is None and check_rel(tag):
             #print("resolving: "+ str(link))
             link = resolve_url(link)  # follow link
             network = get_affiliate_network(link)
@@ -78,7 +76,7 @@ def extract_affiliate_links(html_content, page_url=None):
 
         # Links explicitly marked as paid, but of no known network,
         # unless they sit in a site-wide area (header, navigation, footer)
-        if network is None and 'sponsored' in tag['rel'] and not SITE_WIDE_TAGS.intersection(location):
+        if network is None and 'sponsored' in tag.get('rel', []) and not SITE_WIDE_TAGS.intersection(location):
             network = SPONSORED_UNKNOWN
 
         # Count each affiliate link only once per page (e.g. logo and text linking to the same URL)
