@@ -1,0 +1,20 @@
+[
+    {"key": "idealo", "name": "idealo", "domains": ["idealo.de", "idealo.at", "idealo.fr", "idealo.es", "idealo.it", "idealo.co.uk"]},
+    {"key": "billiger", "name": "billiger.de", "domains": ["billiger.de"]},
+    {"key": "geizhals", "name": "Geizhals / heise Preisvergleich", "domains": ["geizhals.de", "geizhals.at", "geizhals.eu", "skinflint.co.uk", "cenowarka.pl"]},
+    {"key": "guenstiger", "name": "guenstiger.de", "domains": ["guenstiger.de"]},
+    {"key": "preis", "name": "preis.de", "domains": ["preis.de"]},
+    {"key": "check24", "name": "CHECK24", "domains": ["check24.de"]},
+    {"key": "pricerunner", "name": "PriceRunner", "domains": ["pricerunner.com", "pricerunner.de", "pricerunner.co.uk", "pricerunner.se", "pricerunner.dk"]},
+    {"key": "pricespy", "name": "PriceSpy / Prisjakt", "domains": ["pricespy.co.uk", "pricespy.co.nz", "prisjakt.nu", "prisjakt.no", "hintaopas.fi"]},
+    {"key": "kelkoo", "name": "Kelkoo", "domains": ["kelkoo.de", "kelkoo.fr", "kelkoo.co.uk", "kelkoo.es", "kelkoo.it", "kelkoo.nl"]},
+    {"key": "toppreise", "name": "Toppreise.ch", "domains": ["toppreise.ch"]},
+    {"key": "comparis", "name": "comparis.ch", "domains": ["comparis.ch"]},
+    {"key": "medizinfuchs", "name": "medizinfuchs.de", "domains": ["medizinfuchs.de"]},
+    {"key": "ladenzeile", "name": "Ladenzeile", "domains": ["ladenzeile.de"]},
+    {"key": "shopping_com", "name": "Shopping.com", "domains": ["shopping.com"]},
+    {"key": "pricegrabber", "name": "PriceGrabber", "domains": ["pricegrabber.com"]},
+    {"key": "bizrate", "name": "Bizrate", "domains": ["bizrate.com"]},
+    {"key": "shopzilla", "name": "Shopzilla", "domains": ["shopzilla.com"]},
+    {"key": "shopsavvy", "name": "ShopSavvy", "domains": ["shopsavvy.com"]}
+]

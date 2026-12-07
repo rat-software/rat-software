@@ -4,6 +4,7 @@ import json
 import os
 import re
 import requests
+from urllib.parse import urljoin, urlparse
 
 @lru_cache(maxsize=8589934592)
 def resolve_url(link):
@@ -14,8 +15,32 @@ def resolve_url(link):
         #print(f"Fehler beim Auflösen des Links {link}: {e}")
         return link
 
-def extract_affiliate_links(html_content):    
+# Network key for links marked rel="sponsored" that match no known affiliate network
+SPONSORED_UNKNOWN = "sponsored_unknown"
+
+# Site-wide page areas; rel="sponsored" links of unknown networks in these areas are
+# partner placements of the site (e.g. in the navigation), not affiliate links of the content
+SITE_WIDE_TAGS = {'header', 'nav', 'footer'}
+
+def extract_affiliate_links(html_content, page_url=None):
+    """
+    Extract affiliate links from an HTML page.
+
+    Args:
+        html_content (str): The HTML source of the page.
+        page_url (str): URL of the page; used to make relative links absolute
+            (e.g. "/go/amazon/..."), so they can be followed to their target.
+
+    Returns:
+        list[dict]: Affiliate links with link, network, tag and location.
+    """
     soup = BeautifulSoup(html_content, 'html.parser')
+
+    # A <base href> in the page overrides the page URL for relative links
+    base_url = page_url
+    base_tag = soup.find('base', href=True)
+    if base_tag:
+        base_url = urljoin(page_url or "", base_tag['href'])
 
     # Finde alle <a>-Tags
     a_tags = soup.find_all('a', href=True)
@@ -23,24 +48,42 @@ def extract_affiliate_links(html_content):
     
     # Liste für Affiliate-Links mit Tags
     affiliate_links_with_tags = []
+    # Affiliate links already found on this page (after resolution)
+    seen_links = set()
     
     # Überprüfe jeden <a>-Tag
     for tag in a_tags:
-        # Only tags with a rel attribute containing "sponsored", "nofollow" or "noopener"
-        # can be affiliate links; skip all others before any (expensive) URL resolution
-        if not check_rel(tag):
+        link = tag['href'].strip()
+        # In-page anchors (e.g. "#top") point to the page itself
+        if not link or link.startswith('#'):
+            continue
+        if base_url:
+            link = urljoin(base_url, link)
+        # Skip mailto:, javascript:, tel: and relative links without a page URL
+        if urlparse(link).scheme not in ('http', 'https'):
             continue
 
-        link = tag['href']
+        # Every link is matched against the known network patterns (cheap). Only links with a
+        # rel attribute containing "sponsored", "nofollow" or "noopener" are followed to their
+        # target, because the (expensive) URL resolution is not worth it for plain links
         network = get_affiliate_network(link)
-        if network is None:
+        if network is None and check_rel(tag):
             #print("resolving: "+ str(link))
             link = resolve_url(link)  # follow link
             network = get_affiliate_network(link)
 
-        if network is not None:
+        location = get_parent_tags(tag)
+
+        # Links explicitly marked as paid, but of no known network,
+        # unless they sit in a site-wide area (header, navigation, footer)
+        if network is None and 'sponsored' in tag.get('rel', []) and not SITE_WIDE_TAGS.intersection(location):
+            network = SPONSORED_UNKNOWN
+
+        # Count each affiliate link only once per page (e.g. logo and text linking to the same URL)
+        if network is not None and link not in seen_links:
+            seen_links.add(link)
             # Speichere den Link, sein Netzwerk und den gesamten <a>-Tag als String
-            affiliate_links_with_tags.append({'link': link, 'network': network, 'tag': str(tag), 'location': get_parent_tags(tag)})
+            affiliate_links_with_tags.append({'link': link, 'network': network, 'tag': str(tag), 'location': location})
 
     # Gib die gefundenen Affiliate-Links zurück
     return affiliate_links_with_tags
@@ -120,3 +163,46 @@ def is_affiliate_link_regexp(link):
         bool: True if the link matches a known affiliate network pattern.
     """
     return get_affiliate_network(link) is not None
+
+# Price comparison sites (e.g. idealo, billiger.de), loaded from config/price_comparison_sites.json.
+# A page is a price comparison site if its host is one of the listed domains or a subdomain of one.
+PRICE_COMPARISON_SITES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'config', 'price_comparison_sites.json')
+
+def load_price_comparison_sites(path=PRICE_COMPARISON_SITES_FILE):
+    """
+    Load the price comparison sites from the JSON config file.
+
+    Args:
+        path (str): Path to the JSON file.
+
+    Returns:
+        list[dict]: Sites with key, name and domains (lower case).
+    """
+    with open(path, 'r', encoding='utf-8') as f:
+        sites = json.load(f)
+    for site in sites:
+        site["domains"] = [d.lower().strip('.') for d in site["domains"]]
+    return sites
+
+PRICE_COMPARISON_SITES = load_price_comparison_sites()
+
+def get_price_comparison_site(url):
+    """
+    Determine whether a URL belongs to a known price comparison site.
+
+    Args:
+        url (str): The page URL.
+
+    Returns:
+        str | None: The key of the matching site (e.g. "idealo"), or None.
+    """
+    if not url:
+        return None
+    host = (urlparse(url).hostname or "").lower()
+    if not host:
+        return None
+    for site in PRICE_COMPARISON_SITES:
+        for domain in site["domains"]:
+            if host == domain or host.endswith("." + domain):
+                return site["key"]
+    return None
