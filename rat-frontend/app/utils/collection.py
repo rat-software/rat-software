@@ -161,9 +161,11 @@ def failed_sites(study, limit=5, html_only=False):
 
 def pages_in_work(study, now=None):
     """
-    (pages the backend is saving right now, minutes since the oldest of them was taken). A page that does not
-    finish (e.g. the backend was restarted) stays "in work" until the reset job gives it back, at most about
-    20 minutes later (15 minutes without a sign of life, reset every 5 minutes); the study page says so.
+    (pages reserved by a running scraper (progress 2), minutes since the oldest sign of life among them).
+    A scraper run reserves a batch and saves it one page after another, so most of these pages are waiting,
+    not being saved. A page without a sign of life (still waiting in a long batch, or the backend was
+    restarted) stays reserved until the reset job gives it back, at most about 20 minutes later (15 minutes
+    without a sign of life, reset every 5 minutes); the study page says so.
     """
     from datetime import datetime
     now = now or datetime.now()

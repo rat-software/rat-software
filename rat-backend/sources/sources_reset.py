@@ -69,7 +69,7 @@ class SourcesReset:
             job_server (str): Name of the job server running the scraper.
         """
         
-        # Feedback: running jobs (progress 2 with a recent sign of life) are not reset
+        # Feedback: pages reserved by a running scraper (progress 2 with a recent sign of life) are not reset
         try:
             conn = db.connect_to_db()
             cur = conn.cursor()
@@ -83,7 +83,8 @@ class SourcesReset:
             waiting = cur.fetchone()[0]
             conn.close()
             if waiting and waiting > 0:
-                rat_log.info(f"INFO: {waiting} job(s) are running (progress 2, sign of life within 15 minutes); they are not reset.")
+                rat_log.info(f"{waiting} page(s) are reserved by a running scraper (progress 2, sign of life "
+                             f"within 15 minutes); they are not reset.")
         except Exception as e:
             pass
             

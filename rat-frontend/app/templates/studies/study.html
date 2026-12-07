@@ -322,7 +322,7 @@
                   {% endif %}
                 </div>
                 {% endif %}
-                {# pages being saved right now (filled by the progress polling, updateInWork) #}
+                {# pages reserved by a running scraper (filled by the progress polling, updateInWork) #}
                 <div id="in-work-note" class="small text-muted mt-2 d-none">
                   <i class="fa-solid fa-gears me-1"></i><span id="in-work-text"></span>
                 </div>
@@ -1582,8 +1582,10 @@
     if (show && n) n.textContent = failed;
   }
 
-  /** Under the progress bar: how many pages are being saved right now, and that a page which does not finish (e.g.
-   *  after a restart of the backend) is tried again by itself - so a bar that stands still for a while is explained. */
+  /** Under the progress bar: how many pages a running scraper has reserved (progress 2). A scraper run reserves a
+   *  batch and saves it one page after another, so most of these pages are still waiting, not being saved. A page
+   *  without a sign of life for 15 minutes (still waiting in a long batch, or the backend was restarted) is given
+   *  back to the queue by itself - so a bar that stands still for a while is explained. */
   function updateInWork(n, minutes) {
     const note = document.getElementById('in-work-note');
     const text = document.getElementById('in-work-text');
@@ -1591,10 +1593,12 @@
     note.classList.toggle('d-none', !n);
     if (!n) return;
     text.textContent = minutes >= 15
-      ? `${n} page(s) have been in work for ${minutes} minutes without finishing (e.g. the backend was restarted). ` +
-        'RAT gives them back to the queue within a few minutes and tries again; you do not need to do anything.'
-      : `${n} page(s) are being saved right now. A page that does not finish (e.g. when the backend restarts) is ` +
-        'tried again by itself after about 15-20 minutes.';
+      ? `${n} page(s) are reserved for saving; the oldest has had no sign of life for ${minutes} minutes ` +
+        '(it is still waiting in a long batch, or the backend was restarted). RAT gives such pages back to the ' +
+        'queue within a few minutes and tries again; you do not need to do anything.'
+      : `${n} page(s) are reserved for saving. The backend saves them one after another, a few at the same ` +
+        'time. A page that does not finish (e.g. when the backend restarts) is tried again by itself after about ' +
+        '15-20 minutes.';
   }
 
   /** "Ready to start?": the item "Wait until the result pages are saved" follows the live progress bar (before, it

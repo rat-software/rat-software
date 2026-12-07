@@ -137,6 +137,29 @@ class TestJobSourcesJob(unittest.TestCase):
 
 
 # ═════════════════════════════════════════════════════════════════════════════
+# job_sources — skipped starts (all runs still busy)
+# ═════════════════════════════════════════════════════════════════════════════
+
+class TestJobSourcesSkippedStart(unittest.TestCase):
+
+    def test_message_names_runs_and_next_check(self):
+        msg = job_sources.skipped_start_message(2, 60)
+        self.assertIn('2 scraper run(s) are still saving their reserved pages', msg)
+        self.assertIn('no new run started (next check in 60 seconds)', msg)
+
+    def test_message_uses_job_interval_by_default(self):
+        self.assertIn(f'next check in {job_sources.INTERVAL_SECONDS} seconds',
+                      job_sources.skipped_start_message(2))
+
+    def test_listener_writes_message_to_log(self):
+        fake_logger = MagicMock()
+        with patch.object(job_sources, 'Logger', return_value=fake_logger):
+            job_sources.log_skipped_start(MagicMock())
+        fake_logger.write_to_log.assert_called_once_with(
+            job_sources.skipped_start_message(job_sources.job_defaults['max_instances']))
+
+
+# ═════════════════════════════════════════════════════════════════════════════
 # job_reset_sources — job_defaults
 # ═════════════════════════════════════════════════════════════════════════════
 

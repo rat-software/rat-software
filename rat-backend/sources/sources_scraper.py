@@ -587,7 +587,7 @@ if __name__ == "__main__":
         del sources
         sys.exit(1)
 
-    rat_log.info(f"Found URLs to scrape: {len(get_sources)}")
+    rat_log.info(f"Found URLs to scrape: {len(get_sources)} (reserved for this run, saved one after another)")
 
     # Establish an overarching runtime limit to ensure cron jobs do not overlap infinitely
     MAX_TOTAL_RUNTIME = 7200  
