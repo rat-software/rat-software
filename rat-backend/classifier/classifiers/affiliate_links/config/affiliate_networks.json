@@ -175,6 +175,14 @@
         ]
     },
     {
+        "key": "affilizz",
+        "name": "Affilizz",
+        "pattern": "(?i)^https?://redirect\\.affilizz\\.com/",
+        "examples": [
+            "https://redirect.affilizz.com/o_y1p7_f3d5b015eac711ee319338b2d928ffc5?location=https%3A%2F%2Fwww.imtest.de%2F&azztag=6a8c118be45be6c536c30cf2"
+        ]
+    },
+    {
         "key": "ebay",
         "name": "eBay Partner Network",
         "pattern": "(?i)^https?://(?:www\\.)?ebay\\.[a-z.]+/.*[?&](?:campid=\\d+|mkcid=1\\b)|^https?://rover\\.ebay\\.com/rover/",
@@ -265,6 +273,14 @@
         "pattern": "(?i)^https?://ipn\\.idealo\\.[a-z.]+/ts/",
         "examples": [
             "https://ipn.idealo.de/ts/1234/5678?trkid=abc"
+        ]
+    },
+    {
+        "key": "testberichte",
+        "name": "Testberichte.de",
+        "pattern": "(?i)^https?://(?:www\\.)?testberichte\\.de/d/link/elinker\\.php",
+        "examples": [
+            "https://www.testberichte.de/d/link/elinker.php?pp=abc&pa=2&pos=16010&o_id=B0ABC&me_id=1&url=lxxtw%3E33"
         ]
     },
     {
