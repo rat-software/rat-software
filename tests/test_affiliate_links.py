@@ -1,0 +1,454 @@
+"""
+Unit tests for the affiliate_links classifier:
+rat-backend/classifier/classifiers/affiliate_links/libs/LinkExtractor.py,
+its config files (config/affiliate_networks.json, config/price_comparison_sites.json)
+and affiliate_links.py.
+
+Covers: config consistency (every example link matches its own network),
+        get_affiliate_network() for individual networks and look-alike URLs,
+        get_price_comparison_site(), extract_affiliate_links() (rel handling,
+        URL resolution, sponsored links of unknown networks, de-duplication,
+        relative links), getTextLength(), and AffiliateLinks.get_indicators() /
+        process_result().
+
+No test performs network requests: resolve_url() is always patched.
+"""
+import importlib.util
+import json
+import os
+import sys
+import types
+import unittest
+from unittest.mock import MagicMock, patch
+
+_AFFILIATE_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    'rat-backend', 'classifier', 'classifiers', 'affiliate_links',
+)
+_CONFIG_DIR = os.path.join(_AFFILIATE_DIR, 'config')
+sys.path.insert(0, os.path.join(_AFFILIATE_DIR, 'libs'))
+
+import LinkExtractor  # noqa: E402
+from LinkExtractor import (  # noqa: E402
+    SPONSORED_UNKNOWN,
+    extract_affiliate_links,
+    get_affiliate_network,
+    get_price_comparison_site,
+    getTextLength,
+    is_affiliate_link_regexp,
+)
+
+
+def _load_affiliate_links_module():
+    """
+    Import affiliate_links.py with a stub `classifier` module.
+
+    affiliate_links.py does `from classifier import *`, which would pull in the
+    classifier framework (Flask, lib_helper, ...). The stub only provides the
+    Classifier base class; sys.modules is restored afterwards so other tests
+    are not affected.
+    """
+    stub = types.ModuleType('classifier')
+    stub.Classifier = type('Classifier', (), {})
+    stub.__all__ = ['Classifier']
+    spec = importlib.util.spec_from_file_location(
+        'affiliate_links_classifier', os.path.join(_AFFILIATE_DIR, 'affiliate_links.py'))
+    module = importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules, {'classifier': stub}):
+        spec.loader.exec_module(module)
+    return module
+
+
+AffiliateLinks = _load_affiliate_links_module().AffiliateLinks
+
+_PAGE_URL = 'https://www.example-blog.com/best-backpacks/'
+
+
+def _page(body: str) -> str:
+    return f'<html><head><title>Test</title></head><body>{body}</body></html>'
+
+
+def _extract(html: str, page_url=_PAGE_URL, resolved=None):
+    """
+    Run extract_affiliate_links() with resolve_url() patched.
+
+    Args:
+        resolved (dict): Maps links to their resolved target; links not in it
+            resolve to themselves (like an unreachable link).
+
+    Returns:
+        tuple: (affiliate links, the resolve_url mock)
+    """
+    resolved = resolved or {}
+    with patch.object(LinkExtractor, 'resolve_url',
+                      side_effect=lambda link: resolved.get(link, link)) as mock_resolve:
+        links = extract_affiliate_links(html, page_url)
+    return links, mock_resolve
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Config files
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestAffiliateNetworksConfig(unittest.TestCase):
+
+    def setUp(self):
+        with open(os.path.join(_CONFIG_DIR, 'affiliate_networks.json'), encoding='utf-8') as f:
+            self.networks = json.load(f)
+
+    def test_every_network_has_required_fields(self):
+        for network in self.networks:
+            with self.subTest(network=network.get('key')):
+                for field in ('key', 'name', 'pattern', 'examples'):
+                    self.assertIn(field, network)
+                self.assertTrue(network['examples'], 'at least one example link is required')
+
+    def test_network_keys_are_unique(self):
+        keys = [network['key'] for network in self.networks]
+        self.assertEqual(len(keys), len(set(keys)))
+
+    def test_network_keys_are_not_reserved(self):
+        # SPONSORED_UNKNOWN is assigned by the extractor and must not be a configured network
+        self.assertNotIn(SPONSORED_UNKNOWN, [network['key'] for network in self.networks])
+
+    def test_every_example_is_detected_as_its_own_network(self):
+        # Patterns are tried in list order, so an example must not be claimed by an
+        # earlier network either
+        for network in self.networks:
+            for example in network['examples']:
+                with self.subTest(network=network['key'], example=example):
+                    self.assertEqual(get_affiliate_network(example), network['key'])
+
+
+class TestPriceComparisonSitesConfig(unittest.TestCase):
+
+    def setUp(self):
+        with open(os.path.join(_CONFIG_DIR, 'price_comparison_sites.json'), encoding='utf-8') as f:
+            self.sites = json.load(f)
+
+    def test_every_site_has_required_fields(self):
+        for site in self.sites:
+            with self.subTest(site=site.get('key')):
+                for field in ('key', 'name', 'domains'):
+                    self.assertIn(field, site)
+                self.assertTrue(site['domains'])
+
+    def test_site_keys_are_unique(self):
+        keys = [site['key'] for site in self.sites]
+        self.assertEqual(len(keys), len(set(keys)))
+
+    def test_every_domain_is_detected_as_its_own_site(self):
+        for site in self.sites:
+            for domain in site['domains']:
+                with self.subTest(site=site['key'], domain=domain):
+                    self.assertEqual(get_price_comparison_site(f'https://{domain}/'), site['key'])
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# get_affiliate_network
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestGetAffiliateNetwork(unittest.TestCase):
+
+    def test_empty_link_returns_none(self):
+        self.assertIsNone(get_affiliate_network(''))
+        self.assertIsNone(get_affiliate_network(None))
+
+    def test_plain_link_returns_none(self):
+        self.assertIsNone(get_affiliate_network('https://www.example.com/product/123'))
+
+    def test_is_affiliate_link_regexp_matches_get_affiliate_network(self):
+        self.assertTrue(is_affiliate_link_regexp('https://amzn.to/3xyz'))
+        self.assertFalse(is_affiliate_link_regexp('https://www.example.com/'))
+
+    def test_detected_links(self):
+        cases = [
+            ('https://www.amazon.de/s?tag=pcmo03-21&field-keywords=ASUS', 'amazon'),
+            ('https://amzn.to/4trjEqL', 'amazon'),
+            ('https://geni.us/DtTAZ', 'geniuslink'),
+            ('https://redirect.affilizz.com/o_y1p7_f3d5b015?location=https%3A%2F%2Fwww.imtest.de%2F', 'affilizz'),
+            ('https://www.testberichte.de/d/link/elinker.php?pp=abc&pa=2&url=lxxtw%3E33', 'testberichte'),
+            ('https://alnk.to/dAq9zai', 'avantlink'),
+            ('https://classic.avantlink.com/click.php?shortened_url_id=dAq9zai', 'avantlink'),
+            ('https://www.avantlink.com/click.php?tt=cl&mi=123', 'avantlink'),
+            ('https://backcountry.tnu8.net/raEnzv', 'impact'),
+            ('https://troubadour.pxf.io/LX2DOM', 'impact'),
+            ('https://timbuk2.sjv.io/JK0XbQ', 'impact'),
+            ('https://ablecarry.com/?sca_ref=4360360.h6Git95ShK', 'uppromote'),
+            ('https://blackember.com?rfsn=3890322.da0734', 'refersion'),
+            ('https://shrsl.com/35gv3', 'shareasale'),
+            ('https://www.awin1.com/cread.php?awinmid=96147&awinaffid=893963', 'awin'),
+            ('https://www.ebay.de/itm/397251544561?mkevt=1&mkcid=1&campid=5338841839', 'ebay'),
+        ]
+        for link, expected in cases:
+            with self.subTest(link=link):
+                self.assertEqual(get_affiliate_network(link), expected)
+
+    def test_look_alike_hosts_are_not_detected(self):
+        links = [
+            'https://geni.us.example.com/x',
+            'https://www.example.com/?u=https://geni.us/x',
+            'https://www.affilizz.com/',
+            'https://redirect.affilizz.com.example.com/x',
+            'https://testberichte.de.example.com/d/link/elinker.php',
+            'https://alnk.to.example.com/x',
+            'https://avantlink.com.example.com/click.php',
+            'https://tnu8.net.example.com/',
+        ]
+        for link in links:
+            with self.subTest(link=link):
+                self.assertIsNone(get_affiliate_network(link))
+
+    def test_other_testberichte_pages_are_not_detected(self):
+        self.assertIsNone(get_affiliate_network(
+            'https://www.testberichte.de/testsieger/level3_camping_rucksaecke_869.html'))
+        self.assertIsNone(get_affiliate_network('https://www.testberichte.de/d/datenschutz.html'))
+
+    def test_sca_ref_must_be_a_query_parameter(self):
+        self.assertIsNone(get_affiliate_network('https://www.example.com/?xsca_ref=1'))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# get_price_comparison_site
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestGetPriceComparisonSite(unittest.TestCase):
+
+    def test_empty_url_returns_none(self):
+        self.assertIsNone(get_price_comparison_site(''))
+        self.assertIsNone(get_price_comparison_site(None))
+
+    def test_url_without_host_returns_none(self):
+        self.assertIsNone(get_price_comparison_site('/relative/path'))
+
+    def test_domain_is_detected(self):
+        self.assertEqual(get_price_comparison_site('https://www.idealo.de/preisvergleich/'), 'idealo')
+
+    def test_host_is_case_insensitive(self):
+        self.assertEqual(get_price_comparison_site('https://WWW.IDEALO.DE/'), 'idealo')
+
+    def test_subdomain_is_detected(self):
+        self.assertEqual(get_price_comparison_site('https://suche.guenstiger.de/x'), 'guenstiger')
+
+    def test_look_alike_domain_is_not_detected(self):
+        self.assertIsNone(get_price_comparison_site('https://notidealo.de/'))
+        self.assertIsNone(get_price_comparison_site('https://idealo.de.example.com/'))
+
+    def test_regular_site_is_not_detected(self):
+        self.assertIsNone(get_price_comparison_site('https://www.wikihow.com/Cut-Frozen-Meat'))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# extract_affiliate_links
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestExtractAffiliateLinks(unittest.TestCase):
+
+    def test_page_without_links_returns_empty_list(self):
+        links, _ = _extract(_page('<p>No links here.</p>'))
+        self.assertEqual(links, [])
+
+    def test_result_contains_link_network_tag_and_location(self):
+        links, _ = _extract(_page('<article><p><a href="https://amzn.to/3xyz">Buy</a></p></article>'))
+        self.assertEqual(len(links), 1)
+        self.assertEqual(links[0]['link'], 'https://amzn.to/3xyz')
+        self.assertEqual(links[0]['network'], 'amazon')
+        self.assertIn('href="https://amzn.to/3xyz"', links[0]['tag'])
+        self.assertEqual(links[0]['location'][:4], ['p', 'article', 'body', 'html'])
+
+    def test_known_network_without_rel_is_detected_without_resolution(self):
+        html = _page('<a href="https://troubadour.pxf.io/LX2DOM">Troubadour</a>')
+        links, mock_resolve = _extract(html)
+        self.assertEqual([link['network'] for link in links], ['impact'])
+        mock_resolve.assert_not_called()
+
+    def test_known_network_with_rel_is_detected_without_resolution(self):
+        html = _page('<a rel="nofollow" href="https://geni.us/YvNw">Buy from Amazon</a>')
+        links, mock_resolve = _extract(html)
+        self.assertEqual([link['network'] for link in links], ['geniuslink'])
+        mock_resolve.assert_not_called()
+
+    def test_unknown_link_without_rel_is_not_resolved(self):
+        html = _page('<a href="https://backpackies.co/ac-daily-plus">Able Carry</a>')
+        links, mock_resolve = _extract(
+            html, resolved={'https://backpackies.co/ac-daily-plus': 'https://ablecarry.com/?sca_ref=1.a'})
+        self.assertEqual(links, [])
+        mock_resolve.assert_not_called()
+
+    def test_unknown_link_with_rel_is_resolved_and_detected(self):
+        for rel in ('nofollow', 'noopener', 'sponsored'):
+            with self.subTest(rel=rel):
+                html = _page(f'<a rel="{rel}" href="https://short.example/abc">Shop</a>')
+                links, mock_resolve = _extract(
+                    html, resolved={'https://short.example/abc': 'https://www.amazon.de/dp/B0ABC?tag=mysite-21'})
+                mock_resolve.assert_called_once_with('https://short.example/abc')
+                self.assertEqual(len(links), 1)
+                self.assertEqual(links[0]['network'], 'amazon')
+                # The resolved target is stored, not the short link
+                self.assertEqual(links[0]['link'], 'https://www.amazon.de/dp/B0ABC?tag=mysite-21')
+
+    def test_unresolvable_nofollow_link_is_not_detected(self):
+        # resolve_url() returns the original link if the request fails
+        links, mock_resolve = _extract(_page('<a rel="nofollow" href="https://short.example/abc">Shop</a>'))
+        mock_resolve.assert_called_once()
+        self.assertEqual(links, [])
+
+    def test_resolved_link_of_unknown_network_is_not_detected(self):
+        html = _page('<a rel="noopener" href="https://short.example/abc">Shop</a>')
+        links, _ = _extract(html, resolved={'https://short.example/abc': 'https://www.example-shop.com/p/1'})
+        self.assertEqual(links, [])
+
+    def test_sponsored_link_of_unknown_network_in_content(self):
+        html = _page('<main><p><a rel="sponsored" href="https://www.example-shop.com/p/1">Shop</a></p></main>')
+        links, _ = _extract(html)
+        self.assertEqual([link['network'] for link in links], [SPONSORED_UNKNOWN])
+
+    def test_sponsored_link_of_unknown_network_in_site_wide_area_is_ignored(self):
+        for area in ('header', 'nav', 'footer'):
+            with self.subTest(area=area):
+                html = _page(f'<{area}><div><a rel="sponsored" href="https://partner.example.com/">Partner</a></div></{area}>')
+                links, _ = _extract(html)
+                self.assertEqual(links, [])
+
+    def test_known_network_in_site_wide_area_is_detected(self):
+        links, _ = _extract(_page('<footer><a href="https://amzn.to/3xyz">Amazon</a></footer>'))
+        self.assertEqual([link['network'] for link in links], ['amazon'])
+
+    def test_nofollow_link_of_unknown_network_is_not_sponsored_unknown(self):
+        links, _ = _extract(_page('<p><a rel="nofollow" href="https://www.example-shop.com/p/1">Shop</a></p>'))
+        self.assertEqual(links, [])
+
+    def test_same_link_is_counted_once(self):
+        html = _page('<a href="https://amzn.to/3xyz"><img src="x.jpg"></a>'
+                     '<a href="https://amzn.to/3xyz">Buy on Amazon</a>')
+        links, _ = _extract(html)
+        self.assertEqual(len(links), 1)
+
+    def test_different_links_of_same_network_are_counted_separately(self):
+        html = _page('<a href="https://amzn.to/1">A</a><a href="https://amzn.to/2">B</a>')
+        links, _ = _extract(html)
+        self.assertEqual([link['link'] for link in links], ['https://amzn.to/1', 'https://amzn.to/2'])
+
+    def test_short_links_resolving_to_same_target_are_counted_once(self):
+        target = 'https://www.amazon.de/dp/B0ABC?tag=mysite-21'
+        html = _page('<a rel="nofollow" href="https://short.example/a">A</a>'
+                     '<a rel="nofollow" href="https://short.example/b">B</a>')
+        links, _ = _extract(html, resolved={'https://short.example/a': target,
+                                            'https://short.example/b': target})
+        self.assertEqual([link['link'] for link in links], [target])
+
+    def test_relative_link_is_made_absolute_with_page_url(self):
+        html = _page('<a href="/d/link/elinker.php?pp=abc&amp;url=lxxtw">264,99 €</a>')
+        links, _ = _extract(html, page_url='https://www.testberichte.de/testsieger/x.html')
+        self.assertEqual(len(links), 1)
+        self.assertEqual(links[0]['network'], 'testberichte')
+        self.assertEqual(links[0]['link'], 'https://www.testberichte.de/d/link/elinker.php?pp=abc&url=lxxtw')
+
+    def test_base_href_overrides_page_url(self):
+        html = ('<html><head><base href="https://www.testberichte.de/"></head><body>'
+                '<a href="d/link/elinker.php?pp=abc">Offer</a></body></html>')
+        links, _ = _extract(html, page_url='https://www.example.com/page/')
+        self.assertEqual(links[0]['link'], 'https://www.testberichte.de/d/link/elinker.php?pp=abc')
+
+    def test_relative_link_without_page_url_is_skipped(self):
+        links, mock_resolve = _extract(_page('<a rel="nofollow" href="/go/amazon">Buy</a>'), page_url=None)
+        self.assertEqual(links, [])
+        mock_resolve.assert_not_called()
+
+    def test_non_http_links_are_skipped(self):
+        html = _page('<a rel="nofollow" href="#top">Top</a>'
+                     '<a rel="nofollow" href="javascript:;">Shop</a>'
+                     '<a rel="nofollow" href="mailto:info@example.com">Mail</a>'
+                     '<a rel="nofollow" href="tel:+49123">Call</a>'
+                     '<a rel="nofollow" href="   ">Empty</a>')
+        links, mock_resolve = _extract(html)
+        self.assertEqual(links, [])
+        mock_resolve.assert_not_called()
+
+    def test_link_with_surrounding_whitespace_is_detected(self):
+        links, _ = _extract(_page('<a href="  https://amzn.to/3xyz  ">Buy</a>'))
+        self.assertEqual([link['link'] for link in links], ['https://amzn.to/3xyz'])
+
+    def test_anchor_without_href_is_ignored(self):
+        links, _ = _extract(_page('<a name="section">Section</a>'))
+        self.assertEqual(links, [])
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# getTextLength
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestGetTextLength(unittest.TestCase):
+
+    def test_counts_text_without_markup(self):
+        self.assertEqual(getTextLength('<p>Hello <b>World</b></p>'), len('Hello World'))
+
+    def test_empty_html_has_length_zero(self):
+        self.assertEqual(getTextLength(''), 0)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# AffiliateLinks classifier
+# ─────────────────────────────────────────────────────────────────────────────
+
+class TestAffiliateLinksClassifier(unittest.TestCase):
+
+    def setUp(self):
+        self.classifier = AffiliateLinks()
+        self.helper = MagicMock()
+
+    def _indicators(self, html, **result):
+        self.helper.decode_code.return_value = html
+        result.setdefault('file_path', 'abc.zip')
+        with patch.object(LinkExtractor, 'resolve_url', side_effect=lambda link: link):
+            return self.classifier.get_indicators(result, self.helper)
+
+    def test_indicators_for_page_with_affiliate_links(self):
+        html = _page('<a href="https://amzn.to/1">A</a><a href="https://amzn.to/2">B</a>'
+                     '<a href="https://www.awin1.com/cread.php?awinmid=1&amp;awinaffid=2">C</a>')
+        indicators = self._indicators(html, url='https://www.example-blog.com/')
+        self.helper.decode_code.assert_called_once_with('abc.zip')
+        self.assertEqual(indicators['affiliate_links_count'], 3)
+        self.assertEqual(indicators['affiliate_links'][0], 'https://amzn.to/1')
+        self.assertEqual(indicators['affiliate_links_per_network'], {'aff_link_amazon': 2, 'aff_link_awin': 1})
+        self.assertEqual(indicators['text_length'], getTextLength(html))
+        self.assertFalse(indicators['price_comparison_site'])
+
+    def test_indicators_for_page_without_affiliate_links(self):
+        indicators = self._indicators(_page('<a href="https://www.example.com/">Home</a>'),
+                                      url='https://www.example-blog.com/')
+        self.assertEqual(indicators['affiliate_links_count'], 0)
+        self.assertEqual(indicators['affiliate_links'], [])
+        self.assertEqual(indicators['affiliate_links_per_network'], {})
+
+    def test_final_url_is_used_for_relative_links_and_price_comparison(self):
+        html = _page('<a href="/modules/cms/redirect.php?mc=1234&amp;pid=5678">Offer</a>')
+        indicators = self._indicators(html, url='https://short.example/x',
+                                      final_url='https://www.billiger.de/produkt/1')
+        self.assertEqual(indicators['affiliate_links'],
+                         ['https://www.billiger.de/modules/cms/redirect.php?mc=1234&pid=5678'])
+        self.assertTrue(indicators['price_comparison_site'])
+
+    def test_url_is_used_without_final_url(self):
+        indicators = self._indicators(_page('<p>Text</p>'), url='https://www.idealo.de/x', final_url=None)
+        self.assertTrue(indicators['price_comparison_site'])
+
+    def test_no_html_returns_empty_indicators(self):
+        self.assertEqual(self._indicators('', url='https://www.example.com/'), {})
+
+    def test_missing_file_path_returns_empty_indicators(self):
+        indicators = self.classifier.get_indicators({'url': 'https://www.example.com/'}, self.helper)
+        self.assertEqual(indicators, {})
+        self.helper.decode_code.assert_not_called()
+
+    def test_process_result_returns_count(self):
+        self.assertEqual(self.classifier.process_result({'id': 1}, {'affiliate_links_count': 4}), 4)
+        self.assertEqual(self.classifier.process_result({'id': 1}, {'affiliate_links_count': 0}), 0)
+
+    def test_process_result_without_indicators_returns_error(self):
+        self.assertEqual(self.classifier.process_result({'id': 1}, {}), 'error')
+        self.assertEqual(self.classifier.process_result({'id': 1}, None), 'error')
+
+
+if __name__ == '__main__':
+    unittest.main()
