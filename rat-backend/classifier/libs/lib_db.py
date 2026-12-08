@@ -15,6 +15,8 @@ import json
 
 # Advisory lock namespace for claiming classification work (second key: classifier id).
 CLAIM_LOCK_NAMESPACE = 72418
+# Advisory lock namespace for claiming one LLM task (second key: classifier id): see lock_llm_indicator().
+LLM_TASK_LOCK_NAMESPACE = 72419
 
 
 class DB:
@@ -742,11 +744,18 @@ class DB:
             Tries to claim an LLM task atomically (safe against other servers).
             Returns True if this server got the task,
             False if another server was faster.
+
+            The check "no row yet" and the INSERT are serialized per classifier with an advisory lock:
+            classifier_indicator has no unique index, so two servers going through the same list of
+            results (get_results gives every server the same open ones) could otherwise both pass the
+            check, both insert and both ask the LLM. The lock is released at commit / when the
+            connection closes.
             """
             fk_column, real_id = self._parse_id(result_id)
             try:
                 with self.connect_to_db() as conn:
                     cur = conn.cursor()
+                    cur.execute("SELECT pg_advisory_xact_lock(%s, %s)", (LLM_TASK_LOCK_NAMESPACE, int(classifier_id)))
                     
                     cur.execute(f"""
                         UPDATE classifier_indicator
@@ -780,3 +789,28 @@ class DB:
             except Exception as e:
                 rat_log.error(f"Lock Error: {e}")
                 return False
+
+    def start_llm_indicator(self, indicator, classifier_id, result_id, job_server):
+        """
+        Right before an LLM task is worked on: refresh its timestamp (sign of life for the reset, which
+        gives back 'in process' tasks older than 30 minutes) and check it is still this server's.
+        A batch claims up to 10 tasks and works through them one after another; with a slow or hanging
+        API the last ones may wait longer than 30 minutes. False: the task was reset meanwhile (and maybe
+        taken by another server), so this server must skip it instead of asking the LLM a second time.
+        """
+        fk_column, real_id = self._parse_id(result_id)
+        try:
+            with self.connect_to_db() as conn:
+                cur = conn.cursor()
+                cur.execute(f"""
+                    UPDATE classifier_indicator SET created_at = NOW()
+                    WHERE classifier = %s AND {fk_column} = %s AND indicator = %s
+                      AND value = 'in process' AND job_server = %s
+                    RETURNING id
+                """, (classifier_id, real_id, indicator, job_server))
+                ok = cur.fetchone() is not None
+                conn.commit()
+                return ok
+        except Exception as e:
+            rat_log.error(f"Sign of life for {result_id} failed: {e}")
+            return True          # do not drop work because of a short database hiccup

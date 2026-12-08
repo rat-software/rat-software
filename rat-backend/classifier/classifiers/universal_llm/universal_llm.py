@@ -214,7 +214,13 @@ class UniversalLlm(Classifier):
 
                 for result in items_to_process:
                     result_id = str(result['id'])
-                    
+
+                    # sign of life: the reset leaves the task alone for another 30 minutes; skip it if it was
+                    # reset meanwhile and may be another server's now (no second LLM request)
+                    if not self.db.start_llm_indicator(indicator_name, self.classifier_id, result_id, self.job_server):
+                        rat_log.warning(f"Skipping {result_id} ({task_display_name}): no longer assigned to this server")
+                        continue
+
                     # The same page as another result (e.g. found by two search engines): take over the
                     # other result's answer instead of asking the LLM again, but only a finished one.
                     twin_answer = self.finished_answer_of_twin(result, indicator_name)

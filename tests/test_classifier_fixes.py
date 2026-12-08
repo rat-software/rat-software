@@ -73,10 +73,35 @@ class TestLlmRetries(unittest.TestCase):
         conn, cur = _fake_conn(fetchone=(1,))
         with patch.object(db, 'connect_to_db', return_value=conn):
             self.assertTrue(db.lock_llm_indicator('LLM_Bias', 5, 'result:9', 'srv'))
-        sql, params = cur.execute.call_args_list[0].args
+        # the first statement is the claim lock (test_claiming_a_task_is_serialized_per_classifier)
+        sql, params = next(c.args for c in cur.execute.call_args_list if 'UPDATE classifier_indicator' in c.args[0])
         self.assertIn('retry_count = COALESCE(retry_count, 0) + 1', sql)
         self.assertIn('COALESCE(retry_count, 0) < %s', sql)
         self.assertEqual(params[-1], 3)
+
+    def test_claiming_a_task_is_serialized_per_classifier(self):
+        """No unique index on classifier_indicator: without the lock two servers could both insert the task."""
+        db = DB({}, 'srv', 48, 3)
+        conn, cur = _fake_conn(fetchone=None)
+        with patch.object(db, 'connect_to_db', return_value=conn):
+            self.assertFalse(db.lock_llm_indicator('LLM_Bias', 5, 'result:9', 'srv'))
+        first = cur.execute.call_args_list[0].args
+        self.assertEqual(first, ('SELECT pg_advisory_xact_lock(%s, %s)', (_lib_db.LLM_TASK_LOCK_NAMESPACE, 5)))
+        self.assertIn('WHERE NOT EXISTS', _sql(cur)[-1])           # the check and the insert come after it
+
+    def test_sign_of_life_only_for_own_running_tasks(self):
+        db = DB({}, 'srv', 48, 3)
+        conn, cur = _fake_conn(fetchone=(1,))
+        with patch.object(db, 'connect_to_db', return_value=conn):
+            self.assertTrue(db.start_llm_indicator('LLM_Bias', 5, 'result_ai_source:9', 'srv'))
+        sql, params = cur.execute.call_args_list[0].args
+        self.assertIn('SET created_at = NOW()', sql)
+        self.assertIn("value = 'in process' AND job_server = %s", sql)
+        self.assertIn('result_ai_source = %s', sql)
+        self.assertEqual(params, (5, 9, 'LLM_Bias', 'srv'))
+        conn, cur = _fake_conn(fetchone=None)
+        with patch.object(db, 'connect_to_db', return_value=conn):
+            self.assertFalse(db.start_llm_indicator('LLM_Bias', 5, 'result:9', 'srv'))
 
     def test_plugin_skips_only_finished_tasks(self):
         source = open(os.path.join(_CLF, 'classifiers', 'universal_llm', 'universal_llm.py'), encoding='utf-8').read()
@@ -98,9 +123,11 @@ class TestLlmTwins(unittest.TestCase):
         spec.loader.exec_module(mod)
         return mod
 
-    def _run(self, results, store, base_url='https://llm.example/v1'):
+    def _run(self, results, store, base_url='https://llm.example/v1', reset=()):
         mod = self._plugin()
         db = MagicMock()
+        # sign of life: False for tasks the reset gave back meanwhile
+        db.start_llm_indicator.side_effect = lambda indicator, classifier_id, result_id, job_server: result_id not in reset
         db.max_counter = 3
         db._parse_id = DB({}, 'srv', 48, 3)._parse_id
         db.connect_to_db.return_value = _fake_conn()[0]
@@ -147,6 +174,15 @@ class TestLlmTwins(unittest.TestCase):
         chat = self._run(results, store, base_url='mlx://local')
         self.assertEqual(chat.call_count, 1)
         self.assertEqual(set(store.values()), {'{"stance": "PRO"}'})
+
+    def test_a_task_reset_meanwhile_is_skipped(self):
+        """A task reset after 30 minutes may be another server's now: no second LLM request, its value untouched."""
+        store = {}
+        results = [{'id': 'result:1', 'source': 9, 'query': 'q'}, {'id': 'result:3', 'source': 11, 'query': 'q'}]
+        api = self._run(results, store, reset=('result:3',))
+        self.assertEqual(api.call_count, 1)
+        self.assertEqual(store[('result:1', 'LLM_Stance')], '{"stance": "PRO"}')
+        self.assertEqual(store[('result:3', 'LLM_Stance')], 'in process')
 
     def test_only_finished_answers_are_taken_over(self):
         mod = self._plugin()
