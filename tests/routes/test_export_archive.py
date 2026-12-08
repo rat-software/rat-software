@@ -177,6 +177,36 @@ def test_capture_method_and_status_are_exported(app, study_with_pages):
     assert ai.columns[-3:].tolist() == ['Capture Method', 'Capture Status', 'Page Version']
 
 
+def test_page_saved_at_is_exported(app, study_with_pages):
+    """When RAT saved each page, next to the upload time (repeated studies: every wave has pages of its own time)."""
+    from app.models import Source, Study
+    from app.views.export import StudyReport
+    saved = datetime(2026, 12, 8, 10, 30)
+    with app.app_context():
+        for src in Source.query.filter(Source.file_path.in_(['src_1.zip', 'src_lost.zip'])).all():
+            src.created_at = saved
+        db.session.commit()
+        report = StudyReport(db.session.get(Study, study_with_pages))
+        results, ai = report.search_results(), report.ai_sources()
+    cols = results.columns.tolist()
+    assert cols.index('Page Saved At') == cols.index('Timestamp') + 1
+    by_position = results.set_index('Position')
+    as_time = pd.Timestamp                         # SQLite (tests) gives text for raw SQL, PostgreSQL a datetime
+    assert as_time(by_position.loc[1, 'Page Saved At']) == saved and as_time(by_position.loc[2, 'Page Saved At']) == saved
+    assert pd.isna(by_position.loc[3, 'Page Saved At'])            # not saved
+    assert [as_time(v) for v in ai['Page Saved At']] == [saved]
+
+
+def test_codebook_says_what_the_times_mean():
+    from app.utils.methods_record import codebook_rows
+    rows = {(s, c): m for s, c, m in codebook_rows({'Search Results': ['Timestamp', 'Page Saved At'],
+                                                     'Assessments': ['Timestamp', 'Page Shown']})}
+    assert rows[('Search Results', 'Timestamp')].startswith('When the result was uploaded')
+    assert rows[('Assessments', 'Timestamp')] == 'Time of the answer.'
+    assert 'after the upload' in rows[('Search Results', 'Page Saved At')]
+    assert 'at the time of the search' not in rows[('Assessments', 'Page Shown')]
+
+
 def test_assessment_template_never_shows_html_only_captures(app):
     # participants assess screenshots only: a page saved as HTML only counts as not saved (link to the live page)
     source = app.jinja_env.loader.get_source(app.jinja_env, 'assessments/assessment.html')[0]

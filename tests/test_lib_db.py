@@ -326,6 +326,25 @@ class TestGetSourceCheck(unittest.TestCase):
         result = self._run(None, None)
         self.assertFalse(result)
 
+    def _run_after_upload(self, saved, uploaded):
+        db, conn, _ = _mock_db(fetchone=(42, saved))
+        with patch('lib_db.psycopg2.connect', return_value=conn):
+            return db.get_source_check('http://x.com', 'US', 'desktop', not_before=uploaded)
+
+    def test_a_page_saved_after_the_upload_is_reused(self):
+        """The same page in one upload (Google and Bing, several queries) is saved once."""
+        uploaded = datetime.now() - timedelta(hours=2)
+        self.assertEqual(self._run_after_upload(datetime.now() - timedelta(hours=1), uploaded), 42)
+
+    def test_a_page_saved_before_the_upload_is_saved_again(self):
+        """A study repeated the next day gets pages of its own day, not yesterday's (within the 48 hours)."""
+        yesterday = datetime.now() - timedelta(hours=24)
+        self.assertFalse(self._run_after_upload(yesterday, datetime.now() - timedelta(hours=1)))
+
+    def test_without_an_upload_time_only_the_age_counts(self):
+        self.assertEqual(self._run_after_upload(datetime.now() - timedelta(hours=24), None), 42)
+        self.assertFalse(self._run_after_upload(datetime.now() - timedelta(hours=100), None))
+
     def test_url_and_country_passed_as_params(self):
         db, conn, cur = _mock_db(fetchone=None)
         with patch('lib_db.psycopg2.connect', return_value=conn):
@@ -334,6 +353,34 @@ class TestGetSourceCheck(unittest.TestCase):
         self.assertNotIn('http://secret.com', sql)
         self.assertIn('http://secret.com', params)
         self.assertIn('DE', params)
+
+
+class TestGetUploadTime(unittest.TestCase):
+    """When a result was uploaded: organic results in result.created_at, AI sources in their AI answer."""
+
+    def _run(self, composite_id, row=None):
+        db, conn, cur = _mock_db(fetchone=row)
+        with patch('lib_db.psycopg2.connect', return_value=conn):
+            return db.get_upload_time(composite_id), cur
+
+    def test_organic_result(self):
+        when = datetime(2026, 12, 8, 10, 0)
+        value, cur = self._run('result:7', (when,))
+        sql, params = cur.execute.call_args[0]
+        self.assertEqual(value, when)
+        self.assertIn('FROM result WHERE id = %s', sql)
+        self.assertEqual(params, (7,))
+
+    def test_ai_source_uses_its_ai_answer(self):
+        _, cur = self._run('result_ai_source:9', (datetime.now(),))
+        sql, params = cur.execute.call_args[0]
+        self.assertIn('JOIN result_ai ra ON ra.id = ras.result_ai', sql)
+        self.assertEqual(params, (9,))
+
+    def test_images_have_none(self):
+        value, cur = self._run('result_image:3')
+        self.assertIsNone(value)
+        cur.execute.assert_not_called()
 
 
 # ─────────────────────────────────────────────────────────────────────────────

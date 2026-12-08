@@ -37,8 +37,9 @@ A collection run in the RAT browser extension: your search queries, the search e
 Its results file is uploaded to a RAT study.
 
 ## Saved page
-A copy of a result's web page (screenshot and HTML) that RAT stores, so participants and classifiers see the
-page as it was at the time of the search.
+A copy of a result's web page (screenshot and HTML) that RAT stores soon after the upload, so participants and
+classifiers see the page as it was around the time of the search, not as it is weeks later. The export has the
+time in the column "Page Saved At".
 
 ## Live Link mode
 Participants open the current web page instead of a saved page. Nothing is saved, so studies start at once;

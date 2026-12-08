@@ -5,6 +5,7 @@ When a study is finished, or you want to run it again, you have three options. T
 | You want to ... | Use |
 |---|---|
 | run the same design again, e.g. a follow-up study or a course | [Copy a study](#copy-a-study) |
+| repeat a data collection, e.g. every week or every day | [Repeat a study](#repeat-a-study) |
 | stop participation but keep all data | [Archive a study](#archive-a-study) |
 | remove the study and all its data for good | [Delete a study](#delete-a-study) |
 
@@ -32,6 +33,34 @@ What is not copied: results, participants, answers, classifier results and the c
 
 The new study has no results yet. Collect results with the browser extension and
 [upload them](upload.md).
+
+## Repeat a study
+
+To see how search results, AI answers or web pages change over time, repeat the data collection, e.g.
+every week or every day. Use **one RAT study per wave**.
+
+1. **In RAT:** **Copy Study Design** with **Also copy the ... search queries**, e.g. "Coffee - week 50".
+2. **In the extension:** open the study of the last wave and click **Duplicate** ("Coffee" becomes
+   "Coffee #2"), or let the extension repeat the study (**Behavior & Unattended Operation**: repeat every
+   ... hours, ... times; the browser must stay open). The time counts from the end of the previous run, so a
+   run that takes two hours starts the next one two hours later than the previous start.
+3. **Upload** each wave to its own study, soon after the collection.
+
+Why not into the same study: RAT recognises results that are already in a study by search query, search
+engine and rank (AI answers by search query and search engine). The results of a second collection with the
+same search queries are therefore not imported, and the upload says "nothing new".
+
+**Saved pages per wave.** RAT saves the page of each result after the upload. A page that was saved for an
+earlier upload is not used again, so every wave gets pages of its own time (within one upload, the same page
+is saved only once, e.g. when Google and Bing both found it). The export shows when each page was saved
+(column **Page Saved At** in the sheets "Search Results" and "AI Overview Sources"). With short intervals:
+
+- Upload every wave on the day it was collected: RAT saves pages only after the upload.
+- Check on the study page that the pages of a wave are saved before the next one: with many results per
+  day, RAT warns when the backend cannot save all pages in time.
+
+**Compare the waves** with the exports of their studies, e.g. by search query, search engine and URL
+(sheet "Search Results": Keyword, Search Engine, Position, URL, Page Saved At).
 
 ## Archive a study
 

@@ -26,7 +26,7 @@ class TestScraperDevice(unittest.TestCase):
     def test_desktop_study_as_before(self):
         db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'desktop')])
         self.assertEqual(devices(sources), ['desktop'])
-        db.get_source_check.assert_called_once_with(_URL, None, 'desktop')
+        db.get_source_check.assert_called_once_with(_URL, None, 'desktop', not_before=db.get_upload_time.return_value)
         db.set_source_mobile.assert_not_called()
 
     def test_old_rows_without_device_are_desktop(self):
@@ -39,7 +39,7 @@ class TestScraperDevice(unittest.TestCase):
         db.get_result_source_source.return_value = None              # new source row
         db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'mobile')], db=db)
         self.assertEqual(devices(sources), ['mobile'])
-        db.get_source_check.assert_called_once_with(_URL, None, 'mobile')
+        db.get_source_check.assert_called_once_with(_URL, None, 'mobile', not_before=db.get_upload_time.return_value)
         self.assertEqual(db.insert_source.call_args.args[-1], 'mobile')
         db.set_source_mobile.assert_not_called()                       # the phone page is the main capture
 
@@ -63,7 +63,7 @@ class TestScraperDevice(unittest.TestCase):
 
     def test_phone_capture_is_reused_for_the_same_url(self):
         db = _make_db()
-        db.get_source_check.side_effect = lambda url, country, device: 77 if device == 'mobile' else 33
+        db.get_source_check.side_effect = lambda url, country, device, not_before=None: 77 if device == 'mobile' else 33
         db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'mobile')], db=db)
         sources.save_code.assert_not_called()                          # the phone page exists already
         db.update_result_source.assert_called_once()

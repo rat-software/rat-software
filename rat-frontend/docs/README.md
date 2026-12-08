@@ -26,7 +26,7 @@ You choose the scenario on the study page in the box **Choose the scenario**.
 Things to know:
 
 - Classifiers need saved pages. Live Link mode is only available in the human assessment scenario.
-- In Live Link mode participants see the current web page, not the page as it was at the time of the search. The study can start at once.
+- In Live Link mode participants see the current web page, not the page as RAT saved it around the time of the search. The study can start at once.
 - You can collect and upload results before you choose a scenario.
 
 ## Where to start

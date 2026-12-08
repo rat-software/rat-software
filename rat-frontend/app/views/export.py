@@ -608,6 +608,8 @@ class StudyReport:
     def search_results(self):
         sql = """
             SELECT r.id, q.id, q.query, r.engine_text, r.device, r.title, r.description, r.url, r.main, r.position, r.ip, r.created_at,
+                   (SELECT src.created_at FROM result_source rs JOIN source src ON src.id = rs.source
+                     WHERE rs.result = r.id AND src.progress = 1 ORDER BY rs.id DESC LIMIT 1),
                    (SELECT src.capture_method FROM result_source rs JOIN source src ON src.id = rs.source
                      WHERE rs.result = r.id ORDER BY rs.id DESC LIMIT 1),
                    (SELECT src.capture_status FROM result_source rs JOIN source src ON src.id = rs.source
@@ -619,8 +621,9 @@ class StudyReport:
             ORDER BY q.id, r.position
         """
         # Search Device: the device of the search; Page Version: the version of the saved page (classifiers read it)
+        # Timestamp: when the result was uploaded; Page Saved At: when RAT saved its page (empty: not saved)
         labels = ['Result ID', 'Query ID', 'Keyword', 'Search Engine', 'Search Device', 'Title', 'Description', 'URL', 'Main',
-                  'Position', 'IP', 'Timestamp', 'Capture Method', 'Capture Status', 'Page Version']
+                  'Position', 'IP', 'Timestamp', 'Page Saved At', 'Capture Method', 'Capture Status', 'Page Version']
         return pd.DataFrame.from_records(self._rows(sql), columns=labels).drop_duplicates()
 
     def serp_results_master(self):
@@ -729,13 +732,14 @@ class StudyReport:
     def ai_sources(self):
         sql = """
             SELECT ras.result_ai, ras.engine_text, ras.device, ras.title, ras.description, ras.url, ras.position, ras.main,
+                   CASE WHEN src.progress = 1 THEN src.created_at END,
                    src.capture_method, src.capture_status, src.device
             FROM result_ai_source ras LEFT JOIN source src ON src.id = ras.source
             WHERE ras.study = :study_id ORDER BY ras.result_ai, ras.position
         """
         return pd.DataFrame.from_records(self._rows(sql), columns=['AI Result ID', 'Search Engine', 'Search Device', 'Title', 'Description',
-                                                                   'URL', 'Position', 'Main', 'Capture Method', 'Capture Status',
-                                                                   'Page Version'])
+                                                                   'URL', 'Position', 'Main', 'Page Saved At', 'Capture Method',
+                                                                   'Capture Status', 'Page Version'])
 
     def image_results(self):
         sql = """

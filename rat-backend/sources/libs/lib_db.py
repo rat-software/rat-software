@@ -246,9 +246,13 @@ class DB:
         finally:
             conn.close()
 
-    def get_source_check(self, url, country, device='desktop'):
+    def get_source_check(self, url, country, device='desktop', not_before=None):
         """
-        Read a scraped source by URL (same country and the same emulated device: desktop / mobile)
+        Read a scraped source by URL (same country and the same emulated device: desktop / mobile) that can be
+        used for another result instead of saving the page again: saved less than refresh_time hours ago and,
+        with ``not_before`` (when the result was uploaded, get_upload_time), not before that. So the same page
+        in one upload (Google and Bing, several queries) is saved once, but a study repeated the next day gets
+        pages of its own day instead of yesterday's (every saved page is younger than the upload of its result).
         """
         conn = DB.connect_to_db(self)
         cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
@@ -267,12 +271,37 @@ class DB:
             diff = timestamp - created_at
             diff_in_hours = diff.total_seconds() / 3600
 
-            if diff_in_hours < self.refresh_time:
-                return source_id
-            else:
+            if diff_in_hours >= self.refresh_time:
                 return False
+            if not_before is not None and created_at < not_before:
+                return False          # saved before this result was uploaded: a page of an earlier collection
+            return source_id
         else:
             return False
+
+    def get_upload_time(self, composite_id):
+        """
+        When a result was uploaded to its study, or None: organic results keep it in result.created_at, AI
+        sources in the AI answer they belong to (their own created_at is the scraper's claim time). Images:
+        None (their created_at is overwritten when the scraper takes them), so they keep the refresh_time rule.
+        """
+        fk_column, real_id = self._parse_id(composite_id)
+        queries = {
+            'result': "SELECT created_at FROM result WHERE id = %s",
+            'result_ai_source': "SELECT ra.created_at FROM result_ai_source ras JOIN result_ai ra ON ra.id = ras.result_ai "
+                                "WHERE ras.id = %s",
+        }
+        if fk_column not in queries:
+            return None
+        conn = self.connect_to_db()
+        try:
+            cur = conn.cursor()
+            cur.execute(queries[fk_column], (real_id,))
+            row = cur.fetchone()
+            conn.commit()
+            return row[0] if row else None
+        finally:
+            conn.close()
 
     def get_source_check_by_result_id(self, result_id):
         fk_column, real_id = self._parse_id(result_id)

@@ -270,8 +270,14 @@ class SourcesScraper:
                 continue
             else:
                 try:
-                    # Deduplication check: Has this exact URL already been scraped with this proxy setup?
-                    source_id_check = self.db.get_source_check(url, country_proxy, device) 
+                    # Deduplication check: Has this exact URL already been scraped with this proxy setup, since
+                    # this result was uploaded? (a page saved for an earlier collection is not reused)
+                    try:
+                        uploaded_at = self.db.get_upload_time(result_id)
+                    except Exception as e:
+                        rat_log.warning(f"Upload time of {result_id} unknown ({e}); reuse rule without it")
+                        uploaded_at = None
+                    source_id_check = self.db.get_source_check(url, country_proxy, device, not_before=uploaded_at)
 
                     if source_id_check:
                         rat_log.info(f"♻️ Deduplication: URL already scraped ({'phone' if device == 'mobile' else 'desktop'}) "

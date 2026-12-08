@@ -216,9 +216,13 @@ DESCRIPTIONS = {
     'Search Device': 'Device of the search the item was found with: desktop or mobile (extension engine "... (mobile)").',
     'Page Version': 'Version of the saved web page: desktop or mobile, the device of the search. Classifiers read '
                     'this version and participants see it.',
-    'Page Shown': 'saved copy = the page as RAT saved it at the time of the search; live website = the website as it '
+    'Page Shown': 'saved copy = the page as RAT saved it after the upload (when: column Page Saved At in the sheets '
+                  'Search Results and AI Overview Sources); live website = the website as it '
                   'was when the participant opened it (Live Link mode, or a page that could not be saved); '
                   'empty = no web page (AI answer, chatbot, SERP) or answered before RAT recorded it.',
+    'Page Saved At': 'When RAT saved the web page of the result (screenshot and HTML); empty = not saved. Always after '
+                     'the upload: a page saved for an earlier upload is not reused, so in a repeated study every wave '
+                     'has pages of its own time.',
     'Participant ID': 'Id of the participant in RAT.', 'Panel': 'Panel the participant came from.',
     'Link Parameters': 'All parameters of the invitation link (JSON).', 'Joined': 'Time the participant joined.',
     'Consent Given': 'Time the participant agreed to the consent text (empty: no consent step or not agreed).',
@@ -238,12 +242,21 @@ DESCRIPTIONS = {
 }
 
 
+# a column that means something else in one sheet (sheet name, column)
+SHEET_DESCRIPTIONS = {
+    ('Search Results', 'Timestamp'): 'When the result was uploaded to RAT (the search itself was earlier: see the '
+                                     'export of the browser extension).',
+    ('SERP Results Master', 'Timestamp'): 'When the search result page was uploaded to RAT.',
+    ('Chatbot Results', 'Timestamp'): 'When the chatbot answer was uploaded to RAT.',
+}
+
+
 def codebook_rows(columns_by_sheet):
     """[(sheet, column, meaning)] for the columns that were exported."""
     rows = []
     for sheet, columns in columns_by_sheet.items():
         for col in columns:
-            meaning = DESCRIPTIONS.get(col, '')
+            meaning = SHEET_DESCRIPTIONS.get((sheet, col)) or DESCRIPTIONS.get(col, '')
             if not meaning and str(col).startswith('Value_'):
                 meaning = f'Field "{str(col)[6:]}" of the classifier / LLM answer.'
             if not meaning and str(col).startswith(('[PRE]', '[POST]')):
