@@ -1191,6 +1191,7 @@ async function processNextTask(sessionId) {
             await preparePage(tabId, engineConfig, settings, log);
             await sleep(pacedDelay(2000, 5000, settings.behavior.humanPacing));
             if (await isPaused(sessionId)) { outcome = "paused"; break; }
+            await waitForAiAnswer(tabId, engineConfig, log);
 
             const serpLimit = settings.serpLimit || 100;
             const shouldSaveSerp = (settings.saveSerp || settings.saveScreenshots || settings.saveHtml) && (task.pages.length < serpLimit);
@@ -1681,6 +1682,19 @@ async function closeOpenedView(tabId, engineConfig, before, startUrl) {
     await waitForTabSmart(tabId);
     await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] }).catch(() => { });
     return "reload";
+}
+
+/**
+ * Before the screenshot and the extraction: waits until the AI answer is completely written (content.js
+ * waitForAiSettled). Without it, answers still being streamed were saved half, e.g. DuckDuckGo's long answer.
+ */
+async function waitForAiAnswer(tabId, engineConfig, log) {
+    if (!engineConfig.selectors || !engineConfig.selectors.ai_overview || !engineConfig.selectors.ai_overview.container) return;
+    const r = await sendToTab(tabId, { action: "WAIT_AI_SETTLED", payload: { config: engineConfig } }, 60000);
+    if (!r || !r.present) return;
+    const sec = Math.round((r.ms || 0) / 1000);
+    if (r.outcome === "timeout") log(`⚠️ AI ANSWER: still changing after ${sec} s; saved as it is now.`, "WARN");
+    else log(`🤖 AI ANSWER: complete (waited ${sec} s).`);
 }
 
 /** Cookie banners, scrolling and AI-overview expansion. Uses real (trusted) input events when possible. */

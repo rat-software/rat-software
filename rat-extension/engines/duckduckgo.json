@@ -186,6 +186,9 @@
   "behavior": {
     "cookieConsentSelectors": [],
     "popupDismissSelectors": [],
+    "aiBusySelectors": [
+      "[data-testid=\"duckassist-stream-more-pill\"][data-rat-clicked]"
+    ],
     "aiExpandSelectors": [
       "[data-testid=\"duckassist-stream-more-pill\"]",
       ".module__toggle--more"
@@ -230,7 +233,8 @@
     "ai_overview": {
       "container": "[data-react-module-id=\"wikinlp\"]",
       "text": {
-        "selector": "[data-testid=\"duckassist-answer-content\"], .duckassist-answer",
+        "selector": "[data-testid=\"duckassist-answer-content\"], [data-testid=\"duckassist-expanded-answer-content\"], .duckassist-answer",
+        "combineMatches": true,
         "regexClean": ""
       },
       "sources": [

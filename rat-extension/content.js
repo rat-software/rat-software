@@ -125,7 +125,55 @@ if (!window.ratListenerAdded) {
             sendResponse({ isCaptcha: isCaptchaPage(config) });
             return true;
         }
+
+        if (msg.action === "WAIT_AI_SETTLED") {
+            waitForAiSettled(config, msg.payload || {}).then(sendResponse);
+            return true;
+        }
     });
+
+    /**
+     * One look at an AI answer that may still be written (streamed): "wait", "settled" (text unchanged for quietMs
+     * and nothing says it is still running), "absent" (no answer after appearMs) or "timeout" (maxMs reached).
+     * state: { len: characters of the answer, busy: an aiBusySelectors element is visible, elapsed, sinceChange } (ms).
+     */
+    function aiSettleStep(state, opts) {
+        if (state.elapsed >= opts.maxMs) return "timeout";
+        if (state.busy) return "wait";
+        if (state.len === 0) return state.elapsed >= opts.appearMs ? "absent" : "wait";
+        return state.sinceChange >= opts.quietMs ? "settled" : "wait";
+    }
+
+    /**
+     * Waits until the AI answer of the page is complete, before the screenshot and the extraction: search engines
+     * write it bit by bit, DuckDuckGo's long answer ("Mehr anzeigen") takes about 10 s (test 2026-12-08), and
+     * a fixed pause took screenshots with half an answer and a "Stopp" button. Done when the text of the AI box
+     * (selectors.ai_overview.container) has not changed for quietMs and no behavior.aiBusySelectors element is
+     * visible; at most maxMs. Pages without an AI box return after appearMs.
+     */
+    async function waitForAiSettled(config, opts) {
+        const ai = config && config.selectors && config.selectors.ai_overview;
+        if (!ai || !ai.container) return { present: false, outcome: "absent", ms: 0 };
+        const o = { maxMs: opts.maxMs || 45000, quietMs: opts.quietMs || 3000, appearMs: opts.appearMs || 1500 };
+        const busySels = (config.behavior && config.behavior.aiBusySelectors) || [];
+        const length = () => {
+            let n = 0;
+            try { document.querySelectorAll(ai.container).forEach(el => { if (isVisible(el)) n += (el.innerText || "").length; }); } catch (e) { }
+            return n;
+        };
+        const busy = () => busySels.some(sel => {
+            try { return Array.from(document.querySelectorAll(sel)).some(isVisible); } catch (e) { return false; }
+        });
+        const start = Date.now();
+        let last = length(), changedAt = start, outcome = "wait";
+        while (outcome === "wait") {
+            await wait(400);
+            const now = Date.now(), len = length();
+            if (len !== last) { last = len; changedAt = now; }
+            outcome = aiSettleStep({ len, busy: busy(), elapsed: now - start, sinceChange: now - changedAt }, o);
+        }
+        return { present: last > 0, outcome, ms: Date.now() - start, length: last };
+    }
 
     /**
      * Wheel events go to the element under the mouse. Over a map (Google's local map), a picture, an embedded
@@ -620,6 +668,13 @@ if (!opts.skipInteractions && (config.behavior.aiExpandSelectors || config.behav
 
     // --- UTILS ---
     function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+    /** The elements of an AI box matching selector, in page order, without those inside another match. */
+    function aiPartsInOrder(box, selector) {
+        let all = [];
+        try { all = Array.from(box.querySelectorAll(selector)); } catch (e) { }
+        return all.filter(el => !all.some(other => other !== el && other.contains(el)));
+    }
 
     /**
      * Target of a Bing ad click link (/aclk or /aclick ...&u=<Base64 of the URL-encoded target>),
@@ -1204,6 +1259,13 @@ if (!opts.skipInteractions && (config.behavior.aiExpandSelectors || config.behav
                     let textNode = (aiContainer.matches(textConfig.selector) ? aiContainer : aiContainer.querySelector(textConfig.selector))
                         || document.querySelector(textConfig.selector) || aiContainer;
                     let clone = textNode.cloneNode(true);
+                    // combineMatches: the answer comes in parts that follow each other (DuckDuckGo: the short answer,
+                    // then the long one after "Mehr anzeigen"): all parts in the box, in page order, none twice
+                    const parts = textConfig.combineMatches ? aiPartsInOrder(aiContainer, textConfig.selector) : [];
+                    if (parts.length > 1) {
+                        clone = document.createElement('div');
+                        parts.forEach(el => clone.appendChild(el.cloneNode(true)));
+                    }
                     // Interface of the answer (disclaimer, copy / share / feedback buttons and form): removed
                     // before segmenting, so it is neither in a segment nor in the full text.
                     if (textConfig.uiElements && textConfig.uiElements.length > 0) {
