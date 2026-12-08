@@ -485,7 +485,7 @@
 
     <div class="action-grid">
       <button id="createSessionBtn" class="btn-primary wide">+ New Study <span class="tooltip" data-tip="Create a new study: your search queries and where to collect them.">?</span></button>
-      <button id="importDesignBtn" class="btn-secondary">📥 Import <span class="tooltip" data-tip="Import a study design file (.zip) with search queries and settings only.">?</span></button>
+      <button id="importDesignBtn" class="btn-secondary">📥 Import <span class="tooltip" data-tip="Import a study design file (.zip) with search queries and settings only. The form New study opens with it, so you can change name, queries and engines first.">?</span></button>
       <button id="manageEnginesBtn" class="btn-info">⚙️ Scrapers <span class="tooltip" data-tip="Manage and test the search engine templates and their CSS selectors.">?</span></button>
       <button id="openRecaptureBtn" class="btn-secondary wide">📸 Recapture failed pages <span class="tooltip" data-tip="Capture pages again that RAT could not capture automatically, using a task file from RAT.">?</span></button>
     </div>
@@ -518,6 +518,7 @@
         </div>
     </div>
     <p class="help-intro">New here? <a href="#" class="help-link" data-help="start">Getting started</a> walks you through your first study.</p>
+    <p id="createFromNote" class="help-intro" style="display:none; white-space:pre-line; background:#e7f1ff; border:1px solid #b6d4fe; border-radius:4px; padding:6px 8px;"></p>
     
     <label>Study name</label>
     <input type="text" id="sessName" placeholder="e.g. Research Study 1">
@@ -766,6 +767,10 @@
       <button id="stopBtn" class="btn-danger">Delete</button>
     </div>
 
+
+    <button id="duplicateStudyBtn" class="btn-secondary" style="margin-top:8px">
+      ⧉ Duplicate <span class="tooltip" data-tip="A new study with the same set-up (name, queries, search engines, limits, options), without results. The form New study opens, so you can change everything first, e.g. to repeat the study later.">?</span>
+    </button>
 
     <button id="exportDesignBtn" class="btn-primary" style="margin-top:8px; background-color: #6f42c1; color: white;">
       <i class="fa fa-upload"></i> Export Study Design (Job File) <span class="tooltip" data-tip="Export only the keywords and configuration of this study as a lightweight package for the server.">?</span>
@@ -1081,8 +1086,15 @@
         <li>In RAT, open your study and choose the file(s) under <b>Upload extension results</b>. Select all parts
           at once. RAT shows a preview before anything is imported.</li>
       </ol>
+      <p><b>Duplicate</b> (in a study) starts a new study with the same set-up: name, queries, search engines, limits
+        and options, without results, proxies or webhook. The form <b>New study</b> opens with it, so you can change
+        anything first, e.g. to repeat a study some months later or to try other search engines. If the name is
+        taken, the copy is numbered: "Coffee" becomes "Coffee #2", the next copy "Coffee #3". Repeat runs of
+        one study are called "Coffee (run 2)" instead.</p>
       <p><b>Export Study Design (Job File)</b> saves only the set-up (queries, engines, options), without results,
-        proxies or webhook, e.g. to share it or to run it on another computer (<b>Import</b> on the start page).</p>
+        proxies or webhook, e.g. to share it or to run it on another computer (<b>Import</b> on the start page).
+        Import opens the form <b>New study</b> with the set-up, like Duplicate; a name that is already taken in
+        this browser is numbered the same way.</p>
     </details>
 
     <details id="help-backup" class="help-section">

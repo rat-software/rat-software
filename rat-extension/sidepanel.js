@@ -469,6 +469,97 @@ function sanitizeStudyDesign(src, newId) {
     return d;
 }
 
+/**
+ * Name for a new study made from another one (Duplicate, Import of a study design): the name itself while no
+ * study in this browser has it, otherwise the next free number, "Coffee" -> "Coffee #2" -> "Coffee #3".
+ * Repeat runs ("Coffee (run 2)") and earlier copies ("Coffee #2") count as "Coffee", so a copy of a copy is
+ * "Coffee #3", not "Coffee #2 #2".
+ */
+function nextStudyName(name, existingNames) {
+    const taken = new Set((existingNames || []).map(n => String(n).trim()));
+    const wanted = String(name || "").trim() || "Study";
+    if (!taken.has(wanted)) return wanted;
+    const base = wanted.replace(/ \(run \d+\)$/, "").replace(/ #\d+$/, "").trim() || "Study";
+    for (let n = 2; ; n++) {
+        const candidate = `${base} #${n}`;
+        if (!taken.has(candidate)) return candidate;
+    }
+}
+
+/**
+ * The set-up of a study (or of a study design file) as values for the form "New study": name, search queries,
+ * search engines, limit, delays and options. Never results, progress, logs, proxies or the webhook: a copy is a
+ * new study that starts from zero. Queries and engines removed from the study (cancelled tasks) are left out.
+ */
+function studyFormValues(session) {
+    const s = JSON.parse(JSON.stringify(session || {}));
+    const uniq = (list, key) => {
+        const seen = new Set();
+        return list.filter(x => { const k = key(x); if (seen.has(k)) return false; seen.add(k); return true; });
+    };
+    const live = (s.tasks || []).filter(t => t && t.status !== "CANCELLED");
+    const liveTerms = new Set(live.map(t => String(t.term).trim()));
+    const liveConfigs = new Set(live.map(t => JSON.stringify(t.config)));
+
+    let queries = (s.originalQueries || []).map(q => String(q).trim()).filter(Boolean);
+    if (live.length) queries = queries.filter(q => liveTerms.has(q)).concat([...liveTerms]);
+    let configs = (s.originalConfigs || []).filter(Boolean);
+    if (live.length) configs = configs.filter(c => liveConfigs.has(JSON.stringify(c)))
+        .concat(live.map(t => t.config).filter(Boolean));
+
+    const st = s.settings || {};
+    const delays = s.delays || {};
+    const sec = ms => (typeof ms === "number" && ms >= 0) ? Math.round(ms / 1000) : null;
+    return {
+        name: s.baseName || s.name || "",
+        queries: uniq(queries.filter(Boolean), q => q),
+        configs: uniq(configs, c => JSON.stringify(c)),
+        limit: s.globalCount || null,
+        limitType: s.limitType || "RESULTS",
+        delaysSec: { min: sec(delays.min), max: sec(delays.max) },
+        saveSerp: !!st.saveSerp,
+        serpLimit: st.serpLimit || 100,
+        options: {
+            behavior: st.behavior || {},
+            maxCaptchaRounds: st.maxCaptchaRounds,
+            repeatEveryHours: st.repeatEveryHours || 0,
+            repeatTimes: st.repeatTimes || 0,
+            webhookUrl: ""
+        }
+    };
+}
+
+/**
+ * Opens the form "New study" filled with the set-up of another study (Duplicate) or of a study design file
+ * (Import): everything can still be changed before "Create & Queue"; the name gets a number if it is taken.
+ */
+async function openStudyForm(values, note) {
+    resetCreateForm();
+    if (!dbLocal) await initLocalDB();
+    const names = (await localGetAllSessions()).map(s => s.name);
+    document.getElementById('sessName').value = nextStudyName(values.name, names);
+    document.getElementById('sessQueries').value = values.queries.join('\n');
+    currentConfigs = values.configs.map(c => JSON.parse(JSON.stringify(c)));
+    renderConfigs();
+    // after renderConfigs, which switches pages to results for infinite scroll: keep what the study had
+    document.getElementById('sessLimitType').value = values.limitType;
+    if (values.limit) document.getElementById('sessLimit').value = values.limit;
+    if (values.delaysSec.min !== null) document.getElementById('sessMin').value = values.delaysSec.min;
+    if (values.delaysSec.max !== null) document.getElementById('sessMax').value = values.delaysSec.max;
+    document.getElementById('saveSerp').checked = values.saveSerp;
+    document.getElementById('serpLimitContainer').style.display = values.saveSerp ? 'block' : 'none';
+    document.getElementById('sessSerpLimit').value = values.serpLimit;
+    fillBehaviorOpts('c', values.options);
+
+    const missing = [...new Set(values.configs.filter(c => !availableEngines.some(e => e.engine.id === c.engineId))
+        .map(c => c.engineName || c.engineId))];
+    const noteEl = document.getElementById('createFromNote');
+    noteEl.innerText = note + " Proxies and the webhook are never copied: add your own under the options if you need them." +
+        (missing.length ? `\n⚠️ Not installed in this browser: ${missing.join(', ')}. Add the search engine (Scrapers) or remove it here.` : "");
+    noteEl.style.display = 'block';
+    showView('createView');
+}
+
 /** A study name as part of a file name: letters and digits of any language, everything else "_". */
 function ratSafeName(name) {
     return String(name || "").normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "").slice(0, 60) || "study";
@@ -535,24 +626,12 @@ async function performImportStudyDesign(file) {
             alert("Error: This file does not look like a valid study design.");
             return;
         }
-        if (!dbLocal) await initLocalDB();
-        const sessionData = sanitizeStudyDesign(raw, "sess_" + Date.now());
-        sessionData.name = (raw.baseName || raw.name || "Imported study");
-
-        const tx = dbLocal.transaction(STORE_SESSIONS, "readwrite");
-        const store = tx.objectStore(STORE_SESSIONS);
-        store.put(sessionData);
-
-        tx.oncomplete = () => {
-            alert("Study Design successfully imported!\n\nProxy credentials and webhook are never part of a design - add your own in the study's Advanced Settings.");
-            chrome.runtime.sendMessage({ action: "REFRESH_SESSIONS" });
-            document.getElementById('importDesignInput').value = "";
-        };
-
-        tx.onerror = (err) => {
-            console.error("Database error during import:", err);
-            alert("Error saving the study design to the local database.");
-        };
+        // not stored directly: the form "New study" opens with the set-up, so name, queries and engines can be
+        // changed first; a name that is taken here gets a number ("Coffee #2")
+        document.getElementById('importDesignInput').value = "";
+        const values = studyFormValues(sanitizeStudyDesign(raw));
+        if (!values.name) values.name = "Imported study";
+        await openStudyForm(values, `Imported from the study design "${file.name}": check the set-up and click Create & Queue.`);
 
     } catch (e) {
         console.error("Import Error:", e);
@@ -959,6 +1038,17 @@ document.addEventListener('DOMContentLoaded', () => {
 // --- DIRECT IMPORT/EXPORT BINDS ---
     document.getElementById('exportDesignBtn').addEventListener('click', () => {
         if(currentSessionId) performExportStudyDesign(currentSessionId);
+    });
+
+    // Duplicate: a new study with the same set-up (no results), first shown in the form "New study"
+    document.getElementById('duplicateStudyBtn').addEventListener('click', async () => {
+        if (!currentSessionId) return;
+        if (!dbLocal) await initLocalDB();
+        const s = await localGetSession(currentSessionId);
+        if (!s) { alert("Study not found!"); return; }
+        currentSessionId = null;
+        cachedTasks = [];
+        await openStudyForm(studyFormValues(s), `Copy of the set-up of "${s.name}" (no results): change what you need and click Create & Queue.`);
     });
 
     document.getElementById('downloadBtn').addEventListener('click', () => {
@@ -2007,6 +2097,7 @@ function resetCreateForm() {
     document.getElementById('createProxyMount').style.display = 'none';
     document.getElementById('cProxyTestOut').innerHTML = "";
     document.getElementById('createErrorMsg').style.display = 'none';
+    document.getElementById('createFromNote').style.display = 'none';
     resetPanelDefaults('c');
     document.getElementById('engineFormContainer').style.display = 'none';
     document.getElementById('showEngineFormBtn').style.display = 'block';

@@ -64,6 +64,13 @@ Chrome saves the files directly in `Downloads/RAT-Export/`, named after the stud
 
 **Export Study Design (Job File)** saves only the set-up (search queries, search engines, options), not the results. Colleagues load it with **Import**.
 
+**Duplicate** (in a study) starts a new study with the same set-up, without results, e.g. to repeat a study
+some months later or to try other search engines. Duplicate and **Import** both open the form **New study**
+with the set-up, so you can change the name, search queries, search engines and options before you click
+**Create & Queue**. If the name is already taken in this browser, the new study is numbered: "Coffee" becomes
+"Coffee #2", the next one "Coffee #3" (repeat runs of one study are called "Coffee (run 2)" instead). Proxies
+and the webhook are never copied. For the matching study in RAT, use **Copy Study Design** on the study page.
+
 ## Back up and restore
 
 - **Backup All** saves all study sessions with results, screenshots and HTML in `Downloads/RAT-Backup/`.
