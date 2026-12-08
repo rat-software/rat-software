@@ -105,12 +105,26 @@ function behaviorPanelHtml(p) {
     <hr style="border:0; border-top:1px solid #eee; margin:12px 0 0;">
     <label>Webhook URL (optional) <span class="tooltip" data-tip="Receives a JSON POST when the study finishes, needs attention (captcha, many empty pages) or fails. Works with Slack/Discord/ntfy style incoming webhooks.">?</span></label>
     <input type="text" id="${p}Webhook" placeholder="https://ntfy.sh/my-topic">
-    <label>Repeat study <span class="tooltip" data-tip="After a run is finished, start a fresh copy of the study every X hours, Y times. The browser must stay open.">?</span></label>
+    <label>Repeat study <span class="tooltip" data-tip="After a run is finished, start a fresh copy of the study: every X hours after the end of a run, or every day / every week at a fixed time (better for comparing waves: results depend on the time of day too). The browser must stay open.">?</span></label>
     <div class="row">
-        <input type="number" id="${p}RepeatHours" min="0" step="0.5" value="0" style="flex:1" placeholder="every X h">
-        <input type="number" id="${p}RepeatTimes" min="0" value="0" style="flex:1" placeholder="Y times">
+        <select id="${p}RepeatMode" style="flex:1.4">
+            <option value="interval">every X hours</option>
+            <option value="daily">every day at</option>
+            <option value="weekly">every week on</option>
+        </select>
+        <input type="number" id="${p}RepeatHours" min="0" step="0.5" value="0" style="flex:1" placeholder="X hours">
+        <select id="${p}RepeatWeekday" style="flex:1">
+            <option value="1">Monday</option><option value="2">Tuesday</option><option value="3">Wednesday</option>
+            <option value="4">Thursday</option><option value="5">Friday</option><option value="6">Saturday</option>
+            <option value="0">Sunday</option>
+        </select>
+        <input type="time" id="${p}RepeatAt" value="09:00" style="flex:1">
     </div>
-    <div class="hint">0 = run once.</div>`;
+    <div class="row">
+        <input type="number" id="${p}RepeatTimes" min="0" value="0" style="flex:1" placeholder="times">
+        <span style="flex:2; align-self:center; font-size:11px;">more runs</span>
+    </div>
+    <div class="hint">0 more runs = run once. The first run starts when you start the study; times are this computer's local time.</div>`;
 }
 
 function mountPanels() {
@@ -125,6 +139,8 @@ function mountPanels() {
             document.getElementById(p + 'ProxyTplRow').style.display = modeSel.value === 'gateway' ? 'block' : 'none';
         });
         document.getElementById(p + 'ProxyTestBtn').addEventListener('click', () => runProxyTest(p));
+        document.getElementById(p + 'RepeatMode').addEventListener('change', () => showRepeatFields(p));
+        showRepeatFields(p);
     });
 }
 
@@ -156,8 +172,19 @@ function readBehaviorOpts(p) {
         maxCaptchaRounds: Math.max(1, num('MaxCaptcha', 10)),
         webhookUrl: document.getElementById(p + 'Webhook').value.trim(),
         repeatEveryHours: parseFloat(document.getElementById(p + 'RepeatHours').value) || 0,
-        repeatTimes: num('RepeatTimes', 0)
+        repeatTimes: num('RepeatTimes', 0),
+        repeatMode: document.getElementById(p + 'RepeatMode').value,
+        repeatAt: document.getElementById(p + 'RepeatAt').value || "09:00",
+        repeatWeekday: num('RepeatWeekday', 1)
     };
+}
+
+/** Repeat study: only the fields of the chosen kind (hours, or weekday and time) are shown. */
+function showRepeatFields(p) {
+    const mode = document.getElementById(p + 'RepeatMode').value;
+    document.getElementById(p + 'RepeatHours').style.display = mode === 'interval' ? '' : 'none';
+    document.getElementById(p + 'RepeatWeekday').style.display = mode === 'weekly' ? '' : 'none';
+    document.getElementById(p + 'RepeatAt').style.display = mode === 'interval' ? 'none' : '';
 }
 
 function fillProxyOpts(p, st) {
@@ -185,6 +212,10 @@ function fillBehaviorOpts(p, st) {
     document.getElementById(p + 'Webhook').value = st.webhookUrl || "";
     document.getElementById(p + 'RepeatHours').value = st.repeatEveryHours || 0;
     document.getElementById(p + 'RepeatTimes').value = st.repeatTimes || 0;
+    document.getElementById(p + 'RepeatMode').value = ['daily', 'weekly'].includes(st.repeatMode) ? st.repeatMode : 'interval';
+    document.getElementById(p + 'RepeatAt').value = st.repeatAt || '09:00';
+    document.getElementById(p + 'RepeatWeekday').value = String(st.repeatWeekday !== undefined ? st.repeatWeekday : 1);
+    showRepeatFields(p);
 }
 
 function resetPanelDefaults(p) {
@@ -524,6 +555,9 @@ function studyFormValues(session) {
             maxCaptchaRounds: st.maxCaptchaRounds,
             repeatEveryHours: st.repeatEveryHours || 0,
             repeatTimes: st.repeatTimes || 0,
+            repeatMode: st.repeatMode || 'interval',
+            repeatAt: st.repeatAt || '09:00',
+            repeatWeekday: st.repeatWeekday !== undefined ? st.repeatWeekday : 1,
             webhookUrl: ""
         }
     };
@@ -2003,7 +2037,7 @@ function renderRetryInfo() {
     let txt = "";
     if (d.status === "PAUSED_CAPTCHA" && d.retryAt) txt = `⏳ All IPs are cooling down. Automatic retry in ${formatCountdown(d.retryAt)} (or press Resume to retry now).`;
     else if (d.status === "PAUSED_CAPTCHA") txt = `🧩 A captcha needs attention: solve it in the opened tab, then press Resume.`;
-    else if (d.status === "DONE" && d.nextRunAt) txt = `🔁 Next repeat run starts in ${formatCountdown(d.nextRunAt)}.`;
+    else if (d.status === "DONE" && d.nextRunAt) txt = `🔁 Next repeat run starts in ${formatCountdown(d.nextRunAt)} (${new Date(d.nextRunAt).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}).`;
     el.style.display = txt ? 'block' : 'none';
     el.innerText = txt;
 }

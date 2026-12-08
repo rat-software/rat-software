@@ -41,9 +41,12 @@ every week or every day. Use **one RAT study per wave**.
 
 1. **In RAT:** **Copy Study Design** with **Also copy the ... search queries**, e.g. "Coffee - week 50".
 2. **In the extension:** open the study of the last wave and click **Duplicate** ("Coffee" becomes
-   "Coffee #2"), or let the extension repeat the study (**Behavior & Unattended Operation**: repeat every
-   ... hours, ... times; the browser must stay open). The time counts from the end of the previous run, so a
-   run that takes two hours starts the next one two hours later than the previous start.
+   "Coffee #2"), or let the extension repeat the study (**Behavior & Unattended Operation → Repeat study**;
+   the browser must stay open):
+   - **every day at** / **every week on ... at** a fixed time (local time of the computer): best for waves,
+     because search results can depend on the time of day. If a run is still busy at that time, the next
+     run starts at the same time the next day (week).
+   - **every X hours**: counted from the end of the previous run, so the start moves with the length of a run.
 3. **Upload** each wave to its own study, soon after the collection.
 
 Why not into the same study: RAT recognises results that are already in a study by search query, search

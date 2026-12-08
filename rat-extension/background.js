@@ -43,10 +43,52 @@ function getSettings(session) {
         saveSerp: false, serpLimit: 100,
         useProxies: false, proxyList: [], proxyMode: "list", proxyUsernameTemplate: "",
         proxyBudget: 0, proxyCooldownMin: 120, clearCookiesOnRotate: true, rotateOnCaptcha: false,
-        webhookUrl: "", repeatEveryHours: 0, repeatTimes: 0, maxCaptchaRounds: 10
+        webhookUrl: "", repeatEveryHours: 0, repeatTimes: 0, maxCaptchaRounds: 10,
+        repeatMode: "interval", repeatAt: "09:00", repeatWeekday: 1
     }, raw);
     s.behavior = Object.assign({}, DEFAULT_BEHAVIOR, raw.behavior || {});
     return s;
+}
+
+/**
+ * When the next run of a repeated study starts (ms), or null (no repeat). Settings:
+ *   repeatTimes      how many more runs
+ *   repeatMode       "interval": repeatEveryHours after the end of this run (the start moves with the length of
+ *                    a run); "daily": every day at repeatAt ("HH:MM", local time of this computer); "weekly":
+ *                    every week on repeatWeekday (0 = Sunday ... 6 = Saturday) at repeatAt
+ * A fixed time keeps the waves of a study comparable (results depend on the time of day too). If a run ends
+ * after today's time, the next run is the next day (or week) at that time.
+ */
+function nextRepeatRun(now, st) {
+    if (!st || !(st.repeatTimes > 0)) return null;
+    const mode = st.repeatMode || "interval";
+    if (mode === "interval") return st.repeatEveryHours > 0 ? now + st.repeatEveryHours * 3600000 : null;
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(st.repeatAt || "").trim());
+    if (!m || +m[1] > 23 || +m[2] > 59) return null;
+    const next = new Date(now);
+    next.setHours(+m[1], +m[2], 0, 0);
+    if (mode === "daily") {
+        if (next.getTime() <= now) next.setDate(next.getDate() + 1);
+        return next.getTime();
+    }
+    if (mode === "weekly") {
+        const day = parseInt(st.repeatWeekday, 10);
+        if (!(day >= 0 && day <= 6)) return null;
+        next.setDate(next.getDate() + ((day - next.getDay() + 7) % 7));
+        if (next.getTime() <= now) next.setDate(next.getDate() + 7);
+        return next.getTime();
+    }
+    return null;
+}
+
+/** The repeat settings of a payload (form "New study" or the study's settings), checked. */
+function applyRepeatSettings(st, payload) {
+    if (payload.repeatEveryHours !== undefined) st.repeatEveryHours = Math.max(0, parseFloat(payload.repeatEveryHours) || 0);
+    if (payload.repeatTimes !== undefined) st.repeatTimes = Math.max(0, parseInt(payload.repeatTimes, 10) || 0);
+    if (["interval", "daily", "weekly"].includes(payload.repeatMode)) st.repeatMode = payload.repeatMode;
+    if (/^\d{1,2}:\d{2}$/.test(String(payload.repeatAt || "").trim())) st.repeatAt = String(payload.repeatAt).trim();
+    const day = parseInt(payload.repeatWeekday, 10);
+    if (day >= 0 && day <= 6) st.repeatWeekday = day;
 }
 
 function ensureMetrics(m) {
@@ -883,12 +925,9 @@ async function updateSessionBehavior(payload) {
             if (u && !/^https?:\/\/[^\s]+$/i.test(u)) { webhookWarning = "Webhook URL must start with http:// or https://"; st.webhookUrl = ""; }
             else st.webhookUrl = u;
         }
-        if (payload.repeatEveryHours !== undefined) st.repeatEveryHours = Math.max(0, parseFloat(payload.repeatEveryHours) || 0);
-        if (payload.repeatTimes !== undefined) st.repeatTimes = Math.max(0, parseInt(payload.repeatTimes, 10) || 0);
+        applyRepeatSettings(st, payload);
         if (payload.maxCaptchaRounds !== undefined) st.maxCaptchaRounds = Math.max(1, parseInt(payload.maxCaptchaRounds, 10) || 10);
-        if (session.status === "DONE") {
-            session.nextRunAt = (st.repeatEveryHours > 0 && st.repeatTimes > 0) ? Date.now() + st.repeatEveryHours * 3600000 : null;
-        }
+        if (session.status === "DONE") session.nextRunAt = nextRepeatRun(Date.now(), getSettings(session));
     });
     if (!s) return { error: "Study not found" };
     logToSession(sessionId, "⚙️ Behavior & unattended settings updated.");
@@ -926,8 +965,7 @@ async function createNewSession(payload) {
     applyProxySettingsToObject(settings, payload);
     settings.behavior = Object.assign({}, DEFAULT_BEHAVIOR, payload.behavior || {});
     if (payload.webhookUrl && /^https?:\/\/\S+$/i.test(payload.webhookUrl.trim())) settings.webhookUrl = payload.webhookUrl.trim();
-    if (payload.repeatEveryHours) settings.repeatEveryHours = Math.max(0, parseFloat(payload.repeatEveryHours) || 0);
-    if (payload.repeatTimes) settings.repeatTimes = Math.max(0, parseInt(payload.repeatTimes, 10) || 0);
+    applyRepeatSettings(settings, payload);
     if (payload.maxCaptchaRounds) settings.maxCaptchaRounds = Math.max(1, parseInt(payload.maxCaptchaRounds, 10) || 10);
 
     const session = {
@@ -978,7 +1016,7 @@ async function finishSession(sessionId) {
     const s = await updateSession(sessionId, x => {
         x.status = "DONE";
         const st = getSettings(x);
-        x.nextRunAt = (st.repeatEveryHours > 0 && st.repeatTimes > 0) ? Date.now() + st.repeatEveryHours * 3600000 : null;
+        x.nextRunAt = nextRepeatRun(Date.now(), st);
         nextRunAt = x.nextRunAt;
     });
     logToSession(sessionId, "🏁 FINISHED: Study completed.");
@@ -993,7 +1031,7 @@ async function finishSession(sessionId) {
 async function spawnNextRun(old) {
     await updateSession(old.id, s => { s.nextRunAt = null; });
     const st = getSettings(old);
-    if (!(st.repeatEveryHours > 0 && st.repeatTimes > 0)) return;
+    if (nextRepeatRun(Date.now(), st) === null) return;
 
     const runNo = (old.runNumber || 1) + 1;
     const base = old.baseName || old.name.replace(/ \(run \d+\)$/, "");
