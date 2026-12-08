@@ -215,22 +215,13 @@ class UniversalLlm(Classifier):
                 for result in items_to_process:
                     result_id = str(result['id'])
                     
-                    # Dedup check
-                    source_id = result.get('source')
-                    if source_id:
-                        found_duplicate = False
-                        for r_id_dict in self.db.get_results_result_source(source_id):
-                            raw_r_id = r_id_dict['result'] if isinstance(r_id_dict, dict) else r_id_dict[0]
-                            if str(raw_r_id) == str(self.to_int_id(result_id)): continue
-                            dup_composite_id = f"result:{raw_r_id}"
-                            if self.db.check_indicator_result(self.classifier_id, dup_composite_id, indicator_name, None):
-                                for ind in self.db.get_indicators(dup_composite_id):
-                                    if ind['indicator'] == indicator_name:
-                                        self.insert_indicator(indicator_name, ind['value'], result_id)
-                                        found_duplicate = True
-                                        break
-                            if found_duplicate: break
-                        if found_duplicate: continue
+                    # The same page as another result (e.g. found by two search engines): take over the
+                    # other result's answer instead of asking the LLM again, but only a finished one.
+                    twin_answer = self.finished_answer_of_twin(result, indicator_name)
+                    if twin_answer is not None:
+                        self.insert_indicator(indicator_name, twin_answer, result_id)
+                        rat_log.info(f"  └ {result_id}: answer of a result with the same page taken over")
+                        continue
 
                     # Clean Text
                     if '_clean_text' not in result:
@@ -381,6 +372,34 @@ class UniversalLlm(Classifier):
                 self.db.update_classification_result(status, result_id, self.classifier_id)
 
             rat_log.info(f"✅ Batch for Study {study_id} finished!")
+
+    @staticmethod
+    def is_finished_answer(value):
+        """An answer another result with the same page can take over: not 'in process' and no error
+        (errors are tried again). 'source_failed' counts: the page is the same, so its text is missing too."""
+        v = str(value or '').strip().lower()
+        return bool(v) and v != 'in process' and not v.startswith('error')
+
+    def finished_answer_of_twin(self, result, indicator_name):
+        """
+        The finished answer of the task ``indicator_name`` for another organic result with the same saved page
+        (result_source.source), or None. Twins are often claimed in the same batch: then the other one is still
+        'in process' and must not be copied (both would stay 'in process' for good); this result asks the LLM,
+        and the twin, processed after it, takes over its answer.
+        """
+        source_id = result.get('source')
+        if not source_id:
+            return None
+        own_id = str(result['id'])            # composite: an AI source 1615 is not the organic result 1615
+        for r_id_dict in self.db.get_results_result_source(source_id):
+            raw_r_id = r_id_dict['result'] if isinstance(r_id_dict, dict) else r_id_dict[0]
+            if own_id in (f"result:{raw_r_id}", str(raw_r_id)):   # a plain id is an organic result
+                continue
+            for ind in self.db.get_indicators(f"result:{raw_r_id}"):
+                if (ind['indicator'] == indicator_name and ind['classifier'] == self.classifier_id
+                        and self.is_finished_answer(ind['value'])):
+                    return ind['value']
+        return None
 
     def _call_api(self, client, model_name, chat_messages, max_tokens, is_ollama):
         """Executes one OpenAI-compatible API request. Returns (answer, finish_reason)."""

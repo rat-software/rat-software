@@ -83,6 +83,78 @@ class TestLlmRetries(unittest.TestCase):
         self.assertIn("AND NOT (value IN ('error', 'error_api', 'error_timeout', 'error_invalid_json', 'error_empty')", source)
 
 
+class TestLlmTwins(unittest.TestCase):
+    """
+    Results with the same saved page (e.g. found by two search engines) are often claimed in the same batch.
+    The twin's answer may only be taken over when it is finished: copying its 'in process' left both results
+    'in process' for good, without any LLM request.
+    """
+
+    def _plugin(self):
+        sys.path.insert(0, os.path.join(_CLF, 'classifiers'))
+        spec = importlib.util.spec_from_file_location(
+            'universal_llm_twins', os.path.join(_CLF, 'classifiers', 'universal_llm', 'universal_llm.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def _run(self, results, store, base_url='https://llm.example/v1'):
+        mod = self._plugin()
+        db = MagicMock()
+        db.max_counter = 3
+        db._parse_id = DB({}, 'srv', 48, 3)._parse_id
+        db.connect_to_db.return_value = _fake_conn()[0]
+        db.get_study_llm_config.return_value = json.dumps([{
+            'display_name': 'Stance', 'model': 'm', 'base_url': base_url, 'api_key': 'k',
+            'prompt': 'Stance on {query}', 'target_type': 'all'}])
+
+        def lock(indicator, classifier_id, result_id, job_server):
+            store[(result_id, indicator)] = 'in process'
+            return True
+
+        def insert(indicator, value, classifier_id, result_id, job_server):
+            store[(str(result_id), indicator)] = value
+
+        db.lock_llm_indicator.side_effect = lock
+        db.insert_indicator.side_effect = insert
+        db.get_results_result_source.return_value = [{'result': 1}, {'result': 2}]
+        db.get_indicators.side_effect = lambda composite: [
+            {'indicator': ind, 'classifier': 5, 'value': v} for (rid, ind), v in store.items() if rid == composite]
+        db.count_indicators.return_value = 1
+        clf = mod.UniversalLlm(classifier_id=5, db=db, job_server='srv')
+        clf.get_study_id = lambda result_id: 17
+        clf.extract_clean_text = lambda result, helper: ('text of the page', None)
+        clf._call_api = MagicMock(return_value=('{"stance": "PRO"}', 'stop'))
+        local = MagicMock()                       # MLX model on macOS (libs/local_llm.py)
+        local.return_value.chat.return_value = ('{"stance": "PRO"}', 'stop')
+        with patch.object(mod, 'OpenAI', MagicMock()), patch.object(mod, 'LocalLlmBackend', local):
+            clf.classify_results(results, MagicMock())
+        return local.return_value.chat if base_url.startswith('mlx://') else clf._call_api
+
+    def test_twins_in_one_batch_ask_once_and_none_stays_in_process(self):
+        store = {}
+        results = [{'id': 'result:1', 'source': 9, 'query': 'q'}, {'id': 'result:2', 'source': 9, 'query': 'q'},
+                   {'id': 'result_ai_source:1', 'source': 9, 'query': 'q'}]
+        api = self._run(results, store)
+        self.assertEqual(api.call_count, 1)
+        self.assertEqual(store, {('result:1', 'LLM_Stance'): '{"stance": "PRO"}',
+                                 ('result:2', 'LLM_Stance'): '{"stance": "PRO"}',
+                                 ('result_ai_source:1', 'LLM_Stance'): '{"stance": "PRO"}'})
+
+    def test_the_same_with_a_local_model_on_macos(self):
+        store = {}
+        results = [{'id': 'result:1', 'source': 9, 'query': 'q'}, {'id': 'result:2', 'source': 9, 'query': 'q'}]
+        chat = self._run(results, store, base_url='mlx://local')
+        self.assertEqual(chat.call_count, 1)
+        self.assertEqual(set(store.values()), {'{"stance": "PRO"}'})
+
+    def test_only_finished_answers_are_taken_over(self):
+        mod = self._plugin()
+        finished = mod.UniversalLlm.is_finished_answer
+        self.assertTrue(finished('{"stance": "PRO"}') and finished('source_failed'))
+        self.assertFalse(finished('in process') or finished('error_api') or finished('error') or finished(''))
+
+
 class TestReset(unittest.TestCase):
     def _reset(self, stopping):
         db = DB({}, 'srv', 48, 3)
