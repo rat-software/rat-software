@@ -607,7 +607,7 @@ class StudyReport:
 
     def search_results(self):
         sql = """
-            SELECT r.id, q.id, q.query, r.engine_text, r.device, r.title, r.description, r.url, r.main, r.position, r.ip, r.created_at,
+            SELECT r.id, q.id, q.query, r.engine_text, r.wave, r.device, r.title, r.description, r.url, r.main, r.position, r.ip, r.created_at,
                    (SELECT src.created_at FROM result_source rs JOIN source src ON src.id = rs.source
                      WHERE rs.result = r.id AND src.progress = 1 ORDER BY rs.id DESC LIMIT 1),
                    (SELECT src.capture_method FROM result_source rs JOIN source src ON src.id = rs.source
@@ -618,11 +618,11 @@ class StudyReport:
                      WHERE rs.result = r.id ORDER BY rs.id DESC LIMIT 1)
             FROM result r LEFT JOIN query q ON r.query = q.id
             WHERE r.study = :study_id
-            ORDER BY q.id, r.position
+            ORDER BY q.id, r.wave, r.position
         """
         # Search Device: the device of the search; Page Version: the version of the saved page (classifiers read it)
         # Timestamp: when the result was uploaded; Page Saved At: when RAT saved its page (empty: not saved)
-        labels = ['Result ID', 'Query ID', 'Keyword', 'Search Engine', 'Search Device', 'Title', 'Description', 'URL', 'Main',
+        labels = ['Result ID', 'Query ID', 'Keyword', 'Search Engine', 'Wave', 'Search Device', 'Title', 'Description', 'URL', 'Main',
                   'Position', 'IP', 'Timestamp', 'Page Saved At', 'Capture Method', 'Capture Status', 'Page Version']
         return pd.DataFrame.from_records(self._rows(sql), columns=labels).drop_duplicates()
 
@@ -630,13 +630,13 @@ class StudyReport:
         rows = []
         query_map, serp_to_query = self.query_map, self.serp_to_query
         first_query = next(iter(query_map), None)
-        for s_id, page, created_at, engine_text, device in self._rows(
-                "SELECT id, page, created_at, engine_text, device FROM serp WHERE study = :study_id"):
+        for s_id, page, created_at, engine_text, device, wave in self._rows(
+                "SELECT id, page, created_at, engine_text, device, wave FROM serp WHERE study = :study_id"):
             q_id = serp_to_query.get(s_id, None)
             keyword = query_map.get(q_id, '') if q_id else ''
             if not q_id and first_query is not None:
                 q_id, keyword = first_query, query_map[first_query]
-            rows.append({'Query ID': q_id, 'Keyword': keyword, 'Search Engine': engine_text, 'Search Device': device,
+            rows.append({'Query ID': q_id, 'Keyword': keyword, 'Search Engine': engine_text, 'Wave': wave, 'Search Device': device,
                          'SERP Tracking ID': s_id, 'SERP Page': page, 'Timestamp': created_at})
         return pd.DataFrame(rows).drop_duplicates()
 
@@ -714,40 +714,40 @@ class StudyReport:
 
     def ai_results(self):
         sql = """
-            SELECT ra.id, q.query, ra.engine_text, ra.device, ra.answer, ra.created_at
+            SELECT ra.id, q.query, ra.engine_text, ra.wave, ra.device, ra.answer, ra.created_at
             FROM result_ai ra JOIN query q ON ra.query = q.id
-            WHERE ra.study = :study_id ORDER BY ra.created_at
+            WHERE ra.study = :study_id ORDER BY ra.wave, ra.created_at
         """
-        return pd.DataFrame.from_records(self._rows(sql), columns=['AI Result ID', 'Keyword (Query)', 'Search Engine', 'Search Device',
-                                                                   'Answer Text', 'Timestamp'])
+        return pd.DataFrame.from_records(self._rows(sql), columns=['AI Result ID', 'Keyword (Query)', 'Search Engine', 'Wave',
+                                                                   'Search Device', 'Answer Text', 'Timestamp'])
 
     def chatbot_results(self):
         sql = """
-            SELECT rc.id, q.query, rc.engine_text, rc.answer, rc.created_at
+            SELECT rc.id, q.query, rc.engine_text, rc.wave, rc.answer, rc.created_at
             FROM result_chatbot rc JOIN query q ON rc.query = q.id
             WHERE rc.study = :study_id ORDER BY rc.created_at
         """
-        return pd.DataFrame.from_records(self._rows(sql), columns=['Chatbot Result ID', 'Keyword (Query)', 'Search Engine', 'Answer Text', 'Timestamp'])
+        return pd.DataFrame.from_records(self._rows(sql), columns=['Chatbot Result ID', 'Keyword (Query)', 'Search Engine', 'Wave', 'Answer Text', 'Timestamp'])
 
     def ai_sources(self):
         sql = """
-            SELECT ras.result_ai, ras.engine_text, ras.device, ras.title, ras.description, ras.url, ras.position, ras.main,
+            SELECT ras.result_ai, ras.engine_text, ras.wave, ras.device, ras.title, ras.description, ras.url, ras.position, ras.main,
                    CASE WHEN src.progress = 1 THEN src.created_at END,
                    src.capture_method, src.capture_status, src.device
             FROM result_ai_source ras LEFT JOIN source src ON src.id = ras.source
             WHERE ras.study = :study_id ORDER BY ras.result_ai, ras.position
         """
-        return pd.DataFrame.from_records(self._rows(sql), columns=['AI Result ID', 'Search Engine', 'Search Device', 'Title', 'Description',
+        return pd.DataFrame.from_records(self._rows(sql), columns=['AI Result ID', 'Search Engine', 'Wave', 'Search Device', 'Title', 'Description',
                                                                    'URL', 'Position', 'Main', 'Page Saved At', 'Capture Method',
                                                                    'Capture Status', 'Page Version'])
 
     def image_results(self):
         sql = """
-            SELECT ri.id, q.query, ri.engine_text, ri.title, ri.source_name, ri.position, ri.source_url, ri.image_url, ri.created_at
+            SELECT ri.id, q.query, ri.engine_text, ri.wave, ri.title, ri.source_name, ri.position, ri.source_url, ri.image_url, ri.created_at
             FROM result_image ri LEFT JOIN query q ON ri.query = q.id
-            WHERE ri.study = :study_id ORDER BY ri.query, ri.position, ri.id
+            WHERE ri.study = :study_id ORDER BY ri.query, ri.wave, ri.position, ri.id
         """
-        labels = ['Image Result ID', 'Keyword (Query)', 'Search Engine', 'Title', 'Source Domain', 'Position', 'Source URL', 'Image URL', 'Timestamp']
+        labels = ['Image Result ID', 'Keyword (Query)', 'Search Engine', 'Wave', 'Title', 'Source Domain', 'Position', 'Source URL', 'Image URL', 'Timestamp']
         return pd.DataFrame.from_records(self._rows(sql), columns=labels)
 
     def survey_answers(self):

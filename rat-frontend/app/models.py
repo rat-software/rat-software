@@ -403,6 +403,8 @@ class Result(db.Model):
     engine_text = db.Column(db.String(100), nullable=True)
     # device of the search this comes from: desktop / mobile (extension column "device", engine "... (mobile)")
     device = db.Column(db.String(10), nullable=False, default='desktop', server_default='desktop')
+    # wave of a repeated data collection (study_wave): every collection of the same search queries is a wave
+    wave = db.Column(db.Integer, nullable=False, default=1, server_default='1')
 
     assignment_count = db.Column(db.Integer, default=0, nullable=True)
 
@@ -527,6 +529,8 @@ class Serp(db.Model):
     engine_text = db.Column(db.String(100), nullable=True)
     # device the extension emulated for this page: desktop / mobile (engine "Google (mobile)")
     device = db.Column(db.String(10), nullable=False, default='desktop', server_default='desktop')
+    # wave of a repeated data collection (study_wave): every collection of the same search queries is a wave
+    wave = db.Column(db.Integer, nullable=False, default=1, server_default='1')
 
 
 class Source(db.Model):
@@ -684,6 +688,22 @@ class User(db.Model, UserMixin):
 # AI & CHATBOT RESULT MODELS
 # ==============================================================================
 
+class StudyWave(db.Model):
+    """
+    A wave of a repeated data collection: the same search queries collected again (every week, every day ...)
+    and uploaded into the same study. Results, AI answers and SERPs carry their wave number (column wave); the
+    import recognises results that are already there only within the same wave.
+    """
+    __tablename__ = 'study_wave'
+    __table_args__ = (db.UniqueConstraint('study', 'number', name='uq_study_wave_number'), {'extend_existing': True})
+
+    id = db.Column(db.Integer, primary_key=True)
+    study_id = db.Column('study', db.Integer, db.ForeignKey('study.id', ondelete='CASCADE'), index=True, nullable=False)
+    number = db.Column(db.Integer, nullable=False)
+    created_at = db.Column(db.DateTime)                 # first upload into this wave
+    collected_at = db.Column(db.DateTime, nullable=True)  # start of the collection, if the extension reports it
+
+
 class ResultAi(db.Model):
     __tablename__ = 'result_ai'
     __table_args__ = {'extend_existing': True}
@@ -704,6 +724,8 @@ class ResultAi(db.Model):
     engine_text = db.Column(db.String(100), nullable=True)
     # device of the search this comes from: desktop / mobile (extension column "device", engine "... (mobile)")
     device = db.Column(db.String(10), nullable=False, default='desktop', server_default='desktop')
+    # wave of a repeated data collection (study_wave): every collection of the same search queries is a wave
+    wave = db.Column(db.Integer, nullable=False, default=1, server_default='1')
     answers = db.relationship('Answer', back_populates='result_ai', lazy='select')
 
 
@@ -742,6 +764,8 @@ class ResultAiSource(db.Model):
     source_type = db.Column(db.String(50), nullable=True, default='carousel')
     # device of the search this comes from: desktop / mobile (extension column "device", engine "... (mobile)")
     device = db.Column(db.String(10), nullable=False, default='desktop', server_default='desktop')
+    # wave of a repeated data collection (study_wave): every collection of the same search queries is a wave
+    wave = db.Column(db.Integer, nullable=False, default=1, server_default='1')
     answers = db.relationship('Answer', back_populates='result_ai_source', lazy='select')
 
 
@@ -763,6 +787,8 @@ class ResultChatbot(db.Model):
     answers = db.relationship('Answer', back_populates='result_chatbot', lazy='select')
     result_type_text = db.Column(db.String(50), nullable=True)
     engine_text = db.Column(db.String(100), nullable=True)
+    # wave of a repeated data collection (study_wave): every collection of the same search queries is a wave
+    wave = db.Column(db.Integer, nullable=False, default=1, server_default='1')
     
 class ResultAiSegment(db.Model):
     __tablename__ = 'result_ai_segment'
@@ -798,6 +824,8 @@ class ResultImage(db.Model):
     
     result_type_text = db.Column(db.String(50), default='image')
     engine_text = db.Column(db.String(100))
+    # wave of a repeated data collection (study_wave): every collection of the same search queries is a wave
+    wave = db.Column(db.Integer, nullable=False, default=1, server_default='1')
     
     study_id = db.Column('study', db.Integer, db.ForeignKey('study.id', ondelete='CASCADE'), index=True)
     query_id = db.Column('query', db.Integer, db.ForeignKey('query.id'))

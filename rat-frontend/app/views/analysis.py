@@ -146,7 +146,18 @@ def _get_analysis_data(study_id):
         'query_eval_stats': query_eval_stats,
         'has_classifier_errors': has_classifier_errors,
         'agreement': _agreement_data(study),
+        'waves': _waves_data(study),
     }
+
+
+def _waves_data(study):
+    """Waves of a repeated collection (utils/waves.py): None for a study with one wave."""
+    from ..utils.waves import compare_waves, wave_summary
+    summary = wave_summary(study)
+    if len(summary) < 2:
+        return None
+    numbers = [w['number'] for w in summary]
+    return {'summary': summary, 'comparisons': [compare_waves(study, a, b) for a, b in zip(numbers, numbers[1:])]}
 
 
 def summarize_indicator(view, values):

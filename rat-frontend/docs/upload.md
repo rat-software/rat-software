@@ -18,8 +18,8 @@ Good to know:
 
 - You can upload before you choose a scenario.
 - You can upload more files later. Results that are already in the study are not imported twice. To collect
-  the same search queries again (e.g. every week), upload each collection to a study of its own, see
-  [Repeat a study](copy-archive.md#repeat-a-study).
+  the same search queries again (e.g. every week), upload the new collection into the same study as a new
+  **wave**: the preview asks for it, see [Repeat a study](copy-archive.md#repeat-a-study).
 - RAT saves the page of a result only within 14 days after you uploaded it (your administrator can change the number of days). Later, a web page may no longer show what the search showed. Upload your results soon after you collected them; uploading later to an older study is fine. Results that were too old are counted under the pages that could not be saved on the study page, with a note. While pages are waiting, the study page shows how long saving them takes at the backend's current speed; after a very large upload RAT warns you if not all pages can be saved in time. Then ask your RAT administrators for more backend capacity, or upload the results in smaller parts, one after the other.
 - Besides extension ZIP files, RAT accepts a CSV file. A CSV with only a `url` column is imported as organic results under the search query "Manual Import".
 
@@ -30,6 +30,10 @@ The **Import Preview** shows:
 - how many search queries, organic results, AI Overviews, AI sources, AI segments and images the file(s) contain,
 - example rows from the file,
 - files that could not be read (these are not imported).
+
+In a study that has results already, the preview also asks whether the file is a **new wave** (a new
+collection of the same search queries) or belongs to the current wave (more files of the same collection). If
+most of its results are in the study already, it warns and chooses **New wave**.
 
 If the numbers do not match what you collected, click **Cancel** and check that you chose the right files. If the import message says the file comes from an older extension, consider [updating the extension](extension.md#update-the-extension) before your next collection.
 

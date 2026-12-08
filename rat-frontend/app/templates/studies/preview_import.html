@@ -24,6 +24,29 @@
                         {% else %}Found <strong>{{ row_count }}</strong> rows in {{ 'the uploaded file' if files|length == 1 else files|length ~ ' uploaded files' }}.{% endif %}
                         <div class="small mt-1">Results that are already in the study are not imported twice.</div>
                     </div>
+                    {% if wave_choice %}
+                    {% set wc = wave_choice %}
+                    {% if wc.suggest_new %}
+                    <div class="alert alert-warning" id="newCollectionWarning">
+                        <i class="fa-solid fa-triangle-exclamation me-2"></i>
+                        <strong>This looks like a new collection of the same search queries.</strong>
+                        {{ wc.hits }} of {{ wc.total }} results of the file are already in {{ 'wave ' ~ wc.current if wc.current > 1 else 'this study' }}
+                        (same search query, search engine and rank). Added to {{ 'wave ' ~ wc.current if wc.current > 1 else 'the study' }},
+                        they would be left out. Import them as <strong>wave {{ wc.new }}</strong> to compare the collections.
+                    </div>
+                    {% endif %}
+                    <fieldset class="border rounded p-3 mb-3" id="waveChoice">
+                        <legend class="fs-6 fw-bold w-auto px-1 mb-1">Where do these results belong? {{ help('study.waves') }}</legend>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="wave" id="waveNew" value="{{ wc.new }}" form="confirmImportForm" {% if wc.suggest_new %}checked{% endif %}>
+                            <label class="form-check-label" for="waveNew"><strong>New wave {{ wc.new }}</strong>: a new collection of the same search queries (e.g. one week later)</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="wave" id="waveCurrent" value="{{ wc.current }}" form="confirmImportForm" {% if not wc.suggest_new %}checked{% endif %}>
+                            <label class="form-check-label" for="waveCurrent"><strong>{{ 'Wave ' ~ wc.current if wc.current > 1 else 'The same collection' }}</strong>: more results of the same collection (e.g. further part files)</label>
+                        </div>
+                    </fieldset>
+                    {% endif %}
                     {% if files|length > 1 %}
                     <details class="mb-3 small"><summary>{{ files|length }} files</summary>
                       <ul class="mb-0">{% for stored, name in files %}<li>{{ name }}</li>{% endfor %}</ul>
@@ -116,7 +139,8 @@
       ratLock(form, true);
       for (var i = 0; i < files.length; i++) {
         ratShowProgress(box, 'Importing file ' + (i + 1) + ' of ' + files.length + ': ' + files[i][1] + ' ...', i / files.length);
-        var res = await ratPostOne(form.action, { filename: batch, file: files[i][0] });
+        var chosen = document.querySelector('input[name="wave"]:checked');
+        var res = await ratPostOne(form.action, Object.assign({ filename: batch, file: files[i][0] }, chosen ? { wave: chosen.value } : {}));
         if (res.redirect && !res.ok && !res.message) { ratLock(form, false); window.location.href = res.redirect; return; }
         results.push({ name: files[i][1], ok: !!res.ok, message: res.message || res.error || 'error' });
       }

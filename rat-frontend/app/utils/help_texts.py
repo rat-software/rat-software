@@ -173,6 +173,10 @@ HELP = {
     'llm.max_input': (
         'The page text is cut after this many characters (default 3000). Longer texts cost more and take longer.',
         'classifiers#llm-tasks'),
+    'study.waves': (
+        'A wave is one collection of the search queries. Upload a new collection (e.g. one week later) as a new wave: '
+        'the waves are compared on the analysis page. Further part files of the same collection go into the same wave.',
+        'copy-archive#repeat-a-study'),
     'study.import_preview': (
         'Check the numbers against what you collected: search queries, results, AI answers and images. Files that '
         'could not be read are listed and not imported. Nothing is saved until you confirm.',
@@ -233,6 +237,9 @@ HELP = {
         'participants working on it now.',
         'analysis#overview'),
     'analysis.answers': ('How the participants answered this question.', 'analysis#answers-per-question'),
+    'analysis.waves': ('How the results changed from one wave (collection) to the next: the same, new and dropped '
+                       'web addresses among the top 10, and whether the AI answers and their sources changed.',
+                       'analysis#waves'),
     'analysis.overlap': ('How many identical web addresses appear in the results of several search engines.',
                          'analysis#overlap-between-search-engines'),
     'analysis.classifier': ('Distribution of the scores or labels this classifier gave.', 'analysis#classifier-results'),

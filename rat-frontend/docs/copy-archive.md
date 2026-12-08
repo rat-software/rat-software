@@ -5,7 +5,7 @@ When a study is finished, or you want to run it again, you have three options. T
 | You want to ... | Use |
 |---|---|
 | run the same design again, e.g. a follow-up study or a course | [Copy a study](#copy-a-study) |
-| repeat a data collection, e.g. every week or every day | [Repeat a study](#repeat-a-study) |
+| repeat a data collection, e.g. every week or every day (waves in one study) | [Repeat a study](#repeat-a-study) |
 | stop participation but keep all data | [Archive a study](#archive-a-study) |
 | remove the study and all its data for good | [Delete a study](#delete-a-study) |
 
@@ -37,10 +37,10 @@ The new study has no results yet. Collect results with the browser extension and
 ## Repeat a study
 
 To see how search results, AI answers or web pages change over time, repeat the data collection, e.g.
-every week or every day. Use **one RAT study per wave**.
+every week or every day. Each collection is a **wave**. Upload all waves into **the same study**: RAT keeps
+them apart and compares them.
 
-1. **In RAT:** **Copy Study Design** with **Also copy the ... search queries**, e.g. "Coffee - week 50".
-2. **In the extension:** open the study of the last wave and click **Duplicate** ("Coffee" becomes
+1. **In the extension:** open the study of the last collection and click **Duplicate** ("Coffee" becomes
    "Coffee #2"), or let the extension repeat the study (**Behavior & Unattended Operation → Repeat study**;
    the browser must stay open):
    - **every day at** / **every week on ... at** a fixed time (local time of the computer): best for waves,
@@ -52,13 +52,19 @@ every week or every day. Use **one RAT study per wave**.
    the extension icon and a notification offer **Start now**, **Skip this run** and **Remind me in 15 min**.
    This also happens when the browser was closed at the planned time: you see how late the run is and can
    start it or skip it. **Start automatically** is for a computer used only for data collection; it also
-   asks when a run is later than the minutes you set. Runs open in a window of their own. The methods record
-   of the RAT study names each repeat run with its planned and actual start.
-3. **Upload** each wave to its own study, soon after the collection.
+   asks when a run is later than the minutes you set. Runs open in a window of their own.
+2. **Upload** each collection soon after it ended, into the same RAT study. The import preview asks where the
+   results belong: **New wave** (a new collection of the same search queries) or **the current wave** (more
+   part files of the same collection). If most results of the file are already in the study, RAT says so and
+   chooses **New wave**.
+3. **Compare the waves** on the analysis page, card [Waves](analysis.md#waves), and in the export (column
+   **Wave** in the result sheets).
 
-Why not into the same study: RAT recognises results that are already in a study by search query, search
-engine and rank (AI answers by search query and search engine). The results of a second collection with the
-same search queries are therefore not imported, and the upload says "nothing new".
+How RAT keeps the waves apart: within a wave, results that are already there are not imported twice
+(organic results by search query, search engine and rank, AI answers by search query and search engine).
+Another wave is not looked at, so every collection is imported completely. An AI answer that differs from the
+one already in a wave is not added to it with its sources: such a file is a new collection and belongs into a
+new wave.
 
 **Saved pages per wave.** RAT saves the page of each result after the upload. A page that was saved for an
 earlier upload is not used again, so every wave gets pages of its own time (within one upload, the same page
@@ -69,8 +75,9 @@ is saved only once, e.g. when Google and Bing both found it). The export shows w
 - Check on the study page that the pages of a wave are saved before the next one: with many results per
   day, RAT warns when the backend cannot save all pages in time.
 
-**Compare the waves** with the exports of their studies, e.g. by search query, search engine and URL
-(sheet "Search Results": Keyword, Search Engine, Position, URL, Page Saved At).
+**Assessment and classifiers.** Classifiers work on the results of all waves. Participants assess the results
+of all waves too; to have only one wave assessed, use a study of its own for it (**Copy Study Design** with
+the search queries) and upload that wave there.
 
 ## Archive a study
 

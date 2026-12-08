@@ -85,6 +85,22 @@ Some classifiers add a card of their own with the top domains of the results the
 It has the organic results and the AI sources one below the other. *Share* is the share of the marked
 results; *Of domain* is the share of all results of that domain that are marked (e.g. 2 of 3 pages of a shop).
 
+## Waves
+
+The card **Waves** appears when a study holds several collections of the same search queries (waves, see
+[Repeat a study](copy-archive.md#repeat-a-study)). It lists each wave (when it was collected and uploaded, its
+search queries, organic results, saved pages, AI answers and AI sources) and compares each wave with the one
+before:
+
+- **Top 10 the same**: the share of web addresses among the first 10 organic results that are in both waves
+  (per search query and search engine, then the mean).
+- **New / dropped URLs**: web addresses among the top 10 that appear only in the later or only in the earlier wave.
+- **AI answers changed**: AI answers of the same search query and search engine whose text differs.
+- **AI sources the same**: the share of sources of the AI answer that are in both waves.
+
+Open **Per search query and search engine** for the details. The other cards of the page count all waves
+together; the export has the wave of every result (column **Wave**).
+
 ## Overlap between search engines
 
 The card **Organic Results Overlap between Search Engines** appears if your study has results from at

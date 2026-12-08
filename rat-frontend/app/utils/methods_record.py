@@ -107,6 +107,15 @@ def methods_markdown(study):
             out.append('- Collection with the RAT browser extension'
                        + (f" ({entry.get('uploads', 1)} upload(s))" if len(entries) > 1 else '') + ': '
                        + describe_collection(entry) + '.')
+    from .waves import wave_summary
+    waves = wave_summary(study)
+    if len(waves) > 1:
+        def when(w):
+            t = w['collected_at'] or w['created_at']
+            return f"{t:%Y-%m-%d %H:%M}" + ('' if w['collected_at'] else ' (upload)') if t else 'unknown'
+        out.append(f'- Repeated collection in {len(waves)} waves (the same search queries collected again; column "Wave" '
+                   'in the result sheets): ' + '; '.join(f"wave {w['number']}: {when(w)}, {w['organic']} organic results, "
+                                                       f"{w['ai']} AI answers" for w in waves) + '.')
     if study.live_link_mode:
         out.append('- Live link mode: participants assessed the live web pages (no saved copies).')
     out.append('')
@@ -239,6 +248,8 @@ DESCRIPTIONS = {
     'Scale': 'nominal (categories) or interval (numbers).', 'LLM Task': 'Name of the LLM task.',
     'LLM Field': 'Field of the LLM answer compared.', 'Indicator Parameter': 'Name of the classifier indicator (LLM_<task> for LLM tasks).',
     'Value': 'Value of the classifier or indicator.', 'URL': 'URL of the item.',
+    'Wave': 'Wave of a repeated collection: 1 = the first collection of the search queries, 2 = the next one, ... '
+            '(see the analysis page, card Waves).',
 }
 
 

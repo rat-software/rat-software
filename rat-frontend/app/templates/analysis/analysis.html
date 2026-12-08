@@ -351,6 +351,60 @@
   {% endfor %}
   {% endif %}
 
+  {% if waves %}
+  {# waves of a repeated collection (utils/waves.py): what each wave holds and what changed from one to the next #}
+  {% macro share(x) %}{% if x is none %}–{% else %}{{ (x * 100) | round(0) | int }}%{% endif %}{% endmacro %}
+  <div class="col-12 pb-4 dashboard-widget" data-widget-id="w-waves" data-widget-title="Waves">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="crd-header-title drag-handle">
+            <i class="fa-solid fa-grip-vertical"></i> Waves {{ help('analysis.waves') }}
+        </div>
+        <div class="py-2">
+          <table class="table table-sm table-striped table-borderless mb-3" id="waveSummary">
+            <thead class="table-light"><tr><th>Wave</th><th>Collected</th><th>Uploaded</th><th>Search queries</th>
+              <th>Organic results</th><th>Pages saved</th><th>AI answers</th><th>AI sources</th></tr></thead>
+            <tbody>
+              {% for w in waves.summary %}
+              <tr><td>{{ w.number }}</td>
+                  <td>{{ w.collected_at.strftime('%Y-%m-%d %H:%M') if w.collected_at else '–' }}</td>
+                  <td>{{ w.created_at.strftime('%Y-%m-%d %H:%M') if w.created_at else '–' }}</td>
+                  <td>{{ w.queries }}</td><td>{{ w.organic }}</td><td>{{ w.pages_saved }}</td><td>{{ w.ai }}</td><td>{{ w.ai_sources }}</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% for c in waves.comparisons %}
+          <div class="border-top pt-3 mt-2 wave-comparison">
+            <div class="fw-bold small mb-2">Wave {{ c.before }} → wave {{ c.after }}</div>
+            <div class="row g-2 mb-2 small">
+              <div class="col-6 col-md-3"><div class="border rounded p-2"><div class="text-muted">Top 10 the same</div><div class="fs-5 fw-bold">{{ share(c.organic_overlap) }}</div></div></div>
+              <div class="col-6 col-md-3"><div class="border rounded p-2"><div class="text-muted">New / dropped URLs</div><div class="fs-5 fw-bold">{{ c.new_urls }} / {{ c.dropped_urls }}</div></div></div>
+              <div class="col-6 col-md-3"><div class="border rounded p-2"><div class="text-muted">AI answers changed</div><div class="fs-5 fw-bold">{{ c.ai_changed }} of {{ c.ai_compared }}</div></div></div>
+              <div class="col-6 col-md-3"><div class="border rounded p-2"><div class="text-muted">AI sources the same</div><div class="fs-5 fw-bold">{{ share(c.source_overlap) }}</div></div></div>
+            </div>
+            <details class="small"><summary>Per search query and search engine ({{ c.pairs | length }})</summary>
+              <table class="table table-sm table-striped table-borderless rat-datatable mt-2">
+                <thead class="table-light"><tr><th>Search query</th><th>Search engine</th><th>Top 10 the same</th><th>New</th><th>Dropped</th><th>AI answer</th><th>AI sources the same</th></tr></thead>
+                <tbody>
+                  {% for p in c.pairs %}
+                  <tr><td>{{ p.query }}</td><td>{{ p.engine }}</td>
+                      <td data-sort="{{ p.organic_overlap if p.organic_overlap is not none else -1 }}">{{ share(p.organic_overlap) }}</td>
+                      <td>{{ p.new }}</td><td>{{ p.dropped }}</td>
+                      <td>{% if p.ai_changed is none %}–{% elif p.ai_changed %}changed{% else %}the same{% endif %}</td>
+                      <td>{{ share(p.source_overlap) }}</td></tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </details>
+          </div>
+          {% endfor %}
+          <p class="small text-muted mb-0 mt-2">"Top 10 the same": share of the web addresses among the first 10 organic results found in both waves (Jaccard). The other cards on this page count all waves together.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
   {% if overlap_list %}
   <div class="col-12 pb-4 dashboard-widget" data-widget-id="w-overlap" data-widget-title="Organic Results Overlap">
     <div class="card h-100">

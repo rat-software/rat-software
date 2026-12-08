@@ -253,9 +253,16 @@ def web_address(value):
     return url if '.' in host else ""
 
 
-def process_upload_file(study_id, filepath):
+def process_upload_file(study_id, filepath, wave=None):
+    """
+    Imports one results file into a study, into wave ``wave`` (default: the current wave, see utils/waves.py).
+    What is already in that wave is not imported twice (organic results by search query, engine and rank,
+    AI answers by search query and engine, ...); other waves are not looked at.
+    """
     study = Study.query.get(study_id)
     if not study: return False, "Study not found"
+    from ..utils.waves import current_wave, ensure_wave
+    wave_no = int(wave) if wave else current_wave(study)
 
     try:
         is_zip = filepath.lower().endswith('.zip')
@@ -293,6 +300,8 @@ def process_upload_file(study_id, filepath):
         query_cache = {}  
         serp_cache = {}   
         ai_parent_cache = {} 
+        ai_conflicts = 0     # AI answers that differ from the one already in this wave (with their sources): not imported
+        ensure_wave(study, wave_no)
 
         results_added = 0
         chatbot_added = 0
@@ -364,9 +373,9 @@ def process_upload_file(study_id, filepath):
                         has_content = True
 
                 if has_content:
-                    serp = db.session.query(Serp).filter_by(study_id=study.id, query_id=query_id, page=page_num, engine_text=engine_str).first()
+                    serp = db.session.query(Serp).filter_by(study_id=study.id, query_id=query_id, page=page_num, engine_text=engine_str, wave=wave_no).first()
                     if not serp:
-                        serp = Serp(study_id=study.id, query_id=query_id, page=page_num, created_at=datetime.now(), progress=0, engine_text=engine_str, result_type_text="serp")
+                        serp = Serp(study_id=study.id, query_id=query_id, page=page_num, created_at=datetime.now(), progress=0, engine_text=engine_str, result_type_text="serp", wave=wave_no)
                         db.session.add(serp)
                         db.session.flush()
                     # extension 2.5+: column "device" (desktop / mobile) of the collected page
@@ -402,10 +411,10 @@ def process_upload_file(study_id, filepath):
                 snippet = row['snippet'] if pd.notna(row['snippet']) else ""
                 rank = int(row['rank']) if pd.notna(row['rank']) else 0
                 if url:
-                    existing_res = db.session.query(Result).filter_by(study_id=study.id, query_id=query_id, position=rank, engine_text=engine_str).first()
+                    existing_res = db.session.query(Result).filter_by(study_id=study.id, query_id=query_id, position=rank, engine_text=engine_str, wave=wave_no).first()
                     if not existing_res:
                         norm_url = normalize_url(url)
-                        new_res = Result(study_id=study.id, query_id=query_id, serp_id=serp_id, url=url, normalized_url=norm_url, title=title, description=snippet, position=rank, created_at=datetime.now(), imported=True, result_type_text=res_type, engine_text=engine_str, device=row_device)
+                        new_res = Result(study_id=study.id, query_id=query_id, serp_id=serp_id, url=url, normalized_url=norm_url, title=title, description=snippet, position=rank, created_at=datetime.now(), imported=True, result_type_text=res_type, engine_text=engine_str, device=row_device, wave=wave_no)
                         db.session.add(new_res)
                         db.session.flush()
                         db.session.add(ResultSource(result_id=new_res.id, progress=0, counter=0))
@@ -415,17 +424,22 @@ def process_upload_file(study_id, filepath):
                 ai_text = row['ai_full_text'] if pd.notna(row['ai_full_text']) else ""
                 if not ai_text and pd.notna(row.get('snippet')): ai_text = row['snippet']
                 if ai_text:
-                    existing_ai = db.session.query(ResultAi).filter_by(study_id=study.id, query_id=query_id, engine_text=engine_str).first()
+                    existing_ai = db.session.query(ResultAi).filter_by(study_id=study.id, query_id=query_id, engine_text=engine_str, wave=wave_no).first()
                     if not existing_ai:
                         # the extension's text keeps its layout; own texts may use Markdown
                         formatted_html = format_ai_text_to_html(ai_text) if is_zip else own_text_html(ai_text)
-                        new_ai = ResultAi(study_id=study.id, query_id=query_id, answer=ai_text, answer_html=formatted_html, created_at=datetime.now(), result_type_text=res_type, engine_text=engine_str, device=row_device)
+                        new_ai = ResultAi(study_id=study.id, query_id=query_id, answer=ai_text, answer_html=formatted_html, created_at=datetime.now(), result_type_text=res_type, engine_text=engine_str, device=row_device, wave=wave_no)
                         db.session.add(new_ai)
                         db.session.flush()
                         ai_parent_cache[f"{query_id}_{engine_str}"] = new_ai.id
                         ai_added += 1
+                    elif ' '.join(str(existing_ai.answer or '').split()) == ' '.join(str(ai_text).split()):
+                        ai_parent_cache[f"{query_id}_{engine_str}"] = existing_ai.id      # the same answer again
                     else:
-                        ai_parent_cache[f"{query_id}_{engine_str}"] = existing_ai.id
+                        # another answer than the one in this wave (another collection): its sources and segments
+                        # must not be added to the answer that is there (before, the waves got mixed)
+                        ai_parent_cache[f"{query_id}_{engine_str}"] = None
+                        ai_conflicts += 1
 
             elif 'ai' in res_type and 'source' in res_type:
                 url = web_address(row['url'])
@@ -440,7 +454,7 @@ def process_upload_file(study_id, filepath):
                             study_id=study.id, query_id=query_id, result_ai_id=parent_ai_id, 
                             url=url, title=title, main=main_domain, created_at=datetime.now(), 
                             progress=0, counter=0, result_type_text=res_type, engine_text=engine_str,
-                            source_type=source_type_val, device=row_device
+                            source_type=source_type_val, device=row_device, wave=wave_no
                         )
                         db.session.add(new_ai_source)
                         db.session.flush() 
@@ -491,27 +505,27 @@ def process_upload_file(study_id, filepath):
                 
                 if img_url:
                     existing_img = db.session.query(ResultImage).filter_by(
-                        study_id=study.id, query_id=query_id, image_url=img_url, engine_text=engine_str
+                        study_id=study.id, query_id=query_id, image_url=img_url, engine_text=engine_str, wave=wave_no
                     ).first()
                     if not existing_img:
                         new_img = ResultImage(
                             study_id=study.id, query_id=query_id, source_url=src_url,
                             image_url=img_url, title=title, source_name=snippet,
                             position=rank, created_at=datetime.now(),
-                            result_type_text=res_type, engine_text=engine_str
+                            result_type_text=res_type, engine_text=engine_str, wave=wave_no
                         )
                         db.session.add(new_img)
                         db.session.flush()
                         images_added += 1
 
         for (query_id, engine_str, query_text), turns in dialogues.items():
-            if db.session.query(ResultChatbot.id).filter_by(study_id=study.id, query_id=query_id, engine_text=engine_str).first():
+            if db.session.query(ResultChatbot.id).filter_by(study_id=study.id, query_id=query_id, engine_text=engine_str, wave=wave_no).first():
                 continue
             turns.sort(key=lambda t: t[0])
             plain = '\n\n'.join((f'> {p}\n\n' if p else '') + a for _, p, a in turns)
             db.session.add(ResultChatbot(study_id=study.id, query_id=query_id, answer=plain,
                                          answer_html=dialogue_html(turns, query_text), created_at=datetime.now(),
-                                         result_type_text='chatbot', engine_text=engine_str))
+                                         result_type_text='chatbot', engine_text=engine_str, wave=wave_no))
             chatbot_added += 1
 
         db.session.commit()
@@ -519,14 +533,22 @@ def process_upload_file(study_id, filepath):
         if zip_ref:
             from ..utils.extension import collection_of_upload, outdated_hint, remember_collection, version_of_upload
             hint = outdated_hint(version_of_upload(zip_ref))
-            remember_collection(study, collection_of_upload(zip_ref))
+            collection = collection_of_upload(zip_ref)
+            remember_collection(study, collection)
+            from ..utils.waves import collected_at_of
+            ensure_wave(study, wave_no, collected_at_of(collection))
             db.session.commit()
             zip_ref.close()
         parts = [(results_added, 'organic results'), (ai_added, 'AI Overviews'), (chatbot_added, 'chatbot answers'),
                  (ai_sources_added, 'AI sources'),
                  (segments_added, 'AI segments'), (images_added, 'images')]
         added = ', '.join(f'{n} {label}' for n, label in parts if n)
-        message = f"Import complete: {added} imported." if added else "Import complete: nothing new (these results were already in the study)."
+        in_wave = f" into wave {wave_no}" if wave_no > 1 else ""
+        message = (f"Import complete: {added} imported{in_wave}." if added
+                   else f"Import complete: nothing new (these results were already in {'wave ' + str(wave_no) if wave_no > 1 else 'the study'}).")
+        if ai_conflicts:
+            message += (f" {ai_conflicts} AI answer(s) differ from those already in {'wave ' + str(wave_no) if wave_no > 1 else 'the study'} "
+                        f"and were left out with their sources: a new collection of the same search queries belongs into a new wave.")
         return True, message + (' ' + hint if hint else '')
     except Exception as e:
         db.session.rollback()
@@ -808,12 +830,22 @@ def preview_study_upload(id, batch):
             if isinstance(v, float):
                 row[k] = '' if v != v else (int(v) if v.is_integer() else v)
 
+    # waves: a file whose results are mostly in the current wave already is a new collection of the same queries
+    from ..utils.waves import NEW_WAVE_OVERLAP, current_wave, file_overlap, has_results
+    wave_choice = None
+    if has_results(study):
+        current = current_wave(study)
+        is_zip = any(n.lower().endswith('.zip') for n in stored)
+        hits, total = file_overlap(study, df, is_zip, current)
+        wave_choice = {'current': current, 'new': current + 1, 'hits': hits, 'total': total,
+                       'suggest_new': bool(total) and hits / total >= NEW_WAVE_OVERLAP}
+
     confirm_form = ConfirmUploadForm()
     confirm_form.filename.data = batch
     return render_template('studies/preview_import.html', study=study, preview_rows=preview_rows,
                            columns=df.columns.tolist(), row_count=len(df), confirm_form=confirm_form,
                            files=[(n, _original_name(n)) for n in stored], unreadable=unreadable, batch=batch,
-                           summary=summary)
+                           summary=summary, wave_choice=wave_choice)
 
 
 def _import_summary(results):
@@ -840,9 +872,16 @@ def confirm_study_upload(id):
         return redirect(url_for('study', id=id))
     import shutil
 
+    from ..utils.waves import current_wave
+    try:
+        wave = int(request.form.get('wave') or 0)
+    except ValueError:
+        wave = 0
+    wave = wave if 1 <= wave <= current_wave(study) + 1 else None      # the current wave or a new one
+
     def import_file(stored):
         path = os.path.join(_batch_dir(batch), stored)
-        success, message = process_upload_file(id, path)
+        success, message = process_upload_file(id, path, wave) if wave else process_upload_file(id, path)
         try:
             os.remove(path)
         except OSError:
