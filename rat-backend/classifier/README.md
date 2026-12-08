@@ -54,6 +54,10 @@ The Classifier interacts with several key tables to perform its duties:
 
 RAT uses dynamic importing to execute your code. The easiest way to build a new classifier is to use the provided template files.
 
+> **Step-by-step guide:** [CLASSIFIER_GUIDE.md](CLASSIFIER_GUIDE.md) explains how a classifier gets into RAT,
+> every field of `classifier.json` (including the `dashboard` block for the analysis dashboard), what
+> registering writes to the database, and the error messages. This section covers the code.
+
 **In short**, for a classifier called `my_analyzer`:
 
 1. Copy `classifiers/classifier_template/` to `classifiers/my_analyzer/`, rename `classifier_template.py`
@@ -174,39 +178,10 @@ and `AI Sources`. Text rules can also work on `AI` and `Chatbot` (`result["answe
 An empty list is only right for a classifier that chooses its data itself (`universal_llm`: per LLM task).
 
 #### How the dashboard shows the values: `"dashboard"`
-Without this block the analysis dashboard guesses from the values. With it, you say what the value means:
-
-```json
-"dashboard": {
-  "result": {
-    "kind": "count",
-    "label": "Affiliate links per page",
-    "yes_no": {"yes": "with affiliate links", "no": "without affiliate links"},
-    "groups": [[0, 0], [1, 1], [2, 5], [6, 20], [21, null]]
-  },
-  "indicators": [
-    {"key": "affiliate_links_per_network", "kind": "counter", "label": "Affiliate networks",
-     "strip_prefix": "aff_link_", "top": 10}
-  ]
-}
-```
-
-| `kind` of `result` | For | The dashboard shows |
-|---|---|---|
-| `score` | a value on a fixed scale; `min` / `max` (default 0 / 100), `bins` (default 5) | groups of equal width, the same in table and chart; with up to 10 items also the values themselves |
-| `count` | a number of things per page (0, 1, 2, ...); `groups` (default 0 / 1 / 2-5 / 6-20 / 21 or more) | how many items have at least one (`yes_no` names both sides), and the groups |
-| `number` | any other number; `groups` is required | the groups |
-| `boolean` | true / false (also 1 / 0, yes / no); optional `yes_no` | yes and no |
-| `categories` | fixed levels or text; optional `values` (order; levels that never occur are shown with 0) and `labels` (`{"PRO": "In favour"}`) | one row per level |
-
-`indicators` lists indicators that get a view of their own on the dashboard; `key` is the name your
-`get_indicators()` uses. They can have the kinds `number`, `boolean` and `categories` as above, or
-`counter`: an object of names and counts per item (`{"aff_link_amazon": 3}`), shown as the items that have
-each name and the total count (`strip_prefix` is removed from the names, `top` rows are shown, default 10).
-Indicators that are not listed stay out of the dashboard (they are still in the export).
-
-`in process`, errors and `excluded` are never counted as values: the dashboard shows them in a status line,
-and shares are shares of the classified items. `flask classifier-register --dry-run` checks the block.
+The optional `dashboard` block says what the value means (`score`, `count`, `number`, `boolean`,
+`categories`), which indicators get a view of their own on the analysis dashboard, and whether there is a
+card with the top domains of matching results (e.g. pages with affiliate links). Without it the dashboard
+guesses from the values. All fields, rules and examples: [CLASSIFIER_GUIDE.md, section 4](CLASSIFIER_GUIDE.md#4-dashboard-how-the-analysis-dashboard-shows-the-values).
 
 ### 3.7. Registering it: `flask classifier-register`
 Run the command from the `rat-frontend` folder, with the frontend's database connection (`.env`):
@@ -217,8 +192,9 @@ flask --app app classifier-register --all                   # every folder with 
 flask --app app classifier-register --all --dry-run         # only show what would change
 ```
 
-* A missing classifier is added; the database picks its id. The texts, `display` and the result types
-  are brought in line with `classifier.json`. Running it again changes nothing that is already right.
+* A missing classifier is added; the database picks its id. The texts, `display`, the `dashboard` block
+  and the result types are brought in line with `classifier.json` (all of it is stored in the database;
+  the frontend reads it from there). Running it again changes nothing that is already right.
 * A result type that is linked in the database but not listed in `classifier.json` is only reported;
   `--prune` removes it.
 * A typo in `result_types` stops with a message that lists the valid names, instead of silently linking

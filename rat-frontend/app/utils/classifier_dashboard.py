@@ -1,5 +1,6 @@
 """
 How the analysis dashboard shows a classifier: the optional "dashboard" block of its classifier.json.
+Guide for people adding classifiers: rat-backend/classifier/CLASSIFIER_GUIDE.md, section 4.
 
 The block says what the values mean, so the dashboard does not have to guess from the number of distinct values:
 
