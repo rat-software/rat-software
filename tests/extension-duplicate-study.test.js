@@ -89,7 +89,8 @@ describe('studyFormValues', () => {
         // repeat settings incl. the kind and time (extension 2.9.0); older studies: every X hours
         expect(v.options).toEqual({ behavior: { humanPacing: true, shuffle: true, breakEvery: 25 },
                                     maxCaptchaRounds: 4, repeatEveryHours: 24, repeatTimes: 3,
-                                    repeatMode: 'interval', repeatAt: '09:00', repeatWeekday: 1, webhookUrl: '' });
+                                    repeatMode: 'interval', repeatAt: '09:00', repeatWeekday: 1,
+                                    repeatStart: 'ask', repeatAskIfLateMin: 30, webhookUrl: '' });
     });
 
     test('never results, progress, proxies or the webhook', () => {

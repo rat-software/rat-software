@@ -114,7 +114,7 @@ SOCKS proxies with credentials are not supported by Chrome and are rejected when
 | Break every N tasks | A longer pause of min–max seconds every N tasks. |
 | Max captcha rounds | After this many captcha rounds the study stays paused. |
 | Webhook | URL (http/https) that receives a small JSON POST (`event`, `text`) on `finished`, `captcha` (IP switched / waiting) and `attention` (manual action needed). |
-| Repeat | Re-run the whole study N more times (each run is a new study, "(run 2)"): every X hours after a run ended, or every day / every week at a fixed time (local time of this computer). |
+| Repeat | Re-run the whole study N more times (each run is a new study, "(run 2)"): every X hours after a run ended, or every day / every week at a fixed time (local time of this computer). "Ask me first" (default): a due run waits for *Start now* / *Skip this run* / *Remind me in 15 min* (banner, icon badge, notification); "Start automatically" asks too when the run is later than the set minutes. Runs open in a window of their own; the export records planned and actual start. |
 | Request budget / cooldown | Maximum requests per IP before rotating, minutes an IP rests after a captcha. |
 
 #### 3. Managing Captchas

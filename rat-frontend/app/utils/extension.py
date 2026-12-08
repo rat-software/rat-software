@@ -105,9 +105,31 @@ def _num(value):
     return f"{value:g}" if isinstance(value, (int, float)) else str(value)
 
 
+def _describe_run(run):
+    """A repeat run of the extension (extension 2.10.0, collection "run"): number, planned and actual start (UTC)."""
+    from datetime import datetime
+
+    def parse(value):
+        try:
+            return datetime.fromisoformat(str(value).replace('Z', '+00:00'))
+        except (TypeError, ValueError):
+            return None
+    planned, started = parse(run.get('planned_start')), parse(run.get('started_at'))
+    text = f"repeat run {run.get('number')}"
+    if started:
+        text += f", started {started:%Y-%m-%d %H:%M} UTC"
+        if planned:
+            late = int((started - planned).total_seconds() // 60)
+            text += f" (planned {planned:%H:%M} UTC" + (f", {late} min late" if late >= 1 else '') + ')'
+        text += ' by the researcher' if run.get('started_by') == 'user' else ' by the schedule'
+    return text
+
+
 def describe_collection(entry):
     """One sentence for the methods record."""
     parts = []
+    if isinstance(entry.get('run'), dict):
+        parts.append(_describe_run(entry['run']))
     d = _pauses_in_seconds(entry.get('delays_seconds')) or {}      # also settings saved before the fix
     if d.get('min') is not None:
         parts.append(f"pauses of {_num(d.get('min'))}-{_num(d.get('max'))} s between result pages")

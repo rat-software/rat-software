@@ -47,6 +47,13 @@ every week or every day. Use **one RAT study per wave**.
      because search results can depend on the time of day. If a run is still busy at that time, the next
      run starts at the same time the next day (week).
    - **every X hours**: counted from the end of the previous run, so the start moves with the length of a run.
+
+   By default the extension **asks before each run**: when a run is due, the start page of the side panel,
+   the extension icon and a notification offer **Start now**, **Skip this run** and **Remind me in 15 min**.
+   This also happens when the browser was closed at the planned time: you see how late the run is and can
+   start it or skip it. **Start automatically** is for a computer used only for data collection; it also
+   asks when a run is later than the minutes you set. Runs open in a window of their own. The methods record
+   of the RAT study names each repeat run with its planned and actual start.
 3. **Upload** each wave to its own study, soon after the collection.
 
 Why not into the same study: RAT recognises results that are already in a study by search query, search

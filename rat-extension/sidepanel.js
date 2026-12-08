@@ -124,7 +124,16 @@ function behaviorPanelHtml(p) {
         <input type="number" id="${p}RepeatTimes" min="0" value="0" style="flex:1" placeholder="times">
         <span style="flex:2; align-self:center; font-size:11px;">more runs</span>
     </div>
-    <div class="hint">0 more runs = run once. The first run starts when you start the study; times are this computer's local time.</div>`;
+    <select id="${p}RepeatStart" title="Ask me first: when a run is due, the side panel, the extension icon and a notification ask you to start it, skip it or remind you later (also when you open the browser after the planned time). Start automatically: for a computer used only for data collection.">
+        <option value="ask">Before each run: ask me first</option>
+        <option value="auto">Before each run: start automatically</option>
+    </select>
+    <div class="row" id="${p}RepeatLateRow">
+        <span style="flex:2; align-self:center; font-size:11px;">but ask if it is more than</span>
+        <input type="number" id="${p}RepeatLateMin" min="0" value="30" style="flex:1">
+        <span style="flex:1; align-self:center; font-size:11px;">min late</span>
+    </div>
+    <div class="hint">0 more runs = run once. Local time of this computer. Runs open in a window of their own.</div>`;
 }
 
 function mountPanels() {
@@ -140,6 +149,7 @@ function mountPanels() {
         });
         document.getElementById(p + 'ProxyTestBtn').addEventListener('click', () => runProxyTest(p));
         document.getElementById(p + 'RepeatMode').addEventListener('change', () => showRepeatFields(p));
+        document.getElementById(p + 'RepeatStart').addEventListener('change', () => showRepeatFields(p));
         showRepeatFields(p);
     });
 }
@@ -175,7 +185,9 @@ function readBehaviorOpts(p) {
         repeatTimes: num('RepeatTimes', 0),
         repeatMode: document.getElementById(p + 'RepeatMode').value,
         repeatAt: document.getElementById(p + 'RepeatAt').value || "09:00",
-        repeatWeekday: num('RepeatWeekday', 1)
+        repeatWeekday: num('RepeatWeekday', 1),
+        repeatStart: document.getElementById(p + 'RepeatStart').value,
+        repeatAskIfLateMin: num('RepeatLateMin', 30)
     };
 }
 
@@ -185,6 +197,7 @@ function showRepeatFields(p) {
     document.getElementById(p + 'RepeatHours').style.display = mode === 'interval' ? '' : 'none';
     document.getElementById(p + 'RepeatWeekday').style.display = mode === 'weekly' ? '' : 'none';
     document.getElementById(p + 'RepeatAt').style.display = mode === 'interval' ? 'none' : '';
+    document.getElementById(p + 'RepeatLateRow').style.display = document.getElementById(p + 'RepeatStart').value === 'auto' ? '' : 'none';
 }
 
 function fillProxyOpts(p, st) {
@@ -215,6 +228,9 @@ function fillBehaviorOpts(p, st) {
     document.getElementById(p + 'RepeatMode').value = ['daily', 'weekly'].includes(st.repeatMode) ? st.repeatMode : 'interval';
     document.getElementById(p + 'RepeatAt').value = st.repeatAt || '09:00';
     document.getElementById(p + 'RepeatWeekday').value = String(st.repeatWeekday !== undefined ? st.repeatWeekday : 1);
+    // a new study asks first; a study of an older version without the setting started runs by itself
+    document.getElementById(p + 'RepeatStart').value = st.repeatStart === 'auto' || (st.repeatStart === undefined && st.repeatTimes > 0) ? 'auto' : 'ask';
+    document.getElementById(p + 'RepeatLateMin').value = st.repeatAskIfLateMin !== undefined ? st.repeatAskIfLateMin : 30;
     showRepeatFields(p);
 }
 
@@ -558,6 +574,8 @@ function studyFormValues(session) {
             repeatMode: st.repeatMode || 'interval',
             repeatAt: st.repeatAt || '09:00',
             repeatWeekday: st.repeatWeekday !== undefined ? st.repeatWeekday : 1,
+            repeatStart: st.repeatStart === 'auto' ? 'auto' : 'ask',
+            repeatAskIfLateMin: st.repeatAskIfLateMin !== undefined ? st.repeatAskIfLateMin : 30,
             webhookUrl: ""
         }
     };
@@ -699,7 +717,14 @@ function collectionSettings(session) {
         switch_proxy_after_captcha: !!(st.useProxies && st.rotateOnCaptcha),
         switch_proxy_after_requests: st.useProxies ? (st.proxyBudget || 0) : 0,
         captchas: m.captchas || 0,
-        proxy_switches: m.rotations || 0
+        proxy_switches: m.rotations || 0,
+        // repeat runs: planned and actual start (null for a first run)
+        run: session.runInfo ? {
+            number: session.runInfo.number,
+            planned_start: session.runInfo.plannedStart ? new Date(session.runInfo.plannedStart).toISOString() : null,
+            started_at: session.runInfo.startedAt ? new Date(session.runInfo.startedAt).toISOString() : null,
+            started_by: session.runInfo.startedBy === 'user' ? 'user' : 'schedule'
+        } : null
     };
 }
 
@@ -1896,6 +1921,7 @@ function renderList(sessions) {
     updateStorageInfo();
     const div = document.getElementById('sessionList');
     div.innerHTML = sessions.length ? "" : "<div style='color:#666;text-align:center;padding:10px;line-height:1.5'>No studies yet.<br><small>Click <b>+ New Study</b>, enter your search queries and choose the search engines. When it is finished, export the results and upload the file to your study in RAT.</small></div>";
+    renderRepeatBanners(sessions);
     sessions.forEach(s => {
         const el = document.createElement('div');
         el.className = "session-card" + (s.status === "RUNNING" ? " session-running" : (s.status === "PAUSED_CAPTCHA" ? " session-paused-captcha" : (s.status === "QUEUED" ? " session-queued" : "")));
@@ -1904,6 +1930,40 @@ function renderList(sessions) {
         div.appendChild(el);
     });
     if (typeof maybeStartTour === 'function') maybeStartTour(sessions);   // help.js: first start only
+}
+
+/**
+ * Repeat runs waiting for the researcher (setting "ask me first", or too late to start by themselves): one banner
+ * per study above the list, with Start now / Skip this run / Remind me in 15 min.
+ */
+function renderRepeatBanners(sessions) {
+    const box = document.getElementById('repeatDueList');
+    if (!box) return;
+    box.innerHTML = "";
+    const now = Date.now();
+    sessions.filter(s => s.repeatDue && !(s.repeatDue.remindAt && s.repeatDue.remindAt > now)).forEach(s => {
+        const d = s.repeatDue;
+        const el = document.createElement('div');
+        el.className = 'repeat-due';
+        el.innerHTML = `<div>⏰ ${esc(ratRepeatDueText(s.name, d.run, d.of, d.plannedAt, now))}</div>
+            <div class="row" style="margin-top:6px">
+              <button class="btn-success btn-sm" data-act="REPEAT_START">Start now</button>
+              <button class="btn-secondary btn-sm" data-act="REPEAT_SKIP">Skip this run</button>
+              <button class="btn-secondary btn-sm" data-act="REPEAT_REMIND">Remind me in 15 min</button>
+            </div>`;
+        el.querySelectorAll('button').forEach(b => b.onclick = () => {
+            el.querySelectorAll('button').forEach(x => x.disabled = true);
+            chrome.runtime.sendMessage({ action: b.dataset.act, payload: { sessionId: s.id } }, (res) => {
+                if (b.dataset.act === 'REPEAT_SKIP' && res && res.skipped) {
+                    alert(res.nextRunAt ? `Run ${d.run} skipped. The next run stays planned for ` +
+                        new Date(res.nextRunAt).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + '.'
+                        : `Run ${d.run} skipped. There are no more runs.`);
+                }
+                chrome.runtime.sendMessage({ action: "GET_SESSIONS" });
+            });
+        });
+        box.appendChild(el);
+    });
 }
 
 function openSession(id) { 

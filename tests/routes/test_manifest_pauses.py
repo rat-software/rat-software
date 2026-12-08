@@ -33,3 +33,15 @@ def test_methods_record_says_seconds():
     # settings saved before the fix
     assert 'pauses of 5-15 s between result pages' in describe_collection({'delays_seconds': {'min': 5000, 'max': 15000}})
     assert 'pauses of 2.5-10 s' in describe_collection({'delays_seconds': {'min': 2.5, 'max': 10}})
+
+
+def test_repeat_runs_say_when_they_started():
+    """Extension 2.10.0: planned and actual start of a repeat run, and who started it, in the methods record."""
+    from app.utils.extension import describe_collection
+    run = {'number': 3, 'planned_start': '2026-12-09T08:00:00.000Z', 'started_at': '2026-12-09T09:05:00.000Z',
+           'started_by': 'user'}
+    text = describe_collection({'run': run})
+    assert text.startswith('repeat run 3, started 2026-12-09 09:05 UTC (planned 08:00 UTC, 65 min late) by the researcher')
+    on_time = describe_collection({'run': dict(run, started_at='2026-12-09T08:00:20.000Z', started_by='schedule')})
+    assert 'started 2026-12-09 08:00 UTC (planned 08:00 UTC) by the schedule' in on_time
+    assert 'repeat run' not in describe_collection({'run': None})

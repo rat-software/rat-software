@@ -319,3 +319,27 @@ function ratTimestamp(date) {
     const p = n => String(n).padStart(2, "0");
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
 }
+
+/** A delay in words for messages: "less than a minute", "12 min", "1 h 5 min", "2 days 3 h". */
+function ratFormatLateness(ms) {
+    const min = Math.floor(Math.max(0, ms) / 60000);
+    if (min < 1) return "less than a minute";
+    if (min < 60) return `${min} min`;
+    const h = Math.floor(min / 60), rest = min % 60;
+    if (h < 24) return rest ? `${h} h ${rest} min` : `${h} h`;
+    const d = Math.floor(h / 24), hh = h % 24;
+    return `${d} day${d > 1 ? "s" : ""}${hh ? ` ${hh} h` : ""}`;
+}
+
+/**
+ * The text of a due repeat run (side panel banner, Chrome notification, webhook), e.g.
+ * 'Coffee: run 3 of 7 was planned for 09:00 (1 h 5 min ago).' The date is added when it is not today.
+ */
+function ratRepeatDueText(name, run, of, plannedAt, now) {
+    const planned = new Date(plannedAt), today = new Date(now);
+    const sameDay = planned.toDateString() === today.toDateString();
+    const p = n => String(n).padStart(2, "0");
+    const when = `${sameDay ? "" : planned.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }) + ", "}` +
+        `${p(planned.getHours())}:${p(planned.getMinutes())}`;
+    return `${name}: run ${run} of ${of} was planned for ${when} (${ratFormatLateness(now - plannedAt)} ago).`;
+}

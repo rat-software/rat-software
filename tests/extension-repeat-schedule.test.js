@@ -12,7 +12,7 @@ const sp = fs.readFileSync(path.resolve(__dirname, '../rat-extension/sidepanel.j
 function grab(src, name) {
     const start = src.indexOf(`function ${name}(`);
     if (start < 0) throw new Error(`function ${name} not found`);
-    let depth = 0, i = src.indexOf('{', start);
+    let depth = 0, i = src.indexOf(') {', start) + 2;            // after the parameters (they may contain "{}")
     for (; i < src.length; i++) { if (src[i] === '{') depth++; else if (src[i] === '}' && --depth === 0) break; }
     return src.slice(start, i + 1);
 }

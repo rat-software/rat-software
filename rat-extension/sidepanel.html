@@ -459,6 +459,8 @@
   .storage-info.storage-warn { color: #8a5300; background: #fff3cd; border: 1px solid #ffe08a; border-radius: 4px; padding: 6px; }
   .part-mb-row { margin-top: 6px; font-size: 11px; color: #666; }
   .part-mb-row input { width: 64px; padding: 2px 4px; font-size: 11px; display: inline-block; }
+  .repeat-due { background:#fff4e6; border:1px solid #ffc078; border-radius:6px; padding:8px 10px; margin-bottom:10px; font-size:12px; line-height:1.4; }
+  .repeat-due .row button { flex:1; margin:0; font-size:11px; padding:4px 6px; }
 </style>
 </head>
 
@@ -493,6 +495,7 @@
 
 
     <div style="margin-top:15px; font-size:12px; font-weight:bold; color:#666; margin-bottom:5px">Your studies</div>
+    <div id="repeatDueList"></div>
     <div id="sessionList"></div>
     <div id="storageInfo" class="storage-info"></div>
     
@@ -1126,7 +1129,12 @@
           <i>Test proxies</i> shows whether they work.</li>
         <li><b>Behavior &amp; Unattended Operation</b>: human-like pacing and mouse movement, breaks, a webhook that
           reports when the study is finished or needs you, and repeating a study: every X hours after a run ended, or
-          every day / every week at a fixed time (better for comparing waves: results depend on the time of day too).</li>
+          every day / every week at a fixed time (better for comparing waves: results depend on the time of day too).
+          By default the extension <b>asks you first</b>: when a run is due, a banner on the start page, a number on
+          the extension icon and a notification offer <b>Start now</b>, <b>Skip this run</b> and <b>Remind me in 15 min</b>,
+          also when you open the browser after the planned time. <b>Start automatically</b> is for a computer used
+          only for data collection; it still asks when a run is later than the minutes you set. Runs open in a
+          window of their own, so they do not get in the way of your other tabs.</li>
         <li><b>Phone versions</b>: when you add a search engine, choose it in the list (web search,
           image search, video) and then <b>📱 Phone</b> instead of <b>💻 Desktop</b>. The extension then collects the
           search engine as an Android phone sees it, for studies about mobile search. The tab is narrow while it runs,

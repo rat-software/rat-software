@@ -44,7 +44,9 @@ function getSettings(session) {
         useProxies: false, proxyList: [], proxyMode: "list", proxyUsernameTemplate: "",
         proxyBudget: 0, proxyCooldownMin: 120, clearCookiesOnRotate: true, rotateOnCaptcha: false,
         webhookUrl: "", repeatEveryHours: 0, repeatTimes: 0, maxCaptchaRounds: 10,
-        repeatMode: "interval", repeatAt: "09:00", repeatWeekday: 1
+        repeatMode: "interval", repeatAt: "09:00", repeatWeekday: 1,
+        // studies made before 2.10.0 started their repeat runs by themselves; new ones ask (form default "ask")
+        repeatStart: "auto", repeatAskIfLateMin: 30
     }, raw);
     s.behavior = Object.assign({}, DEFAULT_BEHAVIOR, raw.behavior || {});
     return s;
@@ -81,8 +83,33 @@ function nextRepeatRun(now, st) {
     return null;
 }
 
+/**
+ * What to do with a finished study whose next run may be due: "wait" (not due, or "remind me later" not over),
+ * "start" (start automatically: repeatStart "auto" and at most repeatAskIfLateMin minutes late) or "ask"
+ * (show it in the side panel and as a notification; the researcher starts or skips it). Asking is the
+ * default: a run that starts by itself opens tabs and may change proxy and cookies while someone works in the
+ * browser, and a run that starts an hour late (the browser was closed) should not do so unnoticed.
+ */
+function repeatDecision(now, s, st) {
+    if (!s || s.status !== "DONE" || !s.nextRunAt || s.nextRunAt > now) return "wait";
+    if (s.repeatRemindAt && now < s.repeatRemindAt) return "wait";
+    const late = now - s.nextRunAt;
+    const tolerance = (st.repeatAskIfLateMin >= 0 ? st.repeatAskIfLateMin : 30) * 60000;
+    return st.repeatStart === "auto" && late <= tolerance ? "start" : "ask";
+}
+
+/** Number of the next run and of all runs: a study of run 2 with 5 more runs -> { run: 3, of: 7 }. */
+function nextRunNumbers(s, st) {
+    const done = s.runNumber || 1;
+    return { run: done + 1, of: done + (st.repeatTimes || 0) };
+}
+
 /** The repeat settings of a payload (form "New study" or the study's settings), checked. */
 function applyRepeatSettings(st, payload) {
+    if (["ask", "auto"].includes(payload.repeatStart)) st.repeatStart = payload.repeatStart;
+    if (payload.repeatAskIfLateMin !== undefined && parseInt(payload.repeatAskIfLateMin, 10) >= 0) {
+        st.repeatAskIfLateMin = parseInt(payload.repeatAskIfLateMin, 10);
+    }
     if (payload.repeatEveryHours !== undefined) st.repeatEveryHours = Math.max(0, parseFloat(payload.repeatEveryHours) || 0);
     if (payload.repeatTimes !== undefined) st.repeatTimes = Math.max(0, parseInt(payload.repeatTimes, 10) || 0);
     if (["interval", "daily", "weekly"].includes(payload.repeatMode)) st.repeatMode = payload.repeatMode;
@@ -343,6 +370,9 @@ async function handleMessage(msg) {
         case "ADD_ITEMS": await addItemsToSession(p); break;
         case "UPDATE_PROXIES": return await updateSessionProxies(p);
         case "UPDATE_BEHAVIOR": return await updateSessionBehavior(p);
+        case "REPEAT_START": return await startDueRepeat(p.sessionId, "user");
+        case "REPEAT_SKIP": return await skipDueRepeat(p.sessionId);
+        case "REPEAT_REMIND": return await remindDueRepeat(p.sessionId, 15);
         case "VALIDATE_PROXIES": return validateProxyLines(p.lines || []);
         case "TEST_PROXIES": return await runProxyTest(p);
         case "REMOVE_CONFIG": await removeConfigFromSession(p); break;
@@ -489,10 +519,11 @@ async function watchdog() {
                 } else if (s.captchaTabId && !activeCaptchaListeners[s.id]) {
                     watchCaptchaTab(s.id, s.captchaTabId);
                 }
-            } else if (s.status === "DONE" && s.nextRunAt && s.nextRunAt <= now) {
-                await spawnNextRun(s);
+            } else if (s.status === "DONE" && s.nextRunAt) {
+                await handleDueRepeat(s, now);
             }
         }
+        await updateRepeatBadge();
         await startNextQueued();
     } catch (e) {
         console.error("watchdog error", e);
@@ -927,7 +958,11 @@ async function updateSessionBehavior(payload) {
         }
         applyRepeatSettings(st, payload);
         if (payload.maxCaptchaRounds !== undefined) st.maxCaptchaRounds = Math.max(1, parseInt(payload.maxCaptchaRounds, 10) || 10);
-        if (session.status === "DONE") session.nextRunAt = nextRepeatRun(Date.now(), getSettings(session));
+        if (session.status === "DONE") {
+            session.nextRunAt = nextRepeatRun(Date.now(), getSettings(session));
+            session.repeatDue = null;
+            session.repeatRemindAt = null;
+        }
     });
     if (!s) return { error: "Study not found" };
     logToSession(sessionId, "⚙️ Behavior & unattended settings updated.");
@@ -1003,6 +1038,8 @@ async function deleteSession(id) {
     cleanupCaptchaHandling(id);
     const s0 = await getSession(id);
     if (s0 && s0.captchaTabId) await closeTab(s0.captchaTabId);
+    await closeRunWindow(id);
+    clearRepeatNotification(id);
     if (!db) await initDB();
     try { await ratDeleteSessionData(db, id); }
     catch (e) { console.error("Deleting the study failed", e); }
@@ -1020,6 +1057,7 @@ async function finishSession(sessionId) {
         nextRunAt = x.nextRunAt;
     });
     logToSession(sessionId, "🏁 FINISHED: Study completed.");
+    await closeRunWindow(sessionId);
     if (nextRunAt) logToSession(sessionId, `🔁 Next run scheduled for ${new Date(nextRunAt).toLocaleString()}.`);
     broadcastSessionStatus(sessionId);
     if (s) {
@@ -1028,8 +1066,128 @@ async function finishSession(sessionId) {
     }
 }
 
-async function spawnNextRun(old) {
-    await updateSession(old.id, s => { s.nextRunAt = null; });
+// --- repeat runs that ask first (2.10.0) ---------------------------------------------------------------------
+
+/** A finished study whose next run is due: start it (automatic and on time) or ask the researcher once. */
+async function handleDueRepeat(s, now) {
+    const st = getSettings(s);
+    const decision = repeatDecision(now, s, st);
+    if (decision === "start") { await spawnNextRun(s, { startedBy: "schedule" }); return; }
+    if (decision !== "ask") return;
+    const remindOver = s.repeatRemindAt && s.repeatRemindAt <= now;
+    if (s.repeatDue && !remindOver) return;                      // asked already, waiting for the researcher
+    const n = nextRunNumbers(s, st);
+    const text = ratRepeatDueText(s.name, n.run, n.of, s.nextRunAt, now);
+    await updateSession(s.id, x => { x.repeatDue = x.repeatDue || { plannedAt: x.nextRunAt }; x.repeatRemindAt = null; });
+    if (!s.repeatDue) logToSession(s.id, `⏰ ${text} Waiting for you to start it (side panel).`);
+    showRepeatNotification(s.id, text);
+    await notify(s.id, "attention", `${text} Start it in the extension's side panel.`, 10 * 60000);
+    broadcastSessionList();
+}
+
+function showRepeatNotification(sessionId, text) {
+    try {
+        chrome.notifications.create(`rat-repeat:${sessionId}`, {
+            type: "basic", iconUrl: "images/icon128.png", title: "RAT: a repeat run is due", message: text,
+            buttons: [{ title: "Start now" }, { title: "Remind me in 15 min" }], requireInteraction: true
+        });
+    } catch (e) { /* no notifications: the side panel and the badge still show it */ }
+}
+
+function clearRepeatNotification(sessionId) {
+    try { chrome.notifications.clear(`rat-repeat:${sessionId}`); } catch (e) { }
+}
+
+/** The number of due repeat runs on the extension's icon (empty: none). */
+async function updateRepeatBadge() {
+    const due = (await getAllSessions()).filter(s => s.repeatDue && s.status === "DONE" && s.nextRunAt).length;
+    try {
+        await chrome.action.setBadgeText({ text: due ? String(due) : "" });
+        if (due) await chrome.action.setBadgeBackgroundColor({ color: "#d9480f" });
+    } catch (e) { }
+}
+
+async function startDueRepeat(sessionId, startedBy) {
+    const s = await getSession(sessionId);
+    if (!s || s.status !== "DONE" || !s.nextRunAt) return { error: "No repeat run is due for this study." };
+    await spawnNextRun(s, { startedBy });
+    await updateRepeatBadge();
+    return { started: true };
+}
+
+async function skipDueRepeat(sessionId) {
+    const now = Date.now();
+    let planned = null, next = null, run = null;
+    const s = await updateSession(sessionId, x => {
+        if (x.status !== "DONE" || !x.nextRunAt) return;
+        planned = x.nextRunAt;
+        run = nextRunNumbers(x, getSettings(x)).run;
+        x.settings = x.settings || {};
+        x.settings.repeatTimes = Math.max(0, (getSettings(x).repeatTimes || 0) - 1);
+        x.runNumber = (x.runNumber || 1) + 1;                 // the skipped run keeps its number
+        x.nextRunAt = nextRepeatRun(now, getSettings(x));
+        x.repeatDue = null;
+        x.repeatRemindAt = null;
+        next = x.nextRunAt;
+    });
+    if (!s || planned === null) return { error: "No repeat run is due for this study." };
+    const p = d => new Date(d).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    logToSession(sessionId, `⏭️ Run ${run} skipped (planned ${p(planned)}).` + (next ? ` Next run: ${p(next)}.` : " No more runs."));
+    clearRepeatNotification(sessionId);
+    broadcastSessionList();
+    broadcastSessionStatus(sessionId);
+    await updateRepeatBadge();
+    return { skipped: true, nextRunAt: next };
+}
+
+async function remindDueRepeat(sessionId, minutes = 15) {
+    const s = await updateSession(sessionId, x => { x.repeatRemindAt = Date.now() + minutes * 60000; });
+    if (!s) return { error: "Study not found" };
+    clearRepeatNotification(sessionId);
+    logToSession(sessionId, `⏰ Reminder in ${minutes} min.`);
+    broadcastSessionList();
+    return { remindAt: s.repeatRemindAt };
+}
+
+chrome.notifications && chrome.notifications.onButtonClicked.addListener((id, button) => {
+    if (!id.startsWith("rat-repeat:")) return;
+    const sessionId = id.slice("rat-repeat:".length);
+    if (button === 0) startDueRepeat(sessionId, "user");
+    else remindDueRepeat(sessionId, 15);
+});
+
+// --- a window of its own for the runs ------------------------------------------------------------------------
+// The tabs of a run open in a window of their own, not among the researcher's tabs: a run clicks, scrolls and
+// may show the debugger bar (phone versions); in its own window it does not get in the way of other work.
+
+const runWindows = new Map();       // session id -> window id (also kept in the session: service-worker restarts)
+
+async function runWindowFor(sessionId) {
+    let id = runWindows.get(sessionId);
+    if (id === undefined) { const s = await getSession(sessionId); id = s && s.runWindowId; }
+    if (id !== undefined && id !== null) {
+        try { await chrome.windows.get(id); runWindows.set(sessionId, id); return id; } catch (e) { /* closed */ }
+    }
+    const w = await chrome.windows.create({ url: "about:blank", focused: true, state: "normal" });
+    runWindows.set(sessionId, w.id);
+    await updateSession(sessionId, s => { s.runWindowId = w.id; });
+    return w.id;
+}
+
+async function closeRunWindow(sessionId) {
+    let id = runWindows.get(sessionId);
+    if (id === undefined) { const s = await getSession(sessionId); id = s && s.runWindowId; }
+    runWindows.delete(sessionId);
+    if (id === undefined || id === null) return;
+    try { await chrome.windows.remove(id); } catch (e) { /* closed by the researcher */ }
+    await updateSession(sessionId, s => { s.runWindowId = null; });
+}
+
+async function spawnNextRun(old, opts = {}) {
+    const plannedAt = old.nextRunAt;
+    const startedBy = opts.startedBy || "schedule";
+    await updateSession(old.id, s => { s.nextRunAt = null; s.repeatDue = null; s.repeatRemindAt = null; });
+    clearRepeatNotification(old.id);
     const st = getSettings(old);
     if (nextRepeatRun(Date.now(), st) === null) return;
 
@@ -1043,10 +1201,16 @@ async function spawnNextRun(old) {
         id, name: `${base} (run ${runNo})`, baseName: base, runNumber: runNo, status: "OPEN",
         tasks: old.tasks.filter(t => t.status !== "CANCELLED").map(t => ({ term: t.term, config: t.config, status: "OPEN", pages: [], totalOrganic: 0, retryCount: 0 })),
         currentIndex: 0, globalCount: old.globalCount, limitType: old.limitType, delays: old.delays, settings,
-        originalConfigs: old.originalConfigs, originalQueries: old.originalQueries, metrics: ensureMetrics()
+        originalConfigs: old.originalConfigs, originalQueries: old.originalQueries, metrics: ensureMetrics(),
+        // planned and actual start, for the methods record (export_manifest.json "collection.run")
+        runInfo: { number: runNo, plannedStart: plannedAt || null, startedAt: Date.now(), startedBy }
     };
     await saveSession(session);
-    logToSession(id, `🔁 Scheduled repeat of "${old.name}" (run ${runNo}). Starting now.`);
+    const hm = d => new Date(d).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const late = plannedAt ? Date.now() - plannedAt : 0;
+    logToSession(id, `🔁 Run ${runNo} of "${session.baseName}" started at ${hm(Date.now())}` +
+        (plannedAt ? ` (planned ${hm(plannedAt)}${late >= 60000 ? `, ${ratFormatLateness(late)} late` : ""}` : " (") +
+        `; started ${startedBy === "user" ? "by you" : "by the schedule"}).`);
     logToSession(old.id, `🔁 Next run created: "${session.name}".`);
     chrome.runtime.sendMessage({ type: "SESSION_CREATED", payload: { sessionId: id } }).catch(() => { });
     broadcastSessionList();
@@ -1170,7 +1334,8 @@ async function processNextTask(sessionId) {
         log(`🔗 INITIALIZING: ${entryUrl}`);
 
         const phone = engineDevice(engineConfig);
-        const tab = await new Promise(r => chrome.tabs.create({ url: phone ? "about:blank" : entryUrl, active: true }, r));
+        const windowId = await runWindowFor(sessionId);
+        const tab = await new Promise(r => chrome.tabs.create({ windowId, url: phone ? "about:blank" : entryUrl, active: true }, r));
         // the search tab never makes a sound (video results and previews start by themselves, e.g. for "iphone")
         try { await chrome.tabs.update(tab.id, { muted: true }); } catch (e) { /* tab already gone */ }
         tabId = tab.id;
@@ -1878,7 +2043,11 @@ async function broadcastSessionList() {
         progress: {
             done: s.tasks.filter(t => t.status === "DONE").length,
             total: s.tasks.length
-        }
+        },
+        // a repeat run waiting for the researcher (banner in the side panel)
+        repeatDue: (s.repeatDue && s.status === "DONE" && s.nextRunAt)
+            ? Object.assign({ plannedAt: s.nextRunAt, remindAt: s.repeatRemindAt || null }, nextRunNumbers(s, getSettings(s)))
+            : null
     }));
     chrome.runtime.sendMessage({ type: "SESSION_LIST", payload: list }).catch(() => { });
 }
