@@ -17,7 +17,11 @@ The block says what the values mean, so the dashboard does not have to guess fro
          "label": "Affiliate networks",
          "strip_prefix": "aff_link_",              counter: removed from the names (aff_link_amazon -> amazon)
          "top": 10}                                counter / categories: rows shown (default 10)
-      ]
+      ],
+      "top_domains": {                             a top domains card of the results whose value matches
+        "where": {"min": 1},                       min / max (numbers, inclusive) and / or equals (a list of values)
+        "label": "Top domains with affiliate links"
+      }
     }
 
 Kinds:
@@ -68,9 +72,10 @@ def validate(block, where='dashboard'):
         return None
     if not isinstance(block, dict):
         raise DashboardConfigError(f'{where} must be an object')
-    unknown = set(block) - {'result', 'indicators'}
+    unknown = set(block) - {'result', 'indicators', 'top_domains'}
     if unknown:
-        raise DashboardConfigError(f'{where}: unknown field(s) {sorted(unknown)}; allowed: result, indicators')
+        raise DashboardConfigError(f'{where}: unknown field(s) {sorted(unknown)}; allowed: result, indicators, '
+                                   f'top_domains')
     out = {}
     if 'result' in block:
         out['result'] = _validate_view(block['result'], f'{where}.result', KINDS)
@@ -92,7 +97,53 @@ def validate(block, where='dashboard'):
         checked.append(view)
     if checked:
         out['indicators'] = checked
+    if 'top_domains' in block:
+        out['top_domains'] = _validate_top_domains(block['top_domains'], f'{where}.top_domains')
     return out
+
+
+def _validate_top_domains(view, path):
+    if not isinstance(view, dict):
+        raise DashboardConfigError(f'{path} must be an object')
+    unknown = set(view) - {'where', 'label'}
+    if unknown:
+        raise DashboardConfigError(f'{path}: unknown field(s) {sorted(unknown)}')
+    if not str(view.get('label') or '').strip():
+        raise DashboardConfigError(f'{path}: "label" (the title of the card) is missing')
+    cond = view.get('where')
+    if not isinstance(cond, dict) or not cond:
+        raise DashboardConfigError(f'{path}.where needs min, max and / or equals')
+    unknown = set(cond) - {'min', 'max', 'equals'}
+    if unknown:
+        raise DashboardConfigError(f'{path}.where: unknown field(s) {sorted(unknown)}')
+    out = {}
+    for k in ('min', 'max'):
+        if k in cond:
+            if not isinstance(cond[k], (int, float)) or isinstance(cond[k], bool):
+                raise DashboardConfigError(f'{path}.where.{k} must be a number')
+            out[k] = cond[k]
+    if 'min' in out and 'max' in out and out['min'] > out['max']:
+        raise DashboardConfigError(f'{path}.where: min is larger than max')
+    if 'equals' in cond:
+        values = cond['equals'] if isinstance(cond['equals'], list) else [cond['equals']]
+        if not values:
+            raise DashboardConfigError(f'{path}.where.equals must name at least one value')
+        out['equals'] = [str(v) for v in values]
+    return {'where': out, 'label': str(view['label']).strip()}
+
+
+def matches(value, where):
+    """Whether a stored value meets a top_domains condition (status values never do)."""
+    if status_of(value):
+        return False
+    v = str(value).strip()
+    if 'equals' in where and v not in where['equals']:
+        return False
+    if 'min' in where or 'max' in where:
+        x = _number(v)
+        if x is None or ('min' in where and x < where['min']) or ('max' in where and x > where['max']):
+            return False
+    return True
 
 
 def _validate_view(view, path, kinds, extra=()):

@@ -13,6 +13,7 @@ import pytest
 from app import db
 from app.models import Classifier, ClassifierIndicator, ClassifierResult, Result, Study, User
 from app.utils import classifier_dashboard as cd
+from app.views.analysis_func import get_classifier_top_domains
 from app.utils import classifier_registry as reg
 
 from .test_assignment import make_study  # noqa: F401  (fixture)
@@ -48,11 +49,22 @@ def test_defaults_are_filled_in():
     ({'indicators': [{'kind': 'counter'}]}, '"key"'),
     ({'indicators': [{'key': 'a', 'kind': 'score'}]}, 'kind must be one of counter'),
     ({'indicators': [{'key': 'a', 'kind': 'counter'}, {'key': 'a', 'kind': 'counter'}]}, 'listed twice'),
+    ({'top_domains': {'where': {'min': 1}}}, '"label"'),
+    ({'top_domains': {'label': 'x', 'where': {}}}, 'needs min, max and / or equals'),
+    ({'top_domains': {'label': 'x', 'where': {'above': 1}}}, "unknown field(s) ['above']"),
+    ({'top_domains': {'label': 'x', 'where': {'min': 5, 'max': 1}}}, 'min is larger than max'),
 ])
 def test_mistakes_in_the_block_are_named(block, message):
     with pytest.raises(cd.DashboardConfigError) as e:
         cd.validate(block)
     assert message in str(e.value)
+
+
+def test_top_domains_condition():
+    where = cd.validate({'top_domains': {'label': 'x', 'where': {'min': 1}}})['top_domains']['where']
+    assert [cd.matches(v, where) for v in ('0', '1', '12', 'in process', 'error', 'n/a')] ==         [False, True, True, False, False, False]
+    assert cd.matches('PRO', {'equals': ['PRO', 'CONTRA']}) and not cd.matches('NEUTRAL', {'equals': ['PRO']})
+    assert cd.matches('55', {'min': 50, 'max': 60}) and not cd.matches('61', {'min': 50, 'max': 60})
 
 
 # ---- summaries --------------------------------------------------------------------------------------------------
@@ -155,7 +167,8 @@ def test_the_dashboard_shows_the_kind_and_the_indicators(app, auth_client, make_
     sid = make_study(queries=1, results=4)
     block = cd.validate({
         'result': {'kind': 'count', 'label': 'Links per page', 'yes_no': {'yes': 'with links', 'no': 'without links'}},
-        'indicators': [{'key': 'per_network', 'kind': 'counter', 'label': 'Networks', 'strip_prefix': 'aff_link_'}]})
+        'indicators': [{'key': 'per_network', 'kind': 'counter', 'label': 'Networks', 'strip_prefix': 'aff_link_'}],
+        'top_domains': {'where': {'min': 1}, 'label': 'Top domains with links'}})
     with app.app_context():
         study = db.session.get(Study, sid)
         study.users.append(User.query.filter_by(email='admin@example.com').first())
@@ -165,7 +178,10 @@ def test_the_dashboard_shows_the_kind_and_the_indicators(app, auth_client, make_
         study.classifier.append(clf)
         values = ['0', '0', '3', 'in process']
         networks = ['{}', '{}', '{"aff_link_amazon": 3}', None]
-        for r, value, net in zip(Result.query.filter_by(study_id=sid).order_by(Result.position), values, networks):
+        mains = ['shop.org', 'blog.org', 'shop.org', 'shop.org']
+        for r, value, net, main in zip(Result.query.filter_by(study_id=sid).order_by(Result.position), values,
+                                       networks, mains):
+            r.main = main
             db.session.add(ClassifierResult(classifier_id=clf.id, result_id=r.id, value=value, created_at=datetime.now()))
             if net is not None:
                 db.session.add(ClassifierIndicator(classifier_id=clf.id, result_id=r.id, indicator='per_network',
@@ -176,3 +192,10 @@ def test_the_dashboard_shows_the_kind_and_the_indicators(app, auth_client, make_
     assert '<strong>1 of 3</strong> (33.3%) with links, 2 without links.' in page
     assert 'Networks' in page and '<td>amazon</td>' in page
     assert 'data-chart=' in page and 'Trend' not in page
+    # top domains of the results with at least one link: 1 of the 3 results of shop.org
+    with app.app_context():
+        card, = get_classifier_top_domains(db.session.get(Study, sid))
+    assert card['label'] == 'Top domains with links' and card['matched'] == {'organic': 1, 'ai_sources': 0}
+    item, = card['data']['standard_results']
+    assert (item['domain'], item['count'], item['domain_total'], round(item['domain_share'], 1)) ==         ('shop.org', 1, 3, 33.3)
+    assert 'Top domains with links' in page and 'Organic results: 1 result' in page and 'Of domain' in page

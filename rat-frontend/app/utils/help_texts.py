@@ -238,6 +238,9 @@ HELP = {
     'analysis.classifier': ('Distribution of the scores or labels this classifier gave.', 'analysis#classifier-results'),
     'analysis.domains': ('The most frequent domains among the organic results.', 'analysis#domains'),
     'analysis.ai_domains': ('The domains AI Overviews cite most often.', 'analysis#domains'),
+    'analysis.classifier_domains': (
+        'The most frequent domains among the results a classifier marks (e.g. pages with affiliate links). '
+        '"Of domain": the share of all results of that domain.', 'analysis#domains'),
 
     # --- Query Sampler ----------------------------------------------------------------------------------
     'qs.name': ('A name you recognise, e.g. "Health queries Germany 2026".', 'query-sampler#seed-keywords'),

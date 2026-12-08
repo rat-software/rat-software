@@ -419,15 +419,21 @@ def _indicator_stats(study, classifier, keys, source_type_case, device_col, spli
     return out
 
 
-def get_top_main_domains(study, limit=10, device=None, split=None):
+def get_top_main_domains(study, limit=10, device=None, split=None, only=None):
     """
     Compiles visibility matrices highlighting domain presence across standard search and AI channels.
     ``device``: only results of desktop or phone searches. Studies with results of both devices also get
     ``by_device`` ({'desktop': {...}, 'mobile': {...}}, the same lists per device) for the tabs of the dashboard.
+    ``only``: (ids of organic results, ids of AI sources) to count, e.g. those with affiliate links
+    (get_classifier_top_domains); each domain then also has ``domain_total``, all its results, and
+    ``domain_share``, the share of them that are counted.
     """
     top_domains_data = {}
     r_dev = [Result.device == device] if device else []
     s_dev = [ResultAiSource.device == device] if device else []
+    if only is not None:
+        r_dev = r_dev + [Result.id.in_(sorted(only[0]))]
+        s_dev = s_dev + [ResultAiSource.id.in_(sorted(only[1]))]
 
     total_q = db.session.query(Result.id).filter(
         Result.study_id == study.id, Result.main.isnot(None), *r_dev
@@ -485,10 +491,49 @@ def get_top_main_domains(study, limit=10, device=None, split=None):
             } for domain, count, avg_pos in top_ai_sources
         ]
 
+    if only is not None:
+        for key, model in (('standard_results', Result), ('ai_sources', ResultAiSource)):
+            items = top_domains_data.get(key) or []
+            dev = [model.device == device] if device else []
+            totals = dict(db.session.query(model.main, func.count(model.id)).filter(
+                model.study_id == study.id, model.main.in_([i['domain'] for i in items]), *dev
+            ).group_by(model.main).all()) if items else {}
+            for item in items:
+                item['domain_total'] = totals.get(item['domain'], item['count'])
+                item['domain_share'] = item['count'] / item['domain_total'] * 100 if item['domain_total'] else 0
+
     if device is None and top_domains_data and (split if split is not None else len(study_devices(study)) > 1):
-        top_domains_data['by_device'] = {d: get_top_main_domains(study, limit, device=d) or {}
+        top_domains_data['by_device'] = {d: get_top_main_domains(study, limit, device=d, only=only) or {}
                                          for d in ('desktop', 'mobile')}
     return top_domains_data if top_domains_data else None
+
+
+def get_classifier_top_domains(study, limit=250):
+    """
+    Top domains of the results whose classifier value matches the "top_domains" condition of the classifier's
+    dashboard block (app/utils/classifier_dashboard.py), e.g. pages with at least one affiliate link:
+    [{'label', 'classifier', 'matched': {'organic': n, 'ai_sources': n}, 'data': get_top_main_domains(only=...)}].
+    """
+    from ..utils.classifier_dashboard import loads as load_dashboard, matches
+    if study.live_link_mode:
+        return []
+    cards = []
+    for classifier in study.classifier:
+        view = (load_dashboard(classifier.dashboard) or {}).get('top_domains')
+        if not view:
+            continue
+        rows = db.session.query(ClassifierResult.result_id, ClassifierResult.result_ai_source_id,
+                                ClassifierResult.value).filter(
+            ClassifierResult.classifier_id == classifier.id,
+            ClassifierResult.id.in_(classifier_rows_of_study(ClassifierResult, study.id))).all()
+        organic = {r for r, _, v in rows if r and matches(v, view['where'])}
+        sources = {s for _, s, v in rows if s and matches(v, view['where'])}
+        if not rows:
+            continue
+        cards.append({'label': view['label'], 'classifier': classifier.display_name,
+                      'matched': {'organic': len(organic), 'ai_sources': len(sources)},
+                      'data': get_top_main_domains(study, limit, only=(organic, sources)) or {}})
+    return cards
 
 def get_answer_stats(study):
     """

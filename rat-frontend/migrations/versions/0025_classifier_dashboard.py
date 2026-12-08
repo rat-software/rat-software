@@ -1,7 +1,8 @@
 """How the analysis dashboard shows a classifier
 
 classifier.dashboard  the "dashboard" block of the classifier's classifier.json as JSON text: what its value is
-                      (score, count, ...) and which indicators get a view of their own
+                      (score, count, ...), which indicators get a view of their own and which results
+                      get a top domains card (e.g. pages with affiliate links)
                       (app/utils/classifier_dashboard.py). flask classifier-register keeps it in line with the file;
                       this revision fills it for the classifiers that come with RAT, where it is still empty, so the
                       dashboard is right without registering them again. Empty: the dashboard infers the kind.
@@ -37,6 +38,7 @@ BLOCKS = {
                    'groups': [[0, 0], [1, 1], [2, 5], [6, 20], [21, None]]},
         'indicators': [{'key': 'affiliate_links_per_network', 'kind': 'counter', 'label': 'Affiliate networks',
                         'strip_prefix': 'aff_link_', 'top': 10}],
+        'top_domains': {'where': {'min': 1}, 'label': 'Top domains with affiliate links'},
     },
 }
 

@@ -80,6 +80,11 @@ excluded participants out.
 count, share and average rank. **Top Domains (AI Sources)** does the same for the pages cited in AI
 Overviews. Each card has a chart of the top 10.
 
+Some classifiers add a card of their own with the top domains of the results they mark, e.g.
+**Top domains with affiliate links** (classifier Affiliate Links: pages with at least one affiliate link).
+It has the organic results and the AI sources one below the other. *Share* is the share of the marked
+results; *Of domain* is the share of all results of that domain that are marked (e.g. 2 of 3 pages of a shop).
+
 ## Overlap between search engines
 
 The card **Organic Results Overlap between Search Engines** appears if your study has results from at
@@ -96,9 +101,15 @@ are compared.
 
 There is one card per classifier and per LLM task, with tabs per result type.
 
-- Scores from 0 to 100 (e.g. SEO Score) are grouped: 0-20, 21-40, 41-60, 61-80, 81-100.
-- For LLM tasks, choose the field of the answer under **Group by Key**, e.g. `stance`.
-- Failed results are shown as *Error*, unfinished ones as *In Process*.
-- Long lists show the 15 most frequent values; the rest is shown as "Other distinct values".
+- Scores from 0 to 100 (e.g. SEO Score) are grouped: 0-20, >20-40, >40-60, >60-80, >80-100, the same in
+  table and chart. With up to 10 results the scores themselves are listed below the table.
+- Counts (e.g. Affiliate Links) first say how many results have at least one, then group the numbers
+  (0, 1, 2-5, 6-20, 21 or more). Affiliate Links also lists the affiliate networks it found: the results
+  with each network and the number of links.
+- For LLM tasks, choose the field of the answer under **Group by Key**, e.g. `stance`. Fields with free
+  text (e.g. `reasoning`) show three examples; all answers are in the export.
+- A line above each table counts the classified results and, apart from them, those in process, failed
+  and excluded. Shares are shares of the classified results.
+- Long lists show the 15 most frequent values; the rest is shown as "other values".
 
 What the classifiers measure is explained in [Classifiers and LLM tasks](classifiers.md).

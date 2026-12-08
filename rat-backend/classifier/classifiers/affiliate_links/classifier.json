@@ -26,6 +26,10 @@
         "strip_prefix": "aff_link_",
         "top": 10
       }
-    ]
+    ],
+    "top_domains": {
+      "where": {"min": 1},
+      "label": "Top domains with affiliate links"
+    }
   }
 }

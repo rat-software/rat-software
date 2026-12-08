@@ -15,7 +15,7 @@ from ..utils.classifier_dashboard import summarize as summarize_values, summariz
 from .analysis_func import (get_result_stats, get_evaluation_stats,
                            get_classifier_stats, get_top_main_domains, 
                            get_answer_stats, convert_answer_stats_to_df,
-                           get_overlap_stats, get_query_evaluation_stats)
+                           get_overlap_stats, get_query_evaluation_stats, get_classifier_top_domains)
 
 import pandas as pd
 import io
@@ -140,6 +140,7 @@ def _get_analysis_data(study_id):
         'evaluation_stats': evaluation_stats,
         'classifier_stats': processed_classifier_stats, 
         'top_domains': top_domains, 
+        'classifier_top_domains': get_classifier_top_domains(study, limit=250),
         'overlap_list': overlap_list, 
         'answer_stats': answer_stats,
         'query_eval_stats': query_eval_stats,
