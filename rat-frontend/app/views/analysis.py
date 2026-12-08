@@ -11,6 +11,7 @@ from ..utils.access import study_access_required
 from ..models import Study
 from flask import render_template, redirect, url_for
 from flask_security import login_required
+from ..utils.classifier_dashboard import summarize as summarize_values, summarize_counter
 from .analysis_func import (get_result_stats, get_evaluation_stats,
                            get_classifier_stats, get_top_main_domains, 
                            get_answer_stats, convert_answer_stats_to_df,
@@ -51,7 +52,7 @@ def _get_analysis_data(study_id):
 
     This helper function aggregates general statistics, evaluation results, 
     classifier performance, and domain overlap metrics for a given study. 
-    It also groups numeric classifier scores into fixed buckets for visualization.
+    Classifier values are summarized as their "dashboard" block says (app/utils/classifier_dashboard.py).
 
     Args:
         study_id (int): The unique identifier of the study.
@@ -81,135 +82,19 @@ def _get_analysis_data(study_id):
     raw_classifier_stats = get_classifier_stats(study, use_limit=True)
     processed_classifier_stats = {}
 
-    def process_stats_dict(stats_dict):
-        # 1. Define explicit system errors (no word fragments)
-        system_errors = ['error', 'source_failed', 'classifier_error', 'excluded', 
-                         'error_api', 'error_timeout', 'error_empty', 'error_no_config', 'error_no_study', 'classifier_failed_permanently']
-        
-        others = {}
-        total_count = sum(stats_dict.values())
-        
-        # 2. Analyze numeric values to decide if bucketing (0-100) makes sense
-        numeric_values = []
-        for value in stats_dict.keys():
-            try:
-                val_str = str(value).split(':')[-1].strip()
-                numeric_values.append(float(val_str))
-            except ValueError:
-                pass
-                
-        needs_bucketing = False
-        if numeric_values:
-            max_val = max(numeric_values)
-            unique_vals = len(set(numeric_values))
-
-            if max_val > 10 and unique_vals > 10:
-                needs_bucketing = True
-
-        groups = {
-            '0-20': {'count': 0}, '21-40': {'count': 0}, '41-60': {'count': 0},
-            '61-80': {'count': 0}, '81-100': {'count': 0},
-        }
-        
-        for value, count in stats_dict.items():
-            val_str = str(value).strip()
-            val_lower = val_str.lower()
-            
-            if val_lower in system_errors or val_lower.startswith('error_'):
-                display_val = 'Error'
-                if display_val not in others: others[display_val] = {'count': 0}
-                others[display_val]['count'] += count
-                continue
-                
-            if val_lower == 'in process':
-                display_val = 'In Process'
-                if display_val not in others: others[display_val] = {'count': 0}
-                others[display_val]['count'] += count
-                continue
-                
-            is_numeric = False
-            try:
-                num_val = float(val_str.split(':')[-1].strip())
-                is_numeric = True
-            except ValueError:
-                pass
-                
-            # Assign to buckets using floating-point inclusive logic
-            if is_numeric and needs_bucketing:
-                if 0 <= num_val <= 20: groups['0-20']['count'] += count
-                elif 20 < num_val <= 40: groups['21-40']['count'] += count
-                elif 40 < num_val <= 60: groups['41-60']['count'] += count
-                elif 60 < num_val <= 80: groups['61-80']['count'] += count
-                elif 80 < num_val <= 100: groups['81-100']['count'] += count
-                else: 
-                    display_val = str(value)
-                    if display_val not in others: others[display_val] = {'count': 0}
-                    others[display_val]['count'] += count
-            else:
-                display_val = val_str
-                if display_val not in others: others[display_val] = {'count': 0}
-                others[display_val]['count'] += count
-                
-        if needs_bucketing:
-            grouped_stats = {**groups, **others}
-        else:
-            grouped_stats = others
-            
-        for key, data_dict in grouped_stats.items():
-            data_dict['percentage'] = (data_dict['count'] / total_count) * 100 if total_count > 0 else 0
-            
-        grouped_stats = {k: v for k, v in grouped_stats.items() if v['count'] > 0}
-        grouped_stats = dict(sorted(grouped_stats.items(), key=lambda item: item[1]['count'], reverse=True))
-
-        # LIMIT DOM RENDERING to prevent browser freezes with thousands of distinct text values
-        MAX_ROWS = 15
-        if len(grouped_stats) > MAX_ROWS:
-            top_stats = {}
-            other_count = 0
-            for i, (k, v) in enumerate(grouped_stats.items()):
-                if i < MAX_ROWS:
-                    top_stats[k] = v
-                else:
-                    other_count += v['count']
-            
-            if other_count > 0:
-                top_stats['... (Other distinct values)'] = {
-                    'count': other_count,
-                    'percentage': (other_count / total_count) * 100 if total_count > 0 else 0
-                }
-            grouped_stats = top_stats
-
-        numeric_raw_stats = []
-        total_numeric_count = 0
-        for value, count in stats_dict.items():
-            try:
-                val_lower = str(value).strip().lower()
-                if val_lower in system_errors or val_lower.startswith('error_') or val_lower == 'in process':
-                    continue
-                numeric_value = float(str(value).split(':')[-1].strip())
-                numeric_raw_stats.append({
-                    "value": numeric_value,
-                    "count": count,
-                    "percentage": (count / total_count) * 100 if total_count > 0 else 0
-                })
-                total_numeric_count += count
-            except (ValueError, IndexError):
-                continue
-        numeric_raw_stats.sort(key=lambda x: x['value'])
-
-        return {
-            'grouped_stats': grouped_stats,
-            'numeric_raw_stats': numeric_raw_stats,
-            'total_numeric_count': total_numeric_count,
-            'needs_bucketing': needs_bucketing
-        }
+    # What each classifier tab shows (app/utils/classifier_dashboard.py): the kind of value comes from the
+    # classifier's "dashboard" block (classifier.json), or is guessed from the values (LLM tasks, own classifiers).
     if raw_classifier_stats:
         for classifier_name, clf_data in raw_classifier_stats.items():
+            dashboard = clf_data.get('dashboard') or {}
+            result_view = dashboard.get('result')
+            indicator_views = dashboard.get('indicators') or []
+            indicator_data = clf_data.get('indicators') or {}
             processed_classifier_stats[classifier_name] = {
                 'is_json': clf_data.get('is_json', False),
                 'source_types': {}
             }
-            
+
             if clf_data.get('is_json'):
                 all_keys = set()
                 for st, st_data in clf_data.get('source_types', {}).items():
@@ -227,10 +112,13 @@ def _get_analysis_data(study_id):
                             if 'raw_stats' in st_data:
                                 for err_k, err_v in st_data['raw_stats'].items():
                                     combined[err_k] = combined.get(err_k, 0) + err_v
-                            processed_st['json_keys'][k] = process_stats_dict(combined)
+                            processed_st['json_keys'][k] = summarize_values(combined)
                 else:
-                    processed_st['classic'] = process_stats_dict(st_data.get('raw_stats', {}))
-                    
+                    processed_st['classic'] = summarize_values(st_data.get('raw_stats', {}), result_view)
+                processed_st['indicators'] = [
+                    summarize_indicator(view, (indicator_data.get(source_type) or {}).get(view['key'], {}))
+                    for view in indicator_views]
+
                 processed_classifier_stats[classifier_name]['source_types'][source_type] = processed_st
 
     error_vals = ['error_api', 'error_timeout', 'error_empty', 'error_invalid_json', 'error_no_config', 'error_no_study']
@@ -258,6 +146,15 @@ def _get_analysis_data(study_id):
         'has_classifier_errors': has_classifier_errors,
         'agreement': _agreement_data(study),
     }
+
+
+def summarize_indicator(view, values):
+    """An indicator with a view of its own (dashboard block "indicators") for one source type."""
+    if view['kind'] == 'counter':
+        return summarize_counter(values, view)
+    summary = summarize_values(values, view)
+    summary['label'] = view.get('label') or view['key']
+    return summary
 
 
 def _agreement_data(study):

@@ -5,5 +5,8 @@
   "description_url": null,
   "display": false,
   "result_types": ["Organic", "AI Sources"],
-  "register": false
+  "register": false,
+  "dashboard": {
+    "result": {"kind": "score", "label": "My score (0 = low, 100 = high)"}
+  }
 }

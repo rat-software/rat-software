@@ -9,5 +9,11 @@
     "AI",
     "Chatbot",
     "AI Sources"
-  ]
+  ],
+  "dashboard": {
+    "result": {
+      "kind": "score",
+      "label": "Flesch Reading Ease (0 = very hard, 100 = very easy)"
+    }
+  }
 }

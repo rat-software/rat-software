@@ -10,8 +10,12 @@ Every classifier folder (rat-backend/classifier/classifiers/<name>/) has a class
       "description_url": null,                    optional link to more information
       "display": true,                            false: registered, but not offered on the study page
       "result_types": ["Organic", "AI Sources"],  the data it works on (names of the table resulttype)
-      "register": true                            false: never registered (e.g. the template folder)
+      "register": true,                           false: never registered (e.g. the template folder)
+      "dashboard": {...}                          optional: how the analysis dashboard shows its values
     }
+
+The "dashboard" block (result kind, yes/no share, indicators with a view of their own) is described in
+app/utils/classifier_dashboard.py; it is checked here and stored in classifier.dashboard.
 
 A classifier needs two things in the database: its row in classifier and one row in classifier_resulttype per
 result type, without which the backend never gives it any data. plan() compares a classifier.json with the
@@ -21,8 +25,10 @@ database but not listed in the file are reported and only removed with prune=Tru
 import json
 import os
 
+from . import classifier_dashboard as dashboard_config
+
 MANIFEST = 'classifier.json'
-FIELDS = ('display_name', 'description', 'description_url', 'display')
+FIELDS = ('display_name', 'description', 'description_url', 'display', 'dashboard')
 
 
 def default_dir():
@@ -56,6 +62,10 @@ def read_manifest(folder):
         raise ManifestError(f'{path}: "result_types" must list the result types it works on, e.g. ["Organic", "AI Sources"]')
     if data.get('register', True) and not os.path.exists(os.path.join(folder, f'{name}.py')):
         raise ManifestError(f'{path}: no {name}.py in the folder')
+    try:
+        dashboard = dashboard_config.validate(data.get('dashboard'))
+    except dashboard_config.DashboardConfigError as e:
+        raise ManifestError(f'{path}: {e}')
     return {
         'name': name,
         'display_name': str(data['display_name']).strip(),
@@ -64,6 +74,7 @@ def read_manifest(folder):
         'display': bool(data.get('display', True)),
         'result_types': [t.strip() for t in types],
         'register': bool(data.get('register', True)),
+        'dashboard': dashboard_config.dumps(dashboard),
     }
 
 
@@ -99,6 +110,8 @@ def plan(session, manifest, prune=False):
     else:
         for f in FIELDS:
             old, new = getattr(clf, f), manifest[f]
+            if f == 'dashboard':
+                old = dashboard_config.dumps(dashboard_config.loads(old))   # same block, other spelling: no change
             if (old or None) != (new or None) and not (f == 'display' and bool(old) == bool(new)):
                 changes.append(('update', f'{f}: {_short(old)} -> {_short(new)}'))
         rows = session.execute(classifier_resulttype.select().where(classifier_resulttype.c.classifier == clf.id)).fetchall()
@@ -155,7 +168,8 @@ def manifest_from_db(session, name):
     rows = session.execute(classifier_resulttype.select().where(classifier_resulttype.c.classifier == clf.id)).fetchall()
     return {'name': clf.name, 'display_name': clf.display_name, 'description': clf.description or '',
             'description_url': clf.description_url, 'display': bool(clf.display),
-            'result_types': [names[r.resulttype] for r in sorted(rows, key=lambda r: r.resulttype)]}
+            'result_types': [names[r.resulttype] for r in sorted(rows, key=lambda r: r.resulttype)],
+            **({'dashboard': json.loads(clf.dashboard)} if dashboard_config.loads(clf.dashboard) else {})}
 
 
 def _move_sequence_past_max(session):

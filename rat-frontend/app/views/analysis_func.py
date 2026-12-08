@@ -354,6 +354,16 @@ def get_classifier_stats(study, use_limit=True):
 
             if stats_query:
                 task_key = classifier.display_name
+                from ..utils.classifier_dashboard import loads as load_dashboard
+                dashboard = load_dashboard(classifier.dashboard)
+                if dashboard:
+                    all_classifier_stats.setdefault(task_key, {
+                        'is_json': False, 'source_types': defaultdict(lambda: {'raw_stats': {}})})
+                    all_classifier_stats[task_key]['dashboard'] = dashboard
+                    if dashboard.get('indicators'):
+                        all_classifier_stats[task_key]['indicators'] = _indicator_stats(
+                            study, classifier, [i['key'] for i in dashboard['indicators']], source_type_case,
+                            device_col, split)
                 for src_type, device, val, count in stats_query:
                     src_type = device_group(src_type, device, split)
                     if task_key not in all_classifier_stats:
@@ -380,6 +390,34 @@ def get_classifier_stats(study, use_limit=True):
         return d
         
     return default_to_regular(all_classifier_stats) if all_classifier_stats else None
+
+def _indicator_stats(study, classifier, keys, source_type_case, device_col, split):
+    """
+    Values of the indicators ``keys`` of a classifier in a study, as the dashboard block lists them:
+    {source type: {indicator: {stored value: number of items}}}, grouped like get_classifier_stats().
+    """
+    target_id = func.coalesce(ClassifierIndicator.result_id, ClassifierIndicator.result_ai_source_id,
+                              ClassifierIndicator.result_ai_id, ClassifierIndicator.result_chatbot_id,
+                              ClassifierIndicator.result_image_id)
+    rows = db.session.query(
+        source_type_case.label('source_type'), device_col.label('device'),
+        ClassifierIndicator.indicator, ClassifierIndicator.value, func.count(target_id.distinct())
+    ).select_from(ClassifierIndicator) \
+        .outerjoin(Result, ClassifierIndicator.result_id == Result.id) \
+        .outerjoin(ResultAiSource, ClassifierIndicator.result_ai_source_id == ResultAiSource.id) \
+        .outerjoin(ResultAi, ClassifierIndicator.result_ai_id == ResultAi.id) \
+        .outerjoin(ResultChatbot, ClassifierIndicator.result_chatbot_id == ResultChatbot.id) \
+        .outerjoin(ResultImage, ClassifierIndicator.result_image_id == ResultImage.id) \
+        .filter(ClassifierIndicator.classifier_id == classifier.id,
+                ClassifierIndicator.indicator.in_(keys),
+                ClassifierIndicator.id.in_(classifier_rows_of_study(ClassifierIndicator, study.id))) \
+        .group_by(source_type_case, device_col, ClassifierIndicator.indicator, ClassifierIndicator.value).all()
+    out = {}
+    for src_type, device, key, value, count in rows:
+        group = out.setdefault(device_group(src_type, device, split), {}).setdefault(key, {})
+        group[str(value)] = group.get(str(value), 0) + count
+    return out
+
 
 def get_top_main_domains(study, limit=10, device=None, split=None):
     """

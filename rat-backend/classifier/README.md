@@ -167,10 +167,46 @@ A classifier needs two things in the database: a row in the table `classifier`, 
 | `display` | `false` registers the classifier but does not offer it on the study page |
 | `result_types` | the data it works on, by the names in the table `resulttype`: `Organic` (web results), `AI Sources` (pages cited in AI answers), `AI` (AI overviews, as text), `Chatbot`, `SERP`, `image`, `Snippets of Organic Results` |
 | `register` | optional; `false` means never register (used by the template folder) |
+| `dashboard` | optional; how the analysis dashboard shows the values (see below) |
 
 Classifiers that read the saved page (HTML or screenshot) need result types with pages: `Organic`
 and `AI Sources`. Text rules can also work on `AI` and `Chatbot` (`result["answer"]`).
 An empty list is only right for a classifier that chooses its data itself (`universal_llm`: per LLM task).
+
+#### How the dashboard shows the values: `"dashboard"`
+Without this block the analysis dashboard guesses from the values. With it, you say what the value means:
+
+```json
+"dashboard": {
+  "result": {
+    "kind": "count",
+    "label": "Affiliate links per page",
+    "yes_no": {"yes": "with affiliate links", "no": "without affiliate links"},
+    "groups": [[0, 0], [1, 1], [2, 5], [6, 20], [21, null]]
+  },
+  "indicators": [
+    {"key": "affiliate_links_per_network", "kind": "counter", "label": "Affiliate networks",
+     "strip_prefix": "aff_link_", "top": 10}
+  ]
+}
+```
+
+| `kind` of `result` | For | The dashboard shows |
+|---|---|---|
+| `score` | a value on a fixed scale; `min` / `max` (default 0 / 100), `bins` (default 5) | groups of equal width, the same in table and chart; with up to 10 items also the values themselves |
+| `count` | a number of things per page (0, 1, 2, ...); `groups` (default 0 / 1 / 2-5 / 6-20 / 21 or more) | how many items have at least one (`yes_no` names both sides), and the groups |
+| `number` | any other number; `groups` is required | the groups |
+| `boolean` | true / false (also 1 / 0, yes / no); optional `yes_no` | yes and no |
+| `categories` | fixed levels or text; optional `values` (order; levels that never occur are shown with 0) and `labels` (`{"PRO": "In favour"}`) | one row per level |
+
+`indicators` lists indicators that get a view of their own on the dashboard; `key` is the name your
+`get_indicators()` uses. They can have the kinds `number`, `boolean` and `categories` as above, or
+`counter`: an object of names and counts per item (`{"aff_link_amazon": 3}`), shown as the items that have
+each name and the total count (`strip_prefix` is removed from the names, `top` rows are shown, default 10).
+Indicators that are not listed stay out of the dashboard (they are still in the export).
+
+`in process`, errors and `excluded` are never counted as values: the dashboard shows them in a status line,
+and shares are shares of the classified items. `flask classifier-register --dry-run` checks the block.
 
 ### 3.7. Registering it: `flask classifier-register`
 Run the command from the `rat-frontend` folder, with the frontend's database connection (`.env`):

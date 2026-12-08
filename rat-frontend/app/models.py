@@ -207,6 +207,9 @@ class Classifier(db.Model):
     description = db.Column('description', db.String, nullable=True)
     description_url = db.Column('description_url', db.String, nullable=True)
     display = db.Column(db.Boolean)
+    # how the analysis dashboard shows its values: the "dashboard" block of classifier.json as JSON text
+    # (app/utils/classifier_dashboard.py); empty: the dashboard infers it from the values
+    dashboard = db.Column('dashboard', db.Text, nullable=True)
     indicators = db.relationship('ClassifierIndicator', back_populates='classifier', uselist=False, lazy='select')
     results = db.relationship('ClassifierResult', back_populates='classifier', lazy='select')
     studies = db.relationship('Study', secondary=classifier_study, back_populates='classifier', lazy='select')

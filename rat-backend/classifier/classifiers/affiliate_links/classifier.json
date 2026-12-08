@@ -7,5 +7,25 @@
   "result_types": [
     "Organic",
     "AI Sources"
-  ]
+  ],
+  "dashboard": {
+    "result": {
+      "kind": "count",
+      "label": "Affiliate links per page",
+      "yes_no": {
+        "yes": "with affiliate links",
+        "no": "without affiliate links"
+      },
+      "groups": [[0, 0], [1, 1], [2, 5], [6, 20], [21, null]]
+    },
+    "indicators": [
+      {
+        "key": "affiliate_links_per_network",
+        "kind": "counter",
+        "label": "Affiliate networks",
+        "strip_prefix": "aff_link_",
+        "top": 10
+      }
+    ]
+  }
 }

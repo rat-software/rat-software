@@ -368,6 +368,65 @@
   </div>
   {% endif %}
 
+  {# One classifier value (or JSON key, or indicator) of one source type, as app/utils/classifier_dashboard.py
+     summarized it: status line, yes/no share, table, chart (its data in the canvas), the values themselves. #}
+  {% macro clf_summary(sm) %}
+    {% if sm.label %}<div class="fw-bold small mb-1">{{ sm.label }}</div>{% endif %}
+    {% set st = sm.status or {} %}
+    <p class="small text-muted mb-2 clf-status">
+      {{ sm.total }} {{ 'item' if sm.total == 1 else 'items' }} classified
+      {%- if st.in_process %} · {{ st.in_process }} in process{% endif %}
+      {%- if st.failed %} · {{ st.failed }} failed{% endif %}
+      {%- if st.excluded %} · {{ st.excluded }} excluded{% endif %}
+    </p>
+    {% if sm.kind == 'counter' %}
+      {% if sm.total %}
+      <p class="mb-2 clf-yes-no"><strong>{{ sm.with_any }} of {{ sm.total }}</strong> ({{ (sm.with_any / sm.total * 100) | round(1) }}%) have at least one.</p>
+      {% endif %}
+      {% if sm.rows %}
+      <table class="table table-striped table-borderless rat-datatable">
+        <thead class="table-light"><tr><th>Name</th><th>Items</th><th>Share</th><th>Total</th></tr></thead>
+        <tbody>
+          {% for row in sm.rows %}
+          <tr><td>{{ row.label }}</td><td>{{ row.count }}</td>
+              <td data-sort="{{ row.percentage or 0 }}">{% if row.percentage is not none %}{{ row.percentage | round(1) }}%{% endif %}</td>
+              <td>{{ row.total }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    {% elif sm.kind == 'text' %}
+      <p class="small mb-1">Free text: {{ sm.distinct }} different answers (all of them are in the export). Examples:</p>
+      {% for ex in sm.examples %}
+      <div class="p-2 mb-2 bg-light border-start border-4 small clf-example">{{ ex }}</div>
+      {% endfor %}
+    {% else %}
+      {% if sm.yes_no and sm.total %}
+      <p class="mb-2 clf-yes-no"><strong>{{ sm.yes_no.yes }} of {{ sm.total }}</strong> ({{ sm.yes_no.yes_share | round(1) }}%) {{ sm.yes_no.yes_text }}, {{ sm.yes_no.no }} {{ sm.yes_no.no_text }}.</p>
+      {% endif %}
+      {% if sm.total %}
+      <table class="table table-striped table-borderless rat-datatable">
+        <thead class="table-light"><tr><th>Group</th><th>Count</th><th>Share</th></tr></thead>
+        <tbody>
+          {% for row in sm.rows %}
+          <tr>
+            <td style="max-width:300px; white-space:normal; word-wrap:break-word;">{{ row.label }}</td>
+            <td>{{ row.count }}</td>
+            <td data-sort="{{ row.percentage }}">{{ row.percentage | round(1) }}%</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      {% if sm['values'] %}
+      <p class="small text-muted mb-2 clf-values">Values: {{ sm['values'] | join(', ') }}</p>
+      {% endif %}
+    {% endif %}
+    {% if sm.chart %}
+    <div class="mt-3"><canvas class="clf-chart" data-chart="{{ sm.chart | tojson | forceescape }}"></canvas></div>
+    {% endif %}
+  {% endmacro %}
+
   {% if classifier_stats %}
   {% for classifier_name, types_bundle in classifier_stats.items() %}
   {% set clf_idx = loop.index0 %}
@@ -417,19 +476,7 @@
                       {% set key_data = source_data.json_keys.get(key) %}
                       <div class="json-key-view" data-key="k{{ loop.index0 }}" {% if not loop.first %}style="display: none;"{% endif %}>
                           {% if key_data %}
-                          <table class="table table-striped table-borderless rat-datatable">
-                            <thead class="table-light"><tr><th>Group</th><th>Count</th><th>Share</th></tr></thead>
-                            <tbody>
-                              {% for group_name, group_data in key_data.grouped_stats.items() %}
-                              <tr>
-                                <td style="max-width:300px; white-space:normal; word-wrap:break-word;">{{ group_name | replace("_", " ") | capitalize }}</td>
-                                <td>{{ group_data.count }}</td>
-                                <td data-sort="{{ group_data.percentage }}">{{ group_data.percentage | round(1) }}%</td>
-                              </tr>
-                              {% endfor %}
-                            </tbody>
-                          </table>
-                          <div class="mt-3"><canvas class="clf-chart" data-classifier="{{ classifier_name }}" data-source="{{ source_type }}" data-key="{{ key }}"></canvas></div>
+                          {{ clf_summary(key_data) }}
                           {% else %}
                           <p class="text-muted small">No data for this key in this source.</p>
                           {% endif %}
@@ -437,21 +484,11 @@
                       {% endfor %}
                   </div>
               {% else %}
-                  {% set classic_data = source_data.classic %}
-                  <table class="table table-striped table-borderless rat-datatable">
-                    <thead class="table-light"><tr><th>Group</th><th>Count</th><th>Share</th></tr></thead>
-                    <tbody>
-                      {% for group_name, group_data in classic_data.grouped_stats.items() %}
-                      <tr>
-                        <td style="max-width:300px; white-space:normal; word-wrap:break-word;">{{ group_name | replace("_", " ") | capitalize }}</td>
-                        <td>{{ group_data.count }}</td>
-                        <td data-sort="{{ group_data.percentage }}">{{ group_data.percentage | round(1) }}%</td>
-                      </tr>
-                      {% endfor %}
-                    </tbody>
-                  </table>
-                  <div class="mt-3"><canvas class="clf-chart" data-classifier="{{ classifier_name }}" data-source="{{ source_type }}"></canvas></div>
+                  {{ clf_summary(source_data.classic) }}
               {% endif %}
+              {% for ind in source_data.indicators or [] %}
+              <div class="mt-4 pt-3 border-top clf-indicator">{{ clf_summary(ind) }}</div>
+              {% endfor %}
             </div>
           </div>
           {% endfor %}
@@ -634,62 +671,35 @@
     {% endif %}
 
     {% if classifier_stats %}
-    const classifierData = {{ classifier_stats | tojson }};
     
-    function renderClassifierChart(canvas, dataBundle) {
-        if (!canvas || !dataBundle || !dataBundle.numeric_raw_stats || dataBundle.numeric_raw_stats.length === 0) return;
+    // Every classifier chart carries its data (labels, counts) in data-chart: the groups of its table, in the same
+    // order, no trend line (app/utils/classifier_dashboard.py makes them). "hbar": names, e.g. affiliate networks.
+    function renderClassifierChart(canvas) {
+        const spec = JSON.parse(canvas.dataset.chart || 'null');
+        if (!spec || !spec.labels || !spec.labels.length) return;
         const existing = Chart.getChart(canvas);
         if (existing) existing.destroy();
-
-        if (dataBundle.needs_bucketing) {
-            const numBins = 20; const binWidth = 100 / numBins;
-            const bins = Array(numBins).fill(0); const binLabels = [];
-            for (const item of dataBundle.numeric_raw_stats) {
-              const binIndex = Math.min(numBins - 1, Math.floor(item.value / binWidth));
-              bins[binIndex] += item.count;
-            }
-            for (let i = 0; i < numBins; i++) {
-              const start = i * binWidth;
-              binLabels.push(`${start}-${start + binWidth - 1}`);
-            }
-            new Chart(canvas, {
-              type: 'bar',
-              data: {
-                labels: binLabels,
-                datasets: [{ label: 'Count', data: bins, backgroundColor: 'rgba(23, 162, 184, 0.7)', borderColor: 'rgba(23, 162, 184, 1)', borderWidth: 1 },
-                { type: 'line', label: 'Trend', data: bins, borderColor: 'rgba(220, 53, 69, 0.9)', fill: false, tension: 0.4 }]
-              },
-              options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
-            });
-        } else {
-            const labels = [];
-            const counts = [];
-            for (const item of dataBundle.numeric_raw_stats) {
-                labels.push(item.value.toString());
-                counts.push(item.count);
-            }
-            new Chart(canvas, {
-              type: 'bar',
-              data: {
-                labels: labels,
-                datasets: [{ label: 'Count', data: counts, backgroundColor: 'rgba(23, 162, 184, 0.7)', borderColor: 'rgba(23, 162, 184, 1)', borderWidth: 1 }]
-              },
-              options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
-            });
-        }
+        const horizontal = spec.type === 'hbar';
+        if (horizontal) canvas.parentElement.style.height = `${60 + spec.labels.length * 28}px`;
+        new Chart(canvas, {
+          type: 'bar',
+          data: {
+            labels: spec.labels.map(l => truncateLabel(String(l))),
+            datasets: [{ label: 'Count', data: spec.counts, backgroundColor: 'rgba(23, 162, 184, 0.7)',
+                         borderColor: 'rgba(23, 162, 184, 1)', borderWidth: 1 }]
+          },
+          options: {
+            indexAxis: horizontal ? 'y' : 'x', responsive: true, maintainAspectRatio: !horizontal,
+            plugins: { legend: { display: false } },
+            scales: { [horizontal ? 'x' : 'y']: { beginAtZero: true, ticks: { precision: 0 } } }
+          }
+        });
     }
 
-    // Each canvas names its classifier, source type and (for JSON output) key in data attributes,
-    // so charts never depend on slug-based IDs. A failing chart must not stop the rest of the page.
+    // A failing chart must not stop the rest of the page.
     document.querySelectorAll('canvas.clf-chart').forEach(canvas => {
         try {
-            const typesBundle = classifierData[canvas.dataset.classifier];
-            const sourceData = typesBundle && typesBundle.source_types[canvas.dataset.source];
-            if (!sourceData) return;
-            const dataBundle = typesBundle.is_json
-                ? (sourceData.json_keys || {})[canvas.dataset.key]
-                : sourceData.classic;
-            renderClassifierChart(canvas, dataBundle);
+            renderClassifierChart(canvas);
         } catch (err) {
             console.error('Classifier chart could not be rendered:', canvas.dataset, err);
         }
