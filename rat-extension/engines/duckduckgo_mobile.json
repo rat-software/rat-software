@@ -23,171 +23,217 @@
       "country": "kl",
       "language": "kad"
     },
+    "paramValues": {
+      "country": {
+        "us": "us-en",
+        "au": "au-en",
+        "at": "at-de",
+        "be": "be-fr",
+        "br": "br-pt",
+        "ca": "ca-en",
+        "dk": "dk-da",
+        "fi": "fi-fi",
+        "fr": "fr-fr",
+        "de": "de-de",
+        "in": "in-en",
+        "ie": "ie-en",
+        "it": "it-it",
+        "jp": "jp-jp",
+        "mx": "mx-es",
+        "nl": "nl-nl",
+        "nz": "nz-en",
+        "no": "no-no",
+        "pl": "pl-pl",
+        "pt": "pt-pt",
+        "ru": "ru-ru",
+        "sg": "sg-en",
+        "es": "es-es",
+        "se": "se-sv",
+        "ch": "ch-de",
+        "gb": "uk-en"
+      },
+      "language": {
+        "en": "en_US",
+        "de": "de_DE",
+        "fr": "fr_FR",
+        "it": "it_IT",
+        "es": "es_ES",
+        "pt": "pt_PT",
+        "nl": "nl_NL",
+        "sv": "sv_SE",
+        "no": "no_NO",
+        "da": "da_DK",
+        "fi": "fi_FI",
+        "pl": "pl_PL",
+        "ru": "ru_RU",
+        "ja": "ja_JP"
+      }
+    },
     "features": {
       "requiresUuleEncoding": false,
       "urlDecodingMethod": "duckduckgo"
     },
     "supportedCountries": [
       {
-        "code": "us-en",
+        "code": "us",
         "name": "USA"
       },
       {
-        "code": "au-en",
+        "code": "au",
         "name": "Australia"
       },
       {
-        "code": "at-de",
+        "code": "at",
         "name": "Austria"
       },
       {
-        "code": "be-fr",
+        "code": "be",
         "name": "Belgium"
       },
       {
-        "code": "br-pt",
+        "code": "br",
         "name": "Brazil"
       },
       {
-        "code": "ca-en",
+        "code": "ca",
         "name": "Canada"
       },
       {
-        "code": "dk-da",
+        "code": "dk",
         "name": "Denmark"
       },
       {
-        "code": "fi-fi",
+        "code": "fi",
         "name": "Finland"
       },
       {
-        "code": "fr-fr",
+        "code": "fr",
         "name": "France"
       },
       {
-        "code": "de-de",
+        "code": "de",
         "name": "Germany"
       },
       {
-        "code": "in-en",
+        "code": "in",
         "name": "India"
       },
       {
-        "code": "ie-en",
+        "code": "ie",
         "name": "Ireland"
       },
       {
-        "code": "it-it",
+        "code": "it",
         "name": "Italy"
       },
       {
-        "code": "jp-jp",
+        "code": "jp",
         "name": "Japan"
       },
       {
-        "code": "mx-es",
+        "code": "mx",
         "name": "Mexico"
       },
       {
-        "code": "nl-nl",
+        "code": "nl",
         "name": "Netherlands"
       },
       {
-        "code": "nz-en",
+        "code": "nz",
         "name": "New Zealand"
       },
       {
-        "code": "no-no",
+        "code": "no",
         "name": "Norway"
       },
       {
-        "code": "pl-pl",
+        "code": "pl",
         "name": "Poland"
       },
       {
-        "code": "pt-pt",
+        "code": "pt",
         "name": "Portugal"
       },
       {
-        "code": "ru-ru",
+        "code": "ru",
         "name": "Russia"
       },
       {
-        "code": "sg-en",
+        "code": "sg",
         "name": "Singapore"
       },
       {
-        "code": "es-es",
+        "code": "es",
         "name": "Spain"
       },
       {
-        "code": "se-sv",
+        "code": "se",
         "name": "Sweden"
       },
       {
-        "code": "ch-de",
+        "code": "ch",
         "name": "Switzerland"
       },
       {
-        "code": "uk-en",
+        "code": "gb",
         "name": "United Kingdom"
       }
     ],
     "supportedLanguages": [
       {
-        "code": "en_US",
+        "code": "en",
         "name": "English"
       },
       {
-        "code": "de_DE",
+        "code": "de",
         "name": "German"
       },
       {
-        "code": "fr_FR",
+        "code": "fr",
         "name": "French"
       },
       {
-        "code": "it_IT",
+        "code": "it",
         "name": "Italian"
       },
       {
-        "code": "es_ES",
+        "code": "es",
         "name": "Spanish"
       },
       {
-        "code": "pt_PT",
+        "code": "pt",
         "name": "Portuguese"
       },
       {
-        "code": "nl_NL",
+        "code": "nl",
         "name": "Dutch"
       },
       {
-        "code": "sv_SE",
+        "code": "sv",
         "name": "Swedish"
       },
       {
-        "code": "no_NO",
+        "code": "no",
         "name": "Norwegian"
       },
       {
-        "code": "da_DK",
+        "code": "da",
         "name": "Danish"
       },
       {
-        "code": "fi_FI",
+        "code": "fi",
         "name": "Finnish"
       },
       {
-        "code": "pl_PL",
+        "code": "pl",
         "name": "Polish"
       },
       {
-        "code": "ru_RU",
+        "code": "ru",
         "name": "Russian"
       },
       {
-        "code": "ja_JP",
+        "code": "ja",
         "name": "Japanese"
       }
     ]

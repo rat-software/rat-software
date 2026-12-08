@@ -1227,13 +1227,24 @@ function pickNextTaskIndex(session, settings) {
     return open[0].i;
 }
 
+/**
+ * The value of the country or language parameter in the search engine's URL. The studies keep the same codes for
+ * every engine ("de", "gb"); an engine whose URL needs other values maps them in request.paramValues (DuckDuckGo:
+ * country "de" -> kl=de-de, "gb" -> uk-en, language "de" -> kad=de_DE). Other codes (e.g. studies made before 2.10.1
+ * with "de-de") are used as they are.
+ */
+function engineParamValue(engineConfig, kind, code) {
+    const map = engineConfig && engineConfig.request && engineConfig.request.paramValues && engineConfig.request.paramValues[kind];
+    return (map && Object.prototype.hasOwnProperty.call(map, code)) ? map[code] : code;
+}
+
 function buildHomeUrl(taskConfig, engineConfig) {
     const typing = engineConfig.typing;
     const u = new URL(typing.homeUrl.replace("{domain}", taskConfig.domain || ""));
     const p = engineConfig.request.params || {};
     if (typing.homeParams !== false) {
-        if (p.country && taskConfig.countryCode) u.searchParams.set(p.country, taskConfig.countryCode);
-        if (p.language && taskConfig.langCode) u.searchParams.set(p.language, taskConfig.langCode);
+        if (p.country && taskConfig.countryCode) u.searchParams.set(p.country, engineParamValue(engineConfig, "country", taskConfig.countryCode));
+        if (p.language && taskConfig.langCode) u.searchParams.set(p.language, engineParamValue(engineConfig, "language", taskConfig.langCode));
     }
     return u.toString();
 }
@@ -1653,8 +1664,8 @@ async function enforceLocale(tabId, task, engineConfig, log, state) {
     } catch (e) { return false; }
     if (u.host !== base.host || u.pathname !== base.pathname) return false;
     const want = [];
-    if (p.country && task.config.countryCode) want.push([p.country, task.config.countryCode]);
-    if (p.language && task.config.langCode) want.push([p.language, task.config.langCode]);
+    if (p.country && task.config.countryCode) want.push([p.country, engineParamValue(engineConfig, "country", task.config.countryCode)]);
+    if (p.language && task.config.langCode) want.push([p.language, engineParamValue(engineConfig, "language", task.config.langCode)]);
     const changed = [];
     for (const [key, val] of want) {
         if (state.tried.has(key) || localeDropped.has(base.host + "|" + key)) continue;
@@ -1971,8 +1982,8 @@ function buildSearchUrl(term, taskConfig, engineConfig) {
     const urlObj = new URL(u);
 
     if (reqData.params.query) urlObj.searchParams.set(reqData.params.query, term);
-    if (reqData.params.country && taskConfig.countryCode) urlObj.searchParams.set(reqData.params.country, taskConfig.countryCode);
-    if (reqData.params.language && taskConfig.langCode) urlObj.searchParams.set(reqData.params.language, taskConfig.langCode);
+    if (reqData.params.country && taskConfig.countryCode) urlObj.searchParams.set(reqData.params.country, engineParamValue(engineConfig, "country", taskConfig.countryCode));
+    if (reqData.params.language && taskConfig.langCode) urlObj.searchParams.set(reqData.params.language, engineParamValue(engineConfig, "language", taskConfig.langCode));
 
     let uuleValue = null;
     if (reqData.features && reqData.features.requiresUuleEncoding && taskConfig.location) {
