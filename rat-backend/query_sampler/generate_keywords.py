@@ -41,23 +41,29 @@ if currentdir not in sys.path:
     sys.path.insert(0, currentdir)
 
 # Customer id and API credentials come from query_sampler/.env (see .env.tpl).
-from qs_config import get_customer_id, create_google_ads_client, QuerySamplerConfigError
-
-if __name__ == "__main__":
-    # Check the configuration before any keyword is claimed, so a missing
-    # setting does not leave keywords stuck in status 2.
-    try:
-        customer_id = get_customer_id()
-        googleads_client = create_google_ads_client(GoogleAdsClient)
-    except QuerySamplerConfigError as config_error:
-        rat_log.error("Query sampler is not configured: %s", config_error)
-        sys.exit(1)
+from qs_config import (get_customer_id, create_google_ads_client,
+                       QuerySamplerConfigError, QuerySamplerConnectionError)
 
 #importing required module
 from db import *
 
 # import db library from the flask app
 keywords = get_keywords_bg()
+
+if __name__ == "__main__" and keywords:
+    # Build the client only when there is work: creating it contacts Google
+    # (token refresh), and this script runs every 20 seconds.
+    # Check the configuration before any keyword is claimed, so a missing
+    # setting or an unreachable Google does not leave keywords stuck in status 2.
+    try:
+        customer_id = get_customer_id()
+        googleads_client = create_google_ads_client(GoogleAdsClient)
+    except QuerySamplerConfigError as config_error:
+        rat_log.error("Query sampler is not configured: %s", config_error)
+        sys.exit(1)
+    except QuerySamplerConnectionError as connection_error:
+        rat_log.warning("%s The keywords stay queued and are tried again in the next run.", connection_error)
+        sys.exit(1)
 
 if keywords:
     for k in keywords:
@@ -192,4 +198,11 @@ if keywords:
                         if error.location:
                             for field_path_element in error.location.field_path_elements:
                                 rat_log.warning(f"    On field: {field_path_element.field_name}")
+                    sys.exit(1)
+                except Exception as ex:
+                    # Usually a network problem (Google not reachable). Put the
+                    # keyword back in the queue instead of leaving it in status 2.
+                    update_keyword_status(0, keyword_id)
+                    rat_log.warning("Keyword ideas for %r failed (%s: %s); the keyword is tried again in the next run.",
+                                    k['keyword'], type(ex).__name__, ex)
                     sys.exit(1)

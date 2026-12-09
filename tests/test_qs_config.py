@@ -148,6 +148,27 @@ class TestRejectedCredentials(unittest.TestCase):
                 mod.create_google_ads_client(client_cls)
 
 
+class TransportError(Exception):
+    """Stand-in for google.auth.exceptions.TransportError (matched by class name)."""
+
+
+class TestGoogleUnreachable(unittest.TestCase):
+    """A dropped connection during the token refresh is not a configuration error."""
+
+    def test_transport_error_becomes_connection_error(self):
+        mod = _load({})
+        client_cls = MagicMock()
+        client_cls.load_from_dict.side_effect = TransportError(
+            "('Connection aborted.', RemoteDisconnected('Remote end closed connection without response'))")
+        with patch.dict(os.environ, _FULL):
+            with self.assertRaises(mod.QuerySamplerConnectionError) as ctx:
+                mod.create_google_ads_client(client_cls)
+        msg = str(ctx.exception)
+        self.assertIn('could not be reached', msg)
+        self.assertIn('Connection aborted', msg)
+        self.assertNotIsInstance(ctx.exception, mod.QuerySamplerConfigError)
+
+
 class TestEnvFile(unittest.TestCase):
 
     def test_env_file_is_read_without_overriding_real_env(self):

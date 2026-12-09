@@ -404,5 +404,56 @@ class TestMainStatusUpdate(unittest.TestCase):
         self.assertEqual(keyword_id_arg, 10)
 
 
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Run as a script — the Google Ads client is built only when there is work
+# ═════════════════════════════════════════════════════════════════════════════
+
+class _ConfigError(Exception):
+    pass
+
+
+class _ConnectionError(Exception):
+    pass
+
+
+def _run_as_script(db_stub, create_client):
+    """Execute generate_keywords.py as __main__ with a stubbed qs_config."""
+    qs = types.ModuleType('qs_config')
+    qs.get_customer_id = MagicMock(return_value='1234567890')
+    qs.create_google_ads_client = create_client
+    qs.QuerySamplerConfigError = _ConfigError
+    qs.QuerySamplerConnectionError = _ConnectionError
+    sys.modules['db'] = db_stub
+    spec = importlib.util.spec_from_file_location('__main__', _GK_PATH)
+    mod  = importlib.util.module_from_spec(spec)
+    with patch.dict(sys.modules, {'qs_config': qs}):
+        spec.loader.exec_module(mod)
+    return mod
+
+
+class TestScriptRun(unittest.TestCase):
+
+    def test_no_keywords_does_not_contact_google(self):
+        create = MagicMock()
+        _run_as_script(_make_db_stub(keywords=[]), create)
+        create.assert_not_called()
+
+    def test_unreachable_google_leaves_keywords_unclaimed(self):
+        db = _make_db_stub(keywords=[_make_keyword()], status_0={'id': 10})
+        create = MagicMock(side_effect=_ConnectionError('Google could not be reached.'))
+        with self.assertRaises(SystemExit):
+            _run_as_script(db, create)
+        db.update_keyword_status.assert_not_called()
+
+    def test_failed_request_puts_keyword_back_in_queue(self):
+        db = _make_db_stub(keywords=[_make_keyword(keyword_id=10)],
+                           status_0={'id': 10}, status_2={'id': 10})
+        client = _make_client()
+        client.get_service.return_value.generate_keyword_ideas.side_effect = OSError('connection reset')
+        with self.assertRaises(SystemExit):
+            _run_as_script(db, MagicMock(return_value=client))
+        self.assertEqual(db.update_keyword_status.call_args_list[-1], call(0, 10))
+
 if __name__ == '__main__':
     unittest.main()

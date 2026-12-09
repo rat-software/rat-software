@@ -35,6 +35,10 @@ class QuerySamplerConfigError(RuntimeError):
     """Raised when a required setting is missing; the message says what to set."""
 
 
+class QuerySamplerConnectionError(RuntimeError):
+    """Raised when Google cannot be reached; the next run simply tries again."""
+
+
 def load_env(path=ENV_FILE):
     """Load .env into os.environ without overriding variables that are already set."""
     try:
@@ -120,6 +124,12 @@ def create_google_ads_client(client_class=None):
     except Exception as exc:
         # The client exchanges the refresh token right away; Google answers
         # with a RefreshError if the token or the OAuth client is not valid.
+        # A TransportError means Google was not reachable (network, dropped
+        # connection); the credentials may well be fine.
+        if type(exc).__name__ == "TransportError":
+            raise QuerySamplerConnectionError(
+                f"Google could not be reached to refresh the access token ({_oauth_error_detail(exc)})."
+            ) from exc
         if type(exc).__name__ != "RefreshError":
             raise
         detail = _oauth_error_detail(exc)
