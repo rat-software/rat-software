@@ -1566,7 +1566,7 @@
 <script>
 
   const studyId = "{{ study.id }}";
-  const hasMainQuestions = {{ 'true' if study.questions|length > 0 else 'false' }};
+  let hasMainQuestions = {{ 'true' if study.questions|length > 0 else 'false' }};  // updated when the questions are saved
   const hasSavedTypes = {% if study.assessable_result_types_text %}true{% else %}false{% endif %};
   const serverStatus = {{ study.status | default(0) }};
   let currentScrapingProgress = {{ progress_percent | default(0) }};
@@ -1732,6 +1732,8 @@
         baseUrl: "{{ url_for('question_set', id=study.id, kind='__kind__') }}",
         onSaved: (kind, res) => {
             document.querySelectorAll('[data-rat-question-count="' + kind + '"]').forEach(b => { b.textContent = res.count + ' question(s)'; });
+            // questions are saved on their own (not with the study settings): unlock the invitation without a reload
+            if (kind === 'main') { hasMainQuestions = res.count > 0; updateUIState(); }
         },
     });
     document.querySelectorAll('[data-rat-questions]').forEach(btn =>
