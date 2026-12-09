@@ -277,7 +277,10 @@ def test_saved_questions_update_the_ready_list(app, auth_client, study_with_open
         db.session.commit()
     db.session.expire_all()
     html = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
-    assert 'data-rat-ready-step="step-questions" data-rat-ready-done="0"' in html
+    assert 'data-rat-ready-step="step-questions" data-rat-ready-level="required" data-rat-ready-done="0"' in html
+    # the surveys are saved in the same editor: their (optional) step follows too
+    assert 'data-rat-ready-step="step-surveys" data-rat-ready-level="optional"' in html
+    assert "setReadyStep('step-surveys'" in html
     assert 'class="rat-ready-status' in html or 'rat-ready-status"' in html
     start = html.index('data-rat-ready-step="step-questions"')
     assert 'rat-ready-go-wrap' in html[start:start + 900]

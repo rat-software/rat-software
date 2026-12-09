@@ -91,13 +91,13 @@
                         else ('fa-solid fa-circle-exclamation text-danger' if level == 'required' else 'fa-solid fa-circle-exclamation text-warning')) %}
           {# the item about saved pages follows the live progress (updateReadyPages below); required items also
              follow changes saved without a reload, e.g. the questions (setReadyStep below) #}
-          <li class="mb-1 {{ 'text-muted' if done or level == 'optional' }}"{% if anchor == 'progress-container' and saved_variant %} id="ready-pages" data-done="{{ 1 if done else 0 }}"{% endif %}{% if level == 'required' and done is not none %} data-rat-ready-step="{{ anchor }}" data-rat-ready-done="{{ 1 if done else 0 }}"{% endif %}>
+          <li class="mb-1 {{ 'text-muted' if done or level == 'optional' }}"{% if anchor == 'progress-container' and saved_variant %} id="ready-pages" data-done="{{ 1 if done else 0 }}"{% endif %}{% if done is not none %} data-rat-ready-step="{{ anchor }}" data-rat-ready-level="{{ level }}" data-rat-ready-done="{{ 1 if done else 0 }}"{% endif %}>
             <i class="{{ icon }} me-1" aria-hidden="true"></i>
             <span class="visually-hidden">{{ 'done' if done else level }}:</span>
             <span class="rat-ready-label">{% if done %}{{ label }}{% elif level == 'required' %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}</span>
             <span class="badge {{ 'bg-danger' if level == 'required' else ('bg-warning text-dark' if level == 'recommended' else 'bg-light text-secondary border') }} ms-1">{{ level }}</span>
             <span class="text-muted"> – <span class="rat-ready-where">{{ where }}</span></span>
-            {% if anchor and (not done or level == 'required') %}<span class="rat-ready-go-wrap{{ ' d-none' if done }}"><a href="#{{ anchor }}" class="ms-1 rat-ready-go" data-rat-go="{{ anchor }}">Go there</a> ·</span>{% endif %}
+            {% if anchor %}<span class="rat-ready-go-wrap{{ ' d-none' if done }}"><a href="#{{ anchor }}" class="ms-1 rat-ready-go" data-rat-go="{{ anchor }}">Go there</a> ·</span>{% endif %}
             <a href="{{ url_for('help_page', page=more.split('#')[0], _anchor=more.split('#')[1] if '#' in more else None) }}" target="_blank" class="ms-1">help</a>
           </li>
           {% endfor %}
@@ -1615,25 +1615,31 @@
     setReadyStep('progress-container', true);
   }
 
-  // "Ready to start?": mark a required step done (or open again) in every scenario list, without a reload.
-  // Used for steps saved on their own, e.g. the questions (saved in the question editor, not with the settings).
+  // "Ready to start?": mark a step done (or open again) in every scenario list, without a reload. Used for steps
+  // saved on their own: the questions and surveys (saved in the question editor, not with the settings) and the
+  // saved pages (polling). Everything else is saved with "Save study settings", which reloads the page.
+  const READY_OPEN_ICON = { required: 'fa-solid fa-circle-exclamation text-danger',
+                            recommended: 'fa-solid fa-circle-exclamation text-warning',
+                            optional: 'fa-regular fa-circle text-secondary' };
   function setReadyStep(anchor, done) {
     document.querySelectorAll(`[data-rat-ready-step="${anchor}"]`).forEach(item => {
       if ((item.dataset.ratReadyDone === '1') === done) return;
+      const level = item.dataset.ratReadyLevel || 'required';
       item.dataset.ratReadyDone = done ? '1' : '0';
-      item.classList.toggle('text-muted', done);
+      item.classList.toggle('text-muted', done || level === 'optional');
       const icon = item.querySelector('i');
-      if (icon) icon.className = (done ? 'fa-solid fa-circle-check text-success' : 'fa-solid fa-circle-exclamation text-danger') + ' me-1';
+      if (icon) icon.className = (done ? 'fa-solid fa-circle-check text-success' : READY_OPEN_ICON[level]) + ' me-1';
       const hidden = item.querySelector('.visually-hidden');
-      if (hidden) hidden.textContent = done ? 'done:' : 'required:';
+      if (hidden) hidden.textContent = (done ? 'done' : level) + ':';
       const label = item.querySelector('.rat-ready-label');
       if (label) {
         const text = label.textContent;
         label.textContent = '';
-        if (done) label.textContent = text;
+        if (done || level !== 'required') label.textContent = text;
         else { const s = document.createElement('strong'); s.textContent = text; label.appendChild(s); }
       }
       item.querySelector('.rat-ready-go-wrap')?.classList.toggle('d-none', done);
+      if (level !== 'required') return;            // only required steps count as "missing"
       const variant = item.closest('.rat-ready-variant');
       const badge = variant && variant.querySelector('.rat-ready-status');
       if (!badge) return;
@@ -1750,6 +1756,11 @@
             document.querySelectorAll('[data-rat-question-count="' + kind + '"]').forEach(b => { b.textContent = res.count + ' question(s)'; });
             // questions are saved on their own (not with the study settings): unlock the invitation without a reload
             if (kind === 'main') { hasMainQuestions = res.count > 0; setReadyStep('step-questions', hasMainQuestions); updateUIState(); }
+            else {
+                // "Pre-survey or post-survey": done if either set has questions (the badges hold both counts)
+                const count = k => parseInt((document.querySelector('[data-rat-question-count="' + k + '"]') || {}).textContent, 10) || 0;
+                setReadyStep('step-surveys', count('pre') + count('post') > 0);
+            }
         },
     });
     document.querySelectorAll('[data-rat-questions]').forEach(btn =>
