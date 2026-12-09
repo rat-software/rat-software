@@ -203,12 +203,36 @@ class TestReset(unittest.TestCase):
         cur = self._reset(False)
         for c in cur.execute.call_args_list[:3]:
             sql, params = c.args
-            self.assertIn('(created_at < %s OR (%s AND job_server = %s))', sql)
+            self.assertIn('(created_at < %s OR (%s AND job_server = %s) OR (job_server = %s AND created_at < %s))', sql)
             self.assertIn(False, params)
+            self.assertIsNone(params[-1])                     # no start time: nothing of this server beyond 30 min
 
     def test_stop_gives_back_all_items_of_this_server(self):
         cur = self._reset(True)
         self.assertIn(True, cur.execute.call_args_list[0].args[1])
+
+    def test_start_gives_back_what_this_server_took_before_the_start(self):
+        # local test 2026-12-09: after a backend restart 16 geo_score items stayed 'in process' (99 %) for over
+        # an hour: the classifier that took them was ended, the reset waited for 30 minutes plus the next hourly run
+        from datetime import datetime
+        started = datetime(2026, 12, 9, 16, 5, 48)
+        db = DB({}, 'srv', 48, 3)
+        conn, cur = _fake_conn()
+        with patch.object(db, 'connect_to_db', return_value=conn):
+            db.reset('local_test', before=started)
+        for c in cur.execute.call_args_list[:3]:
+            sql, params = c.args
+            self.assertIn('OR (job_server = %s AND created_at < %s)', sql)
+            self.assertEqual(params[-2:], ('local_test', started))
+            self.assertIn(False, params)                      # not stopping: items taken after the start stay
+
+    def test_reset_script_passes_the_start_time_on_the_first_run_only(self):
+        job = open(os.path.join(_CLF, 'jobs', 'job_reset_classifier.py'), encoding='utf-8').read()
+        self.assertIn("classifier_job += ' --startup ' + STARTED.isoformat(timespec='seconds')", job)
+        self.assertIn('_first_run[0] = False', job)
+        script = open(os.path.join(_CLF, 'classifier_reset.py'), encoding='utf-8').read()
+        self.assertIn("datetime.fromisoformat(sys.argv[sys.argv.index('--startup') + 1])", script)
+        self.assertIn('classifier_reset.reset(job_server, before=started)', script)
 
 
 class TestScoreVersion(unittest.TestCase):

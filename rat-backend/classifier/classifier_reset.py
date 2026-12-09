@@ -17,6 +17,8 @@ from libs.lib_db import DB
 import os
 import inspect
 import json
+import sys
+from datetime import datetime
 
 class ClassifierReset:
     """
@@ -36,14 +38,22 @@ class ClassifierReset:
         """        
         self.db = db  # Assign the database object to an instance variable
 
-    def reset(self, job_server):
+    def reset(self, job_server, before=None):
         """
         Reset the classifier.
 
+        Args:
+            job_server (str): name of this server.
+            before (datetime): backend start time (first run after a start): also give back what this
+                server took before the start (see DB.reset).
+
         Returns:
             None
-        """        
-        self.db.reset(job_server)  # Call the reset method on the database object
+        """
+        if before is None:
+            self.db.reset(job_server)
+        else:
+            self.db.reset(job_server, before=before)
 
 if __name__ == "__main__":
     # Get the current directory of the script
@@ -73,4 +83,11 @@ if __name__ == "__main__":
     # Create a ClassifierReset object with the DB object
     classifier_reset = ClassifierReset(db)
     # Call the reset method to reset the classifier
-    classifier_reset.reset(job_server)
+    # First run after the backend started (job_reset_classifier.py passes --startup <time>)
+    started = None
+    if '--startup' in sys.argv:
+        try:
+            started = datetime.fromisoformat(sys.argv[sys.argv.index('--startup') + 1])
+        except (IndexError, ValueError):
+            started = None
+    classifier_reset.reset(job_server, before=started)

@@ -430,12 +430,15 @@ class DB:
             cur.execute("DELETE FROM classifier_result WHERE value = 'in process' AND result = %s", (result,))
             conn.commit()
 
-    def reset(self, job_server, stopping=False):
+    def reset(self, job_server, stopping=False, before=None):
         """
         Reset unfinished classifications: items stuck 'in process' for more than 30 minutes
         (any server). With ``stopping=True`` (the controller of this server is being stopped)
         also every item of this server, however recent. The hourly reset job must not do that:
         it would reset items this server is classifying right now, so they ran twice.
+        With ``before`` (the backend start time, first run after a start) also the items this
+        server took before the start: the classifier that took them was ended (restart, window
+        closed) and no longer runs, and they would otherwise wait 30 minutes plus up to an hour.
         """
         from datetime import datetime, timedelta
         
@@ -450,21 +453,21 @@ class DB:
                     SET value = 'classifier_failed_permanently', created_at = NOW()
                     WHERE value = 'in process' 
                       AND COALESCE(retry_count, 0) >= %s
-                      AND (created_at < %s OR (%s AND job_server = %s))
-                """, (self.max_counter, cutoff_time, stopping, job_server))
+                      AND (created_at < %s OR (%s AND job_server = %s) OR (job_server = %s AND created_at < %s))
+                """, (self.max_counter, cutoff_time, stopping, job_server, job_server, before))
                 
                 cur.execute("""
                     UPDATE classifier_result 
                     SET value = 'error', created_at = NOW()
                     WHERE value = 'in process' 
                       AND COALESCE(retry_count, 0) < %s
-                      AND (created_at < %s OR (%s AND job_server = %s))
-                """, (self.max_counter, cutoff_time, stopping, job_server))
+                      AND (created_at < %s OR (%s AND job_server = %s) OR (job_server = %s AND created_at < %s))
+                """, (self.max_counter, cutoff_time, stopping, job_server, job_server, before))
                 
                 cur.execute("""
                     DELETE FROM classifier_indicator 
-                    WHERE value = 'in process' AND (created_at < %s OR (%s AND job_server = %s))
-                """, (cutoff_time, stopping, job_server))
+                    WHERE value = 'in process' AND (created_at < %s OR (%s AND job_server = %s) OR (job_server = %s AND created_at < %s))
+                """, (cutoff_time, stopping, job_server, job_server, before))
                 
                 cur.execute("""
                     UPDATE classifier_result 

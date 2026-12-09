@@ -12,6 +12,10 @@ job_defaults = {
     'max_instances': 1  # Limits the number of concurrent instances of this job to 1
 }
 
+# the first run after the start gives back what this server had taken before (see classifier_reset.py --startup)
+STARTED = datetime.now()
+_first_run = [True]
+
 def job():
     """
     Execute the classifier reset job.
@@ -34,6 +38,9 @@ def job():
 
     # Construct the command to run the classifier reset script
     classifier_job = 'python ' + os.path.join(workingdir, 'classifier_reset.py')
+    if _first_run[0]:
+        _first_run[0] = False
+        classifier_job += ' --startup ' + STARTED.isoformat(timespec='seconds')
 
     # Execute the classifier reset script
     os.system(classifier_job)

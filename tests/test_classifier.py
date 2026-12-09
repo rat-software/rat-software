@@ -74,6 +74,12 @@ class TestClassifierResetReset(unittest.TestCase):
         self.cr.reset('srv')
         self.assertEqual(self.db.reset.call_count, 1)
 
+    def test_start_time_is_passed_on(self):
+        from datetime import datetime
+        started = datetime(2026, 12, 9, 16, 5, 48)
+        self.cr.reset('srv', before=started)
+        self.db.reset.assert_called_once_with('srv', before=started)
+
     def test_multiple_resets_each_call_db_reset(self):
         self.cr.reset('srv1')
         self.cr.reset('srv2')
