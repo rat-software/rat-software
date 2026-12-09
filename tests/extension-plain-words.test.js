@@ -54,6 +54,7 @@ describe('phone versions are not called prototypes', () => {
         expect(html).not.toContain("Keep Chrome's debugging bar open");
         const background = read('background.js');
         expect(background).toContain('The phone view ended because Chrome\'s bar \\"RAT started debugging this browser\\" was closed.');
-        expect(html).toContain('If the bar\n          is closed, the phone view ends and the page is not saved.');
+        // line endings depend on the checkout (CRLF on Windows with core.autocrlf)
+        expect(html.replace(/\r\n/g, '\n')).toContain('If the bar\n          is closed, the phone view ends and the page is not saved.');
     });
 });
