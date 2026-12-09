@@ -19,7 +19,7 @@ window.RAT_LLM_TEMPLATES = [
     description: 'Does the page argue for or against what the search query asks about? Useful for controversial or health-related queries ("is coffee healthy").',
     display_name: 'Stance',
     target_type: 'all',
-    max_tokens: 250,
+    max_tokens: 500,
     system_prompt: 'You are an expert data analyst specialized in media studies and stance detection. Your task is to analyze the provided text and determine its stance regarding the specified Target Question.',
     prompt: [
       'Target Question / Search Query: "{query}"',
@@ -45,7 +45,7 @@ window.RAT_LLM_TEMPLATES = [
     description: 'The overall emotional tone of the text, independent of the search query.',
     display_name: 'Tone',
     target_type: 'all',
-    max_tokens: 250,
+    max_tokens: 500,
     system_prompt: 'You are an expert in content analysis. You judge the overall tone of texts carefully and consistently.',
     prompt: [
       'Task: Determine the overall tone of the following text.',
@@ -70,7 +70,7 @@ window.RAT_LLM_TEMPLATES = [
     description: 'What kind of website or page the result is. Useful to describe the composition of search results.',
     display_name: 'Page Type',
     target_type: 'organic',
-    max_tokens: 250,
+    max_tokens: 500,
     system_prompt: 'You are an expert in web genres and information sources. You classify web pages by their type.',
     prompt: [
       'Task: Classify the type of the web page whose text follows. It was found for the search query "{query}".',
@@ -103,7 +103,7 @@ window.RAT_LLM_TEMPLATES = [
     description: 'Does the page sell something, earn commission (affiliate links) or present advertising as editorial content?',
     display_name: 'Commercial Intent',
     target_type: 'organic',
-    max_tokens: 250,
+    max_tokens: 500,
     system_prompt: 'You are an expert in online marketing and media literacy. You recognise commercial intentions behind web content.',
     prompt: [
       'Task: Determine the main commercial intention of the following web page.',
@@ -129,7 +129,7 @@ window.RAT_LLM_TEMPLATES = [
     description: 'A first relevance judgement: does the text answer what the searcher asked for?',
     display_name: 'Answers Query',
     target_type: 'all',
-    max_tokens: 250,
+    max_tokens: 500,
     system_prompt: 'You are an experienced relevance assessor for search engine evaluation.',
     prompt: [
       'Search query: "{query}"',
@@ -155,7 +155,7 @@ window.RAT_LLM_TEMPLATES = [
     description: 'Simple checks inspired by quality criteria for health information (e.g. DISCERN, HONcode): sources, risks, author, date, advice to see a professional.',
     display_name: 'Health Info Quality',
     target_type: 'organic',
-    max_tokens: 300,
+    max_tokens: 500,
     system_prompt: 'You are an expert in health communication and the quality of health information on the web.',
     prompt: [
       'Task: Check the following web page text for these quality indicators. Answer each with true or false,',
@@ -184,7 +184,7 @@ window.RAT_LLM_TEMPLATES = [
     description: 'A skeleton for your own codebook: replace the example categories with yours, each with a short, clear definition.',
     display_name: 'Topic',
     target_type: 'all',
-    max_tokens: 250,
+    max_tokens: 500,
     system_prompt: 'You are a careful content analyst. You apply the given codebook strictly and choose the category that fits best.',
     prompt: [
       'Search query: "{query}"',
@@ -211,7 +211,7 @@ window.RAT_LLM_TEMPLATES = [
     description: 'A two-sentence summary and up to five keywords per page, e.g. to get an overview of large result sets. Free text: not suited for statistics.',
     display_name: 'Summary',
     target_type: 'all',
-    max_tokens: 300,
+    max_tokens: 500,
     system_prompt: 'You summarise texts briefly, neutrally and accurately, without adding information.',
     prompt: [
       'Task: Summarise the following text in at most two sentences and give up to five keywords.',

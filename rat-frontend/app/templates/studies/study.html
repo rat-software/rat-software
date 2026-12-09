@@ -1529,7 +1529,7 @@
               <div class="col-6">
                 <label class="form-label fw-bold small">Max. answer length (tokens)
                   {{ help('llm.max_tokens') }}</label>
-                <input type="number" id="llm_max_tokens" class="form-control form-control-sm border-secondary" value="250" min="1">
+                <input type="number" id="llm_max_tokens" class="form-control form-control-sm border-secondary" value="500" min="1">
               </div>
               <div class="col-12">
                 <div class="form-text text-warning small fw-bold mt-1">
@@ -1572,6 +1572,8 @@
 
   const studyId = "{{ study.id }}";
   let hasMainQuestions = {{ 'true' if study.questions|length > 0 else 'false' }};  // updated when the questions are saved
+  // LLM tasks: answers that ran into "Max. answer length" (views/study.py llm_cut_offs), shown at the task
+  const llmCutOffs = {{ llm_cut_offs | tojson }};
   const hasSavedTypes = {% if study.assessable_result_types_text %}true{% else %}false{% endif %};
   const serverStatus = {{ study.status | default(0) }};
   let currentScrapingProgress = {{ progress_percent | default(0) }};
@@ -2638,6 +2640,25 @@
               </div>
           `;
           container.appendChild(row);
+
+          // answers that ran into the answer length limit that is set now (the model stopped mid-answer;
+          // RAT asked again, which costs time and API credit, and the answer may still be an error)
+          const stats = llmCutOffs['LLM_' + t.display_name];
+          const limit = parseInt(t.max_tokens, 10) || 500;
+          const cut = stats ? Object.entries(stats.cut_off)
+              .filter(([at]) => parseInt(at, 10) >= limit).reduce((sum, [, n]) => sum + n, 0) : 0;
+          if (cut > 0) {
+              const warn = document.createElement('div');
+              warn.className = 'small mb-2 ms-1 rat-llm-cut-off';
+              warn.style.color = 'var(--rat-warning-text)';
+              const icon = document.createElement('i');
+              icon.className = 'fa-solid fa-scissors me-1';
+              warn.appendChild(icon);
+              warn.appendChild(document.createTextNode(
+                  `${cut} of ${stats.answers} answer(s) were cut off at ${limit} tokens and had to be asked again. ` +
+                  'Raise "Max. answer length (tokens)" (pencil) and save the study settings.'));
+              container.appendChild(warn);
+          }
       });
   }
 
@@ -2654,7 +2675,7 @@
       
       // NEW: Set default values
       document.getElementById('llm_max_context').value = 3000;
-      document.getElementById('llm_max_tokens').value = 250;
+      document.getElementById('llm_max_tokens').value = 500;
       
       document.getElementById('test-connection-status').innerHTML = '';
       
@@ -2676,7 +2697,7 @@
               
               // NEW: Load values (with fallback to default if it's an old task)
               document.getElementById('llm_max_context').value = task.max_context || 3000;
-              document.getElementById('llm_max_tokens').value = task.max_tokens || 250;
+              document.getElementById('llm_max_tokens').value = task.max_tokens || 500;
               
               if (task.api_key) {
                   keyStatus.classList.remove('d-none');
@@ -2723,7 +2744,7 @@
       prompt.value = t.prompt;
       document.getElementById('llm_system_prompt').value = t.system_prompt || '';
       document.getElementById('llm_target_type').value = t.target_type || 'all';
-      document.getElementById('llm_max_tokens').value = t.max_tokens || 250;
+      document.getElementById('llm_max_tokens').value = t.max_tokens || 500;
     });
     // a new or edited task starts without a template selected
     document.getElementById('llmTaskModal').addEventListener('show.bs.modal', () => { select.value = ''; desc.textContent = ''; });
@@ -2742,7 +2763,7 @@
       
       // NEW: Read values as integer
       const max_context = parseInt(document.getElementById('llm_max_context').value) || 3000;
-      const max_tokens = parseInt(document.getElementById('llm_max_tokens').value) || 250;
+      const max_tokens = parseInt(document.getElementById('llm_max_tokens').value) || 500;
       
       // mark missing fields at the field itself (and jump to the first one)
       const required = [['llm_display_name', display_name], ['llm_base_url', base_url], ['llm_model', model], ['llm_prompt', prompt]];

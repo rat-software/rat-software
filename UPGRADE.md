@@ -318,6 +318,10 @@ sudo systemctl enable --now rat-export-worker.service
   answers, AI sources, images); marked "(own data)" in the export and in the methods record.
 - **Outdated extension:** when uploaded results come from an older extension than the one RAT offers, the
   import message says so.
+- **LLM answers cut off:** when an LLM answer runs into "Max. answer length (tokens)", the study page says at the
+  task how many answers were cut off (and had to be asked again), so the limit can be raised. New tasks and the
+  templates start with 500 tokens instead of 250; existing tasks keep their value. Migration
+  `0027_llm_cut_off` adds the column `classifier_indicator.cut_off_at`.
 
 ## Step 8: check the installation
 

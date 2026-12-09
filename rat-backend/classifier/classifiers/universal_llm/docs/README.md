@@ -32,7 +32,7 @@ LLM tasks are stored as a JSON array within the study configuration (`db.get_stu
     "model": "llama3.1:8b",
     "api_key": "",
     "max_context": 4000,
-    "max_tokens": 300,
+    "max_tokens": 500,
     "system_prompt": "You are a research assistant analyzing search results.",
     "prompt": "Evaluate the following text for the search query '{query}'. Return a JSON object with keys 'topic' (string) and 'sentiment' ('positive', 'neutral', or 'negative')."
   }

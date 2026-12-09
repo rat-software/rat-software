@@ -254,6 +254,7 @@ class ClassifierIndicator(db.Model):
     indicator = db.Column('indicator', db.String)
     value = db.Column('value', db.String)
     retry_count = db.Column(db.Integer, default=0)   # attempts of an LLM task (failed ones are retried)
+    cut_off_at = db.Column(db.Integer)               # LLM task: answer length limit the answer ran into (NULL: never)
     job_server = db.Column('job_server', db.String)
     created_at = db.Column(db.DateTime)
     result_id = db.Column('result', db.Integer, db.ForeignKey('result.id', ondelete='CASCADE'), index=True)

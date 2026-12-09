@@ -243,7 +243,7 @@ class UniversalLlm(Classifier):
                         continue
 
                     # Execute LLM API Call
-                    max_tokens = int(task.get('max_tokens', 250))
+                    max_tokens = int(task.get('max_tokens', 500))
                     custom_system = task.get('system_prompt', '').strip()
                     # 1. stricter system instruction for stubborn models
                     
@@ -270,6 +270,7 @@ class UniversalLlm(Classifier):
 
                     max_retries = 3
                     final_answer = "error_api"
+                    cut_off = False      # an attempt ran into max_tokens (shown on the study page)
                     
                     chat_messages = [
                         {"role": "system", "content": final_system_prompt},
@@ -287,6 +288,9 @@ class UniversalLlm(Classifier):
                                 answer = "error_api"
                         else:
                             answer, finish_reason = self._call_api(client, model_name, chat_messages, max_tokens, is_ollama)
+
+                        if finish_reason == 'length':
+                            cut_off = True
 
                         if not answer or answer in ["error_api", "error_timeout"]:
                             if not answer:
@@ -332,6 +336,8 @@ class UniversalLlm(Classifier):
                     
                     # store in the database (only valid JSON or an error code gets here)
                     self.insert_indicator(indicator_name, final_answer, result_id)
+                    self.db.set_indicator_cut_off(indicator_name, self.classifier_id, result_id,
+                                                  max_tokens if cut_off else None)
                     rat_log.info(f"  └ {model_name} -> {result_id}: {final_answer[:50]}...")
 
                 if is_local:

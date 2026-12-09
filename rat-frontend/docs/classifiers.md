@@ -38,7 +38,9 @@ page and answers with a code, e.g. PRO, CONTRA or NEUTRAL.
    - **API Base URL**, **API Key**, **Model Identifier**: see [Connection and costs](#connection-and-costs).
    - **Target Data**: all compatible result types, or only organic results, AI answers or AI sources.
    - **Max Input Length (Chars)**: the page text is cut after this many characters (default 3000).
-   - **Max. answer length (tokens)**: length of the answer. 250 is enough for a code and a short reason.
+   - **Max. answer length (tokens)**: length of the answer (default 500). If the model reaches it, the
+     answer is cut off and RAT asks again, which costs time and API credit. The study page then shows at the
+     task how many answers were cut off: raise the value. Models that write a reason first need more.
    - **Analysis Prompt / Instructions**: your instruction. `{query}` is replaced by the search query. The
      page text is added after the prompt.
    - **System Prompt / Role Definition** (optional): the role of the model.

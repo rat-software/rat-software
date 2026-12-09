@@ -255,3 +255,29 @@ def test_panel_link_and_target_are_saved(app, auth_client, make_study):
         assert s.panel_completion_url == COMPLETE and s.ratings_per_item is None
     page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
     assert 'PROLIFIC_PID={{%PROLIFIC_PID%}}' in page
+
+
+def test_llm_answers_cut_off_at_the_limit_are_counted(app, auth_client, make_study):
+    # local test 2026-12-09: answers ran into "Max. answer length (tokens)" and were asked again; this was only
+    # written to the backend log. The study page now counts them at the task (only for the limit set now).
+    from app.views.study import llm_cut_offs
+    tasks = [{'id': 'llm_1', 'display_name': 'Stance', 'active': True, 'max_tokens': 250, 'prompt': 'p'}]
+    sid = make_study(queries=1, results=4, group_by_query=False, llm_classifiers_json=json.dumps(tasks))
+    _own(app, sid)
+    with app.app_context():
+        clf = db.session.query(Classifier).filter_by(name='universal_llm').first() or Classifier(name='universal_llm', display=False)
+        db.session.add(clf)
+        db.session.flush()
+        limits = {1: 250, 2: 250, 3: None, 4: 150}          # 4: cut off under an older, smaller limit
+        for r in db.session.query(Result).filter_by(study_id=sid):
+            db.session.add(ClassifierIndicator(classifier_id=clf.id, result_id=r.id, study_id=sid,
+                                               indicator='LLM_Stance', value='{"stance": "PRO"}',
+                                               cut_off_at=limits[r.position]))
+        db.session.commit()
+        assert llm_cut_offs(db.session.get(Study, sid)) == {'LLM_Stance': {'answers': 4, 'cut_off': {'250': 2, '150': 1}}}
+    page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
+    assert 'const llmCutOffs = {"LLM_Stance": {"answers": 4, "cut_off": {' in page
+    assert "parseInt(at, 10) >= limit" in page and 'were cut off at ${limit} tokens' in page
+    with app.app_context():
+        db.session.query(ClassifierIndicator).filter_by(indicator='LLM_Stance').delete()
+        db.session.commit()

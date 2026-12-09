@@ -394,6 +394,22 @@ class DB:
         except Exception as e:
             rat_log.error(f"Error inserting indicator: {e}")
             
+    def set_indicator_cut_off(self, indicator, classifier_id, result, limit):
+        """
+        LLM tasks: note the answer length limit (max_tokens) an answer ran into, or None if it did not.
+        The study page counts these answers, so a too small limit shows up there and not only in the log.
+        Best effort: a database without the column (migration 0027 of the frontend) only gets a warning.
+        """
+        fk_column, real_id = self._parse_id(result)
+        try:
+            with self.connect_to_db() as conn:
+                cur = conn.cursor()
+                cur.execute(f"UPDATE classifier_indicator SET cut_off_at = %s WHERE classifier = %s AND {fk_column} = %s AND indicator = %s",
+                            (limit, classifier_id, real_id, indicator))
+                conn.commit()
+        except Exception as e:
+            rat_log.warning(f"Could not note the cut-off answer of {indicator} ({result}): {e}")
+
     def update_classification_result(self, value, composite_id, classifier_id):
         fk_column, real_id = self._parse_id(composite_id)
         try:

@@ -1103,6 +1103,7 @@ def study(id):
                            ready_variants=ready_variants,
                            needed_types=needed_types, assess_pages=assess_pages, save_deadline=deadline, save_estimate=estimate,
                            question_counts=question_counts(study),
+                           llm_cut_offs=llm_cut_offs(study),
                            save_pages_days=app.config.get('SAVE_PAGES_DAYS', 14), now=datetime.now(),
                            participant_text_catalogs=participant_text_catalogs,
                            participant_text_groups=participant_text_groups,  
@@ -1132,6 +1133,27 @@ def _form_error_text(form):
                 flat.append(str(e))
         parts.append(f"{label}: {' '.join(flat)}")
     return 'Settings not saved. Please correct: ' + ' | '.join(parts) if parts else 'Settings not saved. Please try again.'
+
+
+def llm_cut_offs(study):
+    """
+    LLM tasks: answers per task and how many ran into the answer length limit, by limit:
+    {"LLM_<task>": {"answers": n, "cut_off": {"250": n, ...}}}. The study page warns at the task when answers
+    ran into the limit that is set now (answers from before a change of the limit do not count).
+    """
+    from ..models import ClassifierIndicator
+    rows = db.session.query(ClassifierIndicator.indicator, ClassifierIndicator.cut_off_at,
+                            func.count(ClassifierIndicator.id)) \
+        .filter(ClassifierIndicator.study_id == study.id, ClassifierIndicator.indicator.startswith('LLM_', autoescape=True),
+                ClassifierIndicator.value != 'in process') \
+        .group_by(ClassifierIndicator.indicator, ClassifierIndicator.cut_off_at).all()
+    out = {}
+    for indicator, limit, n in rows:
+        entry = out.setdefault(indicator, {'answers': 0, 'cut_off': {}})
+        entry['answers'] += n
+        if limit is not None:
+            entry['cut_off'][str(limit)] = entry['cut_off'].get(str(limit), 0) + n
+    return out
 
 
 def question_counts(study):

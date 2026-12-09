@@ -123,7 +123,7 @@ class TestLlmTwins(unittest.TestCase):
         spec.loader.exec_module(mod)
         return mod
 
-    def _run(self, results, store, base_url='https://llm.example/v1', reset=()):
+    def _run(self, results, store, base_url='https://llm.example/v1', reset=(), answers=None, db_out=None):
         mod = self._plugin()
         db = MagicMock()
         # sign of life: False for tasks the reset gave back meanwhile
@@ -152,6 +152,10 @@ class TestLlmTwins(unittest.TestCase):
         clf.get_study_id = lambda result_id: 17
         clf.extract_clean_text = lambda result, helper: ('text of the page', None)
         clf._call_api = MagicMock(return_value=('{"stance": "PRO"}', 'stop'))
+        if answers is not None:
+            clf._call_api = MagicMock(side_effect=answers)
+        if db_out is not None:
+            db_out.append(db)
         local = MagicMock()                       # MLX model on macOS (libs/local_llm.py)
         local.return_value.chat.return_value = ('{"stance": "PRO"}', 'stop')
         with patch.object(mod, 'OpenAI', MagicMock()), patch.object(mod, 'LocalLlmBackend', local):
@@ -184,11 +188,45 @@ class TestLlmTwins(unittest.TestCase):
         self.assertEqual(store[('result:1', 'LLM_Stance')], '{"stance": "PRO"}')
         self.assertEqual(store[('result:3', 'LLM_Stance')], 'in process')
 
+    def test_an_answer_cut_off_at_the_limit_is_noted(self):
+        # local test 2026-12-09: deepseek answers with a reason ran into 250 tokens; RAT asked again, which only
+        # showed in the backend log. The limit the answer ran into is now noted for the study page.
+        store, dbs = {}, []
+        answers = [('{"reasoning": "The text is', 'length'), ('{"stance": "PRO"}', 'stop')]
+        api = self._run([{'id': 'result:1', 'source': 9, 'query': 'q'}], store, answers=answers, db_out=dbs)
+        self.assertEqual(api.call_count, 2)
+        self.assertEqual(store[('result:1', 'LLM_Stance')], '{"stance": "PRO"}')
+        dbs[0].set_indicator_cut_off.assert_called_once_with('LLM_Stance', 5, 'result:1', 500)   # default limit
+
+    def test_an_answer_within_the_limit_clears_the_note(self):
+        store, dbs = {}, []
+        self._run([{'id': 'result:1', 'source': 9, 'query': 'q'}], store, db_out=dbs)
+        dbs[0].set_indicator_cut_off.assert_called_once_with('LLM_Stance', 5, 'result:1', None)
+
     def test_only_finished_answers_are_taken_over(self):
         mod = self._plugin()
         finished = mod.UniversalLlm.is_finished_answer
         self.assertTrue(finished('{"stance": "PRO"}') and finished('source_failed'))
         self.assertFalse(finished('in process') or finished('error_api') or finished('error') or finished(''))
+
+
+class TestCutOffNote(unittest.TestCase):
+    def test_the_limit_is_stored_at_the_indicator(self):
+        db = DB({}, 'srv', 48, 3)
+        conn, cur = _fake_conn()
+        with patch.object(db, 'connect_to_db', return_value=conn):
+            db.set_indicator_cut_off('LLM_Stance', 5, 'result_ai_source:9', 250)
+        sql, params = cur.execute.call_args.args
+        self.assertIn('SET cut_off_at = %s', sql)
+        self.assertIn('result_ai_source = %s', sql)
+        self.assertEqual(params, (250, 5, 9, 'LLM_Stance'))
+
+    def test_a_database_without_the_column_only_warns(self):
+        db = DB({}, 'srv', 48, 3)
+        conn, cur = _fake_conn()
+        cur.execute.side_effect = Exception('column "cut_off_at" does not exist')
+        with patch.object(db, 'connect_to_db', return_value=conn):
+            db.set_indicator_cut_off('LLM_Stance', 5, 'result:9', 250)      # no exception
 
 
 class TestReset(unittest.TestCase):

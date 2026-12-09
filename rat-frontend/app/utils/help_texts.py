@@ -201,8 +201,8 @@ HELP = {
         'export.',
         'classifiers#llm-tasks'),
     'llm.max_tokens': (
-        'Length of the model\'s answer, about 0.75 words per token. Too low and the answer is cut off; 250 is '
-        'enough for a label and a short reason.',
+        'Length of the model\'s answer, about 0.75 words per token. Too low and the answer is cut off and asked '
+        'again (the study page then says how often). 500 is enough for a label and a reason of a few sentences.',
         'classifiers#connection-and-costs'),
 
     # --- study page: results ----------------------------------------------------------------------------
