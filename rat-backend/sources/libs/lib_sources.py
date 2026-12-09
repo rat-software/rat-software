@@ -1655,6 +1655,9 @@ class Sources:
                                 if child.is_running():
                                     rat_log.info(f"Force killing child process: {child.pid}")
                                     child.kill()
+                            except psutil.NoSuchProcess:
+                                # Chrome helpers end together with their parent: nothing to do.
+                                continue
                             except Exception as e:
                                 rat_log.error(f"Error killing process {child.pid}: {e}")
                     except Exception as e:

@@ -19,6 +19,11 @@ CLAIM_LOCK_NAMESPACE = 72418
 LLM_TASK_LOCK_NAMESPACE = 72419
 
 
+def _db_text(value):
+    """PostgreSQL text cannot hold NUL characters (0x00); page text sometimes contains them."""
+    return value.replace("\x00", "") if isinstance(value, str) else value
+
+
 class DB:
     """
     Database class to handle various database operations.
@@ -357,6 +362,7 @@ class DB:
 
     def insert_classification_result(self, classifier_id, value, result, job_server):
         fk_column, real_id = self._parse_id(result)
+        value = _db_text(value)
         try:
             created_at = datetime.now()
             with self.connect_to_db() as conn:
@@ -374,6 +380,7 @@ class DB:
 
     def insert_indicator(self, indicator, value, classifier_id, result, job_server):
         fk_column, real_id = self._parse_id(result)
+        indicator, value = _db_text(indicator), _db_text(value)
         try:
             created_at = datetime.now()
             with self.connect_to_db() as conn:

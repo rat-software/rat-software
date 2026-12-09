@@ -183,5 +183,18 @@ class TestBrowserCleanup(unittest.TestCase):
             self.assertNotIn(pattern, source)
 
 
+
+class TestWatchdogQuietForEndedProcesses(unittest.TestCase):
+    """Chrome helpers that already ended with their parent are not logged as errors."""
+
+    def test_no_such_process_is_caught_before_the_error_log(self):
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            'rat-backend', 'sources', 'libs', 'lib_sources.py')
+        src = open(path, encoding='utf-8').read()
+        error_log = src.index('Error killing process')
+        quiet = src.rfind('except psutil.NoSuchProcess', 0, error_log)
+        self.assertNotEqual(quiet, -1)
+        self.assertLess(error_log - quiet, 300)
+
 if __name__ == '__main__':
     unittest.main()

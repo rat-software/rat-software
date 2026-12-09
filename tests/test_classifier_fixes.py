@@ -300,5 +300,29 @@ class TestClassifierTemplate(unittest.TestCase):
         self.assertFalse(hasattr(DB, 'deleteClassifierDuplicates'))
 
 
+
+class TestNulCharacters(unittest.TestCase):
+    """PostgreSQL rejects NUL (0x00) in text; page text sometimes contains it."""
+
+    def _params(self, call_db):
+        db = DB({}, 'srv', 48, 3)
+        conn, cur = _fake_conn(fetchone=None)
+        with patch.object(db, 'connect_to_db', return_value=conn):
+            call_db(db)
+        return [p for c in cur.execute.call_args_list if len(c.args) > 1 for p in c.args[1]]
+
+    def test_indicator_value_is_stored_without_nul(self):
+        params = self._params(lambda db: db.insert_indicator('title', 'Hello\x00 World', 5, 'result:9', 'srv'))
+        self.assertIn('Hello World', params)
+        self.assertFalse(any(isinstance(p, str) and '\x00' in p for p in params))
+
+    def test_classification_result_is_stored_without_nul(self):
+        params = self._params(lambda db: db.insert_classification_result(5, 'a\x00b', 'result:9', 'srv'))
+        self.assertIn('ab', params)
+
+    def test_numbers_are_left_alone(self):
+        params = self._params(lambda db: db.insert_indicator('words', 42, 5, 'result:9', 'srv'))
+        self.assertIn(42, params)
+
 if __name__ == '__main__':
     unittest.main()
