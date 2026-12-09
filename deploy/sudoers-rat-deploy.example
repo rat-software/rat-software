@@ -1,0 +1,9 @@
+# Lets the deploy user restart the RAT services without a password, and nothing else.
+# Replace "rat" with the user that owns the checkout, then install it with a syntax check:
+#   sudo cp deploy/sudoers-rat-deploy.example /etc/sudoers.d/rat-deploy
+#   sudo chmod 440 /etc/sudoers.d/rat-deploy && sudo visudo -cf /etc/sudoers.d/rat-deploy
+# A server needs only the lines of the services it runs. "which systemctl" shows the path (Ubuntu: /usr/bin).
+rat ALL=(root) NOPASSWD: /usr/bin/systemctl restart rat-frontend
+rat ALL=(root) NOPASSWD: /usr/bin/systemctl restart rat-export-worker
+rat ALL=(root) NOPASSWD: /usr/bin/systemctl restart rat-storage
+rat ALL=(root) NOPASSWD: /usr/bin/systemctl restart rat-backend

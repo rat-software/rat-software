@@ -1,0 +1,114 @@
+# Deployment (see DEPLOYMENT.md).
+#   staging: every push to "staging" whose unit tests pass goes to the staging server.
+#   main:    every push to "main" whose unit tests pass waits for approval (environment "production" with
+#            required reviewers); then the live frontend/storage server, then the backend servers.
+# The servers do the work themselves (deploy/rat-deploy.sh): this workflow only logs in with SSH and names
+# the tested commit. Hosts, users and keys are environment secrets; nothing about the servers is in this file.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: ["Unit Tests"]
+    types: [completed]
+    branches: [staging, main]
+  workflow_dispatch:            # deploy the newest commit of the branch it is started on (staging or main)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event.workflow_run.head_branch || github.ref_name }}
+  cancel-in-progress: false     # a running deployment is never cut off; the next one waits
+
+jobs:
+  target:
+    # only in the RAT repository itself, only for pushes there (no forks, no pull requests), only after green tests
+    if: >-
+      github.repository == 'rat-software/rat-software' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    outputs:
+      branch: ${{ steps.t.outputs.branch }}
+      sha: ${{ steps.t.outputs.sha }}
+    steps:
+      - id: t
+        env:
+          RUN_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            branch="$GITHUB_REF_NAME"; sha="$GITHUB_SHA"
+          else
+            branch="$RUN_BRANCH"; sha="$RUN_SHA"
+          fi
+          case "$branch" in staging|main) ;; *) echo "Only staging and main are deployed (not $branch)."; exit 1 ;; esac
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "No commit id."; exit 1; }
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Deploying $branch at $sha"
+
+  staging:
+    needs: target
+    if: needs.target.outputs.branch == 'staging'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - name: Deploy to the staging server
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          HOST: ${{ secrets.STAGING_HOST }}
+          USER_NAME: ${{ secrets.STAGING_USER }}
+          SHA: ${{ needs.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes "$USER_NAME@$HOST" \
+            rat-deploy --branch staging --ref "$SHA"
+
+  production:
+    needs: target
+    if: needs.target.outputs.branch == 'main'
+    runs-on: ubuntu-latest
+    environment: production     # required reviewers: the deployment waits until someone approves it
+    steps:
+      - name: Prepare SSH
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+      # first the frontend server: it runs the database migration that the new backend code may need
+      - name: Live frontend and storage
+        env:
+          HOST: ${{ secrets.PROD_WEB_HOST }}
+          USER_NAME: ${{ secrets.PROD_USER }}
+          SHA: ${{ needs.target.outputs.sha }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes "$USER_NAME@$HOST" \
+            rat-deploy --branch main --ref "$SHA"
+      - name: Live backend servers
+        env:
+          HOSTS: ${{ secrets.PROD_BACKEND_HOSTS }}     # space-separated
+          USER_NAME: ${{ secrets.PROD_USER }}
+          SHA: ${{ needs.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          n=0
+          for host in $HOSTS; do
+            n=$((n + 1))
+            echo "Backend server $n"
+            ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o BatchMode=yes "$USER_NAME@$host" \
+              rat-deploy --branch main --ref "$SHA"
+          done
+          [ "$n" -gt 0 ] || { echo "PROD_BACKEND_HOSTS is empty"; exit 1; }
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

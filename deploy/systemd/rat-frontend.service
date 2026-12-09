@@ -1,0 +1,20 @@
+# RAT frontend (Flask app via Gunicorn, behind nginx on 127.0.0.1:5000). Adapt User and paths, then:
+#   sudo cp deploy/systemd/rat-frontend.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now rat-frontend
+# The timeout of 300 s matches nginx (proxy_read_timeout 300s): uploads of large result files are imported
+# within the request.
+[Unit]
+Description=RAT frontend (Gunicorn)
+After=network.target postgresql.service
+
+[Service]
+User=rat
+Group=www-data
+WorkingDirectory=/home/rat/rat-software/rat-frontend
+Environment="PATH=/home/rat/rat-software/rat-frontend/venv_rat_frontend/bin:/usr/local/bin:/usr/bin:/bin"
+ExecStart=/home/rat/rat-software/rat-frontend/venv_rat_frontend/bin/gunicorn --workers 3 --timeout 300 --bind 127.0.0.1:5000 wsgi:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

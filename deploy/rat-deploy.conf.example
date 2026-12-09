@@ -1,0 +1,33 @@
+# Settings of deploy/rat-deploy.sh on ONE server. Copy to /etc/rat-deploy.conf and adapt:
+#   sudo cp deploy/rat-deploy.conf.example /etc/rat-deploy.conf && sudo nano /etc/rat-deploy.conf
+# The file holds paths only, no passwords (the database connection is read from rat-frontend/.env).
+
+# What runs on this server:
+#   all      staging server (storage, frontend, export worker and backend on one machine)
+#   web      live frontend + export worker + storage
+#   backend  live backend server (scraper, classifier, query sampler)
+ROLE=all
+
+# The only branch this server may be brought to: staging on the staging server, main on the live servers.
+ALLOWED_BRANCH=staging
+
+# The git checkout of rat-software (cloned from GitHub; .env and config/*.ini stay untouched by updates)
+REPO_DIR=/home/rat/rat-software
+
+# Virtual environments (only those of the parts this server runs are needed)
+FRONTEND_VENV=/home/rat/rat-software/rat-frontend/venv_rat_frontend
+STORAGE_VENV=/home/rat/rat-software/rat-storage/venv_rat_storage
+BACKEND_VENV=/home/rat/rat-software/rat-backend/venv_rat_backend
+
+# Backups of the database before each migration (frontend servers: ROLE all or web); the newest are kept
+BACKUP_DIR=/home/rat/rat-backups
+KEEP_BACKUPS=10
+# pg_dump must be at least as new as the database server ("pg_dump --version", "SELECT version();").
+# If the system one is older: e.g. /usr/lib/postgresql/16/bin/pg_dump
+#PG_DUMP=pg_dump
+
+# systemd services (deploy/systemd/); change only if yours have other names
+#FRONTEND_SERVICE=rat-frontend
+#EXPORT_SERVICE=rat-export-worker
+#STORAGE_SERVICE=rat-storage
+#BACKEND_SERVICE=rat-backend

@@ -1,0 +1,32 @@
+# RAT backend: scraper, classifier and query sampler (backend_controller_start.py starts all three and
+# stays in the foreground). Adapt User and paths, then:
+#   sudo cp deploy/systemd/rat-backend.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now rat-backend
+#
+# - PATH: the controllers start their jobs with "python ...", so the virtual environment comes first; Chrome and
+#   chromedriver are found in /usr/bin.
+# - Stopping runs backend_controller_stop.py first (it gives the items in work back to the queue and ends the
+#   browsers of this server); what is left afterwards is ended by systemd (KillMode=control-group).
+# - A restart gives back the pages and classifications this server had taken before (first reset run after
+#   the start), so nothing waits for the hourly reset.
+[Unit]
+Description=RAT backend (scraper, classifier, query sampler)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=rat
+Group=rat
+WorkingDirectory=/home/rat/rat-software/rat-backend
+Environment="PATH=/home/rat/rat-software/rat-backend/venv_rat_backend/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="PYTHONUNBUFFERED=1"
+ExecStart=/home/rat/rat-software/rat-backend/venv_rat_backend/bin/python backend_controller_start.py
+ExecStop=/home/rat/rat-software/rat-backend/venv_rat_backend/bin/python backend_controller_stop.py
+KillMode=control-group
+TimeoutStopSec=60
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

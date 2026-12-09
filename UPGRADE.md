@@ -22,6 +22,7 @@ without the new settings.
 | Storage | new `/download` endpoint (export archive), placeholder keys are refused | update and restart (step 5) |
 | Backend | scraper and classifier write the new columns | update **after** the database (step 9) |
 | Extension | version 2.3.0 (recapture) | offered for download by the frontend |
+| Deployment | later updates come from GitHub: `staging` to a staging server, `main` to the live servers after approval (`deploy/`, `.github/workflows/deploy.yml`) | optional; one-time setup in [DEPLOYMENT.md](DEPLOYMENT.md), after this update |
 
 ## Step 0: settle the secrets (before the update)
 
