@@ -132,19 +132,33 @@ def test_counter_of_names():
 
 # ---- classifier.json, migration, registration ----------------------------------------------------------------
 
-def _migration():
-    path = os.path.join(REPO, 'rat-frontend', 'migrations', 'versions', '0025_classifier_dashboard.py')
-    spec = importlib.util.spec_from_file_location('m0025', path)
+def _migration(name='0025_classifier_dashboard'):
+    path = os.path.join(REPO, 'rat-frontend', 'migrations', 'versions', f'{name}.py')
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
+# the migrations that store dashboard blocks, oldest first: after all of them, a database has the blocks of the files
+DASHBOARD_MIGRATIONS = ('0025_classifier_dashboard', '0028_affiliate_price_comparison')
+
+
 def test_the_migration_stores_the_blocks_of_the_classifier_files():
-    migration = _migration()
-    for name, block in migration.BLOCKS.items():
+    latest = {}
+    for name in DASHBOARD_MIGRATIONS:
+        migration = _migration(name)
+        latest.update({clf: migration.stored(block) for clf, block in migration.BLOCKS.items()})
+    for name, stored in latest.items():
         manifest = reg.read_manifest(os.path.join(reg.default_dir(), name))
-        assert manifest['dashboard'] == migration.stored(block), name
+        assert manifest['dashboard'] == stored, name
+
+
+def test_the_price_comparison_view_replaces_only_the_block_of_0025():
+    # 0028 updates the affiliate block 0025 stored, and leaves one that was changed by hand alone
+    old, new = _migration('0025_classifier_dashboard'), _migration('0028_affiliate_price_comparison')
+    assert new.stored(new.OLD) == old.stored(old.BLOCKS['affiliate_links'])
+    assert "AND (dashboard IS NULL OR dashboard = :old)" in open(new.__file__, encoding='utf-8').read()
 
 
 def test_registration_stores_and_checks_the_block(app, tmp_path, result_types):

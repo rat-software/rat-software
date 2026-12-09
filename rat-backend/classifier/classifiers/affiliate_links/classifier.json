@@ -1,7 +1,7 @@
 {
   "name": "affiliate_links",
   "display_name": "Affiliate Links: Extract the number of affiliate links from a search result.",
-  "description": "This classifier can be used to identify affiliate links in URLs. The classifier returns the total number of affiliate links found.",
+  "description": "This classifier can be used to identify affiliate links in URLs. The classifier returns the total number of affiliate links found, the affiliate networks, and whether the page itself is a price comparison site (e.g. idealo, billiger.de).",
   "description_url": null,
   "display": true,
   "result_types": [
@@ -25,6 +25,15 @@
         "label": "Affiliate networks",
         "strip_prefix": "aff_link_",
         "top": 10
+      },
+      {
+        "key": "price_comparison_site",
+        "kind": "boolean",
+        "label": "Price comparison sites",
+        "yes_no": {
+          "yes": "price comparison site",
+          "no": "other page"
+        }
       }
     ],
     "top_domains": {
