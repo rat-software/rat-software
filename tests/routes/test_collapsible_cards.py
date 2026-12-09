@@ -77,3 +77,29 @@ def test_tour_waits_for_the_scroll_before_placing_the_hint():
     assert "addEventListener('shown.bs.popover'" in tour                    # scroll to the hint only once placed
     assert tour.index("addEventListener('shown.bs.popover'") < tour.index('tip.scrollIntoView')
     assert 'mine !== run' in tour                                           # a quick "Next" cancels the older step
+
+
+def test_a_new_tour_ends_the_running_one():
+    # local test 2026-12-09: "Page tour" clicked while a tour ran started a second one on top of it
+    tour = open(os.path.join(STATIC, 'rat-tour.js'), encoding='utf-8').read()
+    assert 'if (running) running();' in tour
+    assert 'running = end;' in tour and 'if (running === end) running = null;' in tour
+    assert tour.index('if (running) running();') < tour.index('running = end;')
+
+
+def test_keyboard_focus_and_help_icons_look_the_same_everywhere():
+    css = open(os.path.join(STATIC, 'custom.css'), encoding='utf-8').read()
+    # 14.11: buttons get the same blue frame as links (Bootstrap's .btn:focus removed the outline)
+    assert '.btn:focus-visible, .navbar-toggler:focus-visible, .btn-close:focus-visible { outline: var(--rat-focus);' in css
+    # 14.18: the question marks have one size, also next to headings (before: .9em grew with the heading)
+    assert '.rat-help { color: var(--rat-icon); font-size: .9rem;' in css
+
+
+def test_analysis_page_buttons_follow_the_button_rules():
+    # local test 2026-12-09: "Retry Errors" was dark text on dark blue (btn-primary text-dark); neither it nor
+    # "Export Report" is a main action (dark blue = upload, import, create)
+    page = open(os.path.join(STATIC, '..', 'templates', 'analysis', 'analysis.html'), encoding='utf-8').read()
+    assert 'text-dark shadow-sm' not in page
+    assert '<button type="submit" class="btn btn-outline-secondary">' in page
+    assert 'class="btn btn-outline-secondary">\n      <i class="fa-solid fa-file-export me-2"></i> Export Report' in page.replace('\r\n', '\n')
+    assert 'Max Tokens' not in page and 'Max. answer length (tokens)' in page

@@ -84,14 +84,14 @@
       </ul>
     </div>
 	{% if has_classifier_errors %}
-    <form action="{{ url_for('retry_classifier_errors', id=study.id) }}" method="POST" class="d-inline-block me-2" onsubmit="return confirm('Do you want to retry all failed AI and classifier tasks?\n\nTip: If you encountered invalid JSON errors, make sure you increased the Max Tokens limit in the Study Settings before retrying.');">
+    <form action="{{ url_for('retry_classifier_errors', id=study.id) }}" method="POST" class="d-inline-block me-2" onsubmit="return confirm('Do you want to retry all failed AI and classifier tasks?\n\nTip: If you encountered invalid JSON errors, raise &quot;Max. answer length (tokens)&quot; of the LLM task on the study page and save before retrying.');">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-      <button type="submit" class="btn btn-primary text-dark shadow-sm">
+      <button type="submit" class="btn btn-outline-secondary">
         <i class="fa-solid fa-rotate-right me-2"></i> Retry Errors
       </button>
     </form>
     {% endif %}
-    <a href="{{ url_for('export', id=study.id) }}" class="btn btn-primary">
+    <a href="{{ url_for('export', id=study.id) }}" class="btn btn-outline-secondary">
       <i class="fa-solid fa-file-export me-2"></i> Export Report
     </a>
   </div>

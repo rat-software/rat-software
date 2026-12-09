@@ -8,8 +8,11 @@
     return el && el.offsetParent !== null && el.getClientRects().length > 0;
   }
 
+  let running = null;           // end() of the tour that runs now: a new tour ends it first (no two at once)
+
   window.ratTour = function (steps, options) {
     options = options || {};
+    if (running) running();
     // an element in a collapsed card (static/rat-cards.js) is shown by opening the card
     const revealed = el => (window.ratCards && window.ratCards.reveal(el) && visible(el)) ? el : null;
     const first = targets => [].concat(targets).map(t => {
@@ -27,8 +30,10 @@
       if (current) { current.classList.remove('rat-tour-target'); current = null; }
     }
     function end() {
+      run += 1;                                 // a step still waiting for the page to stop scrolling is dropped
       close();
       document.removeEventListener('keydown', onKey, true);
+      if (running === end) running = null;
       if (options.onEnd) options.onEnd();
     }
     function onKey(e) { if (e.key === 'Escape') end(); }
@@ -93,6 +98,7 @@
     }
 
     document.addEventListener('keydown', onKey, true);
+    running = end;
     show(0);
   };
 })();

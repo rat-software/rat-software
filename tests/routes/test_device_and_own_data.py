@@ -133,3 +133,13 @@ def test_upload_accepts_excel(app, auth_client, make_study):
     assert 'how does photosynthesis work' in preview
     plain = ' '.join(preview.replace('<strong>', '').replace('</strong>', '').split())
     assert '1 chatbot answers (2 turns)' in plain
+
+
+def test_csv_export_writes_whole_numbers_without_decimals():
+    # local test 2026-12-09: "Source Position" was "1.0", "2.0" in the CSV files (empty for AI answers, so pandas
+    # stored the column as floats); the Excel file showed 1, 2
+    import pandas as pd
+    from app.views.export import whole_number_columns
+    df = pd.DataFrame({'Source Position': [1.0, None, 3.0], 'Seconds': [5.2, None, 1.0], 'Text': ['a', 'b', None]})
+    csv = whole_number_columns(df).to_csv(index=False)
+    assert csv.splitlines() == ['Source Position,Seconds,Text', '1,5.2,a', ',,b', '3,1.0,']

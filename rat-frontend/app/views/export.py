@@ -53,6 +53,22 @@ MAX_CELL_TEXT = 30000
 LLM_STATUS_VALUES = {'error_api', 'error_timeout', 'error_invalid_json', 'error_empty', 'in process'}
 
 
+def whole_number_columns(df):
+    """
+    For the CSV files: number columns that hold only whole numbers, but have gaps (e.g. "Source Position", empty
+    for AI answers), are stored by pandas as floats and written as "1.0", "2.0". Give them an integer type that
+    allows gaps, so the CSV says "1", "2" like the Excel file.
+    """
+    for col in df.columns:
+        s = df[col]
+        if s.dtype.kind != 'f':
+            continue
+        filled = s.dropna()
+        if len(filled) and (filled % 1 == 0).all() and filled.abs().max() < 2 ** 53:
+            df[col] = s.astype('Int64')
+    return df
+
+
 def classifier_rows_sql(table):
     """
     SQL for the IDs of the rows of ``table`` (classifier_result / classifier_indicator) that belong
@@ -346,7 +362,7 @@ def build_export_zip(study, sheet_keys, path, progress=None, include_archive=Fal
                 if key not in ANALYSIS_SHEETS:
                     with z.open(f"csv/{label}.csv", 'w', force_zip64=True) as raw:
                         with _io.TextIOWrapper(raw, encoding='utf-8-sig', newline='') as f:
-                            df.to_csv(f, index=False)
+                            whole_number_columns(df).to_csv(f, index=False)
                 app.logger.info("Export study %s: %s, %d rows, %.1f s", study.id, label, len(df), time.perf_counter() - t)
                 del df
             if progress:

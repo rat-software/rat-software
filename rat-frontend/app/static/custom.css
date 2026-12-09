@@ -369,7 +369,7 @@ button:hover .hover-text {
 body.rat-modal-open .floating-save-warning { display: none !important; }
 
 /* help: question-mark buttons and help pages */
-.rat-help { color: var(--rat-icon); font-size: .9em; line-height: 1; text-decoration: none; vertical-align: baseline; }
+.rat-help { color: var(--rat-icon); font-size: .9rem; line-height: 1; text-decoration: none; vertical-align: baseline; }
 
 .popover { max-width: 340px; }
 .rat-help-page h1 { font-size: 1.6rem; font-weight: 700; margin-bottom: 1rem; }
@@ -476,6 +476,8 @@ body.rat-modal-open .floating-save-warning { display: none !important; }
 
 /* keyboard focus */
 a:focus-visible, .rat-card-toggle:focus-visible, .config-section-header:focus-visible, .rat-help:focus-visible { outline: var(--rat-focus); outline-offset: 2px; border-radius: 2px; }
+/* buttons the same blue frame (Bootstrap's .btn:focus removes the outline and only adds a grey glow) */
+.btn:focus-visible, .navbar-toggler:focus-visible, .btn-close:focus-visible { outline: var(--rat-focus); outline-offset: 2px; box-shadow: none; }
 
 @media (prefers-reduced-motion: reduce) {
   a, .rat-list-row, .rat-row-go, .rat-card-toggle, .config-section-header, .rat-help, .tooltip-icon, .rat-list-table > tbody > tr > * { transition: none; }
