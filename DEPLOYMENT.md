@@ -188,6 +188,115 @@ The workflow (`.github/workflows/deploy.yml`) starts when "Unit Tests" has finis
 `main`; it runs from the version on the default branch, so it only works once it is on `main`. "Run workflow"
 on the Actions page deploys the newest commit of the chosen branch again (production still needs approval).
 
+### 6. Securing the servers
+
+GitHub's machines log in from changing addresses all over the internet, so SSH (port 22) has to be reachable
+from everywhere. Rented servers (e.g. from Strato, Hetzner, Contabo, IONOS) usually have no firewall in front
+of them either. Do the following on **every** server, in this order, so you do not lock yourself out.
+
+#### Log in with a key instead of a password
+
+A key pair has two parts: the **private key** stays on your computer (protect it with a passphrase), the
+**public key** goes into `~/.ssh/authorized_keys` on the server. Whoever holds the private key can log in;
+there is no password left to guess. Give every person their own key, so access can be removed per person.
+
+On your own computer (Linux, macOS, or Windows PowerShell):
+
+```bash
+ssh-keygen -t ed25519 -C "your-name-laptop"
+```
+
+Copy the public key to the server (`user@server` is your account there):
+
+```bash
+# Linux / macOS
+ssh-copy-id -i ~/.ssh/id_ed25519.pub user@server
+```
+
+```powershell
+# Windows PowerShell
+type $env:USERPROFILE\.ssh\id_ed25519.pub | ssh user@server "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+```
+
+Open a **new** terminal and run `ssh user@server`: it must not ask for the server password (only for the
+passphrase of your key). Repeat for every server and every person.
+
+#### Switch off password logins
+
+Keep one session open while you do this, so you can undo a mistake:
+
+```bash
+sudo tee /etc/ssh/sshd_config.d/10-hardening.conf >/dev/null <<'EOF'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+PermitRootLogin no
+EOF
+sudo sshd -t && sudo systemctl reload ssh
+sudo sshd -T | grep -Ei 'passwordauthentication|kbdinteractive|permitrootlogin'    # all: no
+```
+
+The `10-` matters: some images ship `50-cloud-init.conf` with `PasswordAuthentication yes`, and for SSH the
+first value read wins. Then log in once more from a **new** terminal before you close the old session.
+`PermitRootLogin no` needs a normal user with `sudo`; create one first if you only had `root`.
+
+#### Block repeated failed logins (fail2ban)
+
+```bash
+sudo apt install -y fail2ban
+sudo tee /etc/fail2ban/jail.local >/dev/null <<'EOF'
+[sshd]
+enabled  = true
+maxretry = 5
+findtime = 10m
+bantime  = 1h
+ignoreip = 127.0.0.1/8 ::1
+EOF
+sudo systemctl enable --now fail2ban
+sudo fail2ban-client status sshd
+```
+
+Add your own fixed address (or your institution's network) to `ignoreip`. GitHub is not blocked: it logs in
+with a valid key, so it causes no failed attempts.
+
+#### Open only the ports each server needs (ufw)
+
+| Server | Open to everyone | Open only to the other RAT servers |
+|---|---|---|
+| frontend + storage | 22 (SSH), 80 and 443 (nginx) | 5432 (PostgreSQL), if the database runs here |
+| backend servers | 22 (SSH) | nothing |
+| staging | 22, 80, 443 | nothing (everything runs on the machine itself) |
+
+The backend servers reach the storage service through nginx (443) and the database through 5432; they need
+no open port of their own. Frontend, storage (5000, 5001) and the database stay bound to `127.0.0.1` or are
+opened only for the addresses of the backend servers:
+
+```bash
+sudo apt install -y ufw
+sudo ufw default deny incoming && sudo ufw default allow outgoing
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp && sudo ufw allow 443/tcp                         # frontend server and staging only
+sudo ufw allow from <backend-1-address> to any port 5432 proto tcp      # database server only, per backend
+sudo ufw enable && sudo ufw status verbose
+```
+
+Allow 22 **before** `ufw enable`, or the open session is cut off. For PostgreSQL, also list the backend
+servers in `pg_hba.conf` (and `listen_addresses` in `postgresql.conf`) instead of allowing all addresses.
+
+#### Security updates
+
+```bash
+sudo apt install -y unattended-upgrades && sudo dpkg-reconfigure -plow unattended-upgrades
+```
+
+#### The deploy keys
+
+The keys for GitHub (step 4) have no passphrase, because GitHub has to use them unattended. That is why they
+are restricted in `authorized_keys` (`restrict,command="/usr/local/bin/rat-deploy"`): whoever obtains one can
+only start the deployment of a commit that is already on the branch, without a shell. Keep the private part
+only in the GitHub environment secret and delete the file from your computer. To revoke a key, delete its line
+in `authorized_keys` on every server and create a new one.
+
 ## Day to day
 
 1. Work on a feature branch; open a pull request into `staging` (or push to `staging`).
