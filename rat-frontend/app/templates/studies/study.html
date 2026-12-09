@@ -78,9 +78,9 @@
         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
           <div class="fw-bold"><i class="fa-solid fa-list-check me-2 text-primary"></i>Ready to start?</div>
           {% if v_ready and v_mode in ('human', 'hybrid') %}
-            <span class="badge bg-success">{{ 'Participants can join' if v_can_join else 'Everything required is done' }}</span>
-          {% elif v_ready %}<span class="badge bg-success">Everything required is done</span>
-          {% else %}<span class="badge bg-warning text-dark"{% if saved_variant %} id="ready-missing" data-missing="{{ v_missing }}"{% endif %}>{{ v_missing }} required step(s) missing</span>{% endif %}
+            <span class="badge bg-success rat-ready-status" data-missing="0">{{ 'Participants can join' if v_can_join else 'Everything required is done' }}</span>
+          {% elif v_ready %}<span class="badge bg-success rat-ready-status" data-missing="0">Everything required is done</span>
+          {% else %}<span class="badge bg-warning text-dark rat-ready-status"{% if saved_variant %} id="ready-missing"{% endif %} data-missing="{{ v_missing }}">{{ v_missing }} required step(s) missing</span>{% endif %}
           {% if not saved_variant %}<span class="badge bg-light text-dark border">scenario not saved yet</span>{% endif %}
           <a class="small ms-auto" href="{{ url_for('help_page', page='README', _anchor='where-to-start') }}" target="_blank">How a study works</a>
         </div>
@@ -89,14 +89,15 @@
           {% set icon = 'fa-solid fa-circle-check text-success' if done
                         else ('fa-regular fa-circle text-secondary' if done is none or level == 'optional'
                         else ('fa-solid fa-circle-exclamation text-danger' if level == 'required' else 'fa-solid fa-circle-exclamation text-warning')) %}
-          {# the item about saved pages follows the live progress (updateReadyPages below) #}
-          <li class="mb-1 {{ 'text-muted' if done or level == 'optional' }}"{% if anchor == 'progress-container' and saved_variant %} id="ready-pages" data-done="{{ 1 if done else 0 }}"{% endif %}>
+          {# the item about saved pages follows the live progress (updateReadyPages below); required items also
+             follow changes saved without a reload, e.g. the questions (setReadyStep below) #}
+          <li class="mb-1 {{ 'text-muted' if done or level == 'optional' }}"{% if anchor == 'progress-container' and saved_variant %} id="ready-pages" data-done="{{ 1 if done else 0 }}"{% endif %}{% if level == 'required' and done is not none %} data-rat-ready-step="{{ anchor }}" data-rat-ready-done="{{ 1 if done else 0 }}"{% endif %}>
             <i class="{{ icon }} me-1" aria-hidden="true"></i>
             <span class="visually-hidden">{{ 'done' if done else level }}:</span>
-            {% if done %}{{ label }}{% elif level == 'required' %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}
+            <span class="rat-ready-label">{% if done %}{{ label }}{% elif level == 'required' %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}</span>
             <span class="badge {{ 'bg-danger' if level == 'required' else ('bg-warning text-dark' if level == 'recommended' else 'bg-light text-secondary border') }} ms-1">{{ level }}</span>
             <span class="text-muted"> – <span class="rat-ready-where">{{ where }}</span></span>
-            {% if anchor and not done %}<a href="#{{ anchor }}" class="ms-1 rat-ready-go" data-rat-go="{{ anchor }}">Go there</a> ·{% endif %}
+            {% if anchor and (not done or level == 'required') %}<span class="rat-ready-go-wrap{{ ' d-none' if done }}"><a href="#{{ anchor }}" class="ms-1 rat-ready-go" data-rat-go="{{ anchor }}">Go there</a> ·</span>{% endif %}
             <a href="{{ url_for('help_page', page=more.split('#')[0], _anchor=more.split('#')[1] if '#' in more else None) }}" target="_blank" class="ms-1">help</a>
           </li>
           {% endfor %}
@@ -1611,27 +1612,42 @@
     if (where) where.textContent = percent + '% saved or given up' + (sel && sel.value === 'human' ? ' - or use Live Link mode' : '');
     if (percent < 100) return;
     item.dataset.done = '1';
-    item.classList.add('text-muted');
-    const icon = item.querySelector('i');
-    if (icon) icon.className = 'fa-solid fa-circle-check text-success me-1';
-    const hidden = item.querySelector('.visually-hidden');
-    if (hidden) hidden.textContent = 'done:';
-    const strong = item.querySelector('strong');
-    if (strong) strong.replaceWith(document.createTextNode(strong.textContent));
-    const go = item.querySelector('.rat-ready-go');
-    if (go) { const dot = go.nextSibling; go.remove(); if (dot && dot.textContent.trim() === '·') dot.remove(); }
-    const badge = document.getElementById('ready-missing');
-    if (badge) {
-      const left = Math.max(0, parseInt(badge.dataset.missing || '0', 10) - 1);
-      badge.dataset.missing = left;
-      if (left === 0) {
-        badge.className = 'badge bg-success';
-        badge.textContent = 'Everything required is done';
-        const card = document.getElementById('next-steps');
-        if (card) { card.classList.remove('border-warning'); card.classList.add('border-success'); }
-      } else {
-        badge.textContent = left + ' required step(s) missing';
+    setReadyStep('progress-container', true);
+  }
+
+  // "Ready to start?": mark a required step done (or open again) in every scenario list, without a reload.
+  // Used for steps saved on their own, e.g. the questions (saved in the question editor, not with the settings).
+  function setReadyStep(anchor, done) {
+    document.querySelectorAll(`[data-rat-ready-step="${anchor}"]`).forEach(item => {
+      if ((item.dataset.ratReadyDone === '1') === done) return;
+      item.dataset.ratReadyDone = done ? '1' : '0';
+      item.classList.toggle('text-muted', done);
+      const icon = item.querySelector('i');
+      if (icon) icon.className = (done ? 'fa-solid fa-circle-check text-success' : 'fa-solid fa-circle-exclamation text-danger') + ' me-1';
+      const hidden = item.querySelector('.visually-hidden');
+      if (hidden) hidden.textContent = done ? 'done:' : 'required:';
+      const label = item.querySelector('.rat-ready-label');
+      if (label) {
+        const text = label.textContent;
+        label.textContent = '';
+        if (done) label.textContent = text;
+        else { const s = document.createElement('strong'); s.textContent = text; label.appendChild(s); }
       }
+      item.querySelector('.rat-ready-go-wrap')?.classList.toggle('d-none', done);
+      const variant = item.closest('.rat-ready-variant');
+      const badge = variant && variant.querySelector('.rat-ready-status');
+      if (!badge) return;
+      const left = Math.max(0, parseInt(badge.dataset.missing || '0', 10) + (done ? -1 : 1));
+      badge.dataset.missing = left;
+      variant.dataset.ready = left === 0 ? '1' : '0';
+      badge.className = 'badge rat-ready-status ' + (left === 0 ? 'bg-success' : 'bg-warning text-dark');
+      badge.textContent = left === 0 ? 'Everything required is done' : left + ' required step(s) missing';
+    });
+    const card = document.getElementById('next-steps');
+    const shown = card && card.querySelector('.rat-ready-variant:not(.d-none)');
+    if (shown) {
+      card.classList.toggle('border-success', shown.dataset.ready === '1');
+      card.classList.toggle('border-warning', shown.dataset.ready !== '1');
     }
   }
   let isDirty = false;
@@ -1733,7 +1749,7 @@
         onSaved: (kind, res) => {
             document.querySelectorAll('[data-rat-question-count="' + kind + '"]').forEach(b => { b.textContent = res.count + ' question(s)'; });
             // questions are saved on their own (not with the study settings): unlock the invitation without a reload
-            if (kind === 'main') { hasMainQuestions = res.count > 0; updateUIState(); }
+            if (kind === 'main') { hasMainQuestions = res.count > 0; setReadyStep('step-questions', hasMainQuestions); updateUIState(); }
         },
     });
     document.querySelectorAll('[data-rat-questions]').forEach(btn =>

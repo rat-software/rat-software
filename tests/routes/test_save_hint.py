@@ -265,3 +265,21 @@ def test_go_there_always_frames_the_card_of_the_setting(app, auth_client, study_
         items = readiness(db.session.get(Study, study_id), True, 100, mode='human')
     step1 = next(i for i in items if i[0] == 'Choose the result types participants assess')
     assert step1[-1] == 'assessable-result-types-card'
+
+
+def test_saved_questions_update_the_ready_list(app, auth_client, study_with_open_results):
+    # local test 2026-12-09: after saving the first question in the question editor, "Write at least one question"
+    # stayed red until the page was reloaded: questions are saved on their own, the list was written at page load
+    from app.models import Study
+    study_id, _ = study_with_open_results
+    with app.app_context():
+        db.session.query(Study).filter_by(id=study_id).update({'study_mode': 'human'})
+        db.session.commit()
+    db.session.expire_all()
+    html = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
+    assert 'data-rat-ready-step="step-questions" data-rat-ready-done="0"' in html
+    assert 'class="rat-ready-status' in html or 'rat-ready-status"' in html
+    start = html.index('data-rat-ready-step="step-questions"')
+    assert 'rat-ready-go-wrap' in html[start:start + 900]
+    assert "setReadyStep('step-questions', hasMainQuestions)" in html
+    assert 'let hasMainQuestions' in html
