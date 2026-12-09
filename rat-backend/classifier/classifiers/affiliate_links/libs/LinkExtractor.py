@@ -64,10 +64,11 @@ def extract_affiliate_links(html_content, page_url=None):
             continue
 
         # Every link is matched against the known network patterns (cheap). Only links with a
-        # rel attribute containing "sponsored", "nofollow" or "noopener" are followed to their
-        # target, because the (expensive) URL resolution is not worth it for plain links
+        # rel attribute containing "sponsored", "nofollow" or "noopener", and the site's own
+        # redirect links (e.g. "/out/product"), are followed to their target, because the
+        # (expensive) URL resolution is not worth it for plain links
         network = get_affiliate_network(link)
-        if network is None and check_rel(tag):
+        if network is None and (check_rel(tag) or is_redirect_path_link(link, page_url or base_url)):
             #print("resolving: "+ str(link))
             link = resolve_url(link)  # follow link
             network = get_affiliate_network(link)
@@ -76,7 +77,7 @@ def extract_affiliate_links(html_content, page_url=None):
 
         # Links explicitly marked as paid, but of no known network,
         # unless they sit in a site-wide area (header, navigation, footer)
-        if network is None and 'sponsored' in tag.get('rel', []) and not SITE_WIDE_TAGS.intersection(location):
+        if network is None and 'sponsored' in get_rel_values(tag) and not SITE_WIDE_TAGS.intersection(location):
             network = SPONSORED_UNKNOWN
 
         # Count each affiliate link only once per page (e.g. logo and text linking to the same URL)
@@ -98,11 +99,76 @@ def getTextLength(html_content):
 
     return text_content_length
 
+def get_rel_values(tag):
+    """
+    Get the values of the rel attribute of a tag.
+
+    rel values are separated by whitespace, but some sites separate them by commas
+    (e.g. rel="nofollow, noindex"), which BeautifulSoup splits into "nofollow," and "noindex".
+    Commas are therefore treated as separators as well.
+
+    Args:
+        tag (bs4.element.Tag): The tag.
+
+    Returns:
+        set[str]: The rel values in lower case, e.g. {"nofollow", "noindex"}.
+    """
+    rel = tag.get('rel') or []
+    if isinstance(rel, str):
+        rel = [rel]
+    return {value.lower() for part in rel for value in part.replace(',', ' ').split()}
+
 def check_rel(tag):
-    if ('rel' in tag.attrs and any(keyword in tag['rel'] for keyword in ["sponsored", "nofollow", "noopener"])):
-        return True
-    else:
+    return bool(get_rel_values(tag) & {"sponsored", "nofollow", "noopener"})
+
+# Paths sites use for their own (cloaked) affiliate redirects, e.g. "/out/product" or
+# "/recommends/product", loaded from config/redirect_paths.json.
+REDIRECT_PATHS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'config', 'redirect_paths.json')
+
+def load_redirect_paths(path=REDIRECT_PATHS_FILE):
+    """
+    Load the redirect paths from the JSON config file.
+
+    Args:
+        path (str): Path to the JSON file.
+
+    Returns:
+        set[str]: First path segments in lower case, e.g. {"out", "recommends"}.
+    """
+    with open(path, 'r', encoding='utf-8') as f:
+        return {p.strip('/').lower() for p in json.load(f)}
+
+REDIRECT_PATHS = load_redirect_paths()
+
+def _site_host(url):
+    """Host of a URL in lower case and without a leading "www."."""
+    host = (urlparse(url).hostname or "").lower() if url else ""
+    return host[4:] if host.startswith("www.") else host
+
+def is_redirect_path_link(link, page_url):
+    """
+    Check whether a link is a redirect link of the page's own site, i.e. it points to the
+    same host as the page (ignoring "www.") and its first path segment is one of
+    REDIRECT_PATHS (e.g. "https://example.com/out/product", but not
+    "https://example.com/blog/out/..." or a redirect path on another site).
+
+    Args:
+        link (str): The absolute URL of the link.
+        page_url (str): The URL of the page.
+
+    Returns:
+        bool: True if the link should be followed to find its target.
+    """
+    page_host = _site_host(page_url)
+    if not page_host or _site_host(link) != page_host:
         return False
+    parsed = urlparse(link)
+    segments = [s for s in parsed.path.split('/') if s]
+    if not segments or segments[0].lower() not in REDIRECT_PATHS:
+        return False
+    # A redirect link names its target after the redirect path ("/out/product" or
+    # "/out?url=..."); the bare path ("/out/") is not a redirect link
+    return len(segments) >= 2 or bool(parsed.query)
 
 def get_parent_tags(tag):
     parents = []

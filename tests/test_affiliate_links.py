@@ -29,9 +29,14 @@ _CONFIG_DIR = os.path.join(_AFFILIATE_DIR, 'config')
 sys.path.insert(0, os.path.join(_AFFILIATE_DIR, 'libs'))
 
 import LinkExtractor  # noqa: E402
+from bs4 import BeautifulSoup  # noqa: E402
+
 from LinkExtractor import (  # noqa: E402
     SPONSORED_UNKNOWN,
+    check_rel,
     extract_affiliate_links,
+    get_rel_values,
+    is_redirect_path_link,
     get_affiliate_network,
     get_price_comparison_site,
     getTextLength,
@@ -118,6 +123,19 @@ class TestAffiliateNetworksConfig(unittest.TestCase):
             for example in network['examples']:
                 with self.subTest(network=network['key'], example=example):
                     self.assertEqual(get_affiliate_network(example), network['key'])
+
+
+class TestRedirectPathsConfig(unittest.TestCase):
+
+    def test_redirect_paths_are_single_path_segments(self):
+        with open(os.path.join(_CONFIG_DIR, 'redirect_paths.json'), encoding='utf-8') as f:
+            paths = json.load(f)
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertIsInstance(path, str)
+                self.assertTrue(path.strip('/'))
+                self.assertNotIn('/', path.strip('/'))
 
 
 class TestPriceComparisonSitesConfig(unittest.TestCase):
@@ -287,6 +305,66 @@ class TestExtractAffiliateLinks(unittest.TestCase):
                 # The resolved target is stored, not the short link
                 self.assertEqual(links[0]['link'], 'https://www.amazon.de/dp/B0ABC?tag=mysite-21')
 
+    def test_comma_separated_rel_is_resolved_and_detected(self):
+        # e.g. stabmixer-test.de: <a rel="nofollow, noindex" href=".../service/...">
+        link = 'https://www.stabmixer-test.de/service/braun-multiquick-7-mq-785.html'
+        target = 'https://www.amazon.de/gp/product/B00EQB0ZUE/?linkCode=as2&tag=stabmixer1-21'
+        for rel in ('nofollow, noindex', 'nofollow,noindex', 'noindex,nofollow'):
+            with self.subTest(rel=rel):
+                html = _page(f'<a rel="{rel}" href="{link}">Zum besten Angebot auf Amazon.de</a>')
+                links, mock_resolve = _extract(html, resolved={link: target})
+                mock_resolve.assert_called_once_with(link)
+                self.assertEqual([(x['link'], x['network']) for x in links], [(target, 'amazon')])
+
+    def test_rel_is_case_insensitive(self):
+        html = _page('<a rel="NoFollow" href="https://short.example/abc">Shop</a>')
+        links, _ = _extract(html, resolved={'https://short.example/abc': 'https://amzn.to/3xyz'})
+        self.assertEqual([link['network'] for link in links], ['amazon'])
+
+    def test_comma_separated_sponsored_of_unknown_network(self):
+        html = _page('<p><a rel="sponsored, noopener" href="https://www.example-shop.com/p/1">Shop</a></p>')
+        links, _ = _extract(html)
+        self.assertEqual([link['network'] for link in links], [SPONSORED_UNKNOWN])
+
+    def test_rel_without_relevant_value_is_not_resolved(self):
+        html = _page('<a rel="noindex, external" href="https://short.example/abc">Shop</a>')
+        links, mock_resolve = _extract(html, resolved={'https://short.example/abc': 'https://amzn.to/3xyz'})
+        self.assertEqual(links, [])
+        mock_resolve.assert_not_called()
+
+    def test_redirect_path_link_without_rel_is_resolved_and_detected(self):
+        link = 'https://www.example-blog.com/out/braun-multiquick'
+        html = _page(f'<a href="{link}">Unsere Empfehlung</a>')
+        links, mock_resolve = _extract(html, resolved={link: 'https://www.amazon.de/dp/B0ABC?tag=mysite-21'})
+        mock_resolve.assert_called_once_with(link)
+        self.assertEqual([x['network'] for x in links], ['amazon'])
+
+    def test_relative_redirect_path_link_is_resolved(self):
+        link = 'https://www.example-blog.com/recommends/product'
+        links, mock_resolve = _extract(_page('<a href="/recommends/product">Buy</a>'),
+                                       resolved={link: 'https://amzn.to/3xyz'})
+        mock_resolve.assert_called_once_with(link)
+        self.assertEqual([x['network'] for x in links], ['amazon'])
+
+    def test_redirect_path_link_to_normal_page_is_not_detected(self):
+        link = 'https://www.example-blog.com/link/partners'
+        links, mock_resolve = _extract(_page(f'<a href="{link}">Partners</a>'),
+                                       resolved={link: 'https://www.example-blog.com/partners.html'})
+        mock_resolve.assert_called_once_with(link)
+        self.assertEqual(links, [])
+
+    def test_plain_internal_link_without_rel_is_not_resolved(self):
+        html = _page('<a href="/service/braun-multiquick-7-mq-785.html">Braun</a>'
+                     '<a href="/blog/out/product">Blog</a>')
+        links, mock_resolve = _extract(html)
+        self.assertEqual(links, [])
+        mock_resolve.assert_not_called()
+
+    def test_redirect_path_on_other_site_without_rel_is_not_resolved(self):
+        links, mock_resolve = _extract(_page('<a href="https://other-site.com/go/product">Other</a>'))
+        self.assertEqual(links, [])
+        mock_resolve.assert_not_called()
+
     def test_unresolvable_nofollow_link_is_not_detected(self):
         # resolve_url() returns the original link if the request fails
         links, mock_resolve = _extract(_page('<a rel="nofollow" href="https://short.example/abc">Shop</a>'))
@@ -372,6 +450,82 @@ class TestExtractAffiliateLinks(unittest.TestCase):
     def test_anchor_without_href_is_ignored(self):
         links, _ = _extract(_page('<a name="section">Section</a>'))
         self.assertEqual(links, [])
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# get_rel_values / check_rel
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _a(attrs: str):
+    return BeautifulSoup(f'<a {attrs} href="https://www.example.com/">x</a>', 'html.parser').a
+
+
+class TestIsRedirectPathLink(unittest.TestCase):
+
+    PAGE = 'https://www.example-blog.com/best-backpacks/'
+
+    def test_configured_paths_on_own_site(self):
+        for path in ('out', 'recommends', 'link', 'go'):
+            with self.subTest(path=path):
+                self.assertTrue(is_redirect_path_link(f'https://www.example-blog.com/{path}/product', self.PAGE))
+
+    def test_path_is_case_insensitive(self):
+        self.assertTrue(is_redirect_path_link('https://www.example-blog.com/Go/Product', self.PAGE))
+
+    def test_query_after_redirect_path(self):
+        self.assertTrue(is_redirect_path_link('https://www.example-blog.com/out?url=https%3A%2F%2Fshop.example', self.PAGE))
+
+    def test_bare_redirect_path_is_not_a_redirect_link(self):
+        self.assertFalse(is_redirect_path_link('https://www.example-blog.com/out/', self.PAGE))
+        self.assertFalse(is_redirect_path_link('https://www.example-blog.com/go', self.PAGE))
+
+    def test_www_and_scheme_are_ignored(self):
+        self.assertTrue(is_redirect_path_link('http://example-blog.com/go/product', self.PAGE))
+        self.assertTrue(is_redirect_path_link('https://www.example-blog.com/go/product',
+                                              'https://example-blog.com/'))
+
+    def test_redirect_path_must_be_first_segment(self):
+        self.assertFalse(is_redirect_path_link('https://www.example-blog.com/blog/out/product', self.PAGE))
+
+    def test_other_paths_are_not_redirect_links(self):
+        for path in ('service/product.html', 'outdoor/backpacks', 'golf/clubs', 'links.html'):
+            with self.subTest(path=path):
+                self.assertFalse(is_redirect_path_link(f'https://www.example-blog.com/{path}', self.PAGE))
+
+    def test_other_hosts_are_not_redirect_links(self):
+        self.assertFalse(is_redirect_path_link('https://other-site.com/go/product', self.PAGE))
+        self.assertFalse(is_redirect_path_link('https://shop.example-blog.com/go/product', self.PAGE))
+        self.assertFalse(is_redirect_path_link('https://example-blog.com.evil.com/go/product', self.PAGE))
+
+    def test_without_page_url(self):
+        self.assertFalse(is_redirect_path_link('https://www.example-blog.com/go/product', None))
+
+
+class TestRelValues(unittest.TestCase):
+
+    def test_missing_or_empty_rel(self):
+        self.assertEqual(get_rel_values(_a('')), set())
+        self.assertEqual(get_rel_values(_a('rel=""')), set())
+        self.assertFalse(check_rel(_a('')))
+
+    def test_space_separated_values(self):
+        self.assertEqual(get_rel_values(_a('rel="nofollow noopener noreferrer"')),
+                         {'nofollow', 'noopener', 'noreferrer'})
+
+    def test_comma_separated_values(self):
+        for rel in ('nofollow, noindex', 'nofollow,noindex', ' nofollow ,noindex, '):
+            with self.subTest(rel=rel):
+                self.assertEqual(get_rel_values(_a(f'rel="{rel}"')), {'nofollow', 'noindex'})
+
+    def test_values_are_lower_case(self):
+        self.assertEqual(get_rel_values(_a('rel="NoFollow Sponsored"')), {'nofollow', 'sponsored'})
+
+    def test_check_rel(self):
+        for rel, expected in [('nofollow', True), ('noopener', True), ('sponsored', True),
+                              ('nofollow, noindex', True), ('noreferrer', False),
+                              ('noindex, follow', False), ('index, follow', False)]:
+            with self.subTest(rel=rel):
+                self.assertEqual(check_rel(_a(f'rel="{rel}"')), expected)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
