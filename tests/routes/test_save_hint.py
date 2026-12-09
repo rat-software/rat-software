@@ -286,3 +286,13 @@ def test_saved_questions_update_the_ready_list(app, auth_client, study_with_open
     assert 'rat-ready-go-wrap' in html[start:start + 900]
     assert "setReadyStep('step-questions', hasMainQuestions)" in html
     assert 'let hasMainQuestions' in html
+
+
+def test_question_cards_say_they_are_saved_separately(app, auth_client, study_with_open_results):
+    # local test 2026-12-09: "Save study settings" did not react to new questions, which was confusing
+    study_id, _ = study_with_open_results
+    html = auth_client.get(f'/study/{study_id}').get_data(as_text=True)
+    assert html.count('rat-saved-separately') == 2                  # main questions and surveys
+    for start in (html.index('id="step-questions"'), html.index('id="step-surveys"')):
+        card = html[start:start + 3000]
+        assert 'Save questions' in card[card.index('rat-saved-separately'):][:300]

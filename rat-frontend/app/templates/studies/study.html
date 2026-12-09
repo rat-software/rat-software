@@ -579,6 +579,8 @@
                         <button type="button" class="btn btn-primary btn-sm" data-rat-questions="main"><i class="fa-solid fa-pen me-1"></i> Edit main questions</button>
                         <span class="badge bg-light text-secondary border px-2 py-1 small" data-rat-question-count="main">{{ question_counts.main }} question(s)</span>
                       </div>
+                      <div class="form-text small mt-2 rat-saved-separately"><i class="fa-solid fa-floppy-disk me-1"></i> Questions are saved in
+                        the editor with <strong>Save questions</strong>, not with <strong>Save study settings</strong>.</div>
                     </div>
                   </div>
                 </div>
@@ -664,8 +666,10 @@
                         </div>
                       </div>
                       {% endfor %}
+                      <div class="form-text small rat-saved-separately"><i class="fa-solid fa-floppy-disk me-1"></i> Surveys are saved in
+                        the editor with <strong>Save questions</strong>, not with <strong>Save study settings</strong>.</div>
                       </div>
-					
+
 					  <hr class="text-secondary my-4">
                       <div class="mb-3">
                         <label class="form-label mb-1 small fw-bold text-dark">
