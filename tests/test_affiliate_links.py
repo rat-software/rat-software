@@ -186,6 +186,9 @@ class TestGetAffiliateNetwork(unittest.TestCase):
             ('https://geni.us/DtTAZ', 'geniuslink'),
             ('https://redirect.affilizz.com/o_y1p7_f3d5b015?location=https%3A%2F%2Fwww.imtest.de%2F', 'affilizz'),
             ('https://www.testberichte.de/d/link/elinker.php?pp=abc&pa=2&url=lxxtw%3E33', 'testberichte'),
+            ('https://www.finanztip.de/ext/norwegian-kreditkarte-ratgeber-web/', 'finanztip'),
+            ('https://tools.finanztip.de/track/?linkcode=norwegian-kreditkarte-ratgeber-web&type=redir', 'finanztip'),
+            ('https://tools.finanztip.de/track/?pos=box&linkcode=awa7-kreditkarte-ratgeber-web', 'finanztip'),
             ('https://alnk.to/dAq9zai', 'avantlink'),
             ('https://classic.avantlink.com/click.php?shortened_url_id=dAq9zai', 'avantlink'),
             ('https://www.avantlink.com/click.php?tt=cl&mi=123', 'avantlink'),
@@ -214,6 +217,16 @@ class TestGetAffiliateNetwork(unittest.TestCase):
             'https://tnu8.net.example.com/',
         ]
         for link in links:
+            with self.subTest(link=link):
+                self.assertIsNone(get_affiliate_network(link))
+
+    def test_other_finanztip_pages_are_not_detected(self):
+        for link in ('https://www.finanztip.de/kreditkarten/kreditkarte-studenten/',
+                     'https://www.finanztip.de/ext/',
+                     'https://www.finanztip.de/kreditkarten/ext/norwegian/',
+                     'https://tools.finanztip.de/track/?pos=box',
+                     'https://tools.finanztip.de/rechner/?linkcode=x',
+                     'https://finanztip.de.example.com/ext/norwegian/'):
             with self.subTest(link=link):
                 self.assertIsNone(get_affiliate_network(link))
 
@@ -414,6 +427,18 @@ class TestExtractAffiliateLinks(unittest.TestCase):
         links, _ = _extract(html, resolved={'https://short.example/a': target,
                                             'https://short.example/b': target})
         self.assertEqual([link['link'] for link in links], [target])
+
+    def test_finanztip_links_in_page_and_browser_form(self):
+        # The HTML from the server contains "/ext/<linkcode>/"; in the browser a script
+        # rewrites it to a protocol-relative tools.finanztip.de tracking link
+        html = _page('<a href="/ext/norwegian-kreditkarte-ratgeber-web/" target="_blank" class="affiliate">Zum Angebot *</a>'
+                     '<a href="//tools.finanztip.de/track/?linkcode=awa7-kreditkarte-ratgeber-web&amp;type=redir">Awa7</a>')
+        links, mock_resolve = _extract(html, page_url='https://www.finanztip.de/kreditkarten/kreditkarte-studenten/')
+        mock_resolve.assert_not_called()
+        self.assertEqual([(x['link'], x['network']) for x in links], [
+            ('https://www.finanztip.de/ext/norwegian-kreditkarte-ratgeber-web/', 'finanztip'),
+            ('https://tools.finanztip.de/track/?linkcode=awa7-kreditkarte-ratgeber-web&type=redir', 'finanztip'),
+        ])
 
     def test_relative_link_is_made_absolute_with_page_url(self):
         html = _page('<a href="/d/link/elinker.php?pp=abc&amp;url=lxxtw">264,99 €</a>')

@@ -295,6 +295,15 @@
         ]
     },
     {
+        "key": "finanztip",
+        "name": "Finanztip",
+        "pattern": "(?i)^https?://(?:www\\.)?finanztip\\.de/ext/[^/?#]+|^https?://tools\\.finanztip\\.de/track/?\\?(?:.*&)?linkcode=",
+        "examples": [
+            "https://www.finanztip.de/ext/norwegian-kreditkarte-ratgeber-web/",
+            "https://tools.finanztip.de/track/?linkcode=norwegian-kreditkarte-ratgeber-web&pos=ftcustomcontentelements_recommendationbox&path=%2Fkreditkarten%2Fkreditkarte-studenten%2F&type=redir&mobile=0"
+        ]
+    },
+    {
         "key": "oo34",
         "name": "td.oo34.net tracking",
         "pattern": "(?i)^https?://td\\.oo34\\.net/.*[?&]aaid=",
