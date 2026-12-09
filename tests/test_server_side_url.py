@@ -42,5 +42,29 @@ class TestServerSideUrl(unittest.TestCase):
                     self.assertEqual(fn(url), expected)
 
 
+class TestInternalStorageAddress(unittest.TestCase):
+    """Docker: the browser loads screenshots from the public address, the server's own requests go internally."""
+
+    def test_public_storage_urls_go_the_internal_way(self):
+        from unittest.mock import patch
+        fn = IMPLEMENTATIONS['frontend']
+        env = {'STORAGE_BASE_URL': 'https://rat-software.org/storage', 'STORAGE_INTERNAL_URL': 'http://storage:5001'}
+        with patch.dict(os.environ, env):
+            self.assertEqual(fn('https://rat-software.org/storage'), 'http://storage:5001')
+            self.assertEqual(fn('https://rat-software.org/storage/'), 'http://storage:5001/')
+            self.assertEqual(fn('https://rat-software.org/storage/delete'), 'http://storage:5001/delete')
+            self.assertEqual(fn('https://rat-software.org/storage/view/a.zip/html?ticket=x'),
+                             'http://storage:5001/view/a.zip/html?ticket=x')
+            # other addresses, and look-alikes of the public one, are left alone
+            self.assertEqual(fn('https://rat-software.org/storage-other/x'), 'https://rat-software.org/storage-other/x')
+            self.assertEqual(fn('https://example.org/storage/x'), 'https://example.org/storage/x')
+
+    def test_without_an_internal_address_nothing_changes(self):
+        from unittest.mock import patch
+        fn = IMPLEMENTATIONS['frontend']
+        with patch.dict(os.environ, {'STORAGE_BASE_URL': 'https://rat-software.org/storage', 'STORAGE_INTERNAL_URL': ''}):
+            self.assertEqual(fn('https://rat-software.org/storage/x'), 'https://rat-software.org/storage/x')
+
+
 if __name__ == '__main__':
     unittest.main()

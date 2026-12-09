@@ -1,0 +1,223 @@
+#!/usr/bin/env bash
+# RAT with Docker: one command for setting up and running a server (see docker/README.md).
+#
+#   docker/rat setup web|backend|all      first time: settings file with generated secrets, role of this machine
+#   docker/rat start | stop | restart     start/stop everything of this machine
+#   docker/rat status                     what runs, and whether it is healthy
+#   docker/rat logs [service]             follow the log output (frontend, export-worker, storage, db, caddy, backend)
+#   docker/rat update [commit]            back up the database, bring the code to the newest commit of this branch
+#                                         (or the given one), rebuild and restart
+#   docker/rat backup [folder]            database dump + saved pages + settings into docker/backups/<date> (or folder)
+#   docker/rat restore-db <file.dump>     replace the database with a dump (e.g. from the old server)
+#   docker/rat restore-storage <file>     put saved pages (.tar.gz of the storage folder) into the storage volume
+#   docker/rat add-user                   create a researcher account (asks for e-mail and password)
+#   docker/rat check                      flask check-setup (secrets, database, storage, mail ...)
+#   docker/rat flask <args>               any flask command, e.g.  docker/rat flask schema-check
+#   docker/rat psql [args]                SQL console of the database (web server)
+set -euo pipefail
+
+# Windows (Git Bash): hand paths inside containers (/data ...) to Docker unchanged, and paths of this computer
+# as Docker understands them ("C:/..." instead of "/c/..."). No effect on Linux.
+export MSYS_NO_PATHCONV=1
+abspath() { (cd "$1" && { pwd -W 2>/dev/null || pwd; }); }
+DIR="$(abspath "$(dirname "${BASH_SOURCE[0]}")")"
+REPO="$(abspath "$DIR/..")"
+ROLE_FILE="$DIR/.role"
+
+say() { printf '%s\n' "$*"; }
+die() { printf 'STOP: %s\n' "$*" >&2; exit 1; }
+
+role() {
+  [ -f "$ROLE_FILE" ] || die "this machine is not set up yet: docker/rat setup web | backend | all"
+  cat "$ROLE_FILE"
+}
+has_web() { case "$(role)" in web|all) return 0 ;; *) return 1 ;; esac; }
+has_backend() { case "$(role)" in backend|all) return 0 ;; *) return 1 ;; esac; }
+
+web() { docker compose -f "$DIR/compose.web.yml" --env-file "$DIR/web.env" "$@"; }
+backend() {
+  local files=(-f "$DIR/compose.backend.yml")
+  # backend on the web server's machine: join its network (database "db", storage "storage")
+  if grep -qE '^RAT_DB_HOST=db\s*$' "$DIR/backend.env"; then files+=(-f "$DIR/compose.backend.same-host.yml"); fi
+  docker compose "${files[@]}" --env-file "$DIR/backend.env" "$@"
+}
+
+secret() { head -c 48 /dev/urandom | base64 | tr -d '/+=\n' | head -c 48; }
+
+fill_secret() {                         # fill an empty KEY= in the settings file with a new random value
+  local file="$1" key="$2"
+  if grep -qE "^$key=\s*$" "$file"; then
+    sed -i "s|^$key=.*|$key=$(secret)|" "$file"
+    say "  $key: generated"
+  fi
+}
+
+value_of() { grep -E "^$2=" "$1" | tail -n 1 | cut -d= -f2-; }
+
+cmd_setup() {
+  local what="${1:-}"
+  case "$what" in web|backend|all) ;; *) die "docker/rat setup web | backend | all" ;; esac
+  command -v docker >/dev/null || die "Docker is not installed (docker/README.md, step 1)"
+  if [ "$what" != backend ]; then
+    if [ ! -f "$DIR/web.env" ]; then
+      cp "$DIR/web.env.example" "$DIR/web.env" && chmod 600 "$DIR/web.env"
+      say "docker/web.env created"
+    fi
+    for key in SECRET_KEY SECURITY_PASSWORD_SALT LLM_SECRET_KEY API_UPLOAD_KEY DB_PASSWORD; do
+      fill_secret "$DIR/web.env" "$key"
+    done
+  fi
+  if [ "$what" != web ]; then
+    if [ ! -f "$DIR/backend.env" ]; then
+      cp "$DIR/backend.env.example" "$DIR/backend.env" && chmod 600 "$DIR/backend.env"
+      say "docker/backend.env created"
+    fi
+    if [ "$what" = all ]; then           # same machine: take the web server's values
+      sed -i "s|^RAT_DB_PASSWORD=.*|RAT_DB_PASSWORD=$(value_of "$DIR/web.env" DB_PASSWORD)|" "$DIR/backend.env"
+      sed -i "s|^RAT_STORAGE_API_KEY=.*|RAT_STORAGE_API_KEY=$(value_of "$DIR/web.env" API_UPLOAD_KEY)|" "$DIR/backend.env"
+      sed -i "s|^RAT_DB_HOST=.*|RAT_DB_HOST=db|; s|^RAT_STORAGE_URL=.*|RAT_STORAGE_URL=http://storage:5001|" "$DIR/backend.env"
+    fi
+  fi
+  [ -f "$DIR/query_sampler.env" ] || : > "$DIR/query_sampler.env"
+  echo "$what" > "$ROLE_FILE"
+  say ""
+  say "Role of this machine: $what. Now check the settings and fill in what is empty:"
+  [ "$what" != backend ] && say "  nano docker/web.env       (RAT_SITE_ADDRESS, RAT_BASE_URL, e-mail, reCAPTCHA)"
+  [ "$what" != web ] && say "  nano docker/backend.env   (RAT_JOB_SERVER; on another machine: database and storage address, password, key)"
+  say "Then: docker/rat start"
+}
+
+cmd_start() {
+  if has_web; then web up -d --build; fi
+  if has_backend; then backend up -d --build; fi
+  cmd_status
+}
+
+cmd_stop() {
+  if has_backend; then backend stop; fi
+  if has_web; then web stop; fi
+}
+
+cmd_status() {
+  if has_web; then web ps; fi
+  if has_backend; then backend ps; fi
+}
+
+cmd_logs() {
+  local service="${1:-}"
+  if [ "$service" = backend ] || { [ -z "$service" ] && ! has_web; }; then
+    backend logs -f --tail 200 ${service:+backend}
+  else
+    web logs -f --tail 200 ${service:+"$service"}
+  fi
+}
+
+backup_db() {                            # file
+  say "database dump: $1"
+  web exec -T db pg_dump -U rat -d rat --format=custom > "$1"
+  [ -s "$1" ] || die "the database dump is empty"
+}
+
+cmd_backup() {
+  has_web || die "backups are made on the web server (database and saved pages are there)"
+  local dest="${1:-$DIR/backups/$(date +%Y-%m-%d_%H%M)}"
+  mkdir -p "$dest" && chmod 700 "$dest"
+  dest="$(abspath "$dest")"
+  backup_db "$dest/rat_db.dump"
+  say "saved pages: $dest/rat_storage.tar.gz"
+  docker run --rm -v rat-web_storage:/data:ro -v "$dest":/backup alpine \
+    tar czf /backup/rat_storage.tar.gz -C /data .
+  cp "$DIR/web.env" "$dest/web.env" && chmod 600 "$dest/web.env"
+  say "done: $dest  (contains passwords: copy it to a safe place outside this server)"
+}
+
+cmd_backup_db() {                        # the backup before an update; the newest 10 are kept
+  has_web || return 0
+  mkdir -p "$DIR/backups" && chmod 700 "$DIR/backups"
+  backup_db "$DIR/backups/rat_db_before_update_$(date +%Y-%m-%d_%H%M).dump"
+  { ls -1t "$DIR"/backups/rat_db_before_update_*.dump 2>/dev/null || true; } | tail -n +11 | xargs -r rm -f --
+}
+
+cmd_rebuild() {                          # rebuild the images of the current code; only changed containers restart
+  local migrate=true
+  [ "${1:-}" = --no-migrate ] && migrate=false
+  if has_web; then RAT_MIGRATE="$migrate" web up -d --build --remove-orphans; fi
+  if has_backend; then backend up -d --build --remove-orphans; fi
+  if has_web; then
+    say "waiting for the frontend (database migration, start) ..."
+    for _ in $(seq 1 60); do
+      [ "$(docker inspect -f '{{.State.Health.Status}}' "$(web ps -q frontend)" 2>/dev/null)" = healthy ] && break
+      sleep 5
+    done
+  fi
+  cmd_status
+}
+
+cmd_update() {
+  local ref="${1:-}"
+  cd "$REPO"
+  [ -z "$(git status --porcelain --untracked-files=no)" ] \
+    || die "files of the repository were changed on this machine (git status); nothing was updated"
+  cmd_backup_db
+  local branch; branch="$(git rev-parse --abbrev-ref HEAD)"
+  git fetch --quiet origin "$branch"
+  if [ -n "$ref" ]; then
+    git merge-base --is-ancestor "$ref" "origin/$branch" || die "commit $ref is not on $branch"
+    git checkout --quiet -B "$branch" "$ref"
+  else
+    git merge --quiet --ff-only "origin/$branch"
+  fi
+  say "code at $(git rev-parse --short HEAD) ($branch); rebuilding and restarting"
+  # the frontend container runs the database migration when it starts
+  cmd_rebuild
+}
+
+cmd_restore_db() {
+  local file="${1:-}"
+  [ -s "$file" ] || die "docker/rat restore-db <file.dump>"
+  has_web || die "the database is on the web server"
+  say "This REPLACES the database of this machine with $file."
+  read -r -p "Type yes to continue: " answer
+  [ "$answer" = yes ] || die "nothing changed"
+  web stop frontend export-worker
+  web exec -T db dropdb -U rat --if-exists rat_restore_old || true
+  web exec -T db psql -U rat -d postgres -c "ALTER DATABASE rat RENAME TO rat_restore_old" >/dev/null
+  web exec -T db createdb -U rat rat
+  if ! web exec -T db pg_restore -U rat -d rat --no-owner --role=rat < "$file"; then
+    say "pg_restore reported problems (see above). The previous database is kept as rat_restore_old."
+  fi
+  web up -d frontend export-worker
+  say "Restored. The previous database is kept as rat_restore_old until you remove it:"
+  say "  docker/rat psql -c 'DROP DATABASE rat_restore_old'"
+}
+
+cmd_restore_storage() {
+  local file="${1:-}"
+  [ -s "$file" ] || die "docker/rat restore-storage <rat_storage.tar.gz>"
+  has_web || die "the saved pages are on the web server"
+  local abs; abs="$(abspath "$(dirname "$file")")/$(basename "$file")"
+  say "adding the saved pages of $file to the storage volume (existing files with the same name are replaced)"
+  docker run --rm -v rat-web_storage:/data -v "$abs":/import.tar.gz:ro alpine \
+    sh -c 'tar xzf /import.tar.gz -C /data && chown -R 1000:1000 /data'
+  say "done"
+}
+
+case "${1:-help}" in
+  setup) shift; cmd_setup "$@" ;;
+  start) cmd_start ;;
+  stop) cmd_stop ;;
+  restart) cmd_stop; cmd_start ;;
+  status) cmd_status ;;
+  logs) shift; cmd_logs "$@" ;;
+  update) shift; cmd_update "$@" ;;
+  rebuild) shift; cmd_rebuild "$@" ;;
+  backup-db) cmd_backup_db ;;
+  backup) shift; cmd_backup "$@" ;;
+  restore-db) shift; cmd_restore_db "$@" ;;
+  restore-storage) shift; cmd_restore_storage "$@" ;;
+  add-user) web exec frontend python add_rat_user.py ;;
+  check) web exec frontend flask --app app check-setup ;;
+  flask) shift; web exec frontend flask --app app "$@" ;;
+  psql) shift; web exec db psql -U rat -d rat "$@" ;;
+  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

@@ -52,7 +52,8 @@ done
 : "${ROLE:?ROLE missing in $CONF (all, web or backend)}"
 : "${ALLOWED_BRANCH:?ALLOWED_BRANCH missing in $CONF (staging or main)}"
 case "$ROLE" in all|web|backend) ;; *) die "ROLE must be all, web or backend (is: $ROLE)" ;; esac
-[ "$ROLE" = backend ] || : "${FRONTEND_VENV:?FRONTEND_VENV missing in $CONF}"
+case "${MODE:-native}" in native|docker) ;; *) die "MODE must be native or docker (is: $MODE)" ;; esac
+[ "$ROLE" = backend ] || [ "${MODE:-native}" = docker ] || : "${FRONTEND_VENV:?FRONTEND_VENV missing in $CONF}"
 [ -n "$BRANCH" ] || die "--branch missing"
 [ -n "$REF" ] || die "--ref missing (the commit to deploy)"
 # a server deploys only its own branch: the staging server never gets main by mistake, and live never staging
@@ -120,6 +121,29 @@ changed="$(git diff --name-only "$old" "$new")"
 backwards=0
 if [ "$old" != "$new" ] && git merge-base --is-ancestor "$new" "$old"; then backwards=1; fi
 touches() { [ "$FORCE" = 1 ] || grep -qE "$1" <<<"$changed"; }
+
+# ---------------------------------------------------------------- Docker (MODE=docker, see docker/README.md)
+# The images are rebuilt from the checked-out code; Docker restarts only the containers whose image changed.
+if [ "${MODE:-native}" = docker ]; then
+  if [ "$ROLE" != backend ] && [ "$backwards" = 0 ] && touches '^rat-frontend/migrations/'; then
+    say "database backup before the migration"
+    run "$REPO_DIR/docker/rat" backup-db
+  fi
+  if [ "$backwards" = 1 ]; then
+    say "going back to an older version: no database migration (restore a backup from docker/backups by hand
+       if the old version needs the old schema)"
+    run "$REPO_DIR/docker/rat" rebuild --no-migrate
+  else
+    run "$REPO_DIR/docker/rat" rebuild
+  fi
+  trap - EXIT
+  if [ "$ROLE" != backend ] && [ "$DRY_RUN" = 0 ]; then
+    say "check-setup"
+    "$REPO_DIR/docker/rat" check || die "check-setup reports a problem (FAIL above); the new version is running"
+  fi
+  say "done: $BRANCH at ${new:0:12}"
+  exit 0
+fi
 
 part_frontend=0; part_storage=0; part_backend=0
 if [ "$ROLE" != backend ]; then

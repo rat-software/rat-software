@@ -176,6 +176,32 @@ class DeployScriptTest(unittest.TestCase):
         for service in ('rat-frontend', 'rat-export-worker', 'rat-storage', 'rat-backend'):
             self.assertIn(f'systemctl restart {service}', calls)     # --force: everything is restarted
 
+    def _docker_mode(self):
+        """The server runs RAT with Docker: docker/rat is a stand-in that logs its commands."""
+        _write(self.origin + '/docker/rat', f'#!/usr/bin/env bash\necho "docker/rat $*" >> "{self.log}"\n', True)
+        self.git(self.origin, 'add', 'docker/rat')
+        self.git(self.origin, 'update-index', '--chmod=+x', 'docker/rat')
+        with open(self.conf, 'a', encoding='utf-8', newline='\n') as f:
+            f.write('MODE=docker\n')
+
+    def test_docker_backs_up_before_a_migration_then_rebuilds_and_checks(self):
+        self._docker_mode()
+        sha = self.commit('new column', {'rat-frontend/migrations/versions/0002.py': 'v1\n'})
+        r, calls = self.deploy('--branch', 'staging', '--ref', sha)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(calls, ['docker/rat backup-db', 'docker/rat rebuild', 'docker/rat check'])
+
+    def test_docker_without_migration_and_going_back(self):
+        self._docker_mode()
+        first = self.commit('docker mode')
+        self.assertEqual(self.deploy('--branch', 'staging', '--ref', first)[0].returncode, 0)
+        sha = self.commit('backend fix', {'rat-backend/backend_controller_start.py': 'v2\n'})
+        r, calls = self.deploy('--branch', 'staging', '--ref', sha)
+        self.assertEqual(calls, ['docker/rat rebuild', 'docker/rat check'], r.stdout + r.stderr)
+        r, calls = self.deploy('--branch', 'staging', '--ref', first, '--force')
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(calls, ['docker/rat rebuild --no-migrate', 'docker/rat check'])
+
     def test_changes_on_the_server_are_never_overwritten(self):
         before = self.head()
         _write(self.repo + '/rat-frontend/app.py', 'edited on the server\n')

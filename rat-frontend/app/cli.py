@@ -345,6 +345,10 @@ def _check_results(mail_to=None, timeout=10):
                 'remove it from the environment / .env of this server')
 
     # mail
+    sender = app.config.get('SECURITY_EMAIL_SENDER') or ''
+    if not sender or 'yourdomain' in sender:
+        add('warn', 'mail', f'SECURITY_EMAIL_SENDER is not set ({sender or "empty"}): registration, password and '
+                            'export e-mails are sent from this placeholder; set your sender address')
     if app.config.get('MAIL_SIMULATE'):
         add('warn', 'mail', 'MAIL_SIMULATE is on: e-mails are not sent but written to the log (local tests only)')
         if mail_to:
@@ -374,9 +378,11 @@ def _check_results(mail_to=None, timeout=10):
     if not storage:
         add('fail', 'storage', 'STORAGE_BASE_URL is not set')
     else:
-        probe_url = storage + '/download/rat_check_setup.zip'
+        from .utils.net import server_side_url
+        reach = server_side_url(storage).rstrip('/')           # the way the server itself goes (Docker: internal)
+        probe_url = reach + '/download/rat_check_setup.zip'
         try:
-            r = requests.get(storage + '/', timeout=timeout)
+            r = requests.get(reach + '/', timeout=timeout)
             if r.status_code != 200:
                 add('fail', 'storage', f'{storage}/ answers {r.status_code}')
             else:

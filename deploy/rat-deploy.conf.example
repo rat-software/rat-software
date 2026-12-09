@@ -11,6 +11,10 @@ ROLE=all
 # The only branch this server may be brought to: staging on the staging server, main on the live servers.
 ALLOWED_BRANCH=staging
 
+# How RAT runs here: docker (docker/README.md; recommended) or native (virtual environments and systemd).
+# With docker, only REPO_DIR is needed below; ROLE must match "docker/rat setup <role>".
+MODE=docker
+
 # The git checkout of rat-software (cloned from GitHub; .env and config/*.ini stay untouched by updates)
 REPO_DIR=/home/rat/rat-software
 

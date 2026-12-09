@@ -1,0 +1,115 @@
+# RAT web server: database, frontend, export worker, storage service and Caddy (HTTPS) on one machine.
+# Use it through docker/rat (it passes --env-file docker/web.env), e.g.  docker/rat start
+#
+# Data lives in named volumes and survives updates and restarts:
+#   db        PostgreSQL         storage   saved pages (screenshots, HTML)
+#   exports   finished exports   logs      log files        caddy_data   HTTPS certificates
+name: rat-web
+
+x-frontend: &frontend
+  build:
+    context: ..
+    dockerfile: docker/frontend.Dockerfile
+  image: rat-frontend:local
+  env_file: web.env
+  environment:
+    SQLALCHEMY_DATABASE_URI: postgresql://rat:${DB_PASSWORD:?DB_PASSWORD missing in docker/web.env}@db:5432/rat
+    # the browser loads screenshots from the public address; the server's own requests go the internal way
+    STORAGE_BASE_URL: ${RAT_BASE_URL:?RAT_BASE_URL missing in docker/web.env}/storage
+    STORAGE_INTERNAL_URL: http://storage:5001
+    STORAGE_FOLDER: /data/storage
+    EXPORT_FOLDER: /data/exports
+    RAT_LOG_DIR: /data/logs
+    RAT_MIGRATE: ${RAT_MIGRATE:-true}
+    # name of this server in the central log (default: the container's random host name)
+    RAT_SERVER_NAME: ${RAT_SERVER_NAME:-web}
+  volumes:
+    - storage:/data/storage:ro
+    - exports:/data/exports
+    - logs:/data/logs
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:18
+    entrypoint: ["/rat/db-start.sh"]
+    environment:
+      POSTGRES_USER: rat
+      POSTGRES_DB: rat
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD missing in docker/web.env}
+      # addresses of the backend servers (space-separated, e.g. "203.0.113.5 198.51.100.7"); empty: none
+      DB_BACKEND_HOSTS: ${DB_BACKEND_HOSTS:-}
+    volumes:
+      # PostgreSQL 18 keeps its data in a subfolder per version (/var/lib/postgresql/18/docker)
+      - db:/var/lib/postgresql
+      - ./postgres/db-start.sh:/rat/db-start.sh:ro
+      # a new, empty database gets the RAT schema and the reference data (countries, languages) once
+      - ../install-database/rat-db-install.sql:/rat/rat-db-install.sql:ro
+      - ./postgres/10-rat-install.sh:/docker-entrypoint-initdb.d/10-rat-install.sh:ro
+    # Docker opens published ports past the firewall (ufw). Default: only this machine. For backend servers on
+    # other machines set DB_PUBLISH=0.0.0.0:5432 and DB_BACKEND_HOSTS: only those addresses get in (TLS only).
+    ports:
+      - "${DB_PUBLISH:-127.0.0.1:5432}:5432"
+    healthcheck:
+      # over TCP: while a new database is being installed, PostgreSQL only listens on its local socket
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U rat -d rat"]
+      interval: 5s
+      timeout: 5s
+      start_period: 600s          # the first start installs the reference data (a few minutes)
+      retries: 30
+    shm_size: 256mb
+    restart: unless-stopped
+
+  frontend:
+    <<: *frontend
+    command: ["web"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/login', timeout=5)"]
+      interval: 15s
+      timeout: 10s
+      start_period: 120s
+      retries: 5
+
+  export-worker:
+    <<: *frontend
+    command: ["worker"]
+
+  storage:
+    build:
+      context: ..
+      dockerfile: docker/storage.Dockerfile
+    image: rat-storage:local
+    environment:
+      API_UPLOAD_KEY: ${API_UPLOAD_KEY:?API_UPLOAD_KEY missing in docker/web.env}
+      STORAGE_FOLDER: /data/storage
+    volumes:
+      - storage:/data/storage
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    environment:
+      # rat-software.org (HTTPS with a free certificate), or :80 for plain http (only an IP address, local tests)
+      RAT_SITE_ADDRESS: ${RAT_SITE_ADDRESS:?RAT_SITE_ADDRESS missing in docker/web.env}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - storage
+    restart: unless-stopped
+
+volumes:
+  db:
+  storage:
+  exports:
+  logs:
+  caddy_data:
+  caddy_config:

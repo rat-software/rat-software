@@ -79,61 +79,61 @@ on staging first.
 
 ### 1. Staging server (new machine)
 
-A small Ubuntu machine is enough. It runs everything, with its **own, fresh database**: no copy of the live
-data (no participants, no answers, no personal data on staging).
+A small machine is enough. It runs everything (web and backend) with Docker and its **own, fresh database**:
+no copy of the live data (no participants, no answers, no personal data on staging). Set it up as in
+[docker/README.md](docker/README.md), steps 1-2, then:
 
 ```bash
-sudo apt update && sudo apt install -y git python3.12 python3.12-venv postgresql postgresql-client nginx
-# Chrome for the scraper: see README.md, "Backend"
-sudo adduser --disabled-password rat          # the user that owns the checkout and runs the services
-sudo -u postgres createuser --pwprompt rat_staging
-sudo -u postgres createdb -O rat_staging rat_staging
-sudo -iu rat
-git clone https://github.com/rat-software/rat-software.git && cd rat-software && git checkout staging
+cd ~/rat-software && git checkout staging
+docker/rat setup all
+nano docker/web.env           # RAT_SITE_ADDRESS=staging.rat-software.org, RAT_BASE_URL, test mailbox, reCAPTCHA
+nano docker/backend.env       # RAT_JOB_SERVER=staging
+docker/rat start
+docker/rat add-user           # a test account; the example study comes from the dashboard
 ```
 
-Then set up storage, frontend and backend as in README.md (virtual environments, `.env`, `config/*.ini`), with
-these differences:
+Give the staging server a name of its own: a DNS entry `staging.rat-software.org` pointing to its IP address
+costs nothing and gives it HTTPS and working reCAPTCHA (add the name to the reCAPTCHA keys). With only an IP
+address (`RAT_SITE_ADDRESS=:80`) it works too, but over plain http and without reCAPTCHA. Keep strangers out
+of staging, e.g. with a password in front of it (Caddy `basic_auth` in `docker/Caddyfile`).
 
-- database: `rat_staging` on `localhost`; create the schema with
-  `psql -f install-database/rat-db-install.sql` and `flask --app app db upgrade`;
-- `API_UPLOAD_KEY` (storage, frontend, backend): a new value, not the live one;
-- `config_sources.ini`: `"job_server": "staging"`;
-- e-mail: a test mailbox or your own address; the staging database only has test accounts. `MAIL_SIMULATE`
-  is for local tests only (check-setup fails on a server);
-- a researcher account: `python add_rat_user.py`; the example study comes from the dashboard.
+E-mail on staging: a test mailbox or your own address; the staging database only has test accounts.
+`MAIL_SIMULATE` is for local tests only (check-setup fails on a server).
 
-### 2. Services (staging and live)
+### 2. Live servers
 
-The unit files are in the repository; adapt `User` and the paths, then:
-
-```bash
-sudo cp deploy/systemd/rat-frontend.service deploy/systemd/rat-backend.service /etc/systemd/system/
-sudo cp rat-storage/rat-storage.service rat-frontend/rat-export-worker.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now rat-storage rat-frontend rat-export-worker rat-backend   # each server: its own
-```
+Web server and backend servers with Docker: [docker/README.md](docker/README.md). Moving the existing
+installation to a new server: [docker/MIGRATION.md](docker/MIGRATION.md).
 
 ### 3. Deployment access on every server
 
 ```bash
-# settings of this server (ROLE, ALLOWED_BRANCH, paths)
+# settings of this server: MODE=docker, ROLE (the same as in "docker/rat setup"), ALLOWED_BRANCH, REPO_DIR
 sudo cp deploy/rat-deploy.conf.example /etc/rat-deploy.conf && sudo nano /etc/rat-deploy.conf
 # the command GitHub runs
 sudo ln -sf /home/rat/rat-software/deploy/rat-deploy.sh /usr/local/bin/rat-deploy
-# restarting the services without a password (and nothing else)
-sudo cp deploy/sudoers-rat-deploy.example /etc/sudoers.d/rat-deploy
-sudo chmod 440 /etc/sudoers.d/rat-deploy && sudo visudo -cf /etc/sudoers.d/rat-deploy
 ```
+
+The user `rat` is in the group `docker` (docker/README.md, step 1), so the deployment needs no `sudo`.
 
 | Server | `ROLE` | `ALLOWED_BRANCH` |
 |---|---|---|
 | staging | `all` | `staging` |
-| live frontend + storage | `web` | `main` |
+| live web server (frontend, storage, database) | `web` | `main` |
 | live backend servers | `backend` | `main` |
+
+With Docker the deployment backs up the database (if the update brings a migration), rebuilds the images of
+the new code and restarts only the containers whose image changed; the frontend container runs the migration
+when it starts.
 
 Live servers: `git status` in the checkout must be clean (the deployment refuses to run otherwise), and the
 checkout must be on `main`. Try it once by hand: `rat-deploy --branch main --ref $(git rev-parse HEAD) --dry-run`.
+
+**Without Docker** (`MODE=native`: virtual environments and systemd as in README.md): copy the unit files
+from `deploy/systemd/` (and `rat-storage/rat-storage.service`, `rat-frontend/rat-export-worker.service`) to
+`/etc/systemd/system/`, fill in the paths of the virtual environments in `/etc/rat-deploy.conf`, and let the
+user restart the services without a password:
+`sudo cp deploy/sudoers-rat-deploy.example /etc/sudoers.d/rat-deploy && sudo chmod 440 /etc/sudoers.d/rat-deploy && sudo visudo -cf /etc/sudoers.d/rat-deploy`.
 
 ### 4. SSH key for GitHub
 

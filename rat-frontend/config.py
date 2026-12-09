@@ -5,6 +5,13 @@ from dotenv import load_dotenv
 # Load environment variables from .env file
 load_dotenv()
 
+
+def _env(name, default):
+    """A setting, or the default if it is missing OR empty: Docker hands "KEY=" from docker/web.env over as an
+    empty value, which would otherwise replace the default (an empty e-mail sender, MAIL_PORT int('') ...)."""
+    value = os.environ.get(name)
+    return default if value is None or not value.strip() else value
+
 class Config(object):
     """
     Central configuration class for the Flask application.
@@ -32,14 +39,14 @@ class Config(object):
 
     # --- Background report exports (export_worker.py) ---
     EXPORT_FOLDER = os.environ.get('EXPORT_FOLDER') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'exports')
-    EXPORT_RETENTION_DAYS = int(os.environ.get('EXPORT_RETENTION_DAYS', 7))
+    EXPORT_RETENTION_DAYS = int(_env('EXPORT_RETENTION_DAYS', 7))
     # Assessment: an assigned query / item that is still open after this many hours no longer counts
     # when items are balanced between participants (drop-outs do not block it); see app/utils/assignment.py
-    ASSESSMENT_HOLD_HOURS = float(os.environ.get('ASSESSMENT_HOLD_HOURS', 3))
-    EXPORT_MIN_FREE_MB = int(os.environ.get('EXPORT_MIN_FREE_MB', 1024))
+    ASSESSMENT_HOLD_HOURS = float(_env('ASSESSMENT_HOLD_HOURS', 3))
+    EXPORT_MIN_FREE_MB = int(_env('EXPORT_MIN_FREE_MB', 1024))
     # Days after the upload in which the backend saves result pages: the same value as "save_pages_days" in
     # rat-backend/config/config_sources.ini (default 14). Only used to tell researchers the deadline.
-    SAVE_PAGES_DAYS = int(os.environ.get('SAVE_PAGES_DAYS', 14))
+    SAVE_PAGES_DAYS = int(_env('SAVE_PAGES_DAYS', 14))
     # Public address of RAT for the link in the "export ready" mail, e.g. https://rat-software.org
     RAT_BASE_URL = os.environ.get('RAT_BASE_URL') or (
         f"https://{os.environ['SERVER_NAME']}" if os.environ.get('SERVER_NAME') else '')
@@ -53,10 +60,10 @@ class Config(object):
 
     # --- Email Service (Resend / SMTP) ---
     RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
-    MAIL_SERVER = os.environ.get('MAIL_SERVER', 'smtp.resend.com')
-    MAIL_PORT = int(os.environ.get('MAIL_PORT', 465))
-    MAIL_USE_SSL = os.environ.get('MAIL_USE_SSL', 'True').lower() == 'true'
-    MAIL_USERNAME = os.environ.get('MAIL_USERNAME', 'resend')
+    MAIL_SERVER = _env('MAIL_SERVER', 'smtp.resend.com')
+    MAIL_PORT = int(_env('MAIL_PORT', 465))
+    MAIL_USE_SSL = _env('MAIL_USE_SSL', 'True').lower() == 'true'
+    MAIL_USERNAME = _env('MAIL_USERNAME', 'resend')
     MAIL_PASSWORD = os.environ.get('MAIL_PASSWORD', '')
     # Local tests without a mail server: send nothing, write every e-mail (with links) to the log
     # (rat-frontend/logs, see app/utils/rat_log.py)
@@ -68,7 +75,7 @@ class Config(object):
     SECURITY_PASSWORD_SALT = os.environ.get('SECURITY_PASSWORD_SALT')   # required
     # old salt(s) while changing SECURITY_PASSWORD_SALT, comma-separated (app/utils/password_salt.py)
     SECURITY_PASSWORD_SALT_PREVIOUS = os.environ.get('SECURITY_PASSWORD_SALT_PREVIOUS', '')
-    SECURITY_EMAIL_SENDER = os.environ.get('SECURITY_EMAIL_SENDER', 'noreply@yourdomain.com')
+    SECURITY_EMAIL_SENDER = _env('SECURITY_EMAIL_SENDER', 'noreply@yourdomain.com')
     # subjects of the account e-mails (texts: app/templates/security/email/*.html and *.txt)
     SECURITY_EMAIL_SUBJECT_REGISTER = 'RAT: please confirm your e-mail address'
     SECURITY_EMAIL_SUBJECT_CONFIRM = 'RAT: please confirm your e-mail address'

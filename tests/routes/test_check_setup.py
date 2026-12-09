@@ -88,3 +88,27 @@ def test_command_exits_with_1_on_problems(app, tmp_path):
     assert result.exit_code == 1                      # the SQLite test database has no migration version
     assert 'FAIL  database' in result.output
     assert 'problem(s)' in result.output
+
+
+def test_placeholder_mail_sender_is_a_warning(app, tmp_path):
+    # local Docker test 2026-12-09: docker/web.env had an empty SECURITY_EMAIL_SENDER; the "export ready" e-mail
+    # then failed in the export worker ("The message does not specify a sender")
+    res = _run(app, tmp_path, _storage(), SECURITY_EMAIL_SENDER='noreply@yourdomain.com')
+    assert any(s == 'warn' and 'SECURITY_EMAIL_SENDER is not set' in m for s, m in _topic(res, 'mail'))
+    res = _run(app, tmp_path, _storage(), SECURITY_EMAIL_SENDER='rat@rat-software.org')
+    assert not any('SECURITY_EMAIL_SENDER' in m for s, m in _topic(res, 'mail'))
+
+
+def test_storage_is_checked_the_internal_way(app, tmp_path, monkeypatch):
+    # Docker: STORAGE_BASE_URL is the public address (browser), STORAGE_INTERNAL_URL the way the server goes
+    monkeypatch.setenv('STORAGE_BASE_URL', 'https://rat.example.org/storage')
+    monkeypatch.setenv('STORAGE_INTERNAL_URL', 'http://storage:5001')
+    asked = []
+
+    def get(url, headers=None, timeout=None):
+        asked.append(url)
+        return _storage()(url, headers, timeout)
+
+    res = _run(app, tmp_path, get, STORAGE_BASE_URL='https://rat.example.org/storage')
+    assert asked and all(u.startswith('http://storage:5001/') for u in asked)
+    assert ('ok', 'https://rat.example.org/storage is reachable and up to date') in _topic(res, 'storage')

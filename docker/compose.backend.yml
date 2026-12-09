@@ -1,0 +1,27 @@
+# RAT backend server: scraper, classifiers and query sampler in one container.
+# Use it through docker/rat (it passes --env-file docker/backend.env), e.g.  docker/rat start
+# It connects to the database and the storage service of the web server (docker/backend.env).
+name: rat-backend
+
+services:
+  backend:
+    build:
+      context: ..
+      dockerfile: docker/backend.Dockerfile
+    image: rat-backend:local
+    env_file: backend.env
+    environment:
+      # every database connection is encrypted (the web server's database accepts backends only with TLS)
+      PGSSLMODE: ${PGSSLMODE:-require}
+    volumes:
+      - logs:/app/rat-backend/logs
+      # optional: the query sampler's Google Ads settings (copy query_sampler.env.example to query_sampler.env)
+      - ./query_sampler.env:/run/rat/query_sampler.env:ro
+    # Chrome needs more shared memory than Docker's 64 MB, or tabs crash on large pages
+    shm_size: 2gb
+    init: false                 # tini is the entrypoint of the image
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+volumes:
+  logs:

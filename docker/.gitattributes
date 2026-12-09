@@ -1,0 +1,7 @@
+# Files used inside Linux containers or run with bash: always LF, also in a checkout on Windows
+rat text eol=lf
+*.sh text eol=lf
+Caddyfile text eol=lf
+*.yml text eol=lf
+*.example text eol=lf
+*.Dockerfile text eol=lf

@@ -1,0 +1,27 @@
+# Caddy in front of RAT: HTTPS with an automatic Let's Encrypt certificate when RAT_SITE_ADDRESS is a domain
+# (e.g. rat-software.org), plain http when it is ":80" (only an IP address, local tests).
+{$RAT_SITE_ADDRESS} {
+	encode gzip
+
+	# storage service under /storage (the backends upload saved pages there)
+	handle_path /storage/* {
+		request_body {
+			max_size 200MB
+		}
+		reverse_proxy storage:5001
+	}
+
+	# the frontend; result ZIPs and recapture results can be large and are imported within the request
+	handle {
+		request_body {
+			max_size 1GB
+		}
+		reverse_proxy frontend:5000 {
+			header_up X-Real-IP {remote_host}
+			transport http {
+				read_timeout 300s
+				write_timeout 300s
+			}
+		}
+	}
+}

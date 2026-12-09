@@ -1,0 +1,37 @@
+# Docker images are built from the repository root (docker/*.Dockerfile). Keep secrets, local data and
+# everything the images do not need out of them.
+
+# secrets and server settings: given to the containers at runtime (docker/*.env), never baked into an image
+**/.env
+**/.env.*
+!**/.env.tpl
+**/*.env
+rat-backend/config/config_db.ini
+rat-backend/config/config_sources.ini
+rat-backend/query_sampler/google-ads.yaml
+**/google-service-account.json
+docker/*.env
+
+# local data, logs, virtual environments, caches
+**/venv*/
+**/.venv*/
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/node_modules/
+**/logs/
+rat-frontend/exports/
+**/archived_files/
+**/archived_logs/
+**/latest_logs/
+state/
+rat-update-kit/
+tests/
+rat-extension/
+**/*Zone.Identifier
+**/*.log
+**/downloaded_files/
+**/screenshots/
+**/*.dump
+.git/
+.github/

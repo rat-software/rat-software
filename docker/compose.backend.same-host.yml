@@ -1,0 +1,14 @@
+# Backend on the SAME machine as the web server (staging server, local tests): it joins the web server's
+# Docker network and reaches the database as "db" and the storage service as "storage", without TLS and
+# without an open database port. docker/rat adds this file when backend.env says RAT_DB_HOST=db.
+services:
+  backend:
+    environment:
+      PGSSLMODE: prefer
+    networks:
+      - web
+
+networks:
+  web:
+    name: rat-web_default
+    external: true
