@@ -23,6 +23,7 @@ Everything is done with one command, `docker/rat`:
 docker/rat status            # what runs, and whether it is healthy
 docker/rat logs              # follow the output (docker/rat logs frontend | export-worker | storage | db | caddy | backend)
 docker/rat update            # backup of the database, newest code of this branch, rebuild, restart
+docker/rat refresh           # same code, fresh images: newest Chrome and security updates (monthly)
 docker/rat backup            # database + saved pages + settings into docker/backups/<date>
 docker/rat stop | start | restart
 docker/rat add-user          # create a researcher account (asks for e-mail and password)
@@ -110,6 +111,19 @@ brings the code to the newest commit of the branch, rebuilds the images and rest
 frontend container runs the database migration when it starts. Update the web server first, then the
 backends. Automatic updates from GitHub: [DEPLOYMENT.md](../DEPLOYMENT.md) (set `MODE=docker` in
 `/etc/rat-deploy.conf`).
+
+**Keep Chrome and the system up to date (monthly).** Docker builds from its cache: without a fresh build,
+Chrome in the backend stays at the version of the first build (an old Chrome stands out to anti-bot systems)
+and the system packages get no security updates. `docker/rat refresh` rebuilds all images of this machine
+from the newest base images with the same code (backup of the database first; a few minutes; the services
+restart once). Once a month by cron, on every server (`crontab -e` as the user rat):
+
+```cron
+0 4 1 * * cd ~/rat-software && docker/rat refresh > ~/rat-refresh.log 2>&1
+```
+
+PostgreSQL and Caddy only get updates within their version (18.x, 2.x). Changing to a new PostgreSQL main
+version (e.g. 19) is a planned step with a dump and restore, not part of refresh.
 
 **Backups away from the server.** A backup on the same disk does not help when the server is lost. Every
 night, for example with cron (`crontab -e` as the user rat):

@@ -136,13 +136,26 @@ class ScriptsTest(unittest.TestCase):
         self.assertLess(update.index('cmd_backup_db'), update.index('git fetch'))
         self.assertIn('--ff-only', update)
 
+    def test_refresh_builds_fresh_images_with_the_same_code(self):
+        # without it, Chrome stays at the version of the first build (the install step comes from Docker's cache)
+        rat = read('docker', 'rat')
+        refresh = rat[rat.index('cmd_refresh() {'):]
+        refresh = refresh[:refresh.index('\n}\n')]
+        self.assertLess(refresh.index('cmd_backup_db'), refresh.index('build --pull --no-cache'))
+        self.assertEqual(refresh.count('build --pull --no-cache'), 2)          # web and backend
+        self.assertIn('web pull db caddy', refresh)
+        self.assertNotIn('git ', refresh)                                       # the code stays as it is
+        self.assertIn('refresh) cmd_refresh ;;', rat)
+        self.assertIn('docker/rat refresh', read('docker', 'README.md'))
+        self.assertIn('0 4 1 * * cd ~/rat-software && docker/rat refresh', read('docker', 'README.md'))
+
     def test_the_help_lists_every_command(self):
         rat = read('docker', 'rat')
         commands = set(re.findall(r'^  ([a-z-]+)\)', rat, re.M))
         helptext = rat[:rat.index('set -euo pipefail')]
         for command in commands - {'rebuild', 'backup-db'}:            # internal: used by deploy/rat-deploy.sh
             self.assertRegex(helptext, rf'docker/rat (\S+ \| )*{command}\b')
-        self.assertEqual(rat.count("sed -n '2,16p'"), 1)               # the help shows all of these lines
+        self.assertEqual(rat.count("sed -n '2,18p'"), 1)               # the help shows all of these lines
 
     def test_the_backend_settings_are_written_from_the_environment(self):
         entry = read('docker', 'backend-entrypoint.sh')

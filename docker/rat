@@ -7,6 +7,8 @@
 #   docker/rat logs [service]             follow the log output (frontend, export-worker, storage, db, caddy, backend)
 #   docker/rat update [commit]            back up the database, bring the code to the newest commit of this branch
 #                                         (or the given one), rebuild and restart
+#   docker/rat refresh                    same code, fresh images: newest Chrome, security updates of the system and
+#                                         of PostgreSQL/Caddy (monthly, e.g. by cron; see docker/README.md)
 #   docker/rat backup [folder]            database dump + saved pages + settings into docker/backups/<date> (or folder)
 #   docker/rat restore-db <file.dump>     replace the database with a dump (e.g. from the old server)
 #   docker/rat restore-storage <file>     put saved pages (.tar.gz of the storage folder) into the storage volume
@@ -172,6 +174,28 @@ cmd_update() {
   cmd_rebuild
 }
 
+# The images are normally built from Docker's cache: the steps that install Chrome and the system packages are
+# then never run again, so Chrome would stay at the version of the first build (an old Chrome stands out to
+# anti-bot systems, and the scraper's user agent follows the real version). refresh builds everything anew
+# from the newest base images (Python, PostgreSQL 18.x, Caddy 2.x) with the same code.
+cmd_refresh() {
+  cmd_backup_db
+  if has_web; then
+    say "web server: newest base images, building without cache"
+    web pull db caddy
+    web build --pull --no-cache
+  fi
+  if has_backend; then
+    say "backend: newest base image and Chrome, building without cache"
+    backend build --pull --no-cache
+  fi
+  cmd_rebuild
+  if has_backend; then
+    say "Chrome in the backend image: $(backend run --rm --no-deps --entrypoint google-chrome backend --version 2>/dev/null || echo unknown)"
+  fi
+  docker image prune -f >/dev/null              # the images replaced by this build
+}
+
 cmd_restore_db() {
   local file="${1:-}"
   [ -s "$file" ] || die "docker/rat restore-db <file.dump>"
@@ -210,6 +234,7 @@ case "${1:-help}" in
   status) cmd_status ;;
   logs) shift; cmd_logs "$@" ;;
   update) shift; cmd_update "$@" ;;
+  refresh) cmd_refresh ;;
   rebuild) shift; cmd_rebuild "$@" ;;
   backup-db) cmd_backup_db ;;
   backup) shift; cmd_backup "$@" ;;
@@ -219,5 +244,5 @@ case "${1:-help}" in
   check) web exec frontend flask --app app check-setup ;;
   flask) shift; web exec frontend flask --app app "$@" ;;
   psql) shift; web exec db psql -U rat -d rat "$@" ;;
-  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
