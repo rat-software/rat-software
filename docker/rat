@@ -144,11 +144,20 @@ cmd_backup_db() {                        # the backup before an update; the newe
   { ls -1t "$DIR"/backups/rat_db_before_update_*.dump 2>/dev/null || true; } | tail -n +11 | xargs -r rm -f --
 }
 
-cmd_rebuild() {                          # rebuild the images of the current code; only changed containers restart
+cmd_rebuild() {                          # rebuild the images of the current code; RAT's own containers restart
   local migrate=true
   [ "${1:-}" = --no-migrate ] && migrate=false
-  if has_web; then RAT_MIGRATE="$migrate" web up -d --build --remove-orphans; fi
-  if has_backend; then backend up -d --build --remove-orphans; fi
+  # RAT's own services are always created anew from the images just built: on a test server (2026-12-10)
+  # "up --build" rebuilt the storage image but kept the old container running. Database and Caddy stay up.
+  if has_web; then
+    web build
+    web up -d --remove-orphans db caddy
+    RAT_MIGRATE="$migrate" web up -d --no-deps --force-recreate frontend export-worker storage
+  fi
+  if has_backend; then
+    backend build
+    backend up -d --remove-orphans --force-recreate backend
+  fi
   if has_web; then
     say "waiting for the frontend (database migration, start) ..."
     for _ in $(seq 1 60); do

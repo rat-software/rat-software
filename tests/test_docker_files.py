@@ -143,7 +143,7 @@ class ScriptsTest(unittest.TestCase):
         self.assertIn('if [ "${RAT_MIGRATE:-true}" = true ]; then', entry)
         self.assertLess(entry.index('flask --app app db upgrade'), entry.index('exec gunicorn'))
         rat = read('docker', 'rat')
-        self.assertIn('RAT_MIGRATE="$migrate" web up -d --build', rat)
+        self.assertIn('RAT_MIGRATE="$migrate" web up -d --no-deps --force-recreate frontend', rat)   # the frontend starts with it
         self.assertIn('[ "${1:-}" = --no-migrate ] && migrate=false', rat)
 
     def test_an_update_backs_up_first_and_never_overwrites_local_changes(self):
@@ -153,6 +153,16 @@ class ScriptsTest(unittest.TestCase):
         self.assertLess(update.index('git status --porcelain'), update.index('cmd_backup_db'))
         self.assertLess(update.index('cmd_backup_db'), update.index('git fetch'))
         self.assertIn('--ff-only', update)
+
+    def test_rebuild_always_runs_the_new_images_of_rat_s_own_services(self):
+        # test server 2026-12-10: "up --build" rebuilt the storage image but kept the old container running
+        rat = read('docker', 'rat')
+        rebuild = rat[rat.index('cmd_rebuild() {'):]
+        rebuild = rebuild[:rebuild.index('\n}\n')]
+        self.assertIn('web up -d --remove-orphans db caddy', rebuild)            # database and Caddy keep running
+        self.assertIn('web up -d --no-deps --force-recreate frontend export-worker storage', rebuild)
+        self.assertIn('backend up -d --remove-orphans --force-recreate backend', rebuild)
+        self.assertLess(rebuild.index('web build'), rebuild.index('--force-recreate frontend'))
 
     def test_refresh_builds_fresh_images_with_the_same_code(self):
         # without it, Chrome stays at the version of the first build (the install step comes from Docker's cache)
