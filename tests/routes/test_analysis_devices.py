@@ -97,3 +97,18 @@ def test_the_data_summary_counts_per_device(app, auth_client, make_study):
     assert '<span id="results-count">4</span><span class="text-muted ms-1 rat-device-split">(2 desktop · 2 phone)</span>' in page
     single = _two_devices(app, make_study, phone=False)
     assert 'rat-device-split' not in auth_client.get(f'/study/{single}').get_data(as_text=True)
+
+
+def test_questions_without_position_do_not_break_the_analysis(app, make_study):
+    # migration rehearsal 2026-12-10: in the live database, questions of studies from old RAT versions had no
+    # position, and their analysis page failed (sorted() compared None with numbers)
+    sid = _two_devices(app, make_study)
+    with app.app_context():
+        study = db.session.get(Study, sid)
+        question = study.questions[0]
+        old_position, question.position = question.position, None
+        db.session.commit()
+        stats = get_answer_stats(db.session.get(Study, sid))
+        assert stats and stats[-1]['title'] == question.title            # no error; the question without position last
+        question.position = old_position
+        db.session.commit()

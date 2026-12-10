@@ -543,7 +543,8 @@ def get_answer_stats(study):
         return None
 
     all_question_stats = []
-    questions = sorted(study.questions, key=lambda q: q.position)
+    # questions of studies from old RAT versions may have no position: they come last, in the order they were made
+    questions = sorted(study.questions, key=lambda q: (q.position is None, q.position or 0, q.id or 0))
     split = len(study_devices(study)) > 1                  # results of both devices: answers per device
     from ..models import Serp
     

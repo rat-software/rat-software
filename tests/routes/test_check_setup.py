@@ -112,3 +112,43 @@ def test_storage_is_checked_the_internal_way(app, tmp_path, monkeypatch):
     res = _run(app, tmp_path, get, STORAGE_BASE_URL='https://rat.example.org/storage')
     assert asked and all(u.startswith('http://storage:5001/') for u in asked)
     assert ('ok', 'https://rat.example.org/storage is reachable and up to date') in _topic(res, 'storage')
+
+
+# ---- drop-old-tables -------------------------------------------------------------------------------------------
+
+def test_old_tables_are_only_shown_without_yes_and_removed_with_it(app):
+    # local migration rehearsal 2026-12-10: the live database still had 19 tables and 4 columns of an old RAT
+    # version that no code uses
+    from sqlalchemy import inspect, text
+    from app import db
+    with app.app_context():
+        with db.engine.begin() as conn:
+            conn.execute(text('CREATE TABLE monitoring (id INTEGER PRIMARY KEY)'))
+            conn.execute(text('CREATE TABLE result_ai_backup_2209 (id INTEGER)'))
+            conn.execute(text('INSERT INTO result_ai_backup_2209 VALUES (1), (2)'))
+            conn.execute(text('ALTER TABLE study ADD COLUMN studytype INTEGER'))
+    try:
+        out = app.test_cli_runner().invoke(args=['drop-old-tables']).output
+        assert 'old table:  result_ai_backup_2209 (2 rows)' in out and 'old column: study.studytype' in out
+        assert 'Nothing changed' in out
+        with app.app_context():
+            assert 'monitoring' in inspect(db.engine).get_table_names()
+        out = app.test_cli_runner().invoke(args=['drop-old-tables', '--yes']).output
+        assert 'Removed 2 table(s) and 1 column(s)' in out
+        with app.app_context():
+            insp = inspect(db.engine)
+            assert not {'monitoring', 'result_ai_backup_2209'} & set(insp.get_table_names())
+            assert 'studytype' not in {c['name'] for c in insp.get_columns('study')}
+            assert 'study' in insp.get_table_names()                      # the current tables stay
+        assert 'No tables or columns of old RAT versions' in app.test_cli_runner().invoke(args=['drop-old-tables']).output
+    finally:
+        with app.app_context(), db.engine.begin() as conn:
+            conn.execute(text('DROP TABLE IF EXISTS monitoring'))
+            conn.execute(text('DROP TABLE IF EXISTS result_ai_backup_2209'))
+
+
+def test_drop_old_tables_never_touches_what_the_code_uses(app, monkeypatch):
+    from app import cli as rat_cli
+    monkeypatch.setattr(rat_cli, 'OLD_TABLES', ('study',))
+    result = app.test_cli_runner().invoke(args=['drop-old-tables', '--yes'])
+    assert result.exit_code != 0 and 'refused: still used by app/models.py: study' in result.output

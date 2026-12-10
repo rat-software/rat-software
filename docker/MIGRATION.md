@@ -83,7 +83,13 @@ docker/rat check
 without sudo first, then `sudo rsync -a ~/rat_storage/ /var/lib/docker/volumes/rat-web_storage/_data/`.)
 
 `restore-db` keeps the database it replaced as `rat_restore_old`; once everything works:
-`docker/rat psql -c 'DROP DATABASE rat_restore_old'`.
+`docker/rat psql -c 'DROP DATABASE rat_restore_old'`. It stops the backend of this machine and ends all other
+connections to the database; stop the backends on other servers first (`docker/rat stop` there).
+
+A database of an old RAT version still has tables and columns that no code uses any more (for example
+`monitoring`, `experiment`, `serp_job`, `result_ai_backup_2209`). They do no harm. To see them:
+`docker/rat flask drop-old-tables`; after a backup, `docker/rat flask drop-old-tables --yes` removes them, in
+one transaction. It never touches anything `app/models.py` uses.
 
 ## 4. Test (rehearsal)
 

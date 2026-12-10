@@ -4,6 +4,7 @@ Command line helpers for the RAT database schema.
     flask --app app schema-check          # report tables/columns missing in the database
     flask --app app schema-check --fix    # create missing tables and add missing columns
     flask --app app check-setup           # check the installation after an update (UPGRADE.md)
+    flask --app app drop-old-tables       # show the tables and columns of old RAT versions (--yes removes them)
 
 Use this once on databases that were created or updated before the
 migrations were versioned (see README, "Database migrations"). Afterwards
@@ -59,6 +60,59 @@ def delete_study_command(study_id, yes):
     stats = delete_study_completely(app, db, study_id)
     for key, value in stats.items():
         click.echo(f"{key:22} {value}")
+
+
+# Tables and columns of old RAT versions that no code uses any more (found in a live database of 2026, which
+# came from such a version). drop-old-tables removes them; nothing else is ever touched.
+OLD_TABLES = ('content', 'country_monitoring', 'dummy_table', 'evaluation', 'experiment', 'group', 'language',
+              'language_study', 'monitoring', 'provider', 'questiontemplate', 'reporting', 'result_ai_backup_2209',
+              'result_ai_source_backup_2209', 'serp_job', 'statistic', 'study_task', 'studytype', 'task')
+OLD_COLUMNS = (('query', 'monitoring'), ('result', 'monitoring'), ('question', 'question_template'),
+               ('study', 'studytype'))
+
+
+def _old_schema(insp):
+    """The old tables (with their row counts) and old columns this database still has."""
+    existing = set(insp.get_table_names())
+    tables = [t for t in OLD_TABLES if t in existing]
+    columns = [(t, c) for t, c in OLD_COLUMNS
+               if t in existing and c in {col['name'] for col in insp.get_columns(t)}]
+    return tables, columns
+
+
+@app.cli.command("drop-old-tables")
+@click.option("--yes", is_flag=True, help="Remove them (without it, only show what would be removed).")
+def drop_old_tables(yes):
+    """Remove the tables and columns of old RAT versions (make a backup first)."""
+    used = set(db.metadata.tables)
+    model_columns = {(t.name, c.name) for t in db.metadata.tables.values() for c in t.columns}
+    # never anything the current code uses, even if the lists above were edited by mistake
+    clash = [t for t in OLD_TABLES if t in used] + [f'{t}.{c}' for t, c in OLD_COLUMNS if (t, c) in model_columns]
+    if clash:
+        raise click.ClickException(f"refused: still used by app/models.py: {', '.join(clash)}")
+    tables, columns = _old_schema(inspect(db.engine))
+    if not tables and not columns:
+        click.echo("No tables or columns of old RAT versions in this database.")
+        return
+    with db.engine.connect() as conn:
+        for t in tables:
+            rows = conn.execute(text(f'SELECT count(*) FROM "{t}"')).scalar()
+            click.echo(f"old table:  {t} ({rows} rows)")
+        for t, c in columns:
+            filled = conn.execute(text(f'SELECT count("{c}") FROM "{t}"')).scalar()
+            click.echo(f"old column: {t}.{c} ({filled} values)")
+    if not yes:
+        click.echo("\nNothing changed. Make a backup, then run again with --yes to remove them.")
+        return
+    # one transaction: everything or nothing. The columns first (they hold the links to the old tables).
+    cascade = ' CASCADE' if db.engine.dialect.name == 'postgresql' else ''   # links between the old tables
+    if_exists = ' IF EXISTS' if db.engine.dialect.name == 'postgresql' else ''
+    with db.engine.begin() as conn:
+        for t, c in columns:
+            conn.execute(text(f'ALTER TABLE "{t}" DROP COLUMN{if_exists} "{c}"'))
+        for t in tables:
+            conn.execute(text(f'DROP TABLE IF EXISTS "{t}"{cascade}'))
+    click.echo(f"\nRemoved {len(tables)} table(s) and {len(columns)} column(s) of old RAT versions.")
 
 
 @app.cli.command("schema-check")

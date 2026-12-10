@@ -203,7 +203,12 @@ cmd_restore_db() {
   say "This REPLACES the database of this machine with $file."
   read -r -p "Type yes to continue: " answer
   [ "$answer" = yes ] || die "nothing changed"
+  # nothing may use the database while it is replaced: the backend of this machine is stopped, connections of
+  # backend servers elsewhere are ended (stop those backends first: docker/rat stop on each of them)
+  if has_backend; then backend stop; fi
   web stop frontend export-worker
+  web exec -T db psql -U rat -d postgres -q -c \
+    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'rat' AND pid <> pg_backend_pid()" >/dev/null
   web exec -T db dropdb -U rat --if-exists rat_restore_old || true
   web exec -T db psql -U rat -d postgres -c "ALTER DATABASE rat RENAME TO rat_restore_old" >/dev/null
   web exec -T db createdb -U rat rat
@@ -213,6 +218,7 @@ cmd_restore_db() {
   web up -d frontend export-worker
   say "Restored. The previous database is kept as rat_restore_old until you remove it:"
   say "  docker/rat psql -c 'DROP DATABASE rat_restore_old'"
+  if has_backend; then say "The backend of this machine is stopped: docker/rat start starts it again."; fi
 }
 
 cmd_restore_storage() {
