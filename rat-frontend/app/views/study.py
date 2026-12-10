@@ -1105,6 +1105,7 @@ def study(id):
                            question_counts=question_counts(study),
                            llm_cut_offs=llm_cut_offs(study),
                            page_retention=study_page_retention(study),
+                           screenshot_info=study_screenshot_state(study),
                            save_pages_days=app.config.get('SAVE_PAGES_DAYS', 14), now=datetime.now(),
                            participant_text_catalogs=participant_text_catalogs,
                            participant_text_groups=participant_text_groups,  
@@ -1143,6 +1144,16 @@ def study_page_retention(study):
         return study_state(study, is_admin=is_super_admin(current_user))
     except Exception:
         app.logger.exception('Retention state of study %s', study.id)
+        return None
+
+
+def study_screenshot_state(study):
+    """Removed screenshots of pages only classifiers use (app/utils/page_retention.py), for the study page."""
+    from ..utils.page_retention import screenshot_state
+    try:
+        return screenshot_state(study)
+    except Exception:
+        app.logger.exception('Screenshot state of study %s', study.id)
         return None
 
 

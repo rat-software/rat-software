@@ -44,6 +44,9 @@ class Config(object):
     # notice by e-mail 30 and 7 days before; researchers can extend once (app/utils/page_retention.py).
     # 0 = keep them forever (the default).
     STORAGE_RETENTION_MONTHS = int(_env('STORAGE_RETENTION_MONTHS', 0))
+    # The screenshot of a page only classifiers use (no study shows it to participants) is removed this many days
+    # after it was saved; the HTML stays. Empty = never (the default); see app/utils/page_retention.py.
+    STORAGE_STRIP_SCREENSHOTS_DAYS = _env('STORAGE_STRIP_SCREENSHOTS_DAYS', '')
     # Assessment: an assigned query / item that is still open after this many hours no longer counts
     # when items are balanced between participants (drop-outs do not block it); see app/utils/assignment.py
     ASSESSMENT_HOLD_HOURS = float(_env('ASSESSMENT_HOLD_HOURS', 3))

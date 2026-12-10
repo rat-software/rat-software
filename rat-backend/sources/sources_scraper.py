@@ -132,7 +132,7 @@ class SourcesScraper:
 
 
 
-    def scrape_url(self, url, proxy, country_code, timeout=450, is_image_task=False, device='desktop', screenshot=True):
+    def scrape_url(self, url, proxy, country_code, timeout=450, is_image_task=False, device='desktop'):
         """
         Scrape one URL within ``timeout`` seconds and return the result dict (each call gets its
         own result; before, a global variable was shared, so a scrape that finished late could
@@ -144,8 +144,7 @@ class SourcesScraper:
             if is_image_task:
                 result = run_with_timeout(self.sources.save_image_robust, 35, url, proxy, timeout=30)
             else:
-                result = run_with_timeout(self.sources.save_code, timeout, url, proxy, country_code, device=device,
-                                          screenshot=screenshot)
+                result = run_with_timeout(self.sources.save_code, timeout, url, proxy, country_code, device=device)
             rat_log.info(f"Download finished ({time.time() - start_time:.2f}s): {url[:80]}...")
         except TimeoutError:
             rat_log.error(f"TIMEOUT: {url[:80]}...")
@@ -195,7 +194,8 @@ class SourcesScraper:
             country_code = source_to_scrape[3]
             # the version to save: the device of the search the result was found with (lib_db.get_sources)
             device = 'mobile' if (source_to_scrape[4] if len(source_to_scrape) > 4 else None) == 'mobile' else 'desktop'
-            # a screenshot only for pages people assess; pages only classifiers use are saved as HTML
+            # people assess this page: it needs a screenshot, so a copy without one (removed later, page_retention in
+            # the frontend) is not reused for it
             screenshot = bool(source_to_scrape[5]) if len(source_to_scrape) > 5 else True
 
             is_image_task = isinstance(result_id, str) and result_id.startswith('result_image:') 
@@ -350,8 +350,7 @@ class SourcesScraper:
                                     continue
 
                                 max_scrape_time = 450
-                                result_dict = self.scrape_url(url, proxy, country_code, max_scrape_time, is_image_task, device=device,
-                                                              screenshot=screenshot)
+                                result_dict = self.scrape_url(url, proxy, country_code, max_scrape_time, is_image_task, device=device)
 
                                 file_path = result_dict.get('file_path')
                                 content_type = result_dict.get('request', {}).get('content_type', "error") 

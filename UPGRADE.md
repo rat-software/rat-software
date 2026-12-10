@@ -331,11 +331,16 @@ sudo systemctl enable --now rat-export-worker.service
   The export worker does this every hour; `flask --app app page-retention` shows what is due. Migration
   `0029_page_retention` adds five columns to `study`. When you switch it on, studies older than the period get
   their notice at once and lose their pages 30 days later at the earliest.
-- **No screenshots for pages only classifiers use:** the backend saves a screenshot only for result types people
-  assess (step 1 of the study); pages only classifiers use are saved as HTML (no classifier uses screenshots). In a
-  local test a page took 172 KB instead of 5.8 MB and was saved 13 s faster. Such pages are not offered for
-  recapture; when people are to assess them later, they count as not saved and can be recaptured with the
-  extension. Update the backend servers: nothing else to do.
+- **Smaller screenshots:** the backend stores screenshots as JPEG quality 85 (4:2:0) instead of quality 100 (4:4:4):
+  a quarter of the size without a visible difference (25 saved pages: 5.2 MB -> 1.3 MB). Existing pages can be
+  compacted the same way: `python rat-storage/compact_storage.py <storage folder>` (estimate; `--yes` does it).
+  The storage service has the new endpoint `POST /compact`: update it before the frontend.
+- **Screenshots of pages only classifiers use (optional, off by default):** with
+  `STORAGE_STRIP_SCREENSHOTS_DAYS=30` in the frontend `.env`, the screenshot of a page that no study shows to
+  participants is removed 30 days after saving; the HTML stays (no classifier uses screenshots). Within the 30
+  days a study can still choose to have the pages assessed. If participants are to assess such pages later, the
+  study page says so and recommends a new collection wave (recapturing them gives today's version of the pages).
+  Pages people assess never reuse a copy without screenshot.
 - **Tables of old RAT versions:** `flask --app app drop-old-tables` shows tables and columns of old versions that
   no code uses any more; after a backup, `--yes` removes them.
 

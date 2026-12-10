@@ -608,7 +608,7 @@ class DB:
                     'result:' || r.id AS composite_id, r.url, c.name AS country_name, c.code,
                     COALESCE(r.device, 'desktop') AS device, s.created_at as study_date,
                     ROW_NUMBER() OVER(PARTITION BY r.study ORDER BY r.id ASC) as rank_within_study,
-                    -- a screenshot only for pages people assess; classifiers use the HTML
+                    -- people assess the page: it needs a screenshot (a copy without one is not reused)
                     (',' || lower(replace(COALESCE(s.assessable_result_types_text, ''), ' ', '')) || ',' LIKE '%%,organic,%%') AS screenshot
                 FROM result r 
                 JOIN study s ON r.study = s.id 
@@ -675,7 +675,7 @@ class DB:
                 composite_id, url, country_name, code = row[:4]
                 # the version to save: the device of the search the result was found with (desktop / mobile)
                 device = (row[4] if len(row) > 4 else None) or 'desktop'
-                # False: the page is only used by classifiers, the HTML is enough (no screenshot)
+                # False: only classifiers use the page (its screenshot may be removed later)
                 screenshot = bool(row[5]) if len(row) > 5 and row[5] is not None else True
                 if self._claim(cur, composite_id, claimed_at, job_server):
                     claimed.append([composite_id, url, country_name, code, device, screenshot])

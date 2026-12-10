@@ -280,14 +280,12 @@
                     {# the way out depends on the scenario: classification has no step 1, human assessment no classifiers #}
                     {% if study.study_mode == 'algorithmic' %}
                     RAT saves only the pages your study needs: choose a classifier (e.g. SEO Score, Readability) or an LLM
-                    task under "Automated Classifiers", then save the settings. Saving starts within a minute. The pages
-                    are saved as HTML only (classifiers need no screenshots).
+                    task under "Automated Classifiers", then save the settings. Saving starts within a minute.
                     <div class="mt-2"><a class="btn btn-sm btn-outline-secondary rat-ready-go" href="#classifiers-card" data-rat-go="classifiers-card">
                       <i class="fa-solid fa-arrow-down me-1"></i> Choose classifiers</a></div>
                     {% elif study.study_mode == 'hybrid' %}
                     RAT saves only the pages your study needs: choose the result types participants assess (step 1) or
-                    classifiers that need pages, then save the settings. AI Overviews need no saved pages. Choose
-                    the result types participants assess first: pages only classifiers use are saved without a screenshot.
+                    classifiers that need pages, then save the settings. AI Overviews need no saved pages.
                     <div class="mt-2 d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary rat-ready-go" href="#step-what-participants-assess" data-rat-go="assessable-result-types-card">
                       <i class="fa-solid fa-arrow-down me-1"></i> Choose result types (step 1)</a>
                       <a class="btn btn-sm btn-outline-secondary rat-ready-go" href="#classifiers-card" data-rat-go="classifiers-card">
@@ -343,6 +341,24 @@
                   The saved result pages were removed on {{ pr.deleted_at.strftime('%Y-%m-%d') }} after the retention
                   period of {{ pr.months }} months. Results, answers and classifications are kept.
                   {% endif %}
+                </div>
+                {% endif %}
+                {% if screenshot_info and screenshot_info.stripped %}
+                <div class="alert alert-warning small mt-2 mb-0" id="stripped-screenshots-note" role="status">
+                  <i class="fa-solid fa-triangle-exclamation me-1"></i>
+                  <strong>{{ screenshot_info.stripped }} result page(s) participants are to assess have no screenshot.</strong>
+                  When they were saved only classifiers used them, so RAT removed their screenshots
+                  {% if screenshot_info.days is not none %}after {{ screenshot_info.days }} days {% endif %}(the HTML the
+                  classifiers used is kept). Participants are not shown these results. So that participants and classifiers
+                  judge the same version of the pages, collect the results again (a new collection wave); recapturing them
+                  with the extension gives today's version of the pages instead.
+                </div>
+                {% elif screenshot_info and screenshot_info.days is not none and screenshot_info.classifier_only %}
+                <div class="small text-muted mt-2" id="strip-screenshots-note">
+                  <i class="fa-regular fa-image me-1"></i>
+                  Screenshots of pages only classifiers use are removed {{ screenshot_info.days }} days after saving (the
+                  HTML stays). If participants are to assess these results too, choose them in step 1 within
+                  {{ screenshot_info.days }} days.
                 </div>
                 {% endif %}
                 {# pages reserved by a running scraper (filled by the progress polling, updateInWork) #}

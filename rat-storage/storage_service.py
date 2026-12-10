@@ -83,6 +83,42 @@ def delete_files():
             missing += 1
     return {"deleted": deleted, "missing": missing}, 200
 
+@app.route('/compact', methods=['POST'])
+def compact_files():
+    """
+    Make saved pages smaller (compact.py): store the screenshot again as JPEG quality 85, or with
+    "strip_screenshot": true remove it (pages only classifiers use; the frontend decides which).
+    Body: {"filenames": ["a.zip", ...], "strip_screenshot": false} (max. 200 per request).
+    """
+    if not _authorized():
+        return {"error": "Unauthorized"}, 401
+    body = request.get_json(silent=True) or {}
+    names = body.get('filenames')
+    if not isinstance(names, list) or len(names) > 200:
+        return {"error": "Expected a JSON list 'filenames' with at most 200 entries"}, 400
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from compact import compact_zip
+
+    folder = os.path.realpath(app.config['STORAGE_FOLDER'])
+    done, missing, failed, saved = 0, 0, 0, 0
+    for name in names:
+        safe = secure_filename(str(name))
+        path = os.path.realpath(os.path.join(folder, safe))
+        if not safe or not path.startswith(folder + os.sep):
+            continue
+        if not os.path.isfile(path):
+            missing += 1
+            continue
+        try:
+            before, after, _ = compact_zip(path, strip_screenshot=bool(body.get('strip_screenshot')))
+            done += 1
+            saved += before - after
+        except Exception:
+            app.logger.exception("Could not compact %s", safe)
+            failed += 1
+    return {"done": done, "missing": missing, "failed": failed, "saved_bytes": saved}, 200
+
 @app.route('/download/<filename>')
 def download(filename):
     """

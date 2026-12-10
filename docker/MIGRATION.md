@@ -21,6 +21,12 @@ domain; adapt paths to your installation.
 - **Disk:** the new server needs room for the database and the saved pages plus growth.
   **old:** `du -sh <storage folder>` (`STORAGE_FOLDER` in `rat-storage/.env`) and
   `sudo -u postgres psql -c "SELECT pg_size_pretty(pg_database_size('<database>'))"`.
+- **Too little room for the saved pages?** RAT saved screenshots with JPEG quality 100 until 2026-12-10; stored
+  again with quality 85 they take about a quarter (no visible difference). On the **old** server, with
+  Python and Pillow (`pip install pillow`), from the folder `rat-storage` of a current RAT checkout:
+  `python compact_storage.py <storage folder>` estimates it (changes nothing), `--yes` does it page by page
+  (RAT can keep running; a page compacted once is skipped, so it can be stopped and started again). It
+  changes the screenshots for good: run it only after a backup of the database, and once you are sure about it.
 - **The new server:** prepared and RAT checked out as in [README.md](README.md), steps 1-2.
 
 ## 1. Collect the settings of the old server

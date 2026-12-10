@@ -14,6 +14,11 @@ A page used by several studies is removed only when the retention of all of them
 uses any more (left over from studies deleted by old RAT versions) are removed once they are older than the
 retention period.
 
+Screenshots of pages only classifiers use (no study shows them to participants) are removed
+STORAGE_STRIP_SCREENSHOTS_DAYS days after they were saved; the HTML stays (classifiers use it). Until then a
+study can still decide that participants assess these results. Such pages get capture_status 'partial' and
+the note STRIPPED_NOTE in source.error_code; the study page warns when participants are to assess them.
+
 export_worker.py runs run_retention() every hour; `flask page-retention` shows what is due.
 """
 import calendar
@@ -212,6 +217,120 @@ def _remove_study_pages(study, activity, now):
     return removed
 
 
+# ---- screenshots of pages only classifiers use ----------------------------------------------------------------
+
+STRIPPED_NOTE = 'Screenshot removed: only classifiers use the page'
+STRIP_BATCH = 2000          # pages per hourly run (the storage rewrites each one)
+
+
+def strip_days():
+    """Days after which the screenshot of a page only classifiers use is removed; None: never."""
+    value = current_app.config.get('STORAGE_STRIP_SCREENSHOTS_DAYS')
+    return None if value in (None, '') or int(value) < 0 else int(value)
+
+
+def assessing_studies():
+    """({studies whose participants assess web results}, {... AI sources}) with saved pages, see
+    collection.needed_page_types."""
+    from .collection import needed_page_types
+    organic, ai = set(), set()
+    for study in Study.query.filter(Study.live_link_mode.isnot(True)).all():
+        need = needed_page_types(study, for_assessment_only=True)
+        if 'organic' in need:
+            organic.add(study.id)
+        if 'ai_source' in need:
+            ai.add(study.id)
+    return organic, ai
+
+
+def strippable(now=None, limit=STRIP_BATCH):
+    """Pages saved with a screenshot more than strip_days() ago that no study shows to participants."""
+    days = strip_days()
+    if days is None:
+        return []
+    now = now or datetime.utcnow()
+    organic, ai = assessing_studies()
+    stmt = text(f"""
+        SELECT src.id, src.file_path FROM source src
+        WHERE {_KEPT} AND src.capture_status = 'complete' AND src.created_at < :before
+          AND (EXISTS (SELECT 1 FROM result_source rs WHERE rs.source = src.id)
+               OR EXISTS (SELECT 1 FROM result_ai_source a WHERE a.source = src.id))
+          AND NOT EXISTS (SELECT 1 FROM result_source rs JOIN result r ON r.id = rs.result
+                          WHERE rs.source = src.id AND r.study IN :organic)
+          AND NOT EXISTS (SELECT 1 FROM result_ai_source a WHERE a.source = src.id AND a.study IN :ai)
+          AND NOT EXISTS (SELECT 1 FROM result_image i WHERE i.source = src.id)
+        ORDER BY src.id LIMIT :limit""").bindparams(bindparam('organic', expanding=True),
+                                                     bindparam('ai', expanding=True))
+    return db.session.execute(stmt, {'before': now - timedelta(days=days), 'organic': list(organic) or [-1],
+                                     'ai': list(ai) or [-1], 'limit': limit}).all()
+
+
+def _strip_files(names):
+    """Remove the screenshots from these saved pages (storage service, POST /compact). False if that failed."""
+    cfg = current_app.config
+    base, key = cfg.get('STORAGE_BASE_URL', ''), cfg.get('API_UPLOAD_KEY', '')
+    if not (base and key):
+        return False
+    try:
+        r = requests.post(server_side_url(base).rstrip('/') + '/compact', headers={'X-API-Key': key}, timeout=600,
+                          json={'filenames': names, 'strip_screenshot': True})
+        r.raise_for_status()
+        return not r.json().get('failed')
+    except Exception:
+        log.exception('The storage service could not remove the screenshots')
+        return False
+
+
+def strip_classifier_screenshots(now=None):
+    """Remove the screenshots of pages only classifiers use (HTML stays). Returns the number of pages."""
+    days = strip_days()
+    rows = strippable(now)
+    done = 0
+    for i in range(0, len(rows), 200):
+        chunk = rows[i:i + 200]
+        if not _strip_files([r[1] for r in chunk]):
+            break                                          # again in the next run
+        db.session.execute(text("UPDATE source SET capture_status = 'partial', "
+                                "error_code = COALESCE(error_code, '') || :note WHERE id IN :ids")
+                           .bindparams(bindparam('ids', expanding=True)),
+                           {'note': f'{STRIPPED_NOTE} (after {days} days); ', 'ids': [r[0] for r in chunk]})
+        db.session.commit()
+        done += len(chunk)
+    if done:
+        log.info('Removed the screenshots of %s page(s) only classifiers use', done)
+    return done
+
+
+def stripped_for_assessment(study):
+    """Pages of result types participants assess whose screenshot was removed (only classifiers used them when
+    it was removed): {'organic': n, 'ai_source': m}."""
+    from .collection import needed_page_types
+    need = needed_page_types(study, for_assessment_only=True)
+    out, note = {}, f'%{STRIPPED_NOTE}%'
+    if 'organic' in need:
+        out['organic'] = db.session.execute(text("""
+            SELECT count(DISTINCT src.id) FROM source src JOIN result_source rs ON rs.source = src.id
+            JOIN result r ON r.id = rs.result WHERE r.study = :sid AND src.capture_status = 'partial'
+            AND src.error_code LIKE :note"""), {'sid': study.id, 'note': note}).scalar() or 0
+    if 'ai_source' in need:
+        out['ai_source'] = db.session.execute(text("""
+            SELECT count(DISTINCT src.id) FROM source src JOIN result_ai_source a ON a.source = src.id
+            WHERE a.study = :sid AND src.capture_status = 'partial' AND src.error_code LIKE :note"""),
+            {'sid': study.id, 'note': note}).scalar() or 0
+    return {k: v for k, v in out.items() if v}
+
+
+def screenshot_state(study):
+    """What the study page says about removed screenshots: None, or {'days', 'stripped', 'classifier_only'}."""
+    days = strip_days()
+    stripped = stripped_for_assessment(study)
+    if days is None and not stripped:
+        return None
+    from .collection import needed_page_types
+    return {'days': days, 'stripped': sum(stripped.values()),
+            'classifier_only': bool(needed_page_types(study) - needed_page_types(study, for_assessment_only=True))}
+
+
 def due(now=None):
     """[(study, last activity, pages, deadline, what happens next)] of all studies with saved pages."""
     now = now or datetime.utcnow()
@@ -237,7 +356,13 @@ def run_retention(now=None):
     """One pass: notices, reminders, removals. Returns a dict with the counts."""
     now = now or datetime.utcnow()
     months = retention_months()
-    counts = {'notices': 0, 'reminders': 0, 'studies_removed': 0, 'pages_removed': 0, 'unused_removed': 0}
+    counts = {'notices': 0, 'reminders': 0, 'studies_removed': 0, 'pages_removed': 0, 'unused_removed': 0,
+              'screenshots_removed': 0}
+    try:
+        counts['screenshots_removed'] = strip_classifier_screenshots(now)
+    except Exception:
+        db.session.rollback()
+        log.exception('Removing the screenshots of pages only classifiers use failed')
     if not months:
         return counts
     activity = last_activity()

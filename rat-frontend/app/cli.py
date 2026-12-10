@@ -5,7 +5,7 @@ Command line helpers for the RAT database schema.
     flask --app app schema-check --fix    # create missing tables and add missing columns
     flask --app app check-setup           # check the installation after an update (UPGRADE.md)
     flask --app app drop-old-tables       # show the tables and columns of old RAT versions (--yes removes them)
-    flask --app app page-retention        # when the saved pages of each study are removed (STORAGE_RETENTION_MONTHS)
+    flask --app app page-retention        # when saved pages / screenshots are removed (STORAGE_RETENTION_MONTHS ...)
 
 Use this once on databases that were created or updated before the
 migrations were versioned (see README, "Database migrations"). Afterwards
@@ -477,10 +477,19 @@ def _check_results(mail_to=None, timeout=10):
 @click.option("--run", "run_now", is_flag=True, help="Run one pass now (notices, reminders, removals), as the export worker does every hour.")
 def page_retention(run_now):
     """Show when the saved result pages of each study are removed (STORAGE_RETENTION_MONTHS)."""
-    from .utils.page_retention import due, retention_months, run_retention
+    from .utils.page_retention import STRIP_BATCH, due, retention_months, run_retention, strip_days, strippable
+    days = strip_days()
+    if days is None:
+        click.echo("STORAGE_STRIP_SCREENSHOTS_DAYS is empty: screenshots of pages only classifiers use are kept.")
+    else:
+        n = len(strippable(limit=STRIP_BATCH))
+        click.echo(f"Screenshots of pages only classifiers use are removed {days} days after saving: "
+                   f"{n}{'+' if n == STRIP_BATCH else ''} page(s) due now ({STRIP_BATCH} per hour).")
     months = retention_months()
     if not months:
         click.echo("STORAGE_RETENTION_MONTHS is 0: saved pages are kept forever.")
+        if run_now:
+            click.echo(f"\n{run_retention()}")
         return
     click.echo(f"Saved pages are removed {months} months after the last activity of a study.\n")
     click.echo(f"{'study':>6}  {'pages':>7}  {'last activity':<13}  {'removal on':<11}  next step")

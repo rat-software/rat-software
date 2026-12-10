@@ -138,7 +138,9 @@ restore now and then (MIGRATION.md, step 3, on a test machine).
 **Disk space for saved pages.** Saved result pages take most of the space (about 2 MB each). With
 `STORAGE_RETENTION_MONTHS=6` in `docker/web.env` (then `docker/rat restart`), RAT removes the saved pages of a
 study 6 months after its last saved page or answer, after an e-mail to the researchers 30 and 7 days before
-(see UPGRADE.md). `docker/rat flask page-retention` shows which studies are due when.
+(see UPGRADE.md). With `STORAGE_STRIP_SCREENSHOTS_DAYS=30`, the screenshots of pages only classifiers use are
+removed 30 days after saving (the HTML stays): in 2026 such pages were 99 % of the saved pages of the RAT
+server. `docker/rat flask page-retention` shows what is due when.
 
 **Something does not work:** `docker/rat status` (a container that restarts all the time shows it there),
 then `docker/rat logs <service>`. The log page of RAT (`/admin/logs`) shows the messages of all servers.

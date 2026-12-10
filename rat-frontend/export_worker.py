@@ -5,7 +5,8 @@ The export page queues an ``export_job``; this process builds the ZIP (Excel + C
 EXPORT_FOLDER, mails the researcher a link and deletes exports after EXPORT_RETENTION_DAYS.
 Every NOTIFY_SECONDS it also mails researchers whose data collection or classification has finished
 (app/utils/study_notifications.py).
-Every hour it handles the retention of the saved result pages (app/utils/page_retention.py).
+Every hour it handles the retention of the saved result pages and removes the screenshots of pages only
+classifiers use (app/utils/page_retention.py).
 Run it next to the web app on the frontend server (see README, "Background exports"):
 
     python export_worker.py           # runs until stopped (systemd: rat-export-worker.service)

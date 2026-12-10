@@ -172,3 +172,93 @@ def test_study_page_shows_the_date_and_extends(app, auth_client, make_study, ret
     r = auth_client.post(f'/study/{sid}/keep-pages', follow_redirects=True)
     assert 'The saved pages are now kept until' in r.get_data(as_text=True)
     assert 'Keep them 6 months longer' not in auth_client.get(f'/study/{sid}').get_data(as_text=True)
+
+
+# ---- screenshots of pages only classifiers use (STORAGE_STRIP_SCREENSHOTS_DAYS) -------------------------------
+
+@pytest.fixture
+def stripping(app, monkeypatch):
+    app.config['STORAGE_STRIP_SCREENSHOTS_DAYS'] = '30'
+    stripped = []
+    monkeypatch.setattr(pr, '_strip_files', lambda names: stripped.extend(names) or True)
+    made = []
+    yield stripped, made
+    app.config['STORAGE_STRIP_SCREENSHOTS_DAYS'] = ''
+    with app.app_context():
+        db.session.query(ResultSource).filter(ResultSource.source_id.in_(made or [-1])).update(
+            {ResultSource.source_id: None}, synchronize_session=False)
+        db.session.query(Source).filter(Source.id.in_(made or [-1])).delete(synchronize_session=False)
+        db.session.commit()
+
+
+def test_screenshots_off_by_default(app, make_study):
+    with app.app_context():
+        assert pr.strip_days() is None and pr.strippable() == []
+
+
+def test_only_pages_nobody_assesses_lose_their_screenshot_after_the_grace_days(app, make_study, stripping):
+    stripped, made = stripping
+    now = datetime.utcnow()
+    classify = make_study(queries=1, results=2, types='')                 # only classifiers use its pages
+    assess = make_study(queries=1, results=1, types='organic')            # participants assess them
+    young = make_study(queries=1, results=1, types='')
+    _pages(app, classify, made, now - timedelta(days=40), 'clf')
+    _pages(app, assess, made, now - timedelta(days=40), 'people')
+    _pages(app, young, made, now - timedelta(days=5), 'young')
+    with app.app_context():
+        assert pr.strip_classifier_screenshots(now) == 2
+        assert sorted(stripped) == sorted(f'clf{r.id}.zip' for r in Result.query.filter_by(study_id=classify))
+        src = Source.query.filter(Source.file_path.like('clf%')).first()
+        assert src.capture_status == 'partial' and pr.STRIPPED_NOTE in src.error_code
+        assert src.file_path                                                # the HTML stays
+        assert pr.strip_classifier_screenshots(now) == 0                   # nothing twice
+        assert not any(n.startswith('young') for n in stripped)          # within the grace days: kept
+
+
+def test_a_page_shared_with_a_study_people_assess_keeps_its_screenshot(app, make_study, stripping):
+    stripped, made = stripping
+    now = datetime.utcnow()
+    classify, assess = make_study(queries=1, results=1, types=''), make_study(queries=1, results=1, types='organic')
+    _pages(app, classify, made, now - timedelta(days=40), 'both')
+    with app.app_context():
+        shared = Source.query.filter(Source.file_path.like('both%')).first()
+        ResultSource.query.filter_by(result_id=Result.query.filter_by(study_id=assess).first().id).first().source_id = shared.id
+        db.session.commit()
+        assert pr.strip_classifier_screenshots(now) == 0 and not stripped
+
+
+def test_failed_storage_call_marks_nothing(app, make_study, stripping, monkeypatch):
+    stripped, made = stripping
+    monkeypatch.setattr(pr, '_strip_files', lambda names: False)
+    sid = make_study(queries=1, results=1, types='')
+    _pages(app, sid, made, datetime.utcnow() - timedelta(days=40), 'down')
+    with app.app_context():
+        assert pr.strip_classifier_screenshots() == 0
+        assert Source.query.filter(Source.file_path.like('down%')).first().capture_status == 'complete'
+
+
+def test_study_page_warns_when_participants_are_to_assess_pages_without_screenshot(app, auth_client, make_study, stripping):
+    stripped, made = stripping
+    from app.models import Classifier, ResultType
+    sid = make_study(queries=1, results=2, types='')
+    _pages(app, sid, made, datetime.utcnow() - timedelta(days=40), 'late')
+    with app.app_context():
+        study = _study(app, sid)
+        study.users.append(User.query.filter_by(email='admin@example.com').first())
+        organic = ResultType.query.filter(db.func.lower(ResultType.name) == 'organic').first()
+        if organic is None:
+            organic = ResultType(name='Organic', display='Organic')
+            db.session.add(organic)
+        clf = Classifier(name=f'strip_note_{sid}', display_name='SEO')        # a classifier that uses the pages
+        clf.resulttypes.append(organic)
+        study.classifier.append(clf)
+        db.session.commit()
+    page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
+    assert 'id="strip-screenshots-note"' in page and 'within' in page and '30 days' in page
+    with app.app_context():
+        pr.strip_classifier_screenshots()
+        _study(app, sid).assessable_result_types_text = 'organic'          # decided later: people assess them
+        db.session.commit()
+    page = auth_client.get(f'/study/{sid}').get_data(as_text=True)
+    assert '2 result page(s) participants are to assess have no screenshot' in page
+    assert 'a new collection wave' in page and 'id="strip-screenshots-note"' not in page

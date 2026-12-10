@@ -1,40 +1,29 @@
 """
-Pages only classifiers use are saved as HTML, without a screenshot (rat-backend/sources):
-- the backend query says per page whether people assess it (assessable result types of the study)
-- the scraper passes that on to save_code(screenshot=...); take_screenshot then returns nothing at once
-- a page people assess never reuses a copy saved as HTML only
-Screenshots are about 96 % of the storage (local measurement 2026-12-10); no classifier uses them.
+Whether people assess a saved page (rat-backend/sources):
+- the backend query says per page whether people assess its result type (assessable result types of the study)
+- every page is saved with a screenshot; the frontend removes the screenshots of pages only classifiers use
+  after STORAGE_STRIP_SCREENSHOTS_DAYS (rat-frontend/app/utils/page_retention.py)
+- a page people assess never reuses a copy without screenshot
 """
 import unittest
 from unittest.mock import MagicMock, patch
 
-from test_sources_capture import _LIB, _definitions
 from test_sources_hardening import DB
 from test_sources_scraper import _URL, _run
 
 
 class TestScraper(unittest.TestCase):
-    def test_pages_only_classifiers_use_are_saved_without_a_screenshot(self):
-        db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'desktop', False)])
-        self.assertEqual([c.kwargs.get('screenshot') for c in sources.save_code.call_args_list], [False])
-        self.assertFalse(db.get_source_check.call_args.kwargs['screenshot'])
+    def test_every_page_gets_a_screenshot(self):
+        for assessed in (False, True):
+            _, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'desktop', assessed)])
+            self.assertNotIn('screenshot', sources.save_code.call_args.kwargs)
 
-    def test_pages_people_assess_get_a_screenshot(self):
-        db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'desktop', True)])
-        self.assertEqual([c.kwargs.get('screenshot') for c in sources.save_code.call_args_list], [True])
-        self.assertTrue(db.get_source_check.call_args.kwargs['screenshot'])
-
-    def test_older_rows_get_a_screenshot(self):
-        _, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'desktop')])
-        self.assertEqual([c.kwargs.get('screenshot') for c in sources.save_code.call_args_list], [True])
-
-
-class TestTakeScreenshot(unittest.TestCase):
-    def test_returns_nothing_at_once_without_touching_the_browser(self):
-        ns = _definitions(_LIB, {'take_screenshot'}, {}, cls='Sources')
-        driver = MagicMock(rat_no_screenshot=True)
-        self.assertEqual(ns['take_screenshot'](MagicMock(), driver), b"")
-        self.assertEqual(driver.method_calls, [])
+    def test_reuse_rule_follows_whether_people_assess_the_page(self):
+        for row, expected in (((1, _URL, None, 'DE', 'desktop', False), False),
+                              ((1, _URL, None, 'DE', 'desktop', True), True),
+                              ((1, _URL, None, 'DE', 'desktop'), True)):         # older rows
+            db, _, _ = _run(get_sources=[row])
+            self.assertEqual(db.get_source_check.call_args.kwargs['screenshot'], expected)
 
 
 class TestDatabase(unittest.TestCase):
