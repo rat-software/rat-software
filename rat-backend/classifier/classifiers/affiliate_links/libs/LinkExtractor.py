@@ -1,3 +1,5 @@
+import base64
+import binascii
 from bs4 import BeautifulSoup
 from functools import lru_cache
 import json
@@ -17,6 +19,10 @@ def resolve_url(link):
 
 # Network key for links marked rel="sponsored" that match no known affiliate network
 SPONSORED_UNKNOWN = "sponsored_unknown"
+
+# Network key for masked redirect links of GL Operations comparison portals (see get_masked_links);
+# must match the key in config/affiliate_networks.json
+GL_OPERATIONS = "gl_operations"
 
 # Site-wide page areas; rel="sponsored" links of unknown networks in these areas are
 # partner placements of the site (e.g. in the navigation), not affiliate links of the content
@@ -45,15 +51,19 @@ def extract_affiliate_links(html_content, page_url=None):
     # all <a> tags
     a_tags = soup.find_all('a', href=True)
     #print("A_Tags:" + str(len(a_tags)))
+    # Links of all <a> tags, plus masked links: elements without a link whose target is
+    # only set by JavaScript on click (see get_masked_links)
+    candidates = [(tag, tag['href'], False) for tag in a_tags]
+    candidates += [(tag, href, True) for tag, href in get_masked_links(soup)]
     
     # affiliate links with their tags
     affiliate_links_with_tags = []
     # Affiliate links already found on this page (after resolution)
     seen_links = set()
     
-    # check every <a> tag
-    for tag in a_tags:
-        link = tag['href'].strip()
+    # check every link (<a> tags and masked links)
+    for tag, link, masked in candidates:
+        link = link.strip()
         # In-page anchors (e.g. "#top") point to the page itself
         if not link or link.startswith('#'):
             continue
@@ -64,10 +74,17 @@ def extract_affiliate_links(html_content, page_url=None):
             continue
 
         # Every link is matched against the known network patterns (cheap). Only links with a
-        # rel attribute containing "sponsored", "nofollow" or "noopener" are followed to their
+        # rel attribute containing "sponsored" or "nofollow", the site's own redirect links
+        # (e.g. "/out/product") and masked links to the site itself are followed to their
         # target, because the (expensive) URL resolution is not worth it for plain links
         network = get_affiliate_network(link)
-        if network is None and check_rel(tag):
+        # Masked "/go/" links to the site itself are the affiliate redirects of the link masking,
+        # whatever section they are in (e.g. "/erfahrungen/go/...", "/igaming/go/...")
+        if network is None and masked and is_masked_redirect_link(link, page_url or base_url):
+            network = GL_OPERATIONS
+        if network is None and (check_rel(tag)
+                                or is_redirect_path_link(link, page_url or base_url)
+                                or (masked and is_same_site(link, page_url or base_url))):
             #print("resolving: "+ str(link))
             link = resolve_url(link)  # follow link
             network = get_affiliate_network(link)
@@ -76,7 +93,7 @@ def extract_affiliate_links(html_content, page_url=None):
 
         # Links explicitly marked as paid, but of no known network,
         # unless they sit in a site-wide area (header, navigation, footer)
-        if network is None and 'sponsored' in tag.get('rel', []) and not SITE_WIDE_TAGS.intersection(location):
+        if network is None and 'sponsored' in get_rel_values(tag) and not SITE_WIDE_TAGS.intersection(location):
             network = SPONSORED_UNKNOWN
 
         # Count each affiliate link only once per page (e.g. logo and text linking to the same URL)
@@ -88,6 +105,77 @@ def extract_affiliate_links(html_content, page_url=None):
     # the affiliate links found
     return affiliate_links_with_tags
 
+# Link masking: the comparison portals of GL Operations Ltd (e.g. the "Erfahrungen" sections of
+# German newspaper sites like freiepresse.de and blick.de, or thegamehaus.com/igaming) render
+# affiliate buttons as <span data-id="7"> without a link. A script in the page fills a lookup
+# table from base64-encoded JSON:
+#   document.lm = Object.assign({}, document.lm, JSON.parse(window.atob("eyI3Ijp7ImhyZWYiOi...")));
+# which maps the data-id to the target ({"7": {"href": "/erfahrungen/go/easybank/creditcard"}}).
+# The target is only put on a hidden link when the button is clicked, so it appears in no href.
+MASKED_LINK_TABLE_REGEX = re.compile(r'document\.lm\b[^;]*?atob\(\s*["\']([A-Za-z0-9+/=_-]+)["\']\s*\)')
+
+def get_masked_link_table(soup):
+    """
+    Read the link masking tables (document.lm) from the scripts of a page.
+
+    Args:
+        soup (BeautifulSoup): The parsed page.
+
+    Returns:
+        dict: Maps data-id values to link targets, e.g. {"7": "/erfahrungen/go/easybank/creditcard"}.
+    """
+    table = {}
+    for script in soup.find_all('script'):
+        text = script.string or ''
+        if 'document.lm' not in text:
+            continue
+        for encoded in MASKED_LINK_TABLE_REGEX.findall(text):
+            try:
+                decoded = base64.b64decode(encoded + '=' * (-len(encoded) % 4), altchars=b'-_')
+                entries = json.loads(decoded.decode('utf-8'))
+            except (binascii.Error, ValueError):
+                continue
+            if not isinstance(entries, dict):
+                continue
+            for key, entry in entries.items():
+                if isinstance(entry, dict) and isinstance(entry.get('href'), str) and entry['href'].strip():
+                    table[str(key)] = entry['href']
+    return table
+
+def get_masked_links(soup):
+    """
+    Find masked links: <span data-id> elements whose target is in a link masking table.
+
+    Args:
+        soup (BeautifulSoup): The parsed page.
+
+    Returns:
+        list[tuple]: (element, link target) for every masked link, in page order.
+    """
+    table = get_masked_link_table(soup)
+    if not table:
+        return []
+    return [(span, table[span['data-id']]) for span in soup.find_all('span', attrs={'data-id': True})
+            if span['data-id'] in table]
+
+def is_masked_redirect_link(link, page_url):
+    """
+    Check whether the target of a masked link is a redirect link of the link masking, i.e. it
+    points to the same host as the page and has a "go" path segment followed by the provider
+    (e.g. "/erfahrungen/go/easybank/creditcard" or "/igaming/go/bet365/sport").
+
+    Args:
+        link (str): The absolute URL of the masked link.
+        page_url (str): The URL of the page.
+
+    Returns:
+        bool: True if the masked link is an affiliate redirect.
+    """
+    if not is_same_site(link, page_url):
+        return False
+    segments = [s.lower() for s in urlparse(link).path.split('/') if s]
+    return 'go' in segments[:-1]
+
 def getTextLength(html_content):
     soup = BeautifulSoup(html_content, 'html.parser')
     
@@ -98,11 +186,91 @@ def getTextLength(html_content):
 
     return text_content_length
 
+def get_rel_values(tag):
+    """
+    Get the values of the rel attribute of a tag.
+
+    rel values are separated by whitespace, but some sites separate them by commas
+    (e.g. rel="nofollow, noindex"), which BeautifulSoup splits into "nofollow," and "noindex".
+    Commas are therefore treated as separators as well.
+
+    Args:
+        tag (bs4.element.Tag): The tag.
+
+    Returns:
+        set[str]: The rel values in lower case, e.g. {"nofollow", "noindex"}.
+    """
+    rel = tag.get('rel') or []
+    if isinstance(rel, str):
+        rel = [rel]
+    return {value.lower() for part in rel for value in part.replace(',', ' ').split()}
+
 def check_rel(tag):
-    if ('rel' in tag.attrs and any(keyword in tag['rel'] for keyword in ["sponsored", "nofollow", "noopener"])):
-        return True
-    else:
+    # "noopener" is not a signal: it is a security attribute that many sites put on all
+    # links opening in a new tab, including their own pages
+    return bool(get_rel_values(tag) & {"sponsored", "nofollow"})
+
+# Paths sites use for their own (cloaked) affiliate redirects, e.g. "/out/product" or
+# "/recommends/product", loaded from config/redirect_paths.json.
+REDIRECT_PATHS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'config', 'redirect_paths.json')
+
+def load_redirect_paths(path=REDIRECT_PATHS_FILE):
+    """
+    Load the redirect paths from the JSON config file.
+
+    Args:
+        path (str): Path to the JSON file.
+
+    Returns:
+        set[str]: First path segments in lower case, e.g. {"out", "recommends"}.
+    """
+    with open(path, 'r', encoding='utf-8') as f:
+        return {p.strip('/').lower() for p in json.load(f)}
+
+REDIRECT_PATHS = load_redirect_paths()
+
+def _site_host(url):
+    """Host of a URL in lower case and without a leading "www."."""
+    host = (urlparse(url).hostname or "").lower() if url else ""
+    return host[4:] if host.startswith("www.") else host
+
+def is_same_site(link, page_url):
+    """
+    Check whether a link points to the same host as the page (ignoring "www.").
+
+    Args:
+        link (str): The absolute URL of the link.
+        page_url (str): The URL of the page.
+
+    Returns:
+        bool: True if both URLs have the same host.
+    """
+    page_host = _site_host(page_url)
+    return bool(page_host) and _site_host(link) == page_host
+
+def is_redirect_path_link(link, page_url):
+    """
+    Check whether a link is a redirect link of the page's own site, i.e. it points to the
+    same host as the page (ignoring "www.") and its first path segment is one of
+    REDIRECT_PATHS (e.g. "https://example.com/out/product", but not
+    "https://example.com/blog/out/..." or a redirect path on another site).
+
+    Args:
+        link (str): The absolute URL of the link.
+        page_url (str): The URL of the page.
+
+    Returns:
+        bool: True if the link should be followed to find its target.
+    """
+    if not is_same_site(link, page_url):
         return False
+    parsed = urlparse(link)
+    segments = [s for s in parsed.path.split('/') if s]
+    if not segments or segments[0].lower() not in REDIRECT_PATHS:
+        return False
+    # A redirect link names its target after the redirect path ("/out/product" or
+    # "/out?url=..."); the bare path ("/out/") is not a redirect link
+    return len(segments) >= 2 or bool(parsed.query)
 
 def get_parent_tags(tag):
     parents = []
