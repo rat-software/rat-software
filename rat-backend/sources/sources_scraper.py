@@ -132,7 +132,7 @@ class SourcesScraper:
 
 
 
-    def scrape_url(self, url, proxy, country_code, timeout=450, is_image_task=False, device='desktop'):
+    def scrape_url(self, url, proxy, country_code, timeout=450, is_image_task=False, device='desktop', screenshot=True):
         """
         Scrape one URL within ``timeout`` seconds and return the result dict (each call gets its
         own result; before, a global variable was shared, so a scrape that finished late could
@@ -144,7 +144,8 @@ class SourcesScraper:
             if is_image_task:
                 result = run_with_timeout(self.sources.save_image_robust, 35, url, proxy, timeout=30)
             else:
-                result = run_with_timeout(self.sources.save_code, timeout, url, proxy, country_code, device=device)
+                result = run_with_timeout(self.sources.save_code, timeout, url, proxy, country_code, device=device,
+                                          screenshot=screenshot)
             rat_log.info(f"Download finished ({time.time() - start_time:.2f}s): {url[:80]}...")
         except TimeoutError:
             rat_log.error(f"TIMEOUT: {url[:80]}...")
@@ -194,6 +195,8 @@ class SourcesScraper:
             country_code = source_to_scrape[3]
             # the version to save: the device of the search the result was found with (lib_db.get_sources)
             device = 'mobile' if (source_to_scrape[4] if len(source_to_scrape) > 4 else None) == 'mobile' else 'desktop'
+            # a screenshot only for pages people assess; pages only classifiers use are saved as HTML
+            screenshot = bool(source_to_scrape[5]) if len(source_to_scrape) > 5 else True
 
             is_image_task = isinstance(result_id, str) and result_id.startswith('result_image:') 
             
@@ -277,7 +280,8 @@ class SourcesScraper:
                     except Exception as e:
                         rat_log.warning(f"Upload time of {result_id} unknown ({e}); reuse rule without it")
                         uploaded_at = None
-                    source_id_check = self.db.get_source_check(url, country_proxy, device, not_before=uploaded_at)
+                    source_id_check = self.db.get_source_check(url, country_proxy, device, not_before=uploaded_at,
+                                                               screenshot=screenshot)
 
                     if source_id_check:
                         rat_log.info(f"♻️ Deduplication: URL already scraped ({'phone' if device == 'mobile' else 'desktop'}) "
@@ -346,7 +350,8 @@ class SourcesScraper:
                                     continue
 
                                 max_scrape_time = 450
-                                result_dict = self.scrape_url(url, proxy, country_code, max_scrape_time, is_image_task, device=device)
+                                result_dict = self.scrape_url(url, proxy, country_code, max_scrape_time, is_image_task, device=device,
+                                                              screenshot=screenshot)
 
                                 file_path = result_dict.get('file_path')
                                 content_type = result_dict.get('request', {}).get('content_type', "error") 

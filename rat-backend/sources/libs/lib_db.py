@@ -246,20 +246,23 @@ class DB:
         finally:
             conn.close()
 
-    def get_source_check(self, url, country, device='desktop', not_before=None):
+    def get_source_check(self, url, country, device='desktop', not_before=None, screenshot=False):
         """
         Read a scraped source by URL (same country and the same emulated device: desktop / mobile) that can be
         used for another result instead of saving the page again: saved less than refresh_time hours ago and,
         with ``not_before`` (when the result was uploaded, get_upload_time), not before that. So the same page
         in one upload (Google and Bing, several queries) is saved once, but a study repeated the next day gets
         pages of its own day instead of yesterday's (every saved page is younger than the upload of its result).
+        With ``screenshot`` (the page is assessed by people) a page saved as HTML only is not used.
         """
         conn = DB.connect_to_db(self)
         cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
         # IS NOT DISTINCT FROM: two empty countries count as the same (with "country = %s" a page without a
         # country never matched and the same URL was saved again and again, 4 times in a local test)
+        # a page people assess needs a screenshot: a copy saved as HTML only is not used for it
+        no_html_only = "and capture_status IS DISTINCT FROM 'partial' " if screenshot else ""
         cur.execute("SELECT id, created_at from source where progress = 1 and url=%s and country IS NOT DISTINCT FROM %s "
-                    "and COALESCE(device, 'desktop') = %s ORDER by created_at DESC", (url, country, device))
+                    "and COALESCE(device, 'desktop') = %s " + no_html_only + "ORDER by created_at DESC", (url, country, device))
         conn.commit()
         sc = cur.fetchone()
         conn.close()
@@ -604,7 +607,9 @@ class DB:
                 SELECT 
                     'result:' || r.id AS composite_id, r.url, c.name AS country_name, c.code,
                     COALESCE(r.device, 'desktop') AS device, s.created_at as study_date,
-                    ROW_NUMBER() OVER(PARTITION BY r.study ORDER BY r.id ASC) as rank_within_study
+                    ROW_NUMBER() OVER(PARTITION BY r.study ORDER BY r.id ASC) as rank_within_study,
+                    -- a screenshot only for pages people assess; classifiers use the HTML
+                    (',' || lower(replace(COALESCE(s.assessable_result_types_text, ''), ' ', '')) || ',' LIKE '%%,organic,%%') AS screenshot
                 FROM result r 
                 JOIN study s ON r.study = s.id 
                 LEFT JOIN country c ON r.country = c.id 
@@ -623,7 +628,8 @@ class DB:
                 SELECT 
                     'result_ai_source:' || ras.id AS composite_id, ras.url, c.name AS country_name, c.code,
                     COALESCE(ras.device, 'desktop') AS device, s.created_at as study_date,
-                    ROW_NUMBER() OVER(PARTITION BY ras.study ORDER BY ras.id ASC) as rank_within_study
+                    ROW_NUMBER() OVER(PARTITION BY ras.study ORDER BY ras.id ASC) as rank_within_study,
+                    (',' || lower(replace(COALESCE(s.assessable_result_types_text, ''), ' ', '')) || ',' LIKE '%%,ai_source,%%') AS screenshot
                 FROM result_ai_source ras
                 JOIN study s ON ras.study = s.id
                 LEFT JOIN result_ai ra ON ra.id = ras.result_ai
@@ -641,7 +647,8 @@ class DB:
                 -- 3. Image results (Direct download)
                 SELECT 
                     'result_image:' || ri.id AS composite_id, ri.image_url as url, c.name AS country_name, c.code, 'desktop' AS device, s.created_at as study_date,
-                    ROW_NUMBER() OVER(PARTITION BY ri.study ORDER BY ri.id ASC) as rank_within_study
+                    ROW_NUMBER() OVER(PARTITION BY ri.study ORDER BY ri.id ASC) as rank_within_study,
+                    TRUE AS screenshot
                 FROM result_image ri
                 JOIN study s ON ri.study = s.id
                 LEFT JOIN country c ON ri.country = c.id
@@ -653,7 +660,7 @@ class DB:
                                 WHERE cs.study = s.id AND lower(rt.name) = 'image'))
                 AND COALESCE(ri.created_at, s.created_at) >= now() - %(days)s * INTERVAL '1 day'
             )
-            SELECT composite_id, url, country_name, code, device
+            SELECT composite_id, url, country_name, code, device, screenshot
             FROM RankedSources
             ORDER BY rank_within_study ASC, study_date DESC
             LIMIT 20;
@@ -668,8 +675,10 @@ class DB:
                 composite_id, url, country_name, code = row[:4]
                 # the version to save: the device of the search the result was found with (desktop / mobile)
                 device = (row[4] if len(row) > 4 else None) or 'desktop'
+                # False: the page is only used by classifiers, the HTML is enough (no screenshot)
+                screenshot = bool(row[5]) if len(row) > 5 and row[5] is not None else True
                 if self._claim(cur, composite_id, claimed_at, job_server):
-                    claimed.append([composite_id, url, country_name, code, device])
+                    claimed.append([composite_id, url, country_name, code, device, screenshot])
             conn.commit()
         except Exception:
             conn.rollback()

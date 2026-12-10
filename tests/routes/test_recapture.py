@@ -9,6 +9,8 @@ from datetime import datetime
 
 import pytest
 
+from .test_assignment import make_study  # noqa: F401  (fixture)
+
 from app import db
 
 
@@ -303,3 +305,30 @@ def test_html_only_pages_are_not_assessed(app, study_id, failed_pages):
         study.assess_failed = True                           # then opened live, like a page that failed
         assert failed_pages['ai_source'] in {r[0] for r in db.session.execute(StudyRules(study).assessable(ai))}
         db.session.rollback()
+
+
+def test_html_only_pages_of_types_nobody_assesses_are_not_offered(app, make_study):
+    # since 2026-12-10 the backend saves pages only classifiers use without a screenshot, on purpose: they are
+    # no failed captures and must not be offered for recapture; HTML of a plain HTTP request still is
+    from app.models import Result, ResultSource, Source, Study
+    from app.utils.recapture import html_only_count, recapture_items
+    sid = make_study(queries=1, results=1, types='')
+    with app.app_context():
+        r = Result.query.filter_by(study_id=sid).first()
+        src = Source(url=r.url, progress=1, file_path='h.zip', capture_method='browser', capture_status='partial')
+        db.session.add(src)
+        db.session.flush()
+        ResultSource.query.filter_by(result_id=r.id).first().source_id = src.id
+        db.session.commit()
+        assert recapture_items(sid) == [] and html_only_count(sid) == 0
+        src.capture_method = 'http'          # HTML of a plain request (the browser failed): often incomplete
+        db.session.commit()
+        assert [i['reason'] for i in recapture_items(sid)] == ['partial']
+        src.capture_method = 'browser'
+        db.session.commit()
+        db.session.get(Study, sid).assessable_result_types_text = 'organic'     # now people assess them
+        db.session.commit()
+        assert [i['reason'] for i in recapture_items(sid)] == ['partial']
+        ResultSource.query.filter_by(result_id=r.id).first().source_id = None
+        db.session.delete(src)
+        db.session.commit()

@@ -26,7 +26,8 @@ class TestScraperDevice(unittest.TestCase):
     def test_desktop_study_as_before(self):
         db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'desktop')])
         self.assertEqual(devices(sources), ['desktop'])
-        db.get_source_check.assert_called_once_with(_URL, None, 'desktop', not_before=db.get_upload_time.return_value)
+        db.get_source_check.assert_called_once_with(_URL, None, 'desktop', not_before=db.get_upload_time.return_value,
+                                                    screenshot=True)
         db.set_source_mobile.assert_not_called()
 
     def test_old_rows_without_device_are_desktop(self):
@@ -39,7 +40,8 @@ class TestScraperDevice(unittest.TestCase):
         db.get_result_source_source.return_value = None              # new source row
         db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'mobile')], db=db)
         self.assertEqual(devices(sources), ['mobile'])
-        db.get_source_check.assert_called_once_with(_URL, None, 'mobile', not_before=db.get_upload_time.return_value)
+        db.get_source_check.assert_called_once_with(_URL, None, 'mobile', not_before=db.get_upload_time.return_value,
+                                                    screenshot=True)
         self.assertEqual(db.insert_source.call_args.args[-1], 'mobile')
         db.set_source_mobile.assert_not_called()                       # the phone page is the main capture
 
@@ -63,7 +65,7 @@ class TestScraperDevice(unittest.TestCase):
 
     def test_phone_capture_is_reused_for_the_same_url(self):
         db = _make_db()
-        db.get_source_check.side_effect = lambda url, country, device, not_before=None: 77 if device == 'mobile' else 33
+        db.get_source_check.side_effect = lambda url, country, device, not_before=None, screenshot=False: 77 if device == 'mobile' else 33
         db, _, sources = _run(get_sources=[(1, _URL, None, 'DE', 'mobile')], db=db)
         sources.save_code.assert_not_called()                          # the phone page exists already
         db.update_result_source.assert_called_once()
@@ -161,7 +163,8 @@ class TestDatabase(unittest.TestCase):
         db, conn, cur = self._db(fetchone=(1,), rows=[('result:1', 'https://a', 'Germany', 'de', 'mobile')])
         with patch.object(db, 'connect_to_db', return_value=conn):
             claimed = db.get_sources('w')
-        self.assertEqual(claimed, [['result:1', 'https://a', 'Germany', 'de', 'mobile']])
+        # rows without the screenshot column (older query): a screenshot, as before
+        self.assertEqual(claimed, [['result:1', 'https://a', 'Germany', 'de', 'mobile', True]])
         sql = cur.execute.call_args_list[1].args[0]
         # the version to save is the device of the search (since 0023_page_device), no study setting
         self.assertIn("COALESCE(r.device, 'desktop') AS device", sql)

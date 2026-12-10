@@ -31,11 +31,18 @@ KEY_RE = re.compile(r'^(result|ai_source):(\d+)$')
 
 
 def recapture_items(study_id):
-    """Pages of the study without a complete capture: given up after 3 attempts, blocked or HTML only."""
+    """Pages of the study without a complete capture: given up after 3 attempts, blocked or HTML only. A page saved
+    as HTML only by the browser counts only for result types people assess: for the others the backend saves no
+    screenshot on purpose, and the HTML is the real page (classifiers use it). Other HTML-only pages (a plain
+    HTTP request after the browser failed, often incomplete; an extension capture without screenshot) are offered
+    for every result type."""
+    from ..models import Study
+    from .collection import needed_page_types
+    assessed = needed_page_types(db.session.get(Study, study_id), for_assessment_only=True)
     p = {'sid': study_id}
     items, seen = [], set()
-    for rid, url, status in db.session.execute(text("""
-            SELECT r.id, r.url, src.capture_status
+    for rid, url, status, method in db.session.execute(text("""
+            SELECT r.id, r.url, src.capture_status, src.capture_method
             FROM result r
             JOIN result_source rs ON rs.result = r.id
             LEFT JOIN source src ON src.id = rs.source
@@ -43,17 +50,21 @@ def recapture_items(study_id):
               AND ((rs.progress = -1 AND rs.counter >= 3) OR src.capture_status IN ('blocked', 'partial'))
             ORDER BY r.id"""), p):
         key = f'result:{rid}'
+        if status == 'partial' and method == 'browser' and 'organic' not in assessed:
+            continue
         if key not in seen and _is_web_url(url):
             seen.add(key)
             items.append({'key': key, 'url': url, 'reason': status or 'failed'})
-    for aid, url, status in db.session.execute(text("""
-            SELECT ras.id, ras.url, src.capture_status
+    for aid, url, status, method in db.session.execute(text("""
+            SELECT ras.id, ras.url, src.capture_status, src.capture_method
             FROM result_ai_source ras
             LEFT JOIN source src ON src.id = ras.source
             WHERE ras.study = :sid
               AND ((ras.progress = -1 AND ras.counter >= 3) OR src.capture_status IN ('blocked', 'partial'))
             ORDER BY ras.id"""), p):
         key = f'ai_source:{aid}'
+        if status == 'partial' and method == 'browser' and 'ai_source' not in assessed:
+            continue
         if key not in seen and _is_web_url(url):
             seen.add(key)
             items.append({'key': key, 'url': url, 'reason': status or 'failed'})

@@ -331,6 +331,11 @@ sudo systemctl enable --now rat-export-worker.service
   The export worker does this every hour; `flask --app app page-retention` shows what is due. Migration
   `0029_page_retention` adds five columns to `study`. When you switch it on, studies older than the period get
   their notice at once and lose their pages 30 days later at the earliest.
+- **No screenshots for pages only classifiers use:** the backend saves a screenshot only for result types people
+  assess (step 1 of the study); pages only classifiers use are saved as HTML (no classifier uses screenshots). In a
+  local test a page took 172 KB instead of 5.8 MB and was saved 13 s faster. Such pages are not offered for
+  recapture; when people are to assess them later, they count as not saved and can be recaptured with the
+  extension. Update the backend servers: nothing else to do.
 - **Tables of old RAT versions:** `flask --app app drop-old-tables` shows tables and columns of old versions that
   no code uses any more; after a backup, `--yes` removes them.
 

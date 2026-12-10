@@ -280,12 +280,14 @@
                     {# the way out depends on the scenario: classification has no step 1, human assessment no classifiers #}
                     {% if study.study_mode == 'algorithmic' %}
                     RAT saves only the pages your study needs: choose a classifier (e.g. SEO Score, Readability) or an LLM
-                    task under "Automated Classifiers", then save the settings. Saving starts within a minute.
+                    task under "Automated Classifiers", then save the settings. Saving starts within a minute. The pages
+                    are saved as HTML only (classifiers need no screenshots).
                     <div class="mt-2"><a class="btn btn-sm btn-outline-secondary rat-ready-go" href="#classifiers-card" data-rat-go="classifiers-card">
                       <i class="fa-solid fa-arrow-down me-1"></i> Choose classifiers</a></div>
                     {% elif study.study_mode == 'hybrid' %}
                     RAT saves only the pages your study needs: choose the result types participants assess (step 1) or
-                    classifiers that need pages, then save the settings. AI Overviews need no saved pages.
+                    classifiers that need pages, then save the settings. AI Overviews need no saved pages. Choose
+                    the result types participants assess first: pages only classifiers use are saved without a screenshot.
                     <div class="mt-2 d-flex flex-wrap gap-2"><a class="btn btn-sm btn-outline-secondary rat-ready-go" href="#step-what-participants-assess" data-rat-go="assessable-result-types-card">
                       <i class="fa-solid fa-arrow-down me-1"></i> Choose result types (step 1)</a>
                       <a class="btn btn-sm btn-outline-secondary rat-ready-go" href="#classifiers-card" data-rat-go="classifiers-card">

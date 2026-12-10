@@ -1121,6 +1121,8 @@ class Sources:
                 return
 
     def take_screenshot(self, driver):
+        if getattr(driver, 'rat_no_screenshot', False):
+            return b""      # the page is only used by classifiers: HTML only (save_code(screenshot=False))
         screenshot_folder = os.path.join(parentdir, "tmp")
         screenshot_file = os.path.join(screenshot_folder, f"{uuid.uuid1()}")
         temp_png = screenshot_file + ".png"
@@ -1424,15 +1426,16 @@ class Sources:
             "content_dict": {"": ""},
         }
 
-    def save_code(self, url, proxy=None, country_code=None, timeout=None, device='desktop'):
+    def save_code(self, url, proxy=None, country_code=None, timeout=None, device='desktop', screenshot=True):
         """
+        screenshot=False: only the HTML is saved (the page is only used by classifiers, nobody assesses it).
         Save the content of a URL. If the browser window is lost during the scrape
         (see LOST_WINDOW_MARKERS), the page is loaded once more with a fresh
         browser, as long as at least a third of the time budget is left.
         """
         actual_timeout = timeout if timeout is not None else GLOBAL_TIMEOUT
         started = time.time()
-        result = self._save_code_once(url, proxy, country_code, actual_timeout, device)
+        result = self._save_code_once(url, proxy, country_code, actual_timeout, device, screenshot)
         if _scrape_failed(result) and is_lost_window_error(result.get("error_codes")):
             remaining = actual_timeout - (time.time() - started)
             if remaining >= max(60, actual_timeout / 3):
@@ -1440,7 +1443,7 @@ class Sources:
                                 "(%.0f s left)", url, remaining)
                 # the first attempt may have uploaded an incomplete capture; it is replaced by the retry
                 self.delete_from_storage(result.get("file_path"))
-                retry = self._save_code_once(url, proxy, country_code, remaining, device)
+                retry = self._save_code_once(url, proxy, country_code, remaining, device, screenshot)
                 retry["execution_time"] = time.time() - started
                 rat_log.info("Retry after lost browser window %s for %s",
                              "failed" if _scrape_failed(retry) else "succeeded", url)
@@ -1448,7 +1451,7 @@ class Sources:
             rat_log.warning("Browser window lost while scraping %s; no retry, only %.0f s left", url, remaining)
         return result
 
-    def _save_code_once(self, url, proxy=None, country_code=None, timeout=None, device='desktop'):
+    def _save_code_once(self, url, proxy=None, country_code=None, timeout=None, device='desktop', screenshot=True):
         """
         Main method to save the content from a URL with a global timeout.
         Modified with improved process termination for Debian.
@@ -1494,7 +1497,8 @@ class Sources:
         # Use ThreadPoolExecutor with timeout for the entire function
         with NonBlockingExecutor(max_workers=1) as executor:
             # Create a managed thread for execution
-            future = executor.submit(self._save_code_worker, url, proxy, country_code, start_time, actual_timeout, device)
+            future = executor.submit(self._save_code_worker, url, proxy, country_code, start_time, actual_timeout, device,
+                                     screenshot)
             
             # Get the thread's ID - useful in case we need to manage it
             worker_thread = None
@@ -1551,7 +1555,8 @@ class Sources:
                     "execution_time": elapsed_time
                 }
         
-    def _save_code_worker(self, url, proxy=None, country_code=None, start_time=None, timeout=GLOBAL_TIMEOUT, device='desktop'):
+    def _save_code_worker(self, url, proxy=None, country_code=None, start_time=None, timeout=GLOBAL_TIMEOUT, device='desktop',
+                          screenshot=True):
         """
         Worker method that performs the actual scraping within the timeout boundary.
         
@@ -1788,6 +1793,8 @@ class Sources:
 
                 # Look like the device of the search before the first page is loaded (phone, or desktop with the
                 # user agent of the real Chrome version)
+                # no screenshot for pages only classifiers use (take_screenshot returns nothing at once)
+                driver.rat_no_screenshot = not screenshot
                 try:
                     emulate_device(driver, device)
                 except Exception as e:
@@ -2349,6 +2356,12 @@ class Sources:
             # HTML without a screenshot (blank, or the screenshot took too long): partial, offered for recapture
             no_shot = not (isinstance(bin_data, (bytes, bytearray)) and len(bin_data) > 0)
             status = "partial" if (blank or no_shot) else "complete"
+        if not screenshot:
+            # HTML only on purpose: the messages about the missing screenshot are no errors here
+            error_codes = "".join(part + "; " for part in error_codes.split("; ")
+                                  if part.strip() and "screenshot" not in part.lower())
+            if file_path and code != "error":
+                error_codes += "HTML only: no screenshot needed (the page is not assessed by people); "
         result_dict = {
             "blocked": blocked,
             "blank_screenshot": blank,
