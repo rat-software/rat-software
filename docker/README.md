@@ -32,9 +32,45 @@ docker/rat flask <command>   # any flask command, e.g. docker/rat flask schema-c
 docker/rat psql              # SQL console of the database (web server)
 ```
 
+## Overview: a new server in 10 steps
+
+1. Domain: DNS entry for the server (step 0).
+2. E-mail and reCAPTCHA: allow the new domain (step 0).
+3. Server: user, SSH key, firewall, Docker (step 1).
+4. Get the code; choose the branch (step 2).
+5. `docker/rat setup web | backend | all`.
+6. Fill in `docker/web.env` (and `docker/backend.env`).
+7. `docker/rat start`.
+8. `docker/rat add-user` (first account: super admin).
+9. `docker/rat check`: every line OK, including "test e-mail sent".
+10. Try it: log in, a small study, the extension from your own server, an export (step 6).
+
+## 0. Before you start: domain, e-mail, reCAPTCHA
+
+**DNS entry.** Set an `A` record for the server's name (e.g. `tool.rat-software.org` or
+`test.rat-software.org`) to its IPv4 address. Set it where the domain's DNS is managed: that is the provider
+named in the domain's name servers, not necessarily the provider of the server (for rat-software.org the name
+servers are WordPress.com's, so the entries are made there). An `AAAA` record is only needed if the server has
+an IPv6 address you want to use. Check before step 7, from any computer:
+
+```bash
+nslookup test.rat-software.org          # Windows PowerShell: Resolve-DnsName test.rat-software.org
+```
+
+It must show the server's address. Caddy asks for the HTTPS certificate when it starts; if the name does not
+point to the server yet, it tries again by itself later (`docker/rat logs caddy`).
+
+**E-mail (Resend).** E-mails go out from `SECURITY_EMAIL_SENDER`, e.g. `RAT <noreply@rat-software.org>`. The
+domain after the `@` must be verified at Resend (DNS entries `send` and `resend._domainkey`); a new server name
+under the same domain needs nothing new. Put the Resend API key into `MAIL_PASSWORD`.
+
+**reCAPTCHA.** The keys belong to a list of domains. Add the new server name in the reCAPTCHA admin console
+(https://www.google.com/recaptcha/admin, the key's settings, "Domains"), or create keys for it.
+
 ## 1. Prepare the server
 
-A Linux server with an x86-64 processor (Google Chrome exists only for x86-64), Debian 12/13 or Ubuntu 24.04.
+A Linux server with an x86-64 processor (Google Chrome exists only for x86-64), Debian 12/13 or Ubuntu 24.04 or
+newer (tried on Ubuntu 26.04).
 Rough sizes: web server 2-4 CPU cores, 4 GB memory and enough disk for the saved pages (they grow with every
 study: plan generously, see `du -sh` of your current storage folder); backend server 4 cores, 8 GB memory.
 
@@ -48,7 +84,15 @@ sudo apt install -y git
 sudo usermod -aG docker rat        # log out and in again afterwards
 ```
 
-Firewall (see DEPLOYMENT.md, "Securing the servers"): open 22 (SSH) everywhere, 80 and 443 on the web server.
+Log in with an SSH key, not a password (DEPLOYMENT.md, "Securing the servers"; with PuTTY: the key file under
+Connection > SSH > Auth > Credentials). Check afterwards, as the user rat: `docker run --rm hello-world`.
+
+Firewall (see DEPLOYMENT.md, "Securing the servers"): open 22 (SSH) everywhere, 80 and 443 on the web server:
+
+```bash
+sudo ufw allow 22/tcp && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp && sudo ufw enable
+```
+
 **Docker opens the ports it publishes past ufw.** RAT publishes only 80/443 (Caddy) and, if you allow it,
 the database port; the database protects itself with an address list (step 3).
 
@@ -56,7 +100,10 @@ the database port; the database protects itself with an address list (step 3).
 
 ```bash
 cd ~ && git clone https://github.com/rat-software/rat-software.git && cd rat-software
+git checkout staging          # only on a staging/test server; the live servers stay on main
 ```
+
+`docker/rat update` later always brings the newest code of the branch that is checked out here.
 
 ## 3. Web server
 
@@ -104,7 +151,48 @@ In `docker/backend.env`:
 - Query sampler (Google Ads keyword ideas), if you use it: put its settings into `docker/query_sampler.env`
   (see `rat-backend/query_sampler/.env.tpl`) and run `docker/rat restart`.
 
-## 5. Day to day
+## 5. Everything on one machine (staging or test server)
+
+A staging/test server runs web and backend together, with its own, fresh database (no copy of the live data):
+
+```bash
+docker/rat setup all          # web.env with new secrets; backend.env gets the database password and storage key
+nano docker/web.env           # RAT_SITE_ADDRESS=test.rat-software.org, RAT_BASE_URL=https://test.rat-software.org,
+                              # SECURITY_EMAIL_SENDER=RAT Test <noreply@rat-software.org>, MAIL_PASSWORD, reCAPTCHA keys
+nano docker/backend.env       # RAT_JOB_SERVER=test (the rest is filled in by setup)
+docker/rat start
+docker/rat add-user           # "y" for super admin
+docker/rat check
+```
+
+Leave `MAIL_SIMULATE` and `RECAPTCHA_DISABLED` off: they are for your own computer only, and check-setup fails
+with them on a server. No key file in `docker/private/`: a staging server never writes usage figures into the
+Google Sheet. More on staging and automatic deployment: [DEPLOYMENT.md](../DEPLOYMENT.md).
+
+## 6. Is it working?
+
+`docker/rat check` shows one line per test; all must say OK, and the last ones send a test e-mail to the
+sender address (look into that mailbox, also into spam). `docker/rat status` shows every container as
+"running" or "healthy". Then try it in the browser:
+
+1. Open `https://<your domain>`, log in with the account from `add-user`.
+2. Create a small study: 2-3 search queries, one or two search engines, a few classifiers.
+3. Download the browser extension **from this server** (the link in RAT) and collect the results.
+4. Saved pages: the study shows them with screenshots; the classifier results appear after a few minutes
+   (`docker/rat logs backend`).
+5. Export the study, once with the archive of saved pages.
+
+## Database access from your computer (e.g. DBeaver)
+
+The database port is only open on the server itself (`DB_PUBLISH=127.0.0.1:5432`); reach it through SSH:
+
+- DBeaver: new PostgreSQL connection, host `localhost`, port `5432`, database `rat`, user `rat`, password
+  `DB_PASSWORD` from `docker/web.env` (48 characters; show it on the server with
+  `grep ^DB_PASSWORD= docker/web.env | cut -d= -f2-`). On the tab "SSH": host = the server's name, user `rat`,
+  authentication "Public Key" with your key file.
+- Without DBeaver: `docker/rat psql` on the server.
+
+## 7. Day to day
 
 **Updates by hand:** `docker/rat update` backs up the database (`docker/backups/`, the newest 10 are kept),
 brings the code to the newest commit of the branch, rebuilds the images and restarts what changed; the
