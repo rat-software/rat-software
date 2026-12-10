@@ -164,6 +164,16 @@ class ScriptsTest(unittest.TestCase):
         self.assertIn('backend up -d --remove-orphans --force-recreate backend', rebuild)
         self.assertLess(rebuild.index('web build'), rebuild.index('--force-recreate frontend'))
 
+    def test_an_update_rebuilds_with_the_new_script_and_stable_image_ids(self):
+        # test server 2026-12-10: update ran the rebuild of the script it had read before git brought the new one,
+        # and every build gave the images new IDs (build provenance), shown as "sha256:..." in docker/rat status
+        rat = read('docker', 'rat')
+        update = rat[rat.index('cmd_update() {'):]
+        update = update[:update.index('\n}\n')]
+        self.assertIn('exec "$DIR/rat" rebuild', update)
+        self.assertNotIn('  cmd_rebuild\n', update)
+        self.assertIn('export BUILDX_NO_DEFAULT_ATTESTATIONS=1', rat)
+
     def test_refresh_builds_fresh_images_with_the_same_code(self):
         # without it, Chrome stays at the version of the first build (the install step comes from Docker's cache)
         rat = read('docker', 'rat')

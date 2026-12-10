@@ -21,6 +21,9 @@ set -euo pipefail
 # Windows (Git Bash): hand paths inside containers (/data ...) to Docker unchanged, and paths of this computer
 # as Docker understands them ("C:/..." instead of "/c/..."). No effect on Linux.
 export MSYS_NO_PATHCONV=1
+# no build provenance attached to the images: with it (Docker 29) every build gets a new image ID, also when
+# nothing changed, and "docker/rat status" showed the running containers with "sha256:..." instead of the name
+export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 abspath() { (cd "$1" && { pwd -W 2>/dev/null || pwd; }); }
 DIR="$(abspath "$(dirname "${BASH_SOURCE[0]}")")"
 REPO="$(abspath "$DIR/..")"
@@ -183,8 +186,9 @@ cmd_update() {
     git merge --quiet --ff-only "origin/$branch"
   fi
   say "code at $(git rev-parse --short HEAD) ($branch); rebuilding and restarting"
-  # the frontend container runs the database migration when it starts
-  cmd_rebuild
+  # the frontend container runs the database migration when it starts. The new code may have changed this script:
+  # bash has read the old one already, so the rebuild runs in the new one (test server 2026-12-10)
+  exec "$DIR/rat" rebuild
 }
 
 # The images are normally built from Docker's cache: the steps that install Chrome and the system packages are
