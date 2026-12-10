@@ -304,6 +304,14 @@
         ]
     },
     {
+        "key": "freiepresse",
+        "name": "Freie Presse Erfahrungen",
+        "pattern": "(?i)^https?://(?:www\\.)?freiepresse\\.de/erfahrungen/go/[^/?#]+",
+        "examples": [
+            "https://www.freiepresse.de/erfahrungen/go/easybank/creditcard"
+        ]
+    },
+    {
         "key": "oo34",
         "name": "td.oo34.net tracking",
         "pattern": "(?i)^https?://td\\.oo34\\.net/.*[?&]aaid=",

@@ -13,6 +13,7 @@ Covers: config consistency (every example link matches its own network),
 
 No test performs network requests: resolve_url() is always patched.
 """
+import base64
 import importlib.util
 import json
 import os
@@ -36,7 +37,10 @@ from LinkExtractor import (  # noqa: E402
     check_rel,
     extract_affiliate_links,
     get_rel_values,
+    get_masked_link_table,
+    get_masked_links,
     is_redirect_path_link,
+    is_same_site,
     get_affiliate_network,
     get_price_comparison_site,
     getTextLength,
@@ -189,6 +193,8 @@ class TestGetAffiliateNetwork(unittest.TestCase):
             ('https://www.finanztip.de/ext/norwegian-kreditkarte-ratgeber-web/', 'finanztip'),
             ('https://tools.finanztip.de/track/?linkcode=norwegian-kreditkarte-ratgeber-web&type=redir', 'finanztip'),
             ('https://tools.finanztip.de/track/?pos=box&linkcode=awa7-kreditkarte-ratgeber-web', 'finanztip'),
+            ('https://www.freiepresse.de/erfahrungen/go/easybank/creditcard', 'freiepresse'),
+            ('https://freiepresse.de/erfahrungen/go/n26-studentenkonto/checkingaccount', 'freiepresse'),
             ('https://alnk.to/dAq9zai', 'avantlink'),
             ('https://classic.avantlink.com/click.php?shortened_url_id=dAq9zai', 'avantlink'),
             ('https://www.avantlink.com/click.php?tt=cl&mi=123', 'avantlink'),
@@ -428,6 +434,14 @@ class TestExtractAffiliateLinks(unittest.TestCase):
                                             'https://short.example/b': target})
         self.assertEqual([link['link'] for link in links], [target])
 
+    def test_other_freiepresse_pages_are_not_detected(self):
+        for link in ('https://www.freiepresse.de/erfahrungen/finanzen/kreditkarten/studenten-jugendliche/',
+                     'https://www.freiepresse.de/erfahrungen/go/',
+                     'https://www.freiepresse.de/go/easybank/creditcard',
+                     'https://abo.freiepresse.de/erfahrungen/go/easybank'):
+            with self.subTest(link=link):
+                self.assertIsNone(get_affiliate_network(link))
+
     def test_finanztip_links_in_page_and_browser_form(self):
         # The HTML from the server contains "/ext/<linkcode>/"; in the browser a script
         # rewrites it to a protocol-relative tools.finanztip.de tracking link
@@ -551,6 +565,146 @@ class TestRelValues(unittest.TestCase):
                               ('noindex, follow', False), ('index, follow', False)]:
             with self.subTest(rel=rel):
                 self.assertEqual(check_rel(_a(f'rel="{rel}"')), expected)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Masked links (document.lm link masking, e.g. freiepresse.de/erfahrungen)
+# ─────────────────────────────────────────────────────────────────────────────
+
+_FP_PAGE_URL = 'https://www.freiepresse.de/erfahrungen/finanzen/kreditkarten/studenten-jugendliche/'
+
+
+def _lm_script(entries, prefix=True):
+    """A link masking script in the format of freiepresse.de/erfahrungen."""
+    encoded = base64.b64encode(json.dumps(entries).encode('utf-8')).decode('ascii')
+    script = 'document.lm = Object.assign({}, document.lm, JSON.parse(window.atob("%s")));' % encoded
+    if prefix:
+        script = 'document.lm = document.lm || {}; ' + script
+    return f'<script>{script}</script>'
+
+
+# Cut-down version of the provider boxes on freiepresse.de/erfahrungen: the buttons are
+# <span data-id> without a link, the targets are only in the base64-encoded document.lm table
+_FP_HTML = _page(
+    '<div class="provider-bonusbox">'
+    '<span class="Ep button pointer o" data-code="nicht benötigt" data-is-exclusive="0" data-id="7">Zum Anbieter</span>'
+    '</div>'
+    '<div class="provider-bonusbox">'
+    '<span class="Ep button pointer o" data-code="nicht benötigt" data-is-exclusive="0" data-id="8">Zum Anbieter</span>'
+    '</div>'
+    '<div class="provider-bonusbox">'
+    '<span class="np c-pointer pointer o" data-id="10">Easybank</span>'
+    '</div>'
+    '<footer><span class="pointer" data-id="2">LinkedIn</span></footer>'
+    '<p><span data-id="99">no entry in the table</span></p>'
+    + _lm_script({
+        '2': {'href': 'https://www.linkedin.com/in/author/'},
+        '7': {'href': '/erfahrungen/go/easybank/creditcard', 'position': 'box'},
+        '8': {'href': '/erfahrungen/go/tf-bank/creditcard'},
+        '10': {'href': '/erfahrungen/go/easybank/creditcard'},
+    })
+)
+
+
+class TestMaskedLinkTable(unittest.TestCase):
+
+    def _table(self, html):
+        return get_masked_link_table(BeautifulSoup(html, 'html.parser'))
+
+    def test_page_without_table(self):
+        self.assertEqual(self._table(_page('<script>var x = 1;</script>')), {})
+
+    def test_table_is_decoded(self):
+        self.assertEqual(self._table(_FP_HTML), {
+            '2': 'https://www.linkedin.com/in/author/',
+            '7': '/erfahrungen/go/easybank/creditcard',
+            '8': '/erfahrungen/go/tf-bank/creditcard',
+            '10': '/erfahrungen/go/easybank/creditcard',
+        })
+
+    def test_table_without_prefix_statement(self):
+        html = _page(_lm_script({'1': {'href': 'https://amzn.to/3xyz'}}, prefix=False))
+        self.assertEqual(self._table(html), {'1': 'https://amzn.to/3xyz'})
+
+    def test_several_tables_are_merged(self):
+        html = _page(_lm_script({'1': {'href': '/go/a'}}) + _lm_script({'2': {'href': '/go/b'}}))
+        self.assertEqual(self._table(html), {'1': '/go/a', '2': '/go/b'})
+
+    def test_entries_without_href_are_ignored(self):
+        html = _page(_lm_script({'1': {'position': 'box'}, '2': {'href': ''}, '3': 'text', '4': {'href': '/go/x'}}))
+        self.assertEqual(self._table(html), {'4': '/go/x'})
+
+    def test_invalid_tables_are_ignored(self):
+        not_json = base64.b64encode(b'not json').decode('ascii')
+        not_dict = base64.b64encode(b'[1, 2]').decode('ascii')
+        html = _page('<script>document.lm = JSON.parse(window.atob("%s"));</script>'
+                     '<script>document.lm = JSON.parse(window.atob("%s"));</script>'
+                     '<script>document.lm = JSON.parse(window.atob("a"));</script>' % (not_json, not_dict))
+        self.assertEqual(self._table(html), {})
+
+    def test_masked_links_are_spans_with_table_entry(self):
+        masked = get_masked_links(BeautifulSoup(_FP_HTML, 'html.parser'))
+        self.assertEqual([(span['data-id'], href) for span, href in masked], [
+            ('7', '/erfahrungen/go/easybank/creditcard'),
+            ('8', '/erfahrungen/go/tf-bank/creditcard'),
+            ('10', '/erfahrungen/go/easybank/creditcard'),
+            ('2', 'https://www.linkedin.com/in/author/'),
+        ])
+
+    def test_spans_without_table_are_not_masked_links(self):
+        self.assertEqual(get_masked_links(BeautifulSoup(_page('<span data-id="7">x</span>'), 'html.parser')), [])
+
+
+class TestExtractMaskedLinks(unittest.TestCase):
+
+    def test_masked_affiliate_links_are_detected_without_resolution(self):
+        links, mock_resolve = _extract(_FP_HTML, page_url=_FP_PAGE_URL)
+        mock_resolve.assert_not_called()
+        # The easybank target is used by two buttons and is counted once
+        self.assertEqual([(x['link'], x['network']) for x in links], [
+            ('https://www.freiepresse.de/erfahrungen/go/easybank/creditcard', 'freiepresse'),
+            ('https://www.freiepresse.de/erfahrungen/go/tf-bank/creditcard', 'freiepresse'),
+        ])
+        self.assertTrue(links[0]['tag'].startswith('<span'))
+        self.assertIn('div', links[0]['location'])
+
+    def test_masked_link_to_known_network(self):
+        html = _page('<span data-id="1">Bei Amazon</span>' + _lm_script({'1': {'href': 'https://amzn.to/3xyz'}}))
+        links, _ = _extract(html, page_url=_FP_PAGE_URL)
+        self.assertEqual([x['network'] for x in links], ['amazon'])
+
+    def test_masked_link_to_own_site_is_resolved(self):
+        html = _page('<span data-id="1">Zum Anbieter</span>'
+                     + _lm_script({'1': {'href': '/erfahrungen/trading/etoro/aktionscode/'}}))
+        target = 'https://www.freiepresse.de/erfahrungen/trading/etoro/aktionscode/'
+        links, mock_resolve = _extract(html, page_url=_FP_PAGE_URL,
+                                       resolved={target: 'https://www.awin1.com/cread.php?awinmid=1&awinaffid=2'})
+        mock_resolve.assert_called_once_with(target)
+        self.assertEqual([x['network'] for x in links], ['awin'])
+
+    def test_masked_link_to_other_site_is_not_resolved(self):
+        html = _page('<span data-id="1">Profil</span>'
+                     + _lm_script({'1': {'href': 'https://www.linkedin.com/in/author/'}}))
+        links, mock_resolve = _extract(html, page_url=_FP_PAGE_URL)
+        self.assertEqual(links, [])
+        mock_resolve.assert_not_called()
+
+    def test_masked_relative_link_without_page_url_is_skipped(self):
+        links, mock_resolve = _extract(_FP_HTML, page_url=None)
+        self.assertEqual(links, [])
+        mock_resolve.assert_not_called()
+
+
+class TestIsSameSite(unittest.TestCase):
+
+    def test_same_host_ignoring_www_and_scheme(self):
+        self.assertTrue(is_same_site('http://freiepresse.de/x', _FP_PAGE_URL))
+        self.assertTrue(is_same_site('https://www.freiepresse.de/x', 'https://freiepresse.de/'))
+
+    def test_other_hosts(self):
+        self.assertFalse(is_same_site('https://abo.freiepresse.de/', _FP_PAGE_URL))
+        self.assertFalse(is_same_site('https://www.linkedin.com/', _FP_PAGE_URL))
+        self.assertFalse(is_same_site('https://www.freiepresse.de/x', None))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
