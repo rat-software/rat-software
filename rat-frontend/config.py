@@ -87,6 +87,9 @@ class Config(object):
     # old salt(s) while changing SECURITY_PASSWORD_SALT, comma-separated (app/utils/password_salt.py)
     SECURITY_PASSWORD_SALT_PREVIOUS = os.environ.get('SECURITY_PASSWORD_SALT_PREVIOUS', '')
     SECURITY_EMAIL_SENDER = _env('SECURITY_EMAIL_SENDER', 'noreply@yourdomain.com')
+    # sender of every e-mail that names none itself (test server 2026-12-10: the check-setup test e-mail failed
+    # with "does not specify a sender and a default sender has not been configured")
+    MAIL_DEFAULT_SENDER = _env('MAIL_DEFAULT_SENDER', SECURITY_EMAIL_SENDER)
     # subjects of the account e-mails (texts: app/templates/security/email/*.html and *.txt)
     SECURITY_EMAIL_SUBJECT_REGISTER = 'RAT: please confirm your e-mail address'
     SECURITY_EMAIL_SUBJECT_CONFIRM = 'RAT: please confirm your e-mail address'

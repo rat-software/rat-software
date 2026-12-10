@@ -409,7 +409,7 @@ def _check_results(mail_to=None, timeout=10):
         if mail_to:
             from flask_mail import Message
             from . import mail
-            mail.send(Message('RAT: test e-mail (check-setup)', recipients=[mail_to],
+            mail.send(Message('RAT: test e-mail (check-setup)', recipients=[mail_to], sender=sender or None,
                               body='This e-mail was sent by  flask --app app check-setup.'))
     elif not app.config.get('MAIL_SERVER') or not app.config.get('MAIL_PASSWORD'):
         add('warn', 'mail', 'MAIL_SERVER or MAIL_PASSWORD is not set: no export e-mails')
@@ -417,7 +417,7 @@ def _check_results(mail_to=None, timeout=10):
         try:
             from flask_mail import Message
             from . import mail
-            mail.send(Message('RAT: test e-mail (check-setup)', recipients=[mail_to],
+            mail.send(Message('RAT: test e-mail (check-setup)', recipients=[mail_to], sender=sender or None,
                               body='This e-mail was sent by  flask --app app check-setup.'))
             add('ok', 'mail', f'test e-mail sent to {mail_to}')
         except Exception as e:  # noqa: BLE001

@@ -152,3 +152,26 @@ def test_drop_old_tables_never_touches_what_the_code_uses(app, monkeypatch):
     monkeypatch.setattr(rat_cli, 'OLD_TABLES', ('study',))
     result = app.test_cli_runner().invoke(args=['drop-old-tables', '--yes'])
     assert result.exit_code != 0 and 'refused: still used by app/models.py: study' in result.output
+
+
+def test_the_test_e_mail_is_sent_from_the_configured_sender(app, tmp_path):
+    # test server 2026-12-10: "check-setup --mail-to" failed with "The message does not specify a sender and a
+    # default sender has not been configured"; the other e-mails of RAT name SECURITY_EMAIL_SENDER
+    from app import mail
+    settings = {'MAIL_SERVER': 'smtp.example.org', 'MAIL_PASSWORD': 'x', 'MAIL_SIMULATE': False,
+                'SECURITY_EMAIL_SENDER': 'RAT Test <noreply@rat-software.org>', 'STORAGE_BASE_URL': '',
+                'EXPORT_FOLDER': str(tmp_path / 'exports')}
+    old = {k: app.config.get(k) for k in settings}
+    app.config.update(settings)
+    try:
+        with app.app_context(), mail.record_messages() as sent:
+            results = cli._check_results(mail_to='me@example.org')
+        assert ('ok', 'mail', 'test e-mail sent to me@example.org') in results
+        assert [m.sender for m in sent] == ['RAT Test <noreply@rat-software.org>']
+    finally:
+        app.config.update(old)
+
+
+def test_e_mails_without_a_sender_take_the_rat_sender():
+    import config
+    assert config.Config.MAIL_DEFAULT_SENDER == config.Config.SECURITY_EMAIL_SENDER
