@@ -1104,6 +1104,7 @@ def study(id):
                            needed_types=needed_types, assess_pages=assess_pages, save_deadline=deadline, save_estimate=estimate,
                            question_counts=question_counts(study),
                            llm_cut_offs=llm_cut_offs(study),
+                           page_retention=study_page_retention(study),
                            save_pages_days=app.config.get('SAVE_PAGES_DAYS', 14), now=datetime.now(),
                            participant_text_catalogs=participant_text_catalogs,
                            participant_text_groups=participant_text_groups,  
@@ -1133,6 +1134,35 @@ def _form_error_text(form):
                 flat.append(str(e))
         parts.append(f"{label}: {' '.join(flat)}")
     return 'Settings not saved. Please correct: ' + ' | '.join(parts) if parts else 'Settings not saved. Please try again.'
+
+
+def study_page_retention(study):
+    """How long the saved pages of the study are kept (None: kept forever), see app/utils/page_retention.py."""
+    from ..utils.page_retention import study_state
+    try:
+        return study_state(study, is_admin=is_super_admin(current_user))
+    except Exception:
+        app.logger.exception('Retention state of study %s', study.id)
+        return None
+
+
+@app.route('/study/<id>/keep-pages', methods=['POST'])
+@login_required
+@study_access_required()
+def extend_page_retention(id):
+    """Keep the saved pages STORAGE_RETENTION_MONTHS longer: researchers once, super admins always."""
+    from ..utils.page_retention import extend, study_state
+    study = db.get_or_404(Study, int(id))
+    state = study_state(study, is_admin=is_super_admin(current_user))
+    if not state or not state.get('deadline'):
+        flash('This study has no saved pages that are removed after a retention period.', 'info')
+    elif not state['can_extend']:
+        flash('The retention period was already extended once. Export the study with its saved pages, '
+              'or ask the RAT administrators.', 'warning')
+    else:
+        until = extend(study)
+        flash(f'The saved pages are now kept until {until:%Y-%m-%d}.', 'success')
+    return redirect(url_for('study', id=study.id))
 
 
 def llm_cut_offs(study):

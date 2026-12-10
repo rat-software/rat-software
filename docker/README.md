@@ -135,6 +135,11 @@ night, for example with cron (`crontab -e` as the user rat):
 `<backup-host>`: a storage space of another provider (e.g. a storage box) reached with an SSH key. Try a
 restore now and then (MIGRATION.md, step 3, on a test machine).
 
+**Disk space for saved pages.** Saved result pages take most of the space (about 2 MB each). With
+`STORAGE_RETENTION_MONTHS=6` in `docker/web.env` (then `docker/rat restart`), RAT removes the saved pages of a
+study 6 months after its last saved page or answer, after an e-mail to the researchers 30 and 7 days before
+(see UPGRADE.md). `docker/rat flask page-retention` shows which studies are due when.
+
 **Something does not work:** `docker/rat status` (a container that restarts all the time shows it there),
 then `docker/rat logs <service>`. The log page of RAT (`/admin/logs`) shows the messages of all servers.
 

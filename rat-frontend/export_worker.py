@@ -5,6 +5,7 @@ The export page queues an ``export_job``; this process builds the ZIP (Excel + C
 EXPORT_FOLDER, mails the researcher a link and deletes exports after EXPORT_RETENTION_DAYS.
 Every NOTIFY_SECONDS it also mails researchers whose data collection or classification has finished
 (app/utils/study_notifications.py).
+Every hour it handles the retention of the saved result pages (app/utils/page_retention.py).
 Run it next to the web app on the frontend server (see README, "Background exports"):
 
     python export_worker.py           # runs until stopped (systemd: rat-export-worker.service)
@@ -28,6 +29,7 @@ from app.models import ExportJob, Study  # noqa: E402
 
 POLL_SECONDS = 10
 NOTIFY_SECONDS = 300
+RETENTION_SECONDS = 3600                  # saved pages past their retention (app/utils/page_retention.py)
 HEARTBEAT_STALE = timedelta(minutes=15)   # a running job without a sign of life for this long was interrupted
 ORPHAN_MIN_AGE = timedelta(hours=1)       # files in EXPORT_FOLDER without a job (e.g. study deleted)
 
@@ -174,7 +176,7 @@ def clean_up():
 
 
 def work(once=False):
-    last_cleanup = last_notify = None
+    last_cleanup = last_notify = last_retention = None
     while True:
         with app.app_context():
             try:
@@ -188,6 +190,12 @@ def work(once=False):
                     sent = check_studies()
                     if sent:
                         log.info("Sent %d notification mail(s) about finished studies", sent)
+                if last_retention is None or time.monotonic() - last_retention > RETENTION_SECONDS:
+                    from app.utils.page_retention import run_retention
+                    last_retention = time.monotonic()
+                    counts = run_retention()
+                    if any(counts.values()):
+                        log.info("Retention of saved pages: %s", counts)
                 job = claim_next_job()
                 if job is not None:
                     run_job(job)

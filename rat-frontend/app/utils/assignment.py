@@ -99,14 +99,15 @@ class StudyRules:
     def _captured(self, progress_column, source_relation=None):
         """Only pages saved with a screenshot are assessed: a page saved as HTML only (capture_status 'partial')
         loses its layout and pictures and is not shown to participants. With "Also assess results whose page could
-        not be saved" it is opened live, like a page that failed."""
+        not be saved" it is opened live, like a page that failed. So is a page removed after the retention period
+        (capture_status 'expired', app/utils/page_retention.py)."""
         if self.study.live_link_mode:
             return []
         if self.study.assess_failed:
             return [progress_column.in_([1, -1])]
         c = [progress_column == 1]
         if source_relation is not None:
-            c.append(~source_relation.has(Source.capture_status == 'partial'))
+            c.append(~source_relation.has(Source.capture_status.in_(['partial', 'expired'])))
         return c
 
     def conditions(self, t):

@@ -632,6 +632,12 @@ class Study(db.Model):
     pre_survey_json = db.Column(db.Text, nullable=True)
     post_survey_json = db.Column(db.Text, nullable=True)
     is_example = db.Column(db.Boolean, default=False)        # the example study of a new account (not counted in statistics)
+    # retention of the saved result pages (app/utils/page_retention.py, migration 0029)
+    pages_keep_until = db.Column(db.DateTime)                # extended by the researchers until this date
+    pages_extended = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    pages_warned_at = db.Column(db.DateTime)                 # 30-day notice mailed
+    pages_reminded_at = db.Column(db.DateTime)               # 7-day reminder mailed
+    pages_deleted_at = db.Column(db.DateTime)                # saved pages removed after the retention period
     
 
 

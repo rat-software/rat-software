@@ -212,5 +212,5 @@ def test_assessment_template_never_shows_html_only_captures(app):
     source = app.jinja_env.loader.get_source(app.jinja_env, 'assessments/assessment.html')[0]
     app.jinja_env.get_template('assessments/assessment.html')     # compiles
     assert "source.progress != 1 or source.capture_status == 'partial'" in source
-    assert "source.progress == 1 and source.capture_status != 'partial'" in source
+    assert "source.progress == 1 and source.capture_status not in ('partial', 'expired')" in source
     assert "get_storage_url(source.file_path, 'html') }}\" sandbox" not in source and '<iframe' not in source

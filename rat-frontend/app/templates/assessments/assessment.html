@@ -174,7 +174,7 @@
         {% endif %}
 
         {# Only render the image/PDF if file_path exists AND progress == 1 (success) #}
-        {% if source and source.file_path and source.progress == 1 and source.capture_status != 'partial' %}
+        {% if source and source.file_path and source.progress == 1 and source.capture_status not in ('partial', 'expired') %}
           {% for source in captures %}
           {% set cap_device = source.device or 'desktop' %}
           <div class="rat-capture{% if captures|length > 1 %} rat-capture-{{ cap_device }}{% endif %}{% if cap_device == 'mobile' %} rat-phone-capture{% endif %}" data-device="{{ cap_device }}">
@@ -320,7 +320,7 @@
       </div>
       <div class="card-body bg-light p-0">
         
-        {% set img_path = task_item.source.file_path if task_item.source and task_item.source.file_path else task_item.file_path %}
+        {% set img_path = task_item.source.file_path if task_item.source and task_item.source.file_path and task_item.source.capture_status != 'expired' else task_item.file_path %}
         
         {% if img_path %}
         <div class="image-preview-wrapper shadow-sm m-3 text-center bg-dark" style="border: none;">

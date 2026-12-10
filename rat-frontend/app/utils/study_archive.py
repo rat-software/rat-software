@@ -113,33 +113,33 @@ def archive_entries(study_id):
     def source_folder(src_id, file_path, src_url):
         # one folder per stored source (named after the source's own URL): results that share
         # a source point to the same folder
-        if not file_path:
+        if not file_path or file_path == _EXPIRED:
             return ''
         folder = f"sources/{src_id}_{_slug(_domain(src_url), 40)}"
         files[folder] = file_path
         return folder
 
     for r_id, pos, engine, url, query, src_id, file_path, src_url in q("""
-            SELECT r.id, r.position, r.engine_text, r.url, qry.query, src.id, src.file_path, src.url
+            SELECT r.id, r.position, r.engine_text, r.url, qry.query, src.id, CASE WHEN src.capture_status = 'expired' THEN '-expired-' ELSE src.file_path END, src.url
             FROM result r
             LEFT JOIN query qry ON r.query = qry.id
             LEFT JOIN result_source rs ON rs.result = r.id
             LEFT JOIN source src ON src.id = rs.source
             WHERE r.study = :sid ORDER BY qry.query, r.engine_text, r.position, r.id"""):
         folder = source_folder(src_id, file_path, src_url)
-        rows.append(['Search Result', r_id, query, engine, '', pos, url, folder, 'ok' if folder else 'not scraped'])
+        rows.append(['Search Result', r_id, query, engine, '', pos, url, folder, _status(folder, file_path)])
 
     for a_id, pos, engine, url, query, src_id, file_path, src_url in q("""
-            SELECT ras.id, ras.position, ras.engine_text, ras.url, qry.query, src.id, src.file_path, src.url
+            SELECT ras.id, ras.position, ras.engine_text, ras.url, qry.query, src.id, CASE WHEN src.capture_status = 'expired' THEN '-expired-' ELSE src.file_path END, src.url
             FROM result_ai_source ras
             LEFT JOIN query qry ON ras.query = qry.id
             LEFT JOIN source src ON src.id = ras.source
             WHERE ras.study = :sid ORDER BY qry.query, ras.engine_text, ras.result_ai, ras.position, ras.id"""):
         folder = source_folder(src_id, file_path, src_url)
-        rows.append(['AI Source', a_id, query, engine, '', pos, url, folder, 'ok' if folder else 'not scraped'])
+        rows.append(['AI Source', a_id, query, engine, '', pos, url, folder, _status(folder, file_path)])
 
     for i_id, pos, engine, url, query, own_file, src_id, src_file, src_url in q("""
-            SELECT ri.id, ri.position, ri.engine_text, ri.source_url, qry.query, ri.file_path, src.id, src.file_path, src.url
+            SELECT ri.id, ri.position, ri.engine_text, ri.source_url, qry.query, ri.file_path, src.id, CASE WHEN src.capture_status = 'expired' THEN '-expired-' ELSE src.file_path END, src.url
             FROM result_image ri
             LEFT JOIN query qry ON ri.query = qry.id
             LEFT JOIN source src ON src.id = ri.source
@@ -149,9 +149,18 @@ def archive_entries(study_id):
             files[folder] = own_file
         else:
             folder = source_folder(src_id, src_file, src_url)
-        rows.append(['Image Result', i_id, query, engine, '', pos, url, folder, 'ok' if folder else 'not scraped'])
+        rows.append(['Image Result', i_id, query, engine, '', pos, url, folder, _status(folder, own_file or src_file)])
 
     return rows, files
+
+
+_EXPIRED = '-expired-'   # a page removed after the retention period (app/utils/page_retention.py)
+
+
+def _status(folder, file_path):
+    if folder:
+        return 'ok'
+    return 'removed after the retention period' if file_path == _EXPIRED else 'not scraped'
 
 
 def count_archive_files(study_id):
@@ -159,7 +168,8 @@ def count_archive_files(study_id):
     p = {'sid': study_id}
     return db.session.execute(text("""
         SELECT (SELECT count(*) FROM serp WHERE study = :sid AND file_path IS NOT NULL)
-             + (SELECT count(DISTINCT src.id) FROM source src WHERE src.file_path IS NOT NULL AND src.id IN (
+             + (SELECT count(DISTINCT src.id) FROM source src WHERE src.file_path IS NOT NULL
+                    AND COALESCE(src.capture_status, '') <> 'expired' AND src.id IN (
                     SELECT rs.source FROM result_source rs JOIN result r ON r.id = rs.result WHERE r.study = :sid
                     UNION SELECT source FROM result_ai_source WHERE study = :sid
                     UNION SELECT source FROM result_image WHERE study = :sid))

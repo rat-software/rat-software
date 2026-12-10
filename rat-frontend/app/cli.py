@@ -5,6 +5,7 @@ Command line helpers for the RAT database schema.
     flask --app app schema-check --fix    # create missing tables and add missing columns
     flask --app app check-setup           # check the installation after an update (UPGRADE.md)
     flask --app app drop-old-tables       # show the tables and columns of old RAT versions (--yes removes them)
+    flask --app app page-retention        # when the saved pages of each study are removed (STORAGE_RETENTION_MONTHS)
 
 Use this once on databases that were created or updated before the
 migrations were versioned (see README, "Database migrations"). Afterwards
@@ -470,6 +471,23 @@ def _check_results(mail_to=None, timeout=10):
     except Exception as e:  # noqa: BLE001
         add('warn', 'extension', f'rat-extension.zip is not readable: {e}')
     return out
+
+
+@app.cli.command("page-retention")
+@click.option("--run", "run_now", is_flag=True, help="Run one pass now (notices, reminders, removals), as the export worker does every hour.")
+def page_retention(run_now):
+    """Show when the saved result pages of each study are removed (STORAGE_RETENTION_MONTHS)."""
+    from .utils.page_retention import due, retention_months, run_retention
+    months = retention_months()
+    if not months:
+        click.echo("STORAGE_RETENTION_MONTHS is 0: saved pages are kept forever.")
+        return
+    click.echo(f"Saved pages are removed {months} months after the last activity of a study.\n")
+    click.echo(f"{'study':>6}  {'pages':>7}  {'last activity':<13}  {'removal on':<11}  next step")
+    for study, last, pages, when, step in due():
+        click.echo(f"{study.id:>6}  {pages:>7}  {last:%Y-%m-%d}     {when:%Y-%m-%d}   {step}")
+    if run_now:
+        click.echo(f"\n{run_retention()}")
 
 
 @app.cli.command("check-setup")

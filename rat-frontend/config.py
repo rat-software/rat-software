@@ -40,6 +40,10 @@ class Config(object):
     # --- Background report exports (export_worker.py) ---
     EXPORT_FOLDER = os.environ.get('EXPORT_FOLDER') or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'exports')
     EXPORT_RETENTION_DAYS = int(_env('EXPORT_RETENTION_DAYS', 7))
+    # Saved result pages are removed this many months after the last saved page or answer of a study, after a
+    # notice by e-mail 30 and 7 days before; researchers can extend once (app/utils/page_retention.py).
+    # 0 = keep them forever (the default).
+    STORAGE_RETENTION_MONTHS = int(_env('STORAGE_RETENTION_MONTHS', 0))
     # Assessment: an assigned query / item that is still open after this many hours no longer counts
     # when items are balanced between participants (drop-outs do not block it); see app/utils/assignment.py
     ASSESSMENT_HOLD_HOURS = float(_env('ASSESSMENT_HOLD_HOURS', 3))

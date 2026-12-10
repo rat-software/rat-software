@@ -323,6 +323,16 @@ sudo systemctl enable --now rat-export-worker.service
   task how many answers were cut off (and had to be asked again), so the limit can be raised. New tasks and the
   templates start with 500 tokens instead of 250; existing tasks keep their value. Migration
   `0027_llm_cut_off` adds the column `classifier_indicator.cut_off_at`.
+- **Retention of saved pages (optional, off by default):** with `STORAGE_RETENTION_MONTHS=6` in the frontend
+  `.env`, the saved result pages of a study are removed 6 months after its last saved page or answer. The
+  researchers get an e-mail 30 and 7 days before, the study page shows the date, and they can extend once (super
+  admins always). Results, answers, classifications and SERP screenshots stay; participants are no longer shown
+  results whose page was removed. Pages no study uses any more are removed once they are older than the period.
+  The export worker does this every hour; `flask --app app page-retention` shows what is due. Migration
+  `0029_page_retention` adds five columns to `study`. When you switch it on, studies older than the period get
+  their notice at once and lose their pages 30 days later at the earliest.
+- **Tables of old RAT versions:** `flask --app app drop-old-tables` shows tables and columns of old versions that
+  no code uses any more; after a backup, `--yes` removes them.
 
 ## Step 8: check the installation
 

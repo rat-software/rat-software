@@ -323,6 +323,26 @@
                   {% endif %}
                 </div>
                 {% endif %}
+                {% if page_retention %}
+                {% set pr = page_retention %}
+                <div class="small mt-2 {{ 'text-danger fw-bold' if pr.soon else 'text-muted' }}" id="page-retention-note">
+                  <i class="fa-regular fa-hourglass-half me-1"></i>
+                  {% if pr.deadline %}
+                  The {{ pr.pages }} saved result page(s) are kept until <strong>{{ pr.deadline.strftime('%Y-%m-%d') }}</strong>
+                  ({{ pr.months }} months after the last saved page or answer). To keep them longer, export the study
+                  with its saved pages before that day. Results, answers and classifications stay in RAT.
+                  {% if pr.can_extend %}
+                  <form method="post" action="{{ url_for('extend_page_retention', id=study.id) }}" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-link btn-sm p-0 align-baseline">Keep them {{ pr.months }} months longer</button>
+                  </form>
+                  {% endif %}
+                  {% else %}
+                  The saved result pages were removed on {{ pr.deleted_at.strftime('%Y-%m-%d') }} after the retention
+                  period of {{ pr.months }} months. Results, answers and classifications are kept.
+                  {% endif %}
+                </div>
+                {% endif %}
                 {# pages reserved by a running scraper (filled by the progress polling, updateInWork) #}
                 <div id="in-work-note" class="small text-muted mt-2 d-none">
                   <i class="fa-solid fa-gears me-1"></i><span id="in-work-text"></span>
