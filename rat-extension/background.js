@@ -1430,6 +1430,7 @@ async function processNextTask(sessionId) {
                 outcome = (await handleCaptchaEvent(sessionId, tabId, { idx })) === "rotated" ? "fast" : "stop";
                 return outcome;
             }
+            if (response && response.error) throw new Error("Scrape failed in content script: " + String(response.error).split("\n")[0]);
             if (!response || !response.data) throw new Error("Scrape failed (Content Script did not return data).");
 
             const data = response.data;
@@ -1603,11 +1604,31 @@ async function recordPageMetrics(sessionId, task, pageNum, total, hasAi, adsCoun
 }
 
 // --- 11. BROWSER INTERACTION ---
-function sendToTab(tabId, msg, ms = 60000) {
-    return Promise.race([
-        chrome.tabs.sendMessage(tabId, msg).catch(() => null),
-        new Promise(r => setTimeout(() => r(null), ms))
+// Errors that mean the page no longer has our content script (it was replaced after injection).
+const NO_RECEIVER_RE = /Receiving end does not exist|message port closed|back\/forward cache/i;
+// Messages that change the page are never sent twice: "message port closed" can also mean that the page went
+// on to the next one (NAVIGATE_NEXT) or closed a view; repeating it would skip a results page.
+const NO_RETRY_ACTIONS = new Set(["NAVIGATE_NEXT", "CLOSE_VIEW"]);
+
+async function sendToTab(tabId, msg, ms = 60000) {
+    const once = () => Promise.race([
+        chrome.tabs.sendMessage(tabId, msg).then(r => ({ r }), e => ({ e })),
+        new Promise(res => setTimeout(() => res({ timeout: true }), ms))
     ]);
+    let out = await once();
+    // Some engines reload the results page on their own after it has loaded
+    // (e.g. Bing appends "&rdr=1&rdrig=..." via a client-side reload), which wipes the
+    // injected content script. Wait for the new page, re-inject and retry once.
+    if (out.e && !NO_RETRY_ACTIONS.has(msg && msg.action) && NO_RECEIVER_RE.test(String((out.e && out.e.message) || out.e))) {
+        try {
+            await waitForTabSmart(tabId, 30000);
+            await chrome.scripting.executeScript({ target: { tabId }, files: ["content.js"] });
+            out = await once();
+        } catch (e) {
+            return null;
+        }
+    }
+    return out.r === undefined ? null : out.r;
 }
 
 function waitForTabSmart(tabId, timeoutMs = 60000) {

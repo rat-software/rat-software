@@ -94,8 +94,13 @@ if (!window.ratListenerAdded) {
         if (msg.action === "SCRAPE_SERP") {
             if (isCaptchaPage(config)) sendResponse({ success: false, isCaptcha: true, data: null });
             else {
-                const data = scrapeGenericData(config, msg.payload.startRank);
-                sendResponse({ success: true, isCaptcha: false, data: data, html_content: document.documentElement.outerHTML });
+                try {
+                    const data = scrapeGenericData(config, msg.payload.startRank);
+                    sendResponse({ success: true, isCaptcha: false, data: data, html_content: document.documentElement.outerHTML });
+                } catch (e) {
+                    // Report the real error instead of letting the message channel close silently.
+                    sendResponse({ success: false, isCaptcha: false, data: null, error: String((e && e.stack) || e) });
+                }
             }
             return true;
         }
