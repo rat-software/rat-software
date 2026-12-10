@@ -304,11 +304,13 @@
         ]
     },
     {
-        "key": "freiepresse",
-        "name": "Freie Presse Erfahrungen",
-        "pattern": "(?i)^https?://(?:www\\.)?freiepresse\\.de/erfahrungen/go/[^/?#]+",
+        "key": "gl_operations",
+        "name": "GL Operations (newspaper comparison portals)",
+        "pattern": "(?i)^https?://[^/?#]+/(?:erfahrungen|vergleich)/go/[^/?#]+",
         "examples": [
-            "https://www.freiepresse.de/erfahrungen/go/easybank/creditcard"
+            "https://www.freiepresse.de/erfahrungen/go/easybank/creditcard",
+            "https://www.blick.de/erfahrungen/go/comdirect/stocks",
+            "https://www.blick.de/vergleich/go/hostinger/"
         ]
     },
     {

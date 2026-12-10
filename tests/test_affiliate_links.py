@@ -33,12 +33,14 @@ import LinkExtractor  # noqa: E402
 from bs4 import BeautifulSoup  # noqa: E402
 
 from LinkExtractor import (  # noqa: E402
+    GL_OPERATIONS,
     SPONSORED_UNKNOWN,
     check_rel,
     extract_affiliate_links,
     get_rel_values,
     get_masked_link_table,
     get_masked_links,
+    is_masked_redirect_link,
     is_redirect_path_link,
     is_same_site,
     get_affiliate_network,
@@ -193,8 +195,10 @@ class TestGetAffiliateNetwork(unittest.TestCase):
             ('https://www.finanztip.de/ext/norwegian-kreditkarte-ratgeber-web/', 'finanztip'),
             ('https://tools.finanztip.de/track/?linkcode=norwegian-kreditkarte-ratgeber-web&type=redir', 'finanztip'),
             ('https://tools.finanztip.de/track/?pos=box&linkcode=awa7-kreditkarte-ratgeber-web', 'finanztip'),
-            ('https://www.freiepresse.de/erfahrungen/go/easybank/creditcard', 'freiepresse'),
-            ('https://freiepresse.de/erfahrungen/go/n26-studentenkonto/checkingaccount', 'freiepresse'),
+            ('https://www.freiepresse.de/erfahrungen/go/easybank/creditcard', 'gl_operations'),
+            ('https://freiepresse.de/erfahrungen/go/n26-studentenkonto/checkingaccount', 'gl_operations'),
+            ('https://www.blick.de/erfahrungen/go/comdirect/stocks', 'gl_operations'),
+            ('https://www.blick.de/vergleich/go/hostinger/', 'gl_operations'),
             ('https://alnk.to/dAq9zai', 'avantlink'),
             ('https://classic.avantlink.com/click.php?shortened_url_id=dAq9zai', 'avantlink'),
             ('https://www.avantlink.com/click.php?tt=cl&mi=123', 'avantlink'),
@@ -313,7 +317,7 @@ class TestExtractAffiliateLinks(unittest.TestCase):
         mock_resolve.assert_not_called()
 
     def test_unknown_link_with_rel_is_resolved_and_detected(self):
-        for rel in ('nofollow', 'noopener', 'sponsored'):
+        for rel in ('nofollow', 'sponsored', 'nofollow noopener'):
             with self.subTest(rel=rel):
                 html = _page(f'<a rel="{rel}" href="https://short.example/abc">Shop</a>')
                 links, mock_resolve = _extract(
@@ -323,6 +327,22 @@ class TestExtractAffiliateLinks(unittest.TestCase):
                 self.assertEqual(links[0]['network'], 'amazon')
                 # The resolved target is stored, not the short link
                 self.assertEqual(links[0]['link'], 'https://www.amazon.de/dp/B0ABC?tag=mysite-21')
+
+    def test_noopener_link_is_not_resolved(self):
+        # noopener is a security attribute, e.g. on all internal review links of
+        # thegamehaus.com/igaming; following those links found nothing
+        for rel in ('noopener', 'noopener noreferrer'):
+            with self.subTest(rel=rel):
+                html = _page(f'<a rel="{rel}" target="_blank" href="https://short.example/abc">Shop</a>')
+                links, mock_resolve = _extract(
+                    html, resolved={'https://short.example/abc': 'https://www.amazon.de/dp/B0ABC?tag=mysite-21'})
+                mock_resolve.assert_not_called()
+                self.assertEqual(links, [])
+
+    def test_noopener_link_of_known_network_is_detected(self):
+        html = _page('<a rel="noopener" href="https://www.amazon.de/dp/B0ABC?tag=mysite-21">Amazon</a>')
+        links, _ = _extract(html)
+        self.assertEqual([link['network'] for link in links], ['amazon'])
 
     def test_comma_separated_rel_is_resolved_and_detected(self):
         # e.g. stabmixer-test.de: <a rel="nofollow, noindex" href=".../service/...">
@@ -391,7 +411,7 @@ class TestExtractAffiliateLinks(unittest.TestCase):
         self.assertEqual(links, [])
 
     def test_resolved_link_of_unknown_network_is_not_detected(self):
-        html = _page('<a rel="noopener" href="https://short.example/abc">Shop</a>')
+        html = _page('<a rel="nofollow" href="https://short.example/abc">Shop</a>')
         links, _ = _extract(html, resolved={'https://short.example/abc': 'https://www.example-shop.com/p/1'})
         self.assertEqual(links, [])
 
@@ -434,11 +454,14 @@ class TestExtractAffiliateLinks(unittest.TestCase):
                                             'https://short.example/b': target})
         self.assertEqual([link['link'] for link in links], [target])
 
-    def test_other_freiepresse_pages_are_not_detected(self):
+    def test_other_gl_operations_pages_are_not_detected(self):
         for link in ('https://www.freiepresse.de/erfahrungen/finanzen/kreditkarten/studenten-jugendliche/',
                      'https://www.freiepresse.de/erfahrungen/go/',
+                     'https://www.blick.de/vergleich/go/',
                      'https://www.freiepresse.de/go/easybank/creditcard',
-                     'https://abo.freiepresse.de/erfahrungen/go/easybank'):
+                     'https://www.blick.de/vergleich/ionos-alternative/',
+                     'https://www.example.com/blog/erfahrungen/go/easybank',
+                     'https://www.example.com/?next=/erfahrungen/go/easybank'):
             with self.subTest(link=link):
                 self.assertIsNone(get_affiliate_network(link))
 
@@ -560,7 +583,8 @@ class TestRelValues(unittest.TestCase):
         self.assertEqual(get_rel_values(_a('rel="NoFollow Sponsored"')), {'nofollow', 'sponsored'})
 
     def test_check_rel(self):
-        for rel, expected in [('nofollow', True), ('noopener', True), ('sponsored', True),
+        for rel, expected in [('nofollow', True), ('noopener', False), ('sponsored', True),
+                              ('noopener noreferrer', False), ('nofollow noopener', True),
                               ('nofollow, noindex', True), ('noreferrer', False),
                               ('noindex, follow', False), ('index, follow', False)]:
             with self.subTest(rel=rel):
@@ -662,8 +686,8 @@ class TestExtractMaskedLinks(unittest.TestCase):
         mock_resolve.assert_not_called()
         # The easybank target is used by two buttons and is counted once
         self.assertEqual([(x['link'], x['network']) for x in links], [
-            ('https://www.freiepresse.de/erfahrungen/go/easybank/creditcard', 'freiepresse'),
-            ('https://www.freiepresse.de/erfahrungen/go/tf-bank/creditcard', 'freiepresse'),
+            ('https://www.freiepresse.de/erfahrungen/go/easybank/creditcard', 'gl_operations'),
+            ('https://www.freiepresse.de/erfahrungen/go/tf-bank/creditcard', 'gl_operations'),
         ])
         self.assertTrue(links[0]['tag'].startswith('<span'))
         self.assertIn('div', links[0]['location'])
@@ -693,6 +717,61 @@ class TestExtractMaskedLinks(unittest.TestCase):
         links, mock_resolve = _extract(_FP_HTML, page_url=None)
         self.assertEqual(links, [])
         mock_resolve.assert_not_called()
+
+
+    def test_gl_operations_key_is_in_config(self):
+        self.assertIn(GL_OPERATIONS, {n['key'] for n in LinkExtractor.AFFILIATE_NETWORKS})
+
+    def test_masked_go_links_in_any_section_are_detected_without_resolution(self):
+        # thegamehaus.com/igaming uses the same link masking, with the section "/igaming/"
+        html = _page('<div class="toplist">'
+                     '<span class="button pointer" data-id="1">Play now</span>'
+                     '<span class="button pointer" data-id="2">Bet now</span>'
+                     '<span class="pointer" data-id="3">Read review</span>'
+                     '</div>'
+                     + _lm_script({'1': {'href': '/igaming/go/bc-game/casino/3394'},
+                                   '2': {'href': '/igaming/go/bet365/sport'},
+                                   '3': {'href': '/igaming/reviews/bet365/'}}))
+        page_url = 'https://thegamehaus.com/igaming/'
+        links, mock_resolve = _extract(html, page_url=page_url)
+        self.assertEqual([(x['link'], x['network']) for x in links], [
+            ('https://thegamehaus.com/igaming/go/bc-game/casino/3394', GL_OPERATIONS),
+            ('https://thegamehaus.com/igaming/go/bet365/sport', GL_OPERATIONS),
+        ])
+        # Only the masked link to the review page is followed
+        mock_resolve.assert_called_once_with('https://thegamehaus.com/igaming/reviews/bet365/')
+
+    def test_unmasked_go_link_in_other_section_is_not_detected(self):
+        # Without link masking, "/igaming/go/..." is not recognised by its path alone
+        html = _page('<a href="/igaming/go/bet365/sport">bet365</a>')
+        links, mock_resolve = _extract(html, page_url='https://thegamehaus.com/igaming/')
+        self.assertEqual(links, [])
+        mock_resolve.assert_not_called()
+
+
+class TestIsMaskedRedirectLink(unittest.TestCase):
+
+    _PAGE = 'https://thegamehaus.com/igaming/'
+
+    def test_go_links_to_own_site(self):
+        for link in ('https://thegamehaus.com/igaming/go/bet365/sport',
+                     'https://www.thegamehaus.com/igaming/go/bet365',
+                     'https://thegamehaus.com/go/bet365',
+                     'https://thegamehaus.com/igaming/GO/bet365/'):
+            with self.subTest(link=link):
+                self.assertTrue(is_masked_redirect_link(link, self._PAGE))
+
+    def test_other_links(self):
+        for link in ('https://thegamehaus.com/igaming/go/',
+                     'https://thegamehaus.com/igaming/reviews/bet365/',
+                     'https://thegamehaus.com/igaming/goal/bet365',
+                     'https://thegamehaus.com/igaming/?next=/go/bet365',
+                     'https://other-site.com/igaming/go/bet365/sport'):
+            with self.subTest(link=link):
+                self.assertFalse(is_masked_redirect_link(link, self._PAGE))
+
+    def test_without_page_url(self):
+        self.assertFalse(is_masked_redirect_link('https://thegamehaus.com/go/bet365', None))
 
 
 class TestIsSameSite(unittest.TestCase):

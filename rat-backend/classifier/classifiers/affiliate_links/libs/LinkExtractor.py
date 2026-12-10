@@ -20,6 +20,10 @@ def resolve_url(link):
 # Network key for links marked rel="sponsored" that match no known affiliate network
 SPONSORED_UNKNOWN = "sponsored_unknown"
 
+# Network key for masked redirect links of GL Operations comparison portals (see get_masked_links);
+# must match the key in config/affiliate_networks.json
+GL_OPERATIONS = "gl_operations"
+
 # Site-wide page areas; rel="sponsored" links of unknown networks in these areas are
 # partner placements of the site (e.g. in the navigation), not affiliate links of the content
 SITE_WIDE_TAGS = {'header', 'nav', 'footer'}
@@ -70,10 +74,14 @@ def extract_affiliate_links(html_content, page_url=None):
             continue
 
         # Every link is matched against the known network patterns (cheap). Only links with a
-        # rel attribute containing "sponsored", "nofollow" or "noopener", the site's own
-        # redirect links (e.g. "/out/product") and masked links to the site itself are followed
-        # to their target, because the (expensive) URL resolution is not worth it for plain links
+        # rel attribute containing "sponsored" or "nofollow", the site's own redirect links
+        # (e.g. "/out/product") and masked links to the site itself are followed to their
+        # target, because the (expensive) URL resolution is not worth it for plain links
         network = get_affiliate_network(link)
+        # Masked "/go/" links to the site itself are the affiliate redirects of the link masking,
+        # whatever section they are in (e.g. "/erfahrungen/go/...", "/igaming/go/...")
+        if network is None and masked and is_masked_redirect_link(link, page_url or base_url):
+            network = GL_OPERATIONS
         if network is None and (check_rel(tag)
                                 or is_redirect_path_link(link, page_url or base_url)
                                 or (masked and is_same_site(link, page_url or base_url))):
@@ -97,7 +105,8 @@ def extract_affiliate_links(html_content, page_url=None):
     # Gib die gefundenen Affiliate-Links zurück
     return affiliate_links_with_tags
 
-# Link masking: some sites (e.g. the "Erfahrungen" sections of German newspaper sites) render
+# Link masking: the comparison portals of GL Operations Ltd (e.g. the "Erfahrungen" sections of
+# German newspaper sites like freiepresse.de and blick.de, or thegamehaus.com/igaming) render
 # affiliate buttons as <span data-id="7"> without a link. A script in the page fills a lookup
 # table from base64-encoded JSON:
 #   document.lm = Object.assign({}, document.lm, JSON.parse(window.atob("eyI3Ijp7ImhyZWYiOi...")));
@@ -149,6 +158,24 @@ def get_masked_links(soup):
     return [(span, table[span['data-id']]) for span in soup.find_all('span', attrs={'data-id': True})
             if span['data-id'] in table]
 
+def is_masked_redirect_link(link, page_url):
+    """
+    Check whether the target of a masked link is a redirect link of the link masking, i.e. it
+    points to the same host as the page and has a "go" path segment followed by the provider
+    (e.g. "/erfahrungen/go/easybank/creditcard" or "/igaming/go/bet365/sport").
+
+    Args:
+        link (str): The absolute URL of the masked link.
+        page_url (str): The URL of the page.
+
+    Returns:
+        bool: True if the masked link is an affiliate redirect.
+    """
+    if not is_same_site(link, page_url):
+        return False
+    segments = [s.lower() for s in urlparse(link).path.split('/') if s]
+    return 'go' in segments[:-1]
+
 def getTextLength(html_content):
     soup = BeautifulSoup(html_content, 'html.parser')
     
@@ -179,7 +206,9 @@ def get_rel_values(tag):
     return {value.lower() for part in rel for value in part.replace(',', ' ').split()}
 
 def check_rel(tag):
-    return bool(get_rel_values(tag) & {"sponsored", "nofollow", "noopener"})
+    # "noopener" is not a signal: it is a security attribute that many sites put on all
+    # links opening in a new tab, including their own pages
+    return bool(get_rel_values(tag) & {"sponsored", "nofollow"})
 
 # Paths sites use for their own (cloaked) affiliate redirects, e.g. "/out/product" or
 # "/recommends/product", loaded from config/redirect_paths.json.
