@@ -5,7 +5,7 @@ The same setup runs on a live server, a staging server and your own computer.
 
 | Machine | Runs | Set up with |
 |---|---|---|
-| **web server** (your domain, e.g. rat-software.org) | PostgreSQL, frontend, export worker, storage service, Caddy (HTTPS) | `docker/rat setup web` |
+| **web server** (your domain, e.g. tool.rat-software.org) | PostgreSQL, frontend, export worker, storage service, Caddy (HTTPS) | `docker/rat setup web` |
 | **backend server(s)** | scraper, classifiers, query sampler (Chrome) | `docker/rat setup backend` |
 | **staging server / your computer** | everything on one machine | `docker/rat setup all` |
 
@@ -70,10 +70,10 @@ docker/rat check
 
 In `docker/web.env`:
 
-- `RAT_SITE_ADDRESS=rat-software.org` (your domain): Caddy gets a free HTTPS certificate by itself as soon as
+- `RAT_SITE_ADDRESS=tool.rat-software.org` (your domain): Caddy gets a free HTTPS certificate by itself as soon as
   the domain's DNS entry points to this server. Without a domain (only an IP address): `RAT_SITE_ADDRESS=:80`
   (plain http; reCAPTCHA does not work then, see DEPLOYMENT.md, staging).
-- `RAT_BASE_URL=https://rat-software.org` (links in e-mails; the browser also loads the saved screenshots
+- `RAT_BASE_URL=https://tool.rat-software.org` (links in e-mails; the browser also loads the saved screenshots
   from `<RAT_BASE_URL>/storage`).
 - e-mail: **`SECURITY_EMAIL_SENDER`** (without it, e-mails go out from a placeholder address and
   `docker/rat check` warns), mail server access, reCAPTCHA keys for your domain.
@@ -98,7 +98,7 @@ In `docker/backend.env`:
 
 - `RAT_JOB_SERVER`: a name per backend server (`backend-1`, `backend-2`); it appears in the logs.
 - `RAT_DB_HOST`: the web server's domain or IP address; `RAT_DB_PASSWORD`: `DB_PASSWORD` of the web server.
-- `RAT_STORAGE_URL=https://rat-software.org/storage`; `RAT_STORAGE_API_KEY`: `API_UPLOAD_KEY` of the web
+- `RAT_STORAGE_URL=https://tool.rat-software.org/storage`; `RAT_STORAGE_API_KEY`: `API_UPLOAD_KEY` of the web
   server.
 - The database connection is always encrypted (`PGSSLMODE=require`).
 - Query sampler (Google Ads keyword ideas), if you use it: put its settings into `docker/query_sampler.env`
@@ -141,6 +141,17 @@ study 6 months after its last saved page or answer, after an e-mail to the resea
 (see UPGRADE.md). With `STORAGE_STRIP_SCREENSHOTS_DAYS=30`, the screenshots of pages only classifiers use are
 removed 30 days after saving (the HTML stays): in 2026 such pages were 99 % of the saved pages of the RAT
 server. `docker/rat flask page-retention` shows what is due when.
+
+**Usage figures in Google Sheets (only the live server).** `flask sync-analytics` writes yesterday's usage figures
+into the Google Sheet "RAT Analytics Dashboard" with a Google service account. Put its key file on the live server
+as `docker/private/google-service-account.json` (`chmod 600`; the folder is not in Git and not in the images),
+then once a day by cron (`crontab -e` as the user rat):
+
+```cron
+15 0 * * * cd ~/rat-software && docker/rat flask sync-analytics >> ~/rat-analytics.log 2>&1
+```
+
+Without the file nothing is sent: a staging server or a copy for tests never writes into the sheet.
 
 **Something does not work:** `docker/rat status` (a container that restarts all the time shows it there),
 then `docker/rat logs <service>`. The log page of RAT (`/admin/logs`) shows the messages of all servers.

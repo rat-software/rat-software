@@ -54,6 +54,9 @@ fill_secret() {                         # fill an empty KEY= in the settings fil
   fi
 }
 
+# "-T" when there is no terminal (cron): "docker compose exec" would stop with "the input device is not a TTY"
+no_tty() { [ -t 0 ] && [ -t 1 ] || echo "-T"; }
+
 value_of() { grep -E "^$2=" "$1" | tail -n 1 | cut -d= -f2-; }
 
 cmd_setup() {
@@ -81,6 +84,7 @@ cmd_setup() {
     fi
   fi
   [ -f "$DIR/query_sampler.env" ] || : > "$DIR/query_sampler.env"
+  mkdir -p "$DIR/private" && chmod 700 "$DIR/private"     # key files of the live server (not in Git)
   echo "$what" > "$ROLE_FILE"
   say ""
   say "Role of this machine: $what. Now check the settings and fill in what is empty:"
@@ -248,7 +252,7 @@ case "${1:-help}" in
   restore-storage) shift; cmd_restore_storage "$@" ;;
   add-user) web exec frontend python add_rat_user.py ;;
   check) web exec frontend flask --app app check-setup ;;
-  flask) shift; web exec frontend flask --app app "$@" ;;
-  psql) shift; web exec db psql -U rat -d rat "$@" ;;
+  flask) shift; web exec $(no_tty) frontend flask --app app "$@" ;;
+  psql) shift; web exec $(no_tty) db psql -U rat -d rat "$@" ;;
   *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

@@ -47,6 +47,10 @@ class Config(object):
     # The screenshot of a page only classifiers use (no study shows it to participants) is removed this many days
     # after it was saved; the HTML stays. Empty = never (the default); see app/utils/page_retention.py.
     STORAGE_STRIP_SCREENSHOTS_DAYS = _env('STORAGE_STRIP_SCREENSHOTS_DAYS', '')
+    # Key file of the Google service account that writes the daily usage figures into the Google Sheet
+    # "RAT Analytics Dashboard" (flask sync-analytics, views/dashboard.py). Without the file nothing is sent.
+    # Docker: put it into docker/private/ on the live server only (docker/README.md).
+    GOOGLE_SERVICE_ACCOUNT_FILE = _env('GOOGLE_SERVICE_ACCOUNT_FILE', 'google-service-account.json')
     # Assessment: an assigned query / item that is still open after this many hours no longer counts
     # when items are balanced between participants (drop-outs do not block it); see app/utils/assignment.py
     ASSESSMENT_HOLD_HOURS = float(_env('ASSESSMENT_HOLD_HOURS', 3))

@@ -488,7 +488,7 @@ def roadmap():
 def perform_google_sheets_sync():
     """Core logic to push yesterday's data to Google Sheets without duplicates."""
     scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
-    creds = ServiceAccountCredentials.from_json_keyfile_name('google-service-account.json', scope)
+    creds = ServiceAccountCredentials.from_json_keyfile_name(current_app.config['GOOGLE_SERVICE_ACCOUNT_FILE'], scope)
     client = gspread.authorize(creds)
     
     # open the Google Sheet
@@ -642,7 +642,7 @@ def sync_analytics_full_cli():
     try:
         print("Starting the full history sync. Connecting to Google Sheets...")
         scope = ["https://spreadsheets.google.com/feeds", "https://www.googleapis.com/auth/drive"]
-        creds = ServiceAccountCredentials.from_json_keyfile_name('google-service-account.json', scope)
+        creds = ServiceAccountCredentials.from_json_keyfile_name(current_app.config['GOOGLE_SERVICE_ACCOUNT_FILE'], scope)
         client = gspread.authorize(creds)
         
         spreadsheet = client.open("RAT Analytics Dashboard")

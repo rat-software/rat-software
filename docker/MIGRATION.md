@@ -11,8 +11,9 @@ Plan for two passes:
 2. **Switch** (announced maintenance window, about 1-2 hours): stop the old server, copy what changed since,
    point the domain to the new server.
 
-Commands marked **old** run on the old server, **new** on the new one. `rat-software.org` stands for your
-domain; adapt paths to your installation.
+Commands marked **old** run on the old server, **new** on the new one. `tool.rat-software.org` stands for the
+address of your RAT (it may be a subdomain; its DNS entry is wherever the domain's name servers are, which can be
+another provider than the server, e.g. the host of the domain's website); adapt paths to your installation.
 
 ## 0. A few days before
 
@@ -42,8 +43,9 @@ domain; adapt paths to your installation.
 | mail values, `SECURITY_EMAIL_SENDER`, `RESEND_API_KEY` | the same | e-mails |
 | `RECAPTCHA_PUBLIC_KEY`, `RECAPTCHA_PRIVATE_KEY` | the same | registration and login forms |
 
-`google-service-account.json` (if it exists) and the query sampler settings (`rat-backend/query_sampler/.env`
-or `google-ads.yaml` on a backend server) are needed later too.
+`google-service-account.json` (if it exists: the usage figures in Google Sheets, see README.md, "Usage figures in
+Google Sheets") and the query sampler settings (`rat-backend/query_sampler/.env` or `google-ads.yaml` on a backend
+server) are needed later too. Note the old server's cron jobs (`crontab -l`, `sudo crontab -l`).
 
 ## 2. Set up the new server
 
@@ -119,13 +121,13 @@ the switch. Problems found here cost nothing; repeat steps 3 and 4 as often as n
 3. **old:** a final dump (`pg_dump`, as in step 3). **new:** fetch it, and run the same `rsync` as in step 3:
    now it copies only the pages saved since the rehearsal. Then `sudo chown` as in step 3.
 4. **new:** `docker/rat restore-db ~/rat_db.dump`, then `docker/rat restart`.
-5. **DNS:** point the A record of `rat-software.org` to the new IP address.
-6. **new:** in `docker/web.env`: `RAT_SITE_ADDRESS=rat-software.org`, `RAT_BASE_URL=https://rat-software.org`,
+5. **DNS:** point the A record of `tool.rat-software.org` to the new IP address.
+6. **new:** in `docker/web.env`: `RAT_SITE_ADDRESS=tool.rat-software.org`, `RAT_BASE_URL=https://tool.rat-software.org`,
    `DB_BACKEND_HOSTS=<IP of backend 1> <IP of backend 2>`, `DB_PUBLISH=0.0.0.0:5432`; then `docker/rat restart`.
-   As soon as the DNS entry has arrived (`ping rat-software.org` shows the new IP), Caddy gets the HTTPS
+   As soon as the DNS entry has arrived (`ping tool.rat-software.org` shows the new IP), Caddy gets the HTTPS
    certificate by itself (a minute; `docker/rat logs caddy`).
-7. **Backend servers:** set them up with Docker (README.md, step 4: `RAT_DB_HOST=rat-software.org`,
-   `RAT_STORAGE_URL=https://rat-software.org/storage`) and start them. (Or, for now, keep their old
+7. **Backend servers:** set them up with Docker (README.md, step 4: `RAT_DB_HOST=tool.rat-software.org`,
+   `RAT_STORAGE_URL=https://tool.rat-software.org/storage`) and start them. (Or, for now, keep their old
    installation and only change `config/config_db.ini` to the new database address and password and set
    `PGSSLMODE=require` for the service.)
 8. **Check:** log in, `docker/rat check`, the log page (`/admin/logs`) shows lines of both backend servers,

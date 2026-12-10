@@ -23,8 +23,12 @@ x-frontend: &frontend
     RAT_MIGRATE: ${RAT_MIGRATE:-true}
     # name of this server in the central log (default: the container's random host name)
     RAT_SERVER_NAME: ${RAT_SERVER_NAME:-web}
+    # key file for the usage figures in Google Sheets (flask sync-analytics): only on the live server, in
+    # docker/private/; without it nothing is sent (a staging server never has it)
+    GOOGLE_SERVICE_ACCOUNT_FILE: /run/rat-private/google-service-account.json
   volumes:
     - storage:/data/storage:ro
+    - ./private:/run/rat-private:ro
     - exports:/data/exports
     - logs:/data/logs
   depends_on:

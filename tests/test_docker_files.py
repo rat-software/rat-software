@@ -85,6 +85,17 @@ class SecretsTest(unittest.TestCase):
         self.assertIn('!*.env.example', ignore)
         self.assertIn('backups/', ignore)
 
+    def test_the_google_key_file_only_on_the_server_never_in_git_or_an_image(self):
+        # usage figures in Google Sheets (flask sync-analytics): the key file lives in docker/private/ on the live
+        # server; a staging server without it sends nothing
+        frontend = yaml.safe_load(read('docker', 'compose.web.yml'))['services']['frontend']
+        self.assertIn('./private:/run/rat-private:ro', frontend['volumes'])
+        self.assertEqual(frontend['environment']['GOOGLE_SERVICE_ACCOUNT_FILE'],
+                         '/run/rat-private/google-service-account.json')
+        self.assertIn('private/', read('docker', '.gitignore').splitlines())
+        self.assertIn('docker/private/', read('.dockerignore').splitlines())
+        self.assertNotIn("'google-service-account.json'", read('rat-frontend', 'app', 'views', 'dashboard.py'))
+
     def test_the_examples_hold_no_secrets(self):
         for example in ('web.env.example', 'backend.env.example'):
             for line in read('docker', example).splitlines():
@@ -94,6 +105,13 @@ class SecretsTest(unittest.TestCase):
 
 
 class ScriptsTest(unittest.TestCase):
+
+    def test_flask_and_psql_run_from_cron_without_a_terminal(self):
+        # "docker compose exec" without -T stops with "the input device is not a TTY" when cron runs it
+        rat = read('docker', 'rat')
+        self.assertIn('no_tty() { [ -t 0 ] && [ -t 1 ] || echo "-T"; }', rat)
+        self.assertIn('flask) shift; web exec $(no_tty) frontend flask', rat)
+        self.assertIn('psql) shift; web exec $(no_tty) db psql', rat)
 
     def test_shell_syntax(self):
         for script in ('rat', 'frontend-entrypoint.sh', 'backend-entrypoint.sh', os.path.join('postgres', 'db-start.sh'),

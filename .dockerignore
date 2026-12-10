@@ -10,6 +10,7 @@ rat-backend/config/config_db.ini
 rat-backend/config/config_sources.ini
 rat-backend/query_sampler/google-ads.yaml
 **/google-service-account.json
+docker/private/
 docker/*.env
 
 # local data, logs, virtual environments, caches
