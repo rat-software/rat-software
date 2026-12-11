@@ -17,6 +17,10 @@ All data is kept in Docker volumes (database, saved pages, exports, logs, certif
 updates and restarts. The settings with passwords are in `docker/web.env` and `docker/backend.env`; they are
 not in Git.
 
+**Your own RAT.** RAT is open source (GPL-3.0). A university or research institute can run its own RAT with
+this guide, independent of the RAT project's servers: its own domain, database, accounts and data. What such
+an installation sets differently: [Running RAT for your institution](#running-rat-for-your-institution).
+
 Everything is done with one command, `docker/rat`:
 
 ```bash
@@ -60,9 +64,15 @@ nslookup test.rat-software.org          # Windows PowerShell: Resolve-DnsName te
 It must show the server's address. Caddy asks for the HTTPS certificate when it starts; if the name does not
 point to the server yet, it tries again by itself later (`docker/rat logs caddy`).
 
-**E-mail (Resend).** E-mails go out from `SECURITY_EMAIL_SENDER`, e.g. `RAT <noreply@rat-software.org>`. The
-domain after the `@` must be verified at Resend (DNS entries `send` and `resend._domainkey`); a new server name
-under the same domain needs nothing new. Put the Resend API key into `MAIL_PASSWORD`.
+**E-mail.** RAT sends e-mails for registration, password reset and finished exports, from
+`SECURITY_EMAIL_SENDER`, e.g. `RAT <noreply@rat-software.org>`. Any mail server works (settings in
+`docker/web.env`):
+
+- Resend (the default): the domain after the `@` must be verified at Resend (DNS entries `send` and
+  `resend._domainkey`); a new server name under the same domain needs nothing new. Put the Resend API key into
+  `MAIL_PASSWORD`.
+- Your institution's mail server: ask your IT for server, port, user and password, and for a sender address
+  you may use. Port 465: `MAIL_USE_SSL=True`; port 587: `MAIL_USE_SSL=False` and `MAIL_USE_TLS=True`.
 
 **reCAPTCHA.** The keys belong to a list of domains. Add the new server name in the reCAPTCHA admin console
 (https://www.google.com/recaptcha/admin, the key's settings, "Domains"), or create keys for it.
@@ -124,6 +134,9 @@ In `docker/web.env`:
   from `<RAT_BASE_URL>/storage`).
 - e-mail: **`SECURITY_EMAIL_SENDER`** (without it, e-mails go out from a placeholder address and
   `docker/rat check` warns), mail server access, reCAPTCHA keys for your domain.
+- **Who runs this RAT:** `RAT_PRIVACY_URL`, `RAT_IMPRINT_URL`, `RAT_CONTACT_URL` (links at the bottom of every
+  page) and `RAT_CONTACT_EMAIL` (gets the contact form and the users' feedback). Empty means the RAT project's
+  at rat-software.org: right only for the RAT project's own servers.
 - **Backend servers on other machines:** `DB_BACKEND_HOSTS` = their IP addresses (separated by spaces) and
   `DB_PUBLISH=0.0.0.0:5432`. Only these addresses get into the database, only with the password and only
   encrypted; everybody else is refused even though the port is open.
@@ -148,8 +161,8 @@ In `docker/backend.env`:
 - `RAT_STORAGE_URL=https://tool.rat-software.org/storage`; `RAT_STORAGE_API_KEY`: `API_UPLOAD_KEY` of the web
   server.
 - The database connection is always encrypted (`PGSSLMODE=require`).
-- Query sampler (Google Ads keyword ideas), if you use it: put its settings into `docker/query_sampler.env`
-  (see `rat-backend/query_sampler/.env.tpl`) and run `docker/rat restart`.
+- Query sampler (Google Ads keyword ideas), if you use it: `docker/query_sampler.env`, see
+  [Query sampler](#query-sampler-optional).
 
 ## 5. Everything on one machine (staging or test server)
 
@@ -192,6 +205,94 @@ The database port is only open on the server itself (`DB_PUBLISH=127.0.0.1:5432`
   authentication "Public Key" with your key file.
 - Without DBeaver: `docker/rat psql` on the server.
 
+## Running RAT for your institution
+
+Everything above works the same for every installation. What an institution other than the RAT project sets
+in `docker/web.env`, besides its domain, e-mail and reCAPTCHA keys:
+
+| Setting | What for |
+|---|---|
+| `RAT_PRIVACY_URL` | your privacy policy (link at the bottom of every page, also for participants) |
+| `RAT_IMPRINT_URL` | your legal notice (imprint) |
+| `RAT_CONTACT_URL` | your contact page |
+| `RAT_CONTACT_EMAIL` | gets the messages of the contact form and the users' feedback |
+
+`docker/rat check` warns as long as a server outside rat-software.org still uses the RAT project's values.
+
+**You are the operator.** With your own RAT, your institution is responsible for the data in it (under the
+GDPR: the controller): researcher accounts, participants' answers, the saved web pages, the logs. Ask your data
+protection officer. Your privacy policy should name, among others, the mail service you use, Google reCAPTCHA
+on the registration and login forms, and, if you use them, the query sampler (Google Ads) and the usage figures
+in a Google Sheet. Participants see the consent text of each study, which the researchers write.
+
+**What is not needed:** the browser extension works with every RAT (results are uploaded as a file), and
+nothing is sent to the RAT project: the usage figures go only to a Google Sheet of your own, and only if you
+set it up.
+
+**Optional:** the query sampler (needs a Google Ads account) and usage figures in a Google Sheet, see the two
+sections below.
+
+**Updates:** your servers stay on the branch `main` and get new versions with `docker/rat update` (step 7).
+Questions and problems: https://github.com/rat-software/rat-software/issues
+
+## Query sampler (optional)
+
+The query sampler suggests search queries: from a few seed words it gets keyword ideas with their monthly
+search volume from the Google Ads Keyword Planner. It needs access to the Google Ads API. Without it RAT works
+as usual; only the query sampler studies stay waiting. Getting access takes a few days (Google checks the
+application), the technical part about an hour:
+
+1. **Google Ads manager account** (https://ads.google.com/home/tools/manager-accounts/) and, under it, a normal
+   Google Ads account. No ads need to run.
+2. **Developer token:** in the manager account, Admin > API Center. A new token has "test access", which only
+   works with test accounts: apply for **Basic access** there (purpose: keyword research with the Keyword
+   Planner for research).
+3. **Google Cloud project** (https://console.cloud.google.com): enable the "Google Ads API". Set up the OAuth
+   consent screen and set it to **"In production"** (in "Testing", Google stops the token after 7 days). Then
+   Credentials > Create credentials > OAuth client ID > type **"Desktop app"**; download the JSON file.
+4. **Refresh token, on your own computer** (Python 3 with `pip install google-auth-oauthlib`; port 8080 must be
+   free):
+
+   ```bash
+   python rat-backend/query_sampler/generate_user_credentials.py --client_secrets_path=client_secret.json
+   ```
+
+   Open the address it shows, log in with the Google account that has access to the Google Ads account and
+   allow access; the script then shows the refresh token.
+5. **On the backend server:** fill in `docker/query_sampler.env` (created by `docker/rat setup`): the account
+   id (`GOOGLE_ADS_CUSTOMER_ID`; the manager account's id in `GOOGLE_ADS_LOGIN_CUSTOMER_ID`), developer token,
+   client id and secret from the JSON file, refresh token. Then `docker/rat restart`.
+6. **Try it:** create a query sampler study with one seed word. After a minute it has keyword ideas; if not,
+   `docker/rat logs backend` names the missing or wrong setting.
+
+The file holds secrets: it is not in Git (`chmod 600`); keep a copy in your password manager.
+
+## Usage figures in a Google Sheet (optional)
+
+`flask sync-analytics` writes the usage figures of the day before into a Google Sheet: registrations, logins,
+new studies, participants, extension downloads, uploads, exports (the super admins' own use in separate
+columns), the monthly unique users, a sheet with the definitions of the columns, and the e-mail addresses of the users who agreed to the newsletter (personal data: keep the sheet
+private). Set it up once:
+
+1. **Google Cloud project** (https://console.cloud.google.com): enable the "Google Sheets API" and the
+   "Google Drive API".
+2. IAM & Admin > Service accounts > **create a service account** (no roles needed); then its Keys > Add key >
+   JSON: this downloads the key file.
+3. **Create a Google Sheet** named `RAT Analytics Dashboard` (another name: `RAT_ANALYTICS_SHEET` in
+   `docker/web.env`) and **share it with the service account's e-mail address** (`...@...iam.gserviceaccount.com`)
+   as editor.
+4. **Key file on the web server:** `docker/private/google-service-account.json`, e.g. with WinSCP or
+   `scp key.json rat@<server>:rat-software/docker/private/google-service-account.json`, then
+   `chmod 600 docker/private/google-service-account.json`. The folder is not in Git and not in the images.
+5. **Once:** `docker/rat flask sync-analytics-full` (fills the sheet with the whole history and the column
+   layout). Then every night by cron (`crontab -e` as the user rat):
+
+   ```cron
+   15 0 * * * cd ~/rat-software && docker/rat flask sync-analytics >> ~/rat-analytics.log 2>&1
+   ```
+
+Without the key file nothing is sent: a staging server or a copy for tests never writes into the sheet.
+
 ## 7. Day to day
 
 **Updates by hand:** `docker/rat update` backs up the database (`docker/backups/`, the newest 10 are kept),
@@ -230,16 +331,8 @@ study 6 months after its last saved page or answer, after an e-mail to the resea
 removed 30 days after saving (the HTML stays): in 2026 such pages were 99 % of the saved pages of the RAT
 server. `docker/rat flask page-retention` shows what is due when.
 
-**Usage figures in Google Sheets (only the live server).** `flask sync-analytics` writes yesterday's usage figures
-into the Google Sheet "RAT Analytics Dashboard" with a Google service account. Put its key file on the live server
-as `docker/private/google-service-account.json` (`chmod 600`; the folder is not in Git and not in the images),
-then once a day by cron (`crontab -e` as the user rat):
-
-```cron
-15 0 * * * cd ~/rat-software && docker/rat flask sync-analytics >> ~/rat-analytics.log 2>&1
-```
-
-Without the file nothing is sent: a staging server or a copy for tests never writes into the sheet.
+**Usage figures in a Google Sheet (only the live server):** see
+[Usage figures in a Google Sheet](#usage-figures-in-a-google-sheet-optional).
 
 **Something does not work:** `docker/rat status` (a container that restarts all the time shows it there),
 then `docker/rat logs <service>`. The log page of RAT (`/admin/logs`) shows the messages of all servers.

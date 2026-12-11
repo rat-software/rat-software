@@ -15,7 +15,7 @@ services:
       PGSSLMODE: ${PGSSLMODE:-require}
     volumes:
       - logs:/app/rat-backend/logs
-      # optional: the query sampler's Google Ads settings (copy query_sampler.env.example to query_sampler.env)
+      # optional: the query sampler's Google Ads settings (docker/rat setup copies query_sampler.env.example)
       - ./query_sampler.env:/run/rat/query_sampler.env:ro
     # Chrome needs more shared memory than Docker's 64 MB, or tabs crash on large pages
     shm_size: 2gb

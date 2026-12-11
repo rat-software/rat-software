@@ -282,6 +282,26 @@ def reclassify_command(study_id, classifier_name, older_than, yes):
 PLACEHOLDER_STORAGE_KEYS = ('', 'your_api_key', 'your_api_key_here', 'test_api')
 
 
+OPERATOR_SETTINGS = ('RAT_PRIVACY_URL', 'RAT_IMPRINT_URL', 'RAT_CONTACT_URL', 'RAT_CONTACT_EMAIL')
+
+
+def _operator_check(base_url):
+    """(status, topic, message) for the operator settings: a server outside rat-software.org (and not a local
+    test) that still uses the RAT project's privacy policy, legal notice or contact address gets a warning."""
+    from urllib.parse import urlparse
+
+    host = (urlparse(base_url or '').hostname or '').lower()
+    ours = host == 'rat-software.org' or host.endswith('.rat-software.org')
+    local = host in ('', 'localhost', '127.0.0.1')
+    defaults = [k for k in OPERATOR_SETTINGS if 'rat-software.org' in str(app.config.get(k) or '')]
+    if not defaults or ours or local:
+        return 'ok', 'operator', f'contact: {app.config.get("RAT_CONTACT_EMAIL")}, privacy policy: ' \
+                                 f'{app.config.get("RAT_PRIVACY_URL")}'
+    return 'warn', 'operator', (f'{", ".join(defaults)} still point to the RAT project (rat-software.org), but this '
+                                f'server is {host}: set your own privacy policy, legal notice and contact address '
+                                f'in docker/web.env (users and participants of your RAT see them)')
+
+
 def _check_results(mail_to=None, timeout=10):
     """List of (status, topic, message); status is 'ok', 'warn' or 'fail'."""
     import json
@@ -372,6 +392,10 @@ def _check_results(mail_to=None, timeout=10):
         add('ok' if base.startswith('https://') else 'warn', 'mail link', f'RAT_BASE_URL = {base}')
     else:
         add('warn', 'mail link', 'RAT_BASE_URL and SERVER_NAME are empty: the export e-mail has no link')
+
+    # who runs this RAT: another institution's server must not send its users to the RAT project's privacy
+    # policy and legal notice, nor the contact form and feedback to the RAT project
+    add(*_operator_check(base))
 
     # central log in the database: which servers wrote into it in the last 24 hours
     try:

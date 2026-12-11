@@ -22,19 +22,33 @@ The Result Assessment Tool (RAT) is the Free Open-Source Research Toolbox for Co
 - #### Marketing Manager: [Oliver Koop](https://searchstudies.org/team/oliver-koop/) - https://github.com/oliverkoop-haw
 - #### Student Assistant for Software Engineering: [Sophia Bosnak](https://searchstudies.org/team/sophia-bosnak/) - https://github.com/kyuja
 
-Here is the polished, structurally optimized, and typo-free version of your installation manual. 
+## Running your own RAT
 
-I cleaned up the layout, fixed the broken markdown backticks and redundant headers, grouped the installation methods logically (Full vs. Component-by-Component), and put the command sequences into clean, copy-pasteable blocks.
+RAT is open source (GPL-3.0): any university or research institute can run its own RAT, independent of the
+RAT project's servers, with its own domain, accounts and data.
 
-***
+**Recommended: Docker.** The server only needs Docker; one command (`docker/rat`) sets up, starts, updates and
+backs up RAT. The guide [docker/README.md](docker/README.md) goes step by step through the domain, e-mail,
+reCAPTCHA, the server and a first test study, and covers what your institution sets for itself (privacy
+policy, legal notice, contact address), the optional query sampler (Google Ads) and usage figures in a Google
+Sheet.
 
-# ⚙️ Unified RAT Installation & Deployment Manual
+| You want to | Read |
+|---|---|
+| install RAT on a new server (or try it on your computer) | [docker/README.md](docker/README.md) |
+| move an existing RAT to a new server | [docker/MIGRATION.md](docker/MIGRATION.md) |
+| run a staging server and deploy updates from GitHub | [DEPLOYMENT.md](DEPLOYMENT.md) |
+| update an older installation without Docker | [UPGRADE.md](UPGRADE.md) |
 
-The Result Assessment Tool (RAT) is a free, open-source research toolbox for collecting, analyzing, and evaluating search results from engines like Google and Bing. 
-
-This manual provides comprehensive instructions for deploying the RAT ecosystem. You can install all applications on a single server (monolithic deployment) or split them across multiple instances to distribute the workload (e.g., dedicated backend scraping servers and a separate frontend UI server).
+Questions and problems: [GitHub issues](https://github.com/rat-software/rat-software/issues).
 
 ---
+
+# Manual installation without Docker
+
+For development and for existing installations without Docker; for a new server, Docker (above) is simpler.
+You can install all applications on a single server or split them across several (e.g. dedicated backend
+scraping servers and a separate frontend server).
 
 ## 🏗️ Architecture Overview
 

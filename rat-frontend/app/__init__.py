@@ -110,6 +110,12 @@ security.init_app(
     forgot_password_form=ExtendedForgotPasswordForm
 )
 
+@app.context_processor
+def inject_operator_links():
+    """Privacy policy, legal notice and contact page of whoever runs this installation (config.py)."""
+    return {'operator': {key: app.config.get(f'RAT_{key.upper()}_URL') for key in ('privacy', 'imprint', 'contact')}}
+
+
 @app.errorhandler(403)
 def forbidden(e):
     return render_template('errors/403.html'), 403

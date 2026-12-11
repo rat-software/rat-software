@@ -86,13 +86,16 @@ cmd_setup() {
       sed -i "s|^RAT_DB_HOST=.*|RAT_DB_HOST=db|; s|^RAT_STORAGE_URL=.*|RAT_STORAGE_URL=http://storage:5001|" "$DIR/backend.env"
     fi
   fi
-  [ -f "$DIR/query_sampler.env" ] || : > "$DIR/query_sampler.env"
+  if [ ! -f "$DIR/query_sampler.env" ]; then     # optional: Google Ads settings of the query sampler
+    cp "$DIR/query_sampler.env.example" "$DIR/query_sampler.env" && chmod 600 "$DIR/query_sampler.env"
+  fi
   mkdir -p "$DIR/private" && chmod 700 "$DIR/private"     # key files of the live server (not in Git)
   echo "$what" > "$ROLE_FILE"
   say ""
   say "Role of this machine: $what. Now check the settings and fill in what is empty:"
   [ "$what" != backend ] && say "  nano docker/web.env       (RAT_SITE_ADDRESS, RAT_BASE_URL, e-mail, reCAPTCHA)"
   [ "$what" != web ] && say "  nano docker/backend.env   (RAT_JOB_SERVER; on another machine: database and storage address, password, key)"
+  [ "$what" != web ] && say "  nano docker/query_sampler.env   (optional: Google Ads access of the query sampler)"
   say "Then: docker/rat start"
 }
 

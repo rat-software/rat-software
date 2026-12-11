@@ -206,3 +206,42 @@ class ScriptsTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class OwnInstallationTest(unittest.TestCase):
+    """Another institution runs its own RAT with docker/README.md: every setting it needs is in the examples."""
+
+    @staticmethod
+    def keys(text):
+        return {line.split('=', 1)[0].lstrip('# ').strip() for line in text.splitlines()
+                if '=' in line and not line.lstrip('# ').startswith(('http', 'port'))}
+
+    def test_web_env_example_has_the_operator_settings(self):
+        example = self.keys(read('docker', 'web.env.example'))
+        for key in ('RAT_PRIVACY_URL', 'RAT_IMPRINT_URL', 'RAT_CONTACT_URL', 'RAT_CONTACT_EMAIL', 'MAIL_USE_TLS',
+                    'RAT_ANALYTICS_SHEET'):
+            self.assertIn(key, example)
+
+    def test_query_sampler_example_has_every_google_ads_setting(self):
+        tpl = {k for k in self.keys(read('rat-backend', 'query_sampler', '.env.tpl')) if k.startswith('GOOGLE_ADS_')}
+        example = read('docker', 'query_sampler.env.example')
+        self.assertEqual({k for k in self.keys(example) if k.startswith('GOOGLE_ADS_')}, tpl)
+        # empty values: an unconfigured query sampler stops with "missing: ..." instead of trying placeholders
+        for line in example.splitlines():
+            if line.startswith('GOOGLE_ADS_'):
+                self.assertTrue(line.endswith('='), line)
+
+    def test_setup_copies_the_query_sampler_example(self):
+        script = read('docker', 'rat')
+        self.assertIn('cp "$DIR/query_sampler.env.example" "$DIR/query_sampler.env"', script)
+        # the example is in Git (docker/.gitignore leaves out *.env, but not *.env.example)
+        tracked = subprocess.run(['git', 'check-ignore', '-q', 'docker/query_sampler.env.example'], cwd=ROOT)
+        self.assertEqual(tracked.returncode, 1)
+
+    def test_the_guide_covers_an_own_installation(self):
+        guide = read('docker', 'README.md')
+        for heading in ('## Running RAT for your institution', '## Query sampler (optional)',
+                        '## Usage figures in a Google Sheet (optional)'):
+            self.assertIn(heading, guide)
+        self.assertIn('docker/README.md', read('README.md'))
+        self.assertNotIn('Here is the polished', read('README.md'))

@@ -242,8 +242,8 @@
         {# participants: only what they may need, nothing that leads away from the study #}
         <div class="d-flex flex-wrap justify-content-center gap-3 text-white small">
           <span>Result Assessment Tool</span>
-          <a href="https://rat-software.org/privacy/" class="text-white" target="_blank" rel="noopener">{{ _t('Privacy') }}</a>
-          <a href="https://rat-software.org/imprint/" class="text-white" target="_blank" rel="noopener">{{ _t('Legal notice') }}</a>
+          <a href="{{ operator.privacy }}" class="text-white" target="_blank" rel="noopener">{{ _t('Privacy') }}</a>
+          <a href="{{ operator.imprint }}" class="text-white" target="_blank" rel="noopener">{{ _t('Legal notice') }}</a>
         </div>
         {% else %}
         <div class="row gy-2 align-items-center">
@@ -258,10 +258,10 @@
             <ul class="nav justify-content-center justify-content-lg-end">
               <li class="nav-item"><a href="{{ url_for('roadmap') }}" class="nav-link px-1 px-sm-2 text-white" target="_blank">Roadmap</a></li>
               <li class="nav-item"><a href="https://rat-software.org/" class="nav-link px-1 px-sm-2 text-white" target="_blank">About</a></li>
-              <li class="nav-item"><a href="https://rat-software.org/contact/" class="nav-link px-1 px-sm-2 text-white" target="_blank">Contact</a></li>
+              <li class="nav-item"><a href="{{ operator.contact }}" class="nav-link px-1 px-sm-2 text-white" target="_blank">Contact</a></li>
               <li class="nav-item"><a href="https://github.com/rat-software" class="nav-link px-1 px-sm-2 text-white" target="_blank">GitHub</a></li>
-              <li class="nav-item"><a href="https://rat-software.org/privacy/" class="nav-link px-1 px-sm-2 text-white" target="_blank">Privacy</a></li>
-              <li class="nav-item"><a href="https://rat-software.org/imprint/" class="nav-link px-1 px-sm-2 text-white" target="_blank">Legal</a></li>
+              <li class="nav-item"><a href="{{ operator.privacy }}" class="nav-link px-1 px-sm-2 text-white" target="_blank">Privacy</a></li>
+              <li class="nav-item"><a href="{{ operator.imprint }}" class="nav-link px-1 px-sm-2 text-white" target="_blank">Legal</a></li>
             </ul>
           </div>
         </div>

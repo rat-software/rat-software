@@ -47,10 +47,12 @@ class Config(object):
     # The screenshot of a page only classifiers use (no study shows it to participants) is removed this many days
     # after it was saved; the HTML stays. Empty = never (the default); see app/utils/page_retention.py.
     STORAGE_STRIP_SCREENSHOTS_DAYS = _env('STORAGE_STRIP_SCREENSHOTS_DAYS', '')
-    # Key file of the Google service account that writes the daily usage figures into the Google Sheet
-    # "RAT Analytics Dashboard" (flask sync-analytics, views/dashboard.py). Without the file nothing is sent.
-    # Docker: put it into docker/private/ on the live server only (docker/README.md).
+    # Key file of the Google service account that writes the daily usage figures into a Google Sheet
+    # (flask sync-analytics, views/dashboard.py). Without the file nothing is sent.
+    # Docker: put it into docker/private/ on the live server only (docker/README.md, "Usage figures").
     GOOGLE_SERVICE_ACCOUNT_FILE = _env('GOOGLE_SERVICE_ACCOUNT_FILE', 'google-service-account.json')
+    # Name of that Google Sheet (it must be shared with the service account's e-mail address as editor)
+    RAT_ANALYTICS_SHEET = _env('RAT_ANALYTICS_SHEET', 'RAT Analytics Dashboard')
     # Assessment: an assigned query / item that is still open after this many hours no longer counts
     # when items are balanced between participants (drop-outs do not block it); see app/utils/assignment.py
     ASSESSMENT_HOLD_HOURS = float(_env('ASSESSMENT_HOLD_HOURS', 3))
@@ -61,6 +63,15 @@ class Config(object):
     # Public address of RAT for the link in the "export ready" mail, e.g. https://rat-software.org
     RAT_BASE_URL = os.environ.get('RAT_BASE_URL') or (
         f"https://{os.environ['SERVER_NAME']}" if os.environ.get('SERVER_NAME') else '')
+
+    # --- Operator of this installation ---
+    # Another institution that runs its own RAT sets its own: the privacy policy, legal notice and contact page
+    # in the footer, and the address that gets the contact form and the users' feedback. The defaults are the
+    # RAT project's (rat-software.org); check-setup warns if a server with another address still uses them.
+    RAT_PRIVACY_URL = _env('RAT_PRIVACY_URL', 'https://rat-software.org/privacy/')
+    RAT_IMPRINT_URL = _env('RAT_IMPRINT_URL', 'https://rat-software.org/imprint/')
+    RAT_CONTACT_URL = _env('RAT_CONTACT_URL', 'https://rat-software.org/contact/')
+    RAT_CONTACT_EMAIL = _env('RAT_CONTACT_EMAIL', 'contact@rat-software.org')
 
     # --- reCAPTCHA Configuration ---
     RECAPTCHA_PUBLIC_KEY = os.environ.get('RECAPTCHA_PUBLIC_KEY', '')
@@ -74,6 +85,8 @@ class Config(object):
     MAIL_SERVER = _env('MAIL_SERVER', 'smtp.resend.com')
     MAIL_PORT = int(_env('MAIL_PORT', 465))
     MAIL_USE_SSL = _env('MAIL_USE_SSL', 'True').lower() == 'true'
+    # Mail servers on port 587 (STARTTLS, e.g. many university servers): MAIL_USE_SSL=False and MAIL_USE_TLS=True
+    MAIL_USE_TLS = _env('MAIL_USE_TLS', 'False').lower() == 'true'
     MAIL_USERNAME = _env('MAIL_USERNAME', 'resend')
     MAIL_PASSWORD = os.environ.get('MAIL_PASSWORD', '')
     # Local tests without a mail server: send nothing, write every e-mail (with links) to the log

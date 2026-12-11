@@ -387,7 +387,7 @@ def contact():
             msg = Message(
                 subject=f"RAT Form Submission from {form.name.data}",
                 sender=current_app.config['SECURITY_EMAIL_SENDER'],
-                recipients=["contact@rat-software.org"],
+                recipients=[current_app.config['RAT_CONTACT_EMAIL']],
                 reply_to=form.email.data,
                 body=f"Name: {form.name.data}\nEmail: {form.email.data}\n\nMessage:\n{form.message.data}",
                 html=f"<strong>Name:</strong> {escape(form.name.data)}<br>" \
@@ -416,7 +416,7 @@ def submit_feedback():
         msg = Message(
             subject=f"RAT User Feedback from {current_user.email}",
             sender=current_app.config['SECURITY_EMAIL_SENDER'],
-            recipients=["contact@rat-software.org"],
+            recipients=[current_app.config['RAT_CONTACT_EMAIL']],
             reply_to=current_user.email,
             body=f"User: {current_user.email}\n\nFeedback:\n{message_body}",
             html=f"<strong>User:</strong> {current_user.email}<br><br><strong>Feedback:</strong><br>{str(escape(message_body)).replace(chr(10), '<br>')}"
@@ -492,7 +492,7 @@ def perform_google_sheets_sync():
     client = gspread.authorize(creds)
     
     # open the Google Sheet
-    spreadsheet = client.open("RAT Analytics Dashboard")
+    spreadsheet = client.open(current_app.config['RAT_ANALYTICS_SHEET'])
     
     # ---------------------------------------------------------
     # PART 1: daily statistics (first tab)
@@ -645,7 +645,7 @@ def sync_analytics_full_cli():
         creds = ServiceAccountCredentials.from_json_keyfile_name(current_app.config['GOOGLE_SERVICE_ACCOUNT_FILE'], scope)
         client = gspread.authorize(creds)
         
-        spreadsheet = client.open("RAT Analytics Dashboard")
+        spreadsheet = client.open(current_app.config['RAT_ANALYTICS_SHEET'])
         sheet = spreadsheet.sheet1
         
         # 1. Startdatum finden

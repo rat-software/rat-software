@@ -25,6 +25,9 @@ MAIL_PASSWORD=your-resend-api-key
 MAIL_USERNAME=resend
 RESEND_API_KEY=your-resend-api-key
 SECURITY_EMAIL_SENDER=admin@yourdomain.com
+# Another mail server: port 465 with MAIL_USE_SSL=True, port 587 with MAIL_USE_SSL=False and MAIL_USE_TLS=True
+# MAIL_USE_SSL=True
+# MAIL_USE_TLS=False
 # Local tests only: send no e-mails, write them (with links) to rat-frontend/logs instead
 MAIL_SIMULATE=False
 
@@ -42,6 +45,17 @@ STORAGE_FOLDER=/var/www/rat/storage
 
 # Public address of RAT (link in the export e-mail); default: https:// + SERVER_NAME
 RAT_BASE_URL=https://your_server.com
+
+# Who runs this RAT: footer links (privacy policy, legal notice, contact page) and the address that gets the
+# contact form and the users' feedback. Empty = the RAT project's (rat-software.org): set your own.
+RAT_PRIVACY_URL=
+RAT_IMPRINT_URL=
+RAT_CONTACT_URL=
+RAT_CONTACT_EMAIL=
+
+# Usage figures in a Google Sheet (flask sync-analytics; optional, see docker/README.md)
+# GOOGLE_SERVICE_ACCOUNT_FILE=google-service-account.json
+# RAT_ANALYTICS_SHEET=RAT Analytics Dashboard
 
 # Background exports (export_worker.py); optional
 # EXPORT_FOLDER=/var/www/rat/exports

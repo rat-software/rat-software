@@ -43,7 +43,7 @@ RAT sends e-mails for:
 - finished exports (with the download link),
 - studies whose data collection or classification is finished (once per study, to its researchers).
 
-To set it up, enter the mail settings in `rat-frontend/.env`: `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_SSL`, `MAIL_USERNAME`, `MAIL_PASSWORD` and the sender `SECURITY_EMAIL_SENDER`. Set `RAT_BASE_URL` to the address of your RAT, so links in e-mails work. Restart the web app and the export worker.
+To set it up, enter the mail settings in `rat-frontend/.env`: `MAIL_SERVER`, `MAIL_PORT`, `MAIL_USE_SSL` (port 465) or `MAIL_USE_TLS` (port 587), `MAIL_USERNAME`, `MAIL_PASSWORD` and the sender `SECURITY_EMAIL_SENDER`. Set `RAT_BASE_URL` to the address of your RAT, so links in e-mails work. Restart the web app and the export worker.
 
 To test it, run on the frontend server:
 
