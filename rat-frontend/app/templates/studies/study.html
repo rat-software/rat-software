@@ -1147,6 +1147,15 @@
                 <option value="ai_source">Only AI Sources</option>
               </select>
             </div>			
+
+            <div class="mb-3">
+              <label class="form-label fw-bold small">Input Format</label>
+              <select id="llm_input_format" class="form-select form-select-sm border-secondary text-dark">
+                <option value="text">Clean Text (visible text only)</option>
+                <option value="html">Raw HTML (complete source code incl. markup, scripts and styles)</option>
+              </select>
+              <div class="form-text small">Raw HTML lets the model see links, attributes and page structure, but uses far more of the Max Input Length than the text.</div>
+            </div>
             
             <div class="row g-2 mb-3">
               <div class="col-6">
@@ -1850,6 +1859,7 @@
 
       tasks.forEach(t => {
           const targetLabel = t.target_type ? typeLabels[t.target_type] : 'All Data'; 
+          const formatBadge = t.input_format === 'html' ? '<span class="badge bg-light text-secondary border mx-1">Raw HTML</span>' : '';
           const isActive = t.active !== false; // Default is true
           const activeBadge = isActive ? '<span class="badge bg-success border mx-1">Active</span>' : '<span class="badge bg-danger border mx-1">Inactive</span>';
           const rowStyle = isActive ? '' : 'opacity: 0.6;';
@@ -1862,6 +1872,7 @@
                   <strong><i class="fa-solid fa-brain text-primary me-1"></i> ${t.display_name}</strong> 
                   ${activeBadge}
                   <span class="badge bg-light text-secondary border mx-1">${targetLabel}</span> <!-- NEW: BADGE -->
+                  ${formatBadge}
                   <span class="text-muted">(${t.model} via ${t.base_url})</span>
               </div>
               <div class="btn-group">
@@ -1883,6 +1894,7 @@
       document.getElementById('llm_system_prompt').value = '';
       document.getElementById('llm_prompt').value = '';
       document.getElementById('llm_target_type').value = 'all';
+      document.getElementById('llm_input_format').value = 'text';
       
       // NEW: Set default values
       document.getElementById('llm_max_context').value = 3000;
@@ -1905,6 +1917,7 @@
               document.getElementById('llm_system_prompt').value = task.system_prompt || '';
               document.getElementById('llm_prompt').value = task.prompt;
               if (task.target_type) { document.getElementById('llm_target_type').value = task.target_type; } 
+              document.getElementById('llm_input_format').value = task.input_format === 'html' ? 'html' : 'text';
               
               // NEW: Load values (with fallback to default if it's an old task)
               document.getElementById('llm_max_context').value = task.max_context || 3000;
@@ -1932,6 +1945,7 @@
       const system_prompt = document.getElementById('llm_system_prompt').value.trim();
       const prompt = document.getElementById('llm_prompt').value.trim();
       const target_type = document.getElementById('llm_target_type').value; 
+      const input_format = document.getElementById('llm_input_format').value;
       
       // NEW: Read values as integer
       const max_context = parseInt(document.getElementById('llm_max_context').value) || 3000;
@@ -1954,6 +1968,7 @@
               task.system_prompt = system_prompt;
               task.prompt = prompt;
               task.target_type = target_type; 
+              task.input_format = input_format;
               task.max_context = max_context; // NEW
               task.max_tokens = max_tokens;   // NEW
               task.api_key = api_key ? api_key : "PLACEHOLDER_EXISTING_KEY";
@@ -1969,6 +1984,7 @@
               prompt: prompt,
               system_prompt: system_prompt,
               target_type: target_type,
+              input_format: input_format,
               max_context: max_context, // NEW
               max_tokens: max_tokens    // NEW
           };

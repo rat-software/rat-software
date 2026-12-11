@@ -28,6 +28,7 @@ LLM tasks are stored as a JSON array within the study configuration (`db.get_stu
     "active": true,
     "display_name": "sentiment_and_topic",
     "target_type": "all",
+    "input_format": "text",
     "base_url": "[http://127.0.0.1:11434/v1](http://127.0.0.1:11434/v1)",
     "model": "llama3.1:8b",
     "api_key": "",
@@ -47,10 +48,11 @@ LLM tasks are stored as a JSON array within the study configuration (`db.get_stu
 | `active` | `bool` | Enables or disables task execution. |
 | `display_name` | `string` | Becomes the indicator prefix: `LLM_<display_name>`. |
 | `target_type` | `string` | Filter targets: `all`, `organic`, `ai_overview`, `chatbot`, or `ai_source`. |
+| `input_format` | `string` | Source content passed to the prompt: `text` (default, visible text without scripts, styles and markup) or `html` (raw HTML code of the page, e.g. to analyze links, attributes or structured data). For AI answers and chatbot transcripts, `html` passes the stored answer unchanged. Tasks without this field use `text`. |
 | `base_url` | `string` | OpenAI-compatible endpoint URL (e.g., `http://127.0.0.1:11434/v1` or `https://api.openai.com/v1`), or `mlx://local` for in-process inference on macOS. |
 | `model` | `string` | Model identifier (e.g., `llama3.2`, `gpt-4o-mini`, `mistral-small`). For `mlx://local`: a Hugging Face repo id (e.g., `mlx-community/Qwen2.5-7B-Instruct-4bit`) or a local model directory. |
 | `api_key` | `string` | Raw API key or Fernet-encrypted token (`gAAAA...`). |
-| `max_context` | `int` | Character limit for extracted source text passed to the prompt. |
+| `max_context` | `int` | Character limit for the source content passed to the prompt (applied to the text or to the raw HTML). Raw HTML is usually many times longer than the text, so the limit may need to be raised for `html`. |
 | `max_tokens` | `int` | Maximum tokens allowed for LLM output completion. |
 | `system_prompt` | `string` | Base instructions prepended before strict JSON guardrails. |
 | `prompt` | `string` | Task prompt. Supports `{query}` string interpolation. |
