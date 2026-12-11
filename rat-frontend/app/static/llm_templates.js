@@ -3,13 +3,15 @@
  *
  * How the classifier uses a task (rat-backend/classifier/classifiers/universal_llm):
  *   - {query} in the prompt is replaced by the search query of the result
- *   - the visible text of the page (or of the AI answer) is appended after the prompt ("Text: ...")
+ *   - the visible text of the page (or of the AI answer) is appended after the prompt ("Text: ..."); with
+ *     input_format 'html' the cleaned HTML of the page instead ("HTML: ...": links, images, structure)
  *   - the model must answer with one JSON object; in the export (sheet of the classifier indicators,
  *     indicator LLM_<display name>) every key of the JSON format in the prompt becomes a column
  *     Value_<key>, e.g. Value_reasoning and Value_stance
  *
  * To add a template, add an object to the list: id, group, title, description, display_name,
- * prompt, system_prompt, target_type ('all' | 'organic' | 'ai_overview' | 'ai_source'), max_tokens.
+ * prompt, system_prompt, target_type ('all' | 'organic' | 'ai_overview' | 'ai_source'), max_tokens;
+ * optional input_format ('text' | 'html') and max_context (characters; default 3000, 15000 for 'html').
  */
 window.RAT_LLM_TEMPLATES = [
   {
@@ -221,6 +223,36 @@ window.RAT_LLM_TEMPLATES = [
       '{',
       '  "summary": "At most two sentences.",',
       '  "keywords": "keyword 1, keyword 2, keyword 3"',
+      '}'
+    ].join('\n')
+  },
+  {
+    id: 'links',
+    group: 'Commercial content',
+    title: 'Outgoing links: affiliate, sponsored and advertising links (HTML)',
+    description: 'Reads the links of the page (HTML input): how many lead to other sites, whether there are affiliate or advertising links and whether they are marked (rel="sponsored" / "nofollow", a notice in the text).',
+    display_name: 'Links',
+    target_type: 'organic',
+    input_format: 'html',
+    max_context: 15000,
+    max_tokens: 500,
+    system_prompt: 'You are an expert in web content analysis. You analyse the links in the HTML code of a web page.',
+    prompt: [
+      'Task: Analyse the links (<a href>) in the following HTML code of a web page.',
+      '',
+      'Definitions:',
+      'OUTGOING: a link to another website (another domain than the page itself).',
+      'AFFILIATE: a link through which the page earns money per click or sale, e.g. via an affiliate network',
+      '(awin, tradedoubler, amazon tag=, ...), a redirect such as /go/ or /out/, or a price comparison.',
+      'MARKED: the commercial links carry rel="sponsored" or rel="nofollow", or the text says that the page',
+      'earns money with links (e.g. "affiliate link", "Werbung", "Anzeige").',
+      '',
+      'Answer ONLY with valid JSON in this format:',
+      '{',
+      '  "reasoning": "1-2 sentences on what you found.",',
+      '  "outgoing_links": "about how many outgoing links (a number)",',
+      '  "affiliate_links": "YES or NO",',
+      '  "advertising_marked": "YES, NO or NOT_APPLICABLE (no affiliate or advertising links)"',
       '}'
     ].join('\n')
   }

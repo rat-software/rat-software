@@ -16,6 +16,7 @@ rat_log = _get_logger("classifier.universal_llm")
 
 
 import bs4
+from bs4 import BeautifulSoup
 import hashlib
 import requests
 import openai
@@ -34,6 +35,58 @@ sys.path.append(currentdir + "/../")
 
 from classifier import *
 from local_llm import is_local_base_url, LocalLlmBackend
+
+# Input formats of a task: the visible text of the source (default) or its HTML code, cleaned for the model
+INPUT_FORMAT_TEXT = "text"
+INPUT_FORMAT_HTML = "html"
+INPUT_FORMATS = (INPUT_FORMAT_TEXT, INPUT_FORMAT_HTML)
+
+# Cleaned HTML: what the model needs to see links, images and the structure of the page, without what fills the
+# input length and says nothing about the content (the raw HTML of a page is often 100 KB to several MB, and its
+# first thousands of characters are the <head> with scripts and styles)
+HTML_DROP_TAGS = ("head", "script", "style", "noscript", "svg", "template", "iframe", "canvas", "object", "embed",
+                  "link", "meta", "base")
+HTML_KEEP_ATTRS = ("href", "rel", "src", "alt", "title", "target")
+HTML_KEEP_EMPTY = ("a", "img", "br", "hr", "input", "video", "audio", "source", "picture")
+
+
+def clean_html(raw_html):
+    """
+    HTML of the page for an LLM: the <title> and the <body> without scripts, styles, SVG graphics, frames and
+    comments; of the attributes only href, rel, src, alt, title and target (links, their rel="nofollow" /
+    "sponsored", images); embedded image data (src="data:...") shortened; empty layout elements removed;
+    whitespace collapsed.
+    """
+    soup = BeautifulSoup(raw_html, "html.parser")
+    title = soup.title.get_text(" ", strip=True) if soup.title else ""
+    root = soup.body or soup
+    for comment in root.find_all(string=lambda t: isinstance(t, bs4.Comment)):
+        comment.extract()
+    for tag in root.find_all(HTML_DROP_TAGS):
+        tag.decompose()
+    for tag in [root] + root.find_all(True):
+        tag.attrs = {k: v for k, v in tag.attrs.items() if k in HTML_KEEP_ATTRS}
+        if str(tag.attrs.get("src", "")).startswith("data:"):
+            tag.attrs["src"] = "data:..."
+    # empty wrappers (layout <div>s without text, link or image) say nothing about the page
+    for tag in reversed(root.find_all(True)):
+        if tag.name not in HTML_KEEP_EMPTY and not tag.get_text(strip=True) and not tag.find(HTML_KEEP_EMPTY):
+            tag.decompose()
+    body = root.decode_contents() if root is soup.body else str(root)
+    html = (f"<title>{title}</title>\n" if title else "") + body
+    return re.sub(r"\s+", " ", html).strip()
+
+
+def get_input_format(task):
+    """Input format of a task; tasks without (or with an unknown) input_format use the text."""
+    input_format = str(task.get('input_format') or INPUT_FORMAT_TEXT).strip().lower()
+    return input_format if input_format in INPUT_FORMATS else INPUT_FORMAT_TEXT
+
+
+def build_user_message(prompt, content, input_format):
+    """User message for the LLM: the task prompt followed by the source content."""
+    label = "HTML" if input_format == INPUT_FORMAT_HTML else "Text"
+    return f"{prompt}\n\n{label}:\n{content}"
 
 class UniversalLlm(Classifier):
     """Universal LLM Classifier for RAT"""
@@ -229,16 +282,12 @@ class UniversalLlm(Classifier):
                         rat_log.info(f"  └ {result_id}: answer of a result with the same page taken over")
                         continue
 
-                    # Clean Text
-                    if '_clean_text' not in result:
-                        clean_text, error = self.extract_clean_text(result, helper)
-                        if clean_text:
-                            max_context = int(task.get('max_context', 3000))
-                            result['_clean_text'] = clean_text[:max_context]
-                        else:
-                            result['_clean_text'] = ""
-                            
-                    if not result['_clean_text']:
+                    # Source content (clean text or raw HTML, depending on the task)
+                    input_format = get_input_format(task)
+                    max_context = int(task.get('max_context', 3000))
+                    llm_input = self.get_llm_input(result, helper, input_format, max_context)
+
+                    if not llm_input:
                         self.insert_indicator(indicator_name, 'source_failed', result_id)
                         continue
 
@@ -274,7 +323,7 @@ class UniversalLlm(Classifier):
                     
                     chat_messages = [
                         {"role": "system", "content": final_system_prompt},
-                        {"role": "user", "content": f"{formatted_prompt}\n\nText:\n{result.get('_clean_text', '')}"}
+                        {"role": "user", "content": build_user_message(formatted_prompt, llm_input, input_format)}
                     ]
 
                     for attempt in range(max_retries):
@@ -412,6 +461,57 @@ class UniversalLlm(Classifier):
                         and self.is_finished_answer(ind['value'])):
                     return ind['value']
         return None
+
+    def extract_html(self, result, helper):
+        """
+        The HTML code of a result for the model, cleaned with clean_html() (links, images and structure;
+        no scripts, styles or <head>). For AI answers and chatbot transcripts (stored in the database, not
+        as a file), the stored answer is returned unchanged.
+
+        Returns:
+            tuple: (html, exclusion_reason) - If html is None, exclusion_reason contains the error.
+        """
+        fk_column = result.get("fk_column", "result")
+
+        if fk_column in ['result', 'result_ai_source']:
+            skip = self.page_skip_reason(result)        # the same checks as for the text
+            if skip:
+                return None, skip
+            file_path = result.get("file_path")
+            raw_html = helper.decode_code(file_path) if file_path else None
+            if not raw_html or not str(raw_html).strip():
+                return None, "No content in file"
+            html = clean_html(raw_html)
+            if not html:
+                return None, "No content in file"
+            return html, None
+
+        if fk_column in ['result_ai', 'result_chatbot']:
+            answer_text = result.get("answer")
+            if not answer_text or not str(answer_text).strip():
+                return None, "AI answer is empty"
+            return answer_text, None
+
+        return None, f"Unknown result type: {fk_column}"
+
+    def get_llm_input(self, result, helper, input_format, max_context):
+        """
+        Source content passed to the LLM, cut to max_context characters.
+
+        The content is extracted once per result and input format and cached untruncated in the
+        result, so several tasks of a study can use different formats and input lengths.
+
+        Returns:
+            str: The content, or "" if the source has none.
+        """
+        cache = result.setdefault('_llm_input', {})
+        if input_format not in cache:
+            if input_format == INPUT_FORMAT_HTML:
+                content, _ = self.extract_html(result, helper)
+            else:
+                content, _ = self.extract_clean_text(result, helper)
+            cache[input_format] = content or ""
+        return cache[input_format][:max_context]
 
     def _call_api(self, client, model_name, chat_messages, max_tokens, is_ollama):
         """Executes one OpenAI-compatible API request. Returns (answer, finish_reason)."""

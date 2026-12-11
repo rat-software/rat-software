@@ -28,8 +28,8 @@ Good to know:
 
 ## LLM tasks
 
-An LLM task is your own instruction to a large language model. The model reads the text of each saved
-page and answers with a code, e.g. PRO, CONTRA or NEUTRAL.
+An LLM task is your own instruction to a large language model. The model reads the text (or the HTML) of
+each saved page and answers with a code, e.g. PRO, CONTRA or NEUTRAL.
 
 1. Switch on **Use a language model (LLM) with your own prompts**.
 2. Click **Add LLM Analysis Task**.
@@ -37,7 +37,12 @@ page and answers with a code, e.g. PRO, CONTRA or NEUTRAL.
    - **Display Name / Column Title**: the name of the task, e.g. `Stance`.
    - **API Base URL**, **API Key**, **Model Identifier**: see [Connection and costs](#connection-and-costs).
    - **Target Data**: all compatible result types, or only organic results, AI answers or AI sources.
-   - **Max Input Length (Chars)**: the page text is cut after this many characters (default 3000).
+   - **Input Format**: **Text** (the visible text of the page) for questions about the content; **HTML**
+     for questions about links, advertising or the layout. HTML is the page with its links (including
+     `rel="nofollow"` / `"sponsored"`), images and structure, without scripts, styles and the page head: about
+     a tenth of the raw source code, but still several times the text. For AI answers both give the answer.
+   - **Max Input Length (Chars)**: the page text or HTML is cut after this many characters (default 3000 for
+     text, 15000 for HTML).
    - **Max. answer length (tokens)**: length of the answer (default 500). If the model reaches it, the
      answer is cut off and RAT asks again, which costs time and API credit. The study page then shows at the
      task how many answers were cut off: raise the value. Models that write a reason first need more.
@@ -65,6 +70,7 @@ In the task window, **Start from a template (optional)** offers ready prompts:
 - Quality indicators of health information
 - Topic coding with your own categories (edit before use)
 - Short summary and keywords (free text, not for statistics)
+- Outgoing links: affiliate, sponsored and advertising links (HTML input)
 
 Adapt the category definitions to your research question. Clear, short definitions give better codes.
 

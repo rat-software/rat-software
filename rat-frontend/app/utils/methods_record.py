@@ -202,10 +202,12 @@ def methods_markdown(study):
             host = urlsplit(t.get('base_url') or '').netloc or 'local'
             out += ['', f"### LLM task: {t.get('display_name')}", '',
                     f"- Model: {t.get('model')} via {host}; applied to: {t.get('target_type', 'all')}; "
-                    f"page text cut to {t.get('max_context', 3000)} characters; answer length up to "
+                    f"{'page HTML (links, images, structure; without scripts, styles and head)' if t.get('input_format') == 'html' else 'page text'} "
+                    f"cut to {t.get('max_context', 3000)} characters; answer length up to "
                     f"{t.get('max_tokens', 250)} tokens; temperature 0.1",
                     '- Role prompt:', '', '```', (t.get('system_prompt') or '(none)').strip(), '```', '',
-                    '- Prompt ({query} = the search query; the page text follows after "Text:"):', '', '```',
+                    '- Prompt ({query} = the search query; the page ' + ('HTML follows after "HTML:"):'
+                      if t.get('input_format') == 'html' else 'text follows after "Text:"):'), '', '```',
                     (t.get('prompt') or '').strip(), '```']
         out.append('')
     return '\n'.join(out) + '\n'

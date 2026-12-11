@@ -171,7 +171,13 @@ HELP = {
         'Ask for one JSON object: each of its fields becomes a column in the export (Value_<field>).',
         'classifiers#llm-tasks'),
     'llm.max_input': (
-        'The page text is cut after this many characters (default 3000). Longer texts cost more and take longer.',
+        'The page text (or HTML) is cut after this many characters (default 3000 for text, 15000 for HTML). '
+        'Longer inputs cost more and take longer.',
+        'classifiers#llm-tasks'),
+    'llm.input_format': (
+        'Text: the visible text of the page, for questions about the content. HTML: the page with its links, '
+        'images and structure (without scripts, styles and the page head), for questions about links, '
+        'advertising or the layout. For AI answers both are the stored answer.',
         'classifiers#llm-tasks'),
     'study.waves': (
         'A wave is one collection of the search queries. Upload a new collection (e.g. one week later) as a new wave: '

@@ -107,6 +107,7 @@ def test_export_contains_methods_record_and_codebook(app, make_study, tmp_path):
     assert 'Joined: 2; gave at least one assessment: 2' in methods
     assert 'LLM task: Stance' in methods and 'llama3 via api.example.org' in methods and 'You are careful.' in methods
     assert 'gAAAA' not in methods                                          # no API keys
+    assert 'page text cut to 3000 characters' in methods                   # a task without input_format: text
     assert 'Assessments,Status Code,"0 = assigned, not answered; 1 = answered; 2 = skipped."' in codebook
     assert 'Participants,Quality Hints,' in codebook
 
@@ -170,3 +171,15 @@ def test_worker_runs_the_check():
     import os
     src = open(os.path.join(os.path.dirname(__file__), '..', '..', 'rat-frontend', 'export_worker.py'), encoding='utf-8').read()
     assert 'check_studies()' in src and 'NOTIFY_SECONDS = 300' in src
+
+
+def test_methods_record_names_the_html_input(app, make_study):
+    # LLM task with input_format "html" (universal_llm: cleaned HTML of the page instead of its text)
+    from app.utils.methods_record import methods_markdown
+    tasks = [{'id': 'a', 'display_name': 'Links', 'model': 'm', 'base_url': 'https://api.example.org/v1',
+              'prompt': 'Count the links.', 'input_format': 'html', 'max_context': 15000}]
+    sid = make_study(queries=1, results=1, llm_classifiers_json=json.dumps(tasks))
+    with app.app_context():
+        text = methods_markdown(db.session.get(Study, sid))
+    assert 'page HTML (links, images, structure; without scripts, styles and head) cut to 15000 characters' in text
+    assert 'the page HTML follows after "HTML:"' in text

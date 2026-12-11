@@ -55,3 +55,13 @@ test('the stance template is the one from the RAT team', () => {
   expect(stance.prompt).toContain('Target Question / Search Query: "{query}"');
   expect(exportKeys(stance.prompt)).toEqual(['reasoning', 'stance']);
 });
+
+test('a template reads the text unless it asks for the HTML with a matching input length', () => {
+  templates.forEach(t => {
+    expect([undefined, 'text', 'html']).toContain(t.input_format);
+    if (t.input_format === 'html') expect(t.max_context).toBeGreaterThanOrEqual(10000);   // HTML is longer
+  });
+  const links = templates.find(t => t.id === 'links');
+  expect(links.input_format).toBe('html');
+  expect(exportKeys(links.prompt)).toEqual(['reasoning', 'outgoing_links', 'affiliate_links', 'advertising_marked']);
+});
