@@ -302,6 +302,37 @@ def _operator_check(base_url):
                                 f'in docker/web.env (users and participants of your RAT see them)')
 
 
+def _llm_key_check():
+    """(status, topic, message): studies whose LLM tasks have a stored key that is not usable (app/utils/llm_keys.py)."""
+    import json as _json
+
+    from .models import Study
+    from .utils.llm_keys import key_state
+    bad = {}
+    for sid, raw in db.session.query(Study.id, Study.llm_classifiers_json).filter(
+            Study.llm_classifiers_json.isnot(None)).all():
+        try:
+            tasks = _json.loads(raw) if raw else []
+        except ValueError:
+            continue
+        for t in tasks if isinstance(tasks, list) else []:
+            if isinstance(t, dict) and t.get('api_key'):
+                state = key_state(t.get('api_key'))[0]
+                if state in ('broken', 'undecryptable'):
+                    bad.setdefault(state, set()).add(sid)
+    if not bad:
+        return 'ok', 'llm keys', 'the stored API keys of the LLM tasks can be read'
+    parts = []
+    if bad.get('broken'):
+        parts.append('a placeholder instead of the key (error of an older version) in study ' +
+                     ', '.join(map(str, sorted(bad['broken']))))
+    if bad.get('undecryptable'):
+        parts.append('not readable with this LLM_SECRET_KEY in study ' +
+                     ', '.join(map(str, sorted(bad['undecryptable']))))
+    return 'warn', 'llm keys', ('; '.join(parts) + ': these LLM tasks cannot run; the researchers enter the key '
+                                'again (task dialog, then save the study settings)')
+
+
 def _check_results(mail_to=None, timeout=10):
     """List of (status, topic, message); status is 'ok', 'warn' or 'fail'."""
     import json
@@ -396,6 +427,9 @@ def _check_results(mail_to=None, timeout=10):
     # who runs this RAT: another institution's server must not send its users to the RAT project's privacy
     # policy and legal notice, nor the contact form and feedback to the RAT project
     add(*_operator_check(base))
+
+    # API keys of the LLM tasks: the placeholder of an old bug, or keys this LLM_SECRET_KEY cannot read
+    add(*_llm_key_check())
 
     # query sampler: offered only while a backend reports Google Ads access (app/utils/services.py)
     from .utils.services import query_sampler_state

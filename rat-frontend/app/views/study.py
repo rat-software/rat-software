@@ -1320,6 +1320,7 @@ def update_study_settings(id):
         if no_live:
             study.live_link_mode = False
         key_encryption_failed = False
+        keyless_tasks = []
         llm_error = None
         if update_design:
             study.assessable_result_types_text = ",".join(form.assessment_result_types.data) if form.assessment_result_types.data else ""
@@ -1411,7 +1412,6 @@ def update_study_settings(id):
             # saved and come back when a scenario with classifiers is chosen again
             study.classifier = []
         if update_classifiers:
-            from app.utils.security import encrypt_key
             universal_clf = Classifier.query.filter_by(name='universal_llm').first()
             had_llm = bool(universal_clf and universal_clf in study.classifier)
             study.classifier = [Classifier.query.get(cid) for cid in form.classifiers.data]
@@ -1421,7 +1421,6 @@ def update_study_settings(id):
             except ValueError:
                 old_tasks = []
                 current_app.logger.warning('Study %s: stored LLM tasks are not valid JSON; they are replaced', study.id)
-            existing_keys = {t.get('id'): t.get('api_key') for t in old_tasks}
             old_names = {t.get('id'): t.get('display_name') for t in old_tasks}
 
             llm_config_raw = request.form.get('llm_classifiers_json', '').strip()
@@ -1442,16 +1441,9 @@ def update_study_settings(id):
                     study.classifier.append(universal_clf)
                 current_app.logger.error('Study %s: LLM tasks not saved, invalid configuration: %s', study.id, llm_error)
             else:
-                for task in tasks:
-                    tid = task.get('id')
-                    api_key = (task.get('api_key') or '').strip()
-                    if (api_key == "PLACEHOLDER_EXISTING_KEY" or not api_key) and tid in existing_keys:
-                        task['api_key'] = existing_keys[tid]
-                    elif api_key and not api_key.startswith('gAAAAA'):
-                        task['api_key'] = encrypt_key(api_key)
-                        # encrypt_key returns None when LLM_SECRET_KEY is not configured
-                        if task['api_key'] is None:
-                            key_encryption_failed = True
+                # the placeholder "keep the stored key" is never stored as a key (utils/llm_keys.py)
+                from ..utils.llm_keys import merge_task_keys
+                keyless_tasks, key_encryption_failed = merge_task_keys(tasks, old_tasks)
 
                 # results of deleted or renamed tasks (column LLM_<name>) are removed - of THIS study only
                 new_names = {t.get('id'): t.get('display_name') for t in tasks}
@@ -1490,6 +1482,9 @@ def update_study_settings(id):
         if key_encryption_failed:
             flash('The LLM API key could not be saved because LLM_SECRET_KEY is missing in the .env file. '
                   'Add it (with the same value as on the classifier server), restart the app and enter the key again.', 'danger')
+        elif keyless_tasks:
+            flash('No API key is stored for the LLM task(s) ' + ', '.join(f'"{n}"' for n in keyless_tasks) +
+                  ': they cannot run. Open the task, enter the key and save the study settings again.', 'warning')
 
     else:
         current_app.logger.info('Study %s: settings not saved, invalid input: %s', study.id, form.errors)
@@ -1715,20 +1710,23 @@ def test_llm_connection():
         })
 
     if not api_key or api_key == "PLACEHOLDER_EXISTING_KEY":
-        # A stored key may only be used by researchers of that study.
+        # the stored key of the task; it may only be used by researchers of that study
+        from ..utils.llm_keys import STATE_MESSAGES, _keyless, key_state
         study = Study.query.get(study_id) if study_id else None
         if study is not None and not can_access_study(study):
             return jsonify({'success': False, 'message': 'Access denied.'}), 403
-        if study and study.llm_classifiers_json:
-            try:
-                tasks = json.loads(study.llm_classifiers_json)
-                for t in tasks:
-                    if t.get('id') == task_id:
-                        from app.utils.security import decrypt_key 
-                        api_key = decrypt_key(t.get('api_key'))
-                        break
-            except Exception as e:
-                print(f"❌ Decryption error: {e}")
+        try:
+            tasks = json.loads(study.llm_classifiers_json) if study and study.llm_classifiers_json else []
+        except ValueError:
+            tasks = []
+        task = next((t for t in tasks if isinstance(t, dict) and t.get('id') == task_id), None)
+        if task is None and task_id:
+            return jsonify({'success': False, 'message': STATE_MESSAGES['unsaved']})
+        state, api_key = key_state(task.get('api_key')) if task else ('missing', None)
+        if task and state != 'ok':
+            if not _keyless({'base_url': base_url}):
+                return jsonify({'success': False, 'message': STATE_MESSAGES[state]})
+            api_key = 'ollama'                      # local models need no key; the client needs one
 
     # LLM_SECRET_KEY is the master key for encrypting stored API keys and must
     # never be sent to an external endpoint, so there is no fallback here.

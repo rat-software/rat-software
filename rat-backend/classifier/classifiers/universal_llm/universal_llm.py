@@ -257,6 +257,13 @@ class UniversalLlm(Classifier):
                     rat_log.error("Standalone worker could not decrypt the API key (check LLM_SECRET_KEY)")
                     api_key = "API_KEY_DECRYPTION_FAILED"
 
+                if api_key and api_key.strip() == "PLACEHOLDER_EXISTING_KEY":
+                    # an error of the task dialog before 2026-12-11 stored this placeholder instead of the key
+                    # (rat-frontend/app/utils/llm_keys.py): the provider would only answer "invalid key"
+                    rat_log.error(f"LLM task '{task_display_name}' (study {study_id}) has no API key stored, only "
+                                  "the placeholder of an older RAT version: the researchers enter the key again")
+                    api_key = None
+
                 if not api_key:
                     api_key = "ollama-dummy-key" if (is_ollama or is_local) else "API_KEY_MISSING"
 

@@ -1540,7 +1540,7 @@
             
             <div class="mb-3">
               <label class="form-label fw-bold small">API Key {{ help('llm.api_key') }}</label>
-              <input type="password" id="llm_api_key" class="form-control form-control-sm" autocomplete="off" placeholder="Enter API Key" autocomplete="new-password">
+              <input type="password" id="llm_api_key" name="llm_api_key_no_autofill" class="form-control form-control-sm" placeholder="Enter API Key" autocomplete="new-password" data-lpignore="true" data-1p-ignore data-bwignore>
               <div id="llm_key_status" class="form-text text-success small d-none">
                   <i class="fa-solid fa-lock me-1"></i> Securely encrypted key already saved. Leave blank to keep existing.
               </div>
@@ -2860,7 +2860,9 @@
               task.input_format = input_format;
               task.max_context = max_context; // NEW
               task.max_tokens = max_tokens;   // NEW
-              task.api_key = api_key ? api_key : "PLACEHOLDER_EXISTING_KEY";
+              // an empty field keeps the key the task has: the stored one, or the one typed before the study
+              // was saved (before, it was replaced by the placeholder and then lost; utils/llm_keys.py)
+              if (api_key) task.api_key = api_key;
           }
       } else {
           const newTask = {
@@ -2893,9 +2895,16 @@
       const statusText = document.getElementById('test-connection-status');
       
       const base_url = document.getElementById('llm_base_url').value.trim();
-      const api_key = document.getElementById('llm_api_key').value;
+      let api_key = document.getElementById('llm_api_key').value;
       const model = document.getElementById('llm_model').value.trim();
       const task_id = document.getElementById('llm_edit_id').value;
+      if (!api_key && task_id) {
+          // a key typed for this task but not saved yet is only here in the page; a stored (encrypted) key
+          // is looked up by the server
+          const task = getLlmTasks().find(t => t.id === task_id);
+          const typed = task && task.api_key;
+          if (typed && !typed.startsWith('gAAAAA') && typed !== 'PLACEHOLDER_EXISTING_KEY') api_key = typed;
+      }
       
       if (!base_url || !model) {
           statusText.innerHTML = '<span class="text-danger"><i class="fa-solid fa-triangle-exclamation"></i> URL and Model required.</span>';
