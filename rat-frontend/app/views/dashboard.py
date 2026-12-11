@@ -464,6 +464,7 @@ def dashboard():
         other_qs_studies = Qs_Study.query.filter(Qs_Study.visible == True).order_by(Qs_Study.created_at.desc()).all()
     
     from ..utils.study_deletion import deletion_state
+    from ..utils.services import query_sampler_available
     deletion_states = {st.id: deletion_state(st) for st in list(rat_studies) + list(other_rat_studies)
                        if st.deletion_started_at is not None}
 
@@ -472,6 +473,7 @@ def dashboard():
                            deletion_states=deletion_states,
                            rat_studies=rat_studies, 
                            qs_studies=qs_studies,
+                           qs_available=query_sampler_available(),
                            other_rat_studies=other_rat_studies,
                            other_qs_studies=other_qs_studies)
 

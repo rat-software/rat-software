@@ -48,6 +48,14 @@ from qs_config import (get_customer_id, create_google_ads_client,
 from db import *
 
 # import db library from the flask app
+if __name__ == "__main__":
+    # tell the frontend whether the query sampler is set up: it offers query sampler studies only then
+    try:
+        from qs_config import readiness
+        report_service_status("query_sampler", *readiness())
+    except Exception as status_error:          # never stop the query sampler for this
+        rat_log.warning("Could not report the query sampler status: %s", status_error)
+
 keywords = get_keywords_bg()
 
 if __name__ == "__main__" and keywords:

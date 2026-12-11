@@ -196,5 +196,40 @@ class TestTemplate(unittest.TestCase):
         self.assertIn('GOOGLE_ADS_CUSTOMER_ID=your_customer_id', text)
 
 
+class TestReadiness(unittest.TestCase):
+    """readiness(): whether the frontend may offer query sampler studies (without asking Google)."""
+
+    def _readiness(self, env, yaml=False):
+        mod = _load({})
+        mod.LEGACY_YAML = __file__ if yaml else os.path.join(tempfile.gettempdir(), 'does-not-exist.yaml')
+        clean = {k: v for k, v in os.environ.items() if k not in _ALL_KEYS}
+        clean.update(env)
+        with patch.dict(os.environ, clean, clear=True):
+            return mod.readiness()
+
+    def test_everything_set(self):
+        self.assertEqual(self._readiness(_FULL), (True, 'Google Ads access is set up'))
+
+    def test_nothing_set(self):
+        ok, detail = self._readiness({})
+        self.assertFalse(ok)
+        self.assertIn('GOOGLE_ADS_CUSTOMER_ID', detail)
+
+    def test_a_missing_credential_is_named(self):
+        env = dict(_FULL)
+        del env['GOOGLE_ADS_REFRESH_TOKEN']
+        ok, detail = self._readiness(env)
+        self.assertFalse(ok)
+        self.assertIn('GOOGLE_ADS_REFRESH_TOKEN', detail)
+        self.assertNotIn('GOOGLE_ADS_CLIENT_ID', detail)
+
+    def test_placeholders_count_as_missing(self):
+        ok, _ = self._readiness(dict(_FULL, GOOGLE_ADS_DEVELOPER_TOKEN='your_developer_token'))
+        self.assertFalse(ok)
+
+    def test_the_older_google_ads_yaml_counts(self):
+        self.assertTrue(self._readiness({'GOOGLE_ADS_CUSTOMER_ID': '1234567890'}, yaml=True)[0])
+
+
 if __name__ == '__main__':
     unittest.main()

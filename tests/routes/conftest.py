@@ -22,6 +22,9 @@ os.environ.setdefault('SECRET_KEY',             'test-secret-key-not-for-prod')
 os.environ.setdefault('SECURITY_PASSWORD_SALT', 'test-password-salt')
 os.environ.setdefault('API_UPLOAD_KEY',         'test-api-key')
 os.environ.setdefault('STORAGE_BASE_URL',       'http://localhost')
+# like an installation with Google Ads access: the query sampler is offered (test_query_sampler_offer.py
+# switches to "auto", where a backend has to report it ready first)
+os.environ.setdefault('QUERY_SAMPLER',          'on')
 
 import pytest
 from datetime import datetime

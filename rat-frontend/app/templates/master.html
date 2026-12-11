@@ -94,7 +94,7 @@
           <ul class="navbar-nav me-auto mb-2 mb-lg-0">
             {{ nav_link('dashboard', 'Dashboard', 'fa-regular fa-map') }}
             {{ nav_link('new_study', 'New study', 'fa-regular fa-square-plus') }}
-            {{ nav_link('new_qs_study_wizard', 'New Query Sampler', 'fa-regular fa-square-plus') }}
+            {% if query_sampler_available() %}{{ nav_link('new_qs_study_wizard', 'New Query Sampler', 'fa-regular fa-square-plus') }}{% endif %}
             {{ nav_link('help_page', 'Help', 'fa-solid fa-book-open') }}
             <li class="nav-item ms-3">
               <a class="nav-link" href="#" data-bs-toggle="modal" data-bs-target="#feedbackModal">

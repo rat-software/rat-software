@@ -1,0 +1,30 @@
+{% extends "master.html" %}
+
+{% block title %}Query Sampler not available{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+  <div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+      <div class="card">
+        <div class="card-body">
+          <h1 class="rat-card-title h4"><i class="fa-solid fa-layer-group me-2"></i> The Query Sampler is not available on this RAT</h1>
+          <p>The Query Sampler gets keyword ideas from Google Ads. This RAT has no access to Google Ads (yet),
+             so it cannot suggest search queries.</p>
+          <p class="mb-0">You can still collect search results for your own search queries with the browser extension,
+             or import your own list. <a href="{{ url_for('dashboard') }}">Back to the dashboard</a></p>
+          {% if detail %}
+          <div class="alert alert-secondary small mt-4 mb-0" id="qsSetupHint">
+            <strong>For super admins:</strong> {{ detail }}.
+            Set up the Google Ads access on a backend server (<code>docker/query_sampler.env</code>), then
+            <code>docker/rat restart</code>; the Query Sampler appears within a minute. How to get the access:
+            <a href="https://github.com/rat-software/rat-software/blob/main/docker/README.md#query-sampler-optional"
+               target="_blank" rel="noopener">docker/README.md, "Query sampler"</a>.
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

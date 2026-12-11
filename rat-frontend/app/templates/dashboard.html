@@ -47,7 +47,7 @@
         <p class="small mb-2">RAT helps you study search results in three steps:</p>
         <ol class="small mb-3 ps-3">
           <li><strong>Collect</strong> search results with the RAT browser extension (below), for your own search queries.
-            Need queries first? The <a href="{{ url_for('new_qs_study_wizard') }}">Query Sampler</a> suggests them from a few seed keywords.</li>
+            {% if qs_available %}Need queries first? The <a href="{{ url_for('new_qs_study_wizard') }}">Query Sampler</a> suggests them from a few seed keywords.{% endif %}</li>
           <li><strong>Create a RAT study</strong> and upload the extension's results file.</li>
           <li><strong>Analyse</strong> the results with automatic classifiers, let participants rate them, or both - then export the data.</li>
         </ol>
@@ -166,13 +166,14 @@
   </div>
 </div>
 
+{% if qs_available or qs_studies %}
 <div class="row mb-4">
   <div class="col-12">
     <div class="card" id="query-sampler-studies">
       <div class="card-body">
         <div class="hstack border-bottom pb-2 mb-3">
           <h5 class="rat-card-title"><i class="fa-solid fa-layer-group me-2"></i> Query Sampler Studies</h5>
-          {% if qs_studies %}<a href="{{ url_for('new_qs_study_wizard') }}" class="btn btn-outline-secondary btn-sm ms-auto me-2"><i class="fa-solid fa-plus me-1"></i> New QS study</a>{% endif %}
+          {% if qs_studies and qs_available %}<a href="{{ url_for('new_qs_study_wizard') }}" class="btn btn-outline-secondary btn-sm ms-auto me-2"><i class="fa-solid fa-plus me-1"></i> New QS study</a>{% endif %}
         </div>
         <div class="py-2">
           {% if qs_studies %}
@@ -213,6 +214,7 @@
     </div>
   </div>
 </div>
+{% endif %}
 
 {% if user.super_admin == True %}
 <div class="row mb-5 mt-5">

@@ -397,6 +397,11 @@ def _check_results(mail_to=None, timeout=10):
     # policy and legal notice, nor the contact form and feedback to the RAT project
     add(*_operator_check(base))
 
+    # query sampler: offered only while a backend reports Google Ads access (app/utils/services.py)
+    from .utils.services import query_sampler_state
+    available, detail = query_sampler_state()
+    add('ok', 'query sampler', ('offered: ' if available else 'not offered (optional; docker/README.md, "Query sampler"): ') + detail)
+
     # central log in the database: which servers wrote into it in the last 24 hours
     try:
         from .models import LogEntry

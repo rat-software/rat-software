@@ -7,6 +7,7 @@ import psycopg2.extras
 from datetime import datetime
 from pathlib import Path
 import json
+import os
 
 
 # Import Pandas to generate the downloadable keyword ideas of a study
@@ -33,6 +34,15 @@ if _backend not in _sys.path:
     _sys.path.insert(0, _backend)
 from rat_settings import with_overrides
 db_cred = with_overrides(path_db_cnf, db_cred)
+
+# name of this server (config_sources.ini "job_server", or RAT_JOB_SERVER): the service status is kept per server
+try:
+    with open(currentdir / ".." / "config" / "config_sources.ini", encoding="utf-8") as f:
+        _sources = with_overrides(currentdir / ".." / "config" / "config_sources.ini", json.load(f))
+    job_server = str(_sources.get("job_server") or "")
+except (OSError, ValueError):
+    job_server = os.environ.get("RAT_JOB_SERVER", "")
+job_server = job_server or __import__("socket").gethostname()
 
 database = db_cred["database"]
 user = db_cred["user"]
@@ -322,3 +332,33 @@ def clear_keyword_ideas(keyword_id):
     cur.execute("DELETE FROM qs_keyword_idea WHERE qs_keyword_id = %s;", (keyword_id,))
     conn.commit()
     conn.close()
+
+
+def report_service_status(service, ok, detail, every_minutes=10):
+    """
+    Tells the frontend whether a service of this backend server works (table service_status, migration 0030),
+    e.g. ("query_sampler", True, "Google Ads access is set up"). Called every 20 seconds, it writes only when
+    the state changed or the last report is older than every_minutes. A database without the table (frontend
+    not updated yet) is no error.
+    """
+    sql = """
+        INSERT INTO service_status (service, server, ok, detail, updated_at)
+        VALUES (%s, %s, %s, %s, (now() at time zone 'utc'))
+        ON CONFLICT (service, server) DO UPDATE
+           SET ok = EXCLUDED.ok, detail = EXCLUDED.detail, updated_at = EXCLUDED.updated_at
+         WHERE service_status.ok IS DISTINCT FROM EXCLUDED.ok
+            OR service_status.detail IS DISTINCT FROM EXCLUDED.detail
+            OR service_status.updated_at < (now() at time zone 'utc') - make_interval(mins => %s)
+    """
+    try:
+        conn = psycopg2.connect(database=database, user=user, password=password, host=host, port=port)
+        try:
+            with conn, conn.cursor() as cur:
+                cur.execute(sql, (service, job_server[:120], bool(ok), str(detail)[:1000], int(every_minutes)))
+        finally:
+            conn.close()
+    except Exception as exc:
+        if getattr(exc, 'pgcode', None) == '42P01':      # undefined_table: frontend not migrated yet
+            return
+        raise
+

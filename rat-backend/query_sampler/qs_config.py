@@ -94,6 +94,22 @@ def google_ads_config():
     return config
 
 
+def readiness():
+    """
+    (ok, detail): whether the Google Ads access is set up (query_sampler/.env, or the older google-ads.yaml),
+    without asking Google. The frontend offers query sampler studies only while a backend reports ok
+    (db.report_service_status, table service_status).
+    """
+    try:
+        get_customer_id()
+    except QuerySamplerConfigError as exc:
+        return False, str(exc)
+    if google_ads_config() is None and not os.path.exists(LEGACY_YAML):
+        missing = [env for env in CREDENTIAL_KEYS.values() if not _get(env)]
+        return False, "Google Ads credentials are missing: " + ", ".join(missing)
+    return True, "Google Ads access is set up"
+
+
 def _oauth_error_detail(exc):
     """Short reason from a google.auth RefreshError, e.g. 'invalid_grant: Bad Request'."""
     return str(exc.args[0]) if getattr(exc, "args", None) else str(exc)

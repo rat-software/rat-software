@@ -53,6 +53,9 @@ class Config(object):
     GOOGLE_SERVICE_ACCOUNT_FILE = _env('GOOGLE_SERVICE_ACCOUNT_FILE', 'google-service-account.json')
     # Name of that Google Sheet (it must be shared with the service account's e-mail address as editor)
     RAT_ANALYTICS_SHEET = _env('RAT_ANALYTICS_SHEET', 'RAT Analytics Dashboard')
+    # Query sampler studies: "auto" = offered while a backend reports Google Ads access (app/utils/services.py),
+    # "on" = always, "off" = never
+    QUERY_SAMPLER = _env('QUERY_SAMPLER', 'auto')
     # Assessment: an assigned query / item that is still open after this many hours no longer counts
     # when items are balanced between participants (drop-outs do not block it); see app/utils/assignment.py
     ASSESSMENT_HOLD_HOURS = float(_env('ASSESSMENT_HOLD_HOURS', 3))

@@ -239,8 +239,10 @@ Questions and problems: https://github.com/rat-software/rat-software/issues
 
 The query sampler suggests search queries: from a few seed words it gets keyword ideas with their monthly
 search volume from the Google Ads Keyword Planner. It needs access to the Google Ads API. Without it RAT works
-as usual; only the query sampler studies stay waiting. Getting access takes a few days (Google checks the
-application), the technical part about an hour:
+as usual and does not offer the query sampler: the backend reports every few minutes whether the access is set
+up, and the menu entry, the dashboard card and the hints appear only then (`docker/rat check` shows the state;
+`QUERY_SAMPLER=on` or `off` in `docker/web.env` overrides it). Getting access takes a few days (Google checks
+the application), the technical part about an hour:
 
 1. **Google Ads manager account** (https://ads.google.com/home/tools/manager-accounts/) and, under it, a normal
    Google Ads account. No ads need to run.
@@ -262,8 +264,9 @@ application), the technical part about an hour:
 5. **On the backend server:** fill in `docker/query_sampler.env` (created by `docker/rat setup`): the account
    id (`GOOGLE_ADS_CUSTOMER_ID`; the manager account's id in `GOOGLE_ADS_LOGIN_CUSTOMER_ID`), developer token,
    client id and secret from the JSON file, refresh token. Then `docker/rat restart`.
-6. **Try it:** create a query sampler study with one seed word. After a minute it has keyword ideas; if not,
-   `docker/rat logs backend` names the missing or wrong setting.
+6. **Try it:** within a minute the menu shows "New Query Sampler". Create a query sampler study with one seed
+   word; after a minute it has keyword ideas. If not: `/query_sampler/new` shows super admins what is missing,
+   and `docker/rat logs backend` names a wrong setting.
 
 The file holds secrets: it is not in Git (`chmod 600`); keep a copy in your password manager.
 

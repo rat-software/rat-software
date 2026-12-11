@@ -109,4 +109,6 @@ def example_study_for_new_account(user):
 
 
 def assistant_page():
-    return render_template('studies/assistant.html', steps=study_setup.STEPS, title='Set up a new study')
+    from ..utils.services import query_sampler_available
+    steps = study_setup.STEPS if query_sampler_available() else study_setup.steps_without_sampler()
+    return render_template('studies/assistant.html', steps=steps, title='Set up a new study')

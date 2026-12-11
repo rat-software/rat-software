@@ -88,6 +88,16 @@ STEPS = [
      ]},
 ]
 
+def steps_without_sampler():
+    """STEPS without the answer "I need search queries first": this RAT has no query sampler
+    (app/utils/services.py)."""
+    import copy
+    steps = copy.deepcopy(STEPS)
+    for step in steps:
+        step['options'] = [o for o in step.get('options', []) if o.get('value') != 'sampler']
+    return steps
+
+
 # --- what the answers set up ----------------------------------------------------------------------------------
 RELEVANCE = ('How relevant is this result to the search query?', 'likert_scale',
              [('0', 'Not relevant'), ('1', 'Somewhat relevant'), ('2', 'Relevant'), ('3', 'Highly relevant')])

@@ -644,6 +644,42 @@ class TestResetHangingQsJobs(unittest.TestCase):
         self.conn.commit.assert_called_once()
         self.conn.close.assert_called_once()
 
+class TestReportServiceStatus(unittest.TestCase):
+    """report_service_status(): one upsert into service_status (migration 0030) that writes only on a change
+    or after every_minutes; a database without the table (frontend not updated yet) is no error."""
+
+    def setUp(self):
+        self.conn, self.cur = _mock_conn()
+        self.conn.__enter__ = MagicMock(return_value=self.conn)
+        self.conn.__exit__ = MagicMock(return_value=False)
+        self.cur.__enter__ = MagicMock(return_value=self.cur)
+        self.cur.__exit__ = MagicMock(return_value=False)
+
+    def test_one_upsert_per_server(self):
+        with patch.object(qs_db.psycopg2, 'connect', return_value=self.conn), \
+             patch.object(qs_db, 'job_server', 'backend-2'):
+            qs_db.report_service_status('query_sampler', False, 'missing: X')
+        sql, params = self.cur.execute.call_args[0]
+        self.assertIn('INSERT INTO service_status', sql)
+        self.assertIn('ON CONFLICT (service, server) DO UPDATE', sql)
+        self.assertIn('IS DISTINCT FROM', sql)               # no write while nothing changed
+        self.assertEqual(params, ('query_sampler', 'backend-2', False, 'missing: X', 10))
+        self.conn.close.assert_called_once()
+
+    def test_a_missing_table_is_no_error(self):
+        err = Exception('relation "service_status" does not exist')
+        err.pgcode = '42P01'
+        self.cur.execute.side_effect = err
+        with patch.object(qs_db.psycopg2, 'connect', return_value=self.conn):
+            qs_db.report_service_status('query_sampler', True, 'ok')   # no exception
+
+    def test_other_database_errors_are_raised(self):
+        self.cur.execute.side_effect = Exception('connection lost')
+        with patch.object(qs_db.psycopg2, 'connect', return_value=self.conn):
+            with self.assertRaises(Exception):
+                qs_db.report_service_status('query_sampler', True, 'ok')
+
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -137,6 +137,7 @@
     <div id="study-setup-area" class="{{ 'collapse' if running }}">
 
     {% if current_user.show_guidance and not (results or results_ai or results_chatbot or results_serp or ai_source_count or results_image) %}
+    {% if query_sampler_available() %}
     <div class="alert alert-info border-info d-flex align-items-center mb-4 shadow-sm">
       <i class="fa-solid fa-lightbulb fs-3 me-3 text-info"></i>
       <div>
@@ -148,6 +149,7 @@
         </span>
       </div>
     </div>
+    {% endif %}
     {% endif %}
 
     <div class="card mb-4" id="data-collection-card">

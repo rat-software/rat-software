@@ -74,6 +74,7 @@ def _make_db_stub(keywords=None, status_0=None, status_2=None):
 
     db.get_keyword_status      = MagicMock(side_effect=_status_side_effect)
     db.update_keyword_status   = MagicMock()
+    db.report_service_status   = MagicMock()
     db.insert_keyword_idea     = MagicMock()
     for fn in _DB_FUNCTIONS[4:]:          # remaining functions – unused in tests
         setattr(db, fn, MagicMock())
@@ -424,6 +425,7 @@ def _run_as_script(db_stub, create_client):
     qs.create_google_ads_client = create_client
     qs.QuerySamplerConfigError = _ConfigError
     qs.QuerySamplerConnectionError = _ConnectionError
+    qs.readiness = MagicMock(return_value=(True, 'Google Ads access is set up'))
     sys.modules['db'] = db_stub
     spec = importlib.util.spec_from_file_location('__main__', _GK_PATH)
     mod  = importlib.util.module_from_spec(spec)
@@ -438,6 +440,17 @@ class TestScriptRun(unittest.TestCase):
         create = MagicMock()
         _run_as_script(_make_db_stub(keywords=[]), create)
         create.assert_not_called()
+
+    def test_every_run_reports_whether_the_query_sampler_is_set_up(self):
+        # the frontend offers query sampler studies only while a backend reports it ready (service_status)
+        db = _make_db_stub(keywords=[])
+        _run_as_script(db, MagicMock())
+        db.report_service_status.assert_called_once_with('query_sampler', True, 'Google Ads access is set up')
+
+    def test_a_failing_status_report_does_not_stop_the_query_sampler(self):
+        db = _make_db_stub(keywords=[])
+        db.report_service_status.side_effect = RuntimeError('database gone')
+        _run_as_script(db, MagicMock())             # no exception
 
     def test_unreachable_google_leaves_keywords_unclaimed(self):
         db = _make_db_stub(keywords=[_make_keyword()], status_0={'id': 10})

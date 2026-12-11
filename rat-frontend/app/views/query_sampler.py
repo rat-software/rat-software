@@ -22,6 +22,9 @@ from ..models import (Qs_Study, Qs_Keyword, Qs_Keyword_Idea,
                         Qs_Language_Code, Qs_Geotarget, User)
 from ..forms import QuerySamplerWizardForm, ConfirmationForm, EditQsStudyForm
 
+from ..utils.access import is_super_admin
+from ..utils.services import query_sampler_available, query_sampler_state
+
 from io import BytesIO, StringIO
 import csv
 from sqlalchemy import desc
@@ -114,6 +117,14 @@ def preview_qs_query_csv():
         return jsonify({'success': False, 'message': f'Error processing file: {str(e)}'}), 500
 
 
+def _not_available():
+    """The query sampler is not set up on this RAT (app/utils/services.py): say so instead of a form whose
+    studies would wait forever. Super admins see why and where the setup is described."""
+    detail = query_sampler_state()[1] if is_super_admin() else None
+    return render_template('query_sampler/not_available.html', detail=detail,
+                           title='Query Sampler not available'), 503
+
+
 @app.route('/query_sampler/new', methods=['GET', 'POST'])
 @login_required
 def new_qs_study_wizard():
@@ -130,6 +141,8 @@ def new_qs_study_wizard():
     Returns:
         Response: Forwarding routing instructions or the base wizard configuration interface.
     """
+    if not query_sampler_available():
+        return _not_available()
     form = QuerySamplerWizardForm()
 
     # Populate dropdown lists dynamically from reference databases
@@ -237,6 +250,8 @@ def create_new_qs_study():
     Returns:
         Response: Redirect instruction forward onto the setup presentation screen.
     """
+    if not query_sampler_available():
+        return _not_available()
     data_json_str = request.form.get('data')
 
     if not data_json_str:

@@ -899,6 +899,21 @@ class ExportJob(db.Model):
     user = db.relationship('User')
 
 
+class ServiceStatus(db.Model):
+    """
+    State of a backend service per server, written by the backend (migration 0030), e.g. whether the query
+    sampler is set up. updated_at is UTC; app/utils/services.py reads it.
+    """
+    __tablename__ = 'service_status'
+    __table_args__ = {'extend_existing': True}
+
+    service = db.Column(db.String(50), primary_key=True)
+    server = db.Column(db.String(120), primary_key=True)
+    ok = db.Column(db.Boolean, nullable=False, default=False)
+    detail = db.Column(db.Text)
+    updated_at = db.Column(db.DateTime, nullable=False)
+
+
 class LogEntry(db.Model):
     """
     One line of the central log of all RAT processes on all servers (rat-backend/rat_logging.py,
