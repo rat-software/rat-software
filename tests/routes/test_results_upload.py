@@ -44,7 +44,7 @@ def fake_import(monkeypatch):
     import app.views.study as study_view
     calls = []
 
-    def fake(study_id, path):
+    def fake(study_id, path, wave=None, progress=None):
         calls.append(os.path.basename(path))
         return ('bad' not in path), ('Import complete: 10 organic' if 'bad' not in path else 'rat_results.csv not found in ZIP')
     monkeypatch.setattr(study_view, 'process_upload_file', fake)
@@ -204,3 +204,59 @@ def test_pages_use_the_sequential_upload(app):
     for name in ('study.html', 'preview_import.html', 'recapture.html'):
         assert '{% include "studies/_sequential_upload.html" %}' in read(name)
     assert 'multiple=True' in read('study.html')
+
+
+# ---- progress of the import (the import page asks every second how many rows are done) ----
+
+def test_the_import_reports_its_rows(app, auth_client, study_id):
+    import app.views.study as study_view
+    seen = []
+    import tempfile
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, 'part01.zip')
+        with open(path, 'wb') as f:
+            f.write(part_zip([row(1, 1), row(1, 2), row(1, 3)]))
+        with app.app_context():
+            ok, message = study_view.process_upload_file(study_id, path, progress=lambda d, t: seen.append((d, t)))
+    assert ok, message
+    assert seen[0] == (0, 3) and seen[-1] == (3, 3)
+    assert [d for d, _ in seen] == sorted(d for d, _ in seen)
+
+
+def test_the_progress_of_a_file_can_be_asked(app, auth_client, study_id, uploads, monkeypatch):
+    import app.views.study as study_view
+    asked = {}
+
+    def slow_import(sid, path, wave=None, progress=None):
+        progress(0, 400)
+        progress(150, 400)              # within half a second of the first call: not written
+        progress(400, 400)              # the end is always written
+        asked['end'] = auth_client.get(f'/study/{study_id}/import_progress?file={os.path.basename(path)}').get_json()
+        return True, 'Import complete: 400 organic results imported.'
+    monkeypatch.setattr(study_view, 'process_upload_file', slow_import)
+
+    batch = auth_client.post(f'/study/{study_id}/upload_results', headers=FETCH, content_type='multipart/form-data',
+                             data={'results_file': (io.BytesIO(part_zip([row(1, 1)])), 'part01.zip')}).get_json()['batch']
+    stored = '01_part01.zip'
+    # before the import: nothing known yet
+    assert auth_client.get(f'/study/{study_id}/import_progress?file={stored}').get_json() == {'done': 0, 'total': 0}
+    res = auth_client.post(f'/study/{study_id}/confirm_upload', headers=FETCH, data={'filename': batch, 'file': stored}).get_json()
+    assert res['ok']
+    assert asked['end'] == {'done': 400, 'total': 400}
+    # the progress folder is not a file of the batch
+    assert study_view._batch_files(batch) == []
+    # names from the browser cannot leave the batch folder
+    assert auth_client.get(f'/study/{study_id}/import_progress?file=../../etc/passwd').get_json() == {'done': 0, 'total': 0}
+
+
+def test_the_progress_needs_the_batch_of_this_session(app, auth_client, study_id):
+    assert auth_client.get(f'/study/{study_id}/import_progress?file=01_x.zip').get_json() == {'done': 0, 'total': 0}
+    assert app.test_client().get(f'/study/{study_id}/import_progress?file=01_x.zip').status_code in (302, 401)  # not logged in
+
+
+def test_the_import_page_shows_rows_for_one_file_too(app, auth_client, study_id, uploads):
+    r = auth_client.post(f'/study/{study_id}/upload_results', content_type='multipart/form-data',
+                         data={'results_file': (io.BytesIO(part_zip([row(1, 1)])), 'part01.zip')})
+    page = auth_client.get(r.headers['Location']).get_data(as_text=True)
+    assert f'/study/{study_id}/import_progress' in page
+    assert 'files.length < 2' not in page          # before, only several files had a progress bar

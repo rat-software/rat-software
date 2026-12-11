@@ -129,18 +129,38 @@
 {% include "studies/_sequential_upload.html" %}
 <script>
   (function () {
+    // The import runs file by file with a progress bar; the page asks every second how many rows are done.
     var form = document.getElementById('confirmImportForm');
     var files = {{ files|tojson }};
-    if (!form || files.length < 2 || !window.XMLHttpRequest) return;   // one file: normal confirmation
+    if (!form || !files.length || !window.XMLHttpRequest || !window.fetch) return;   // without: normal confirmation
+    var progressUrl = {{ url_for('study_import_progress', id=study.id)|tojson }};
     form.addEventListener('submit', async function (ev) {
       ev.preventDefault();
       var box = document.getElementById('confirmImportProgress');
       var batch = {{ batch|tojson }}, results = [];
       ratLock(form, true);
       for (var i = 0; i < files.length; i++) {
-        ratShowProgress(box, 'Importing file ' + (i + 1) + ' of ' + files.length + ': ' + files[i][1] + ' ...', i / files.length);
+        var label = files.length > 1 ? 'Importing file ' + (i + 1) + ' of ' + files.length + ': ' + files[i][1] : 'Importing';
+        ratShowProgress(box, label + ' ... reading the file', i / files.length);
+        var stored = files[i][0], running = true;
+        var poll = (async function (index, label) {
+          while (running) {
+            await new Promise(function (r) { setTimeout(r, 1000); });
+            if (!running) break;
+            try {
+              var p = await (await fetch(progressUrl + '?file=' + encodeURIComponent(stored), { credentials: 'same-origin' })).json();
+              if (running && p.total > 0) {
+                var text = p.done >= p.total ? label + ' ... saving'
+                  : label + ': ' + p.done.toLocaleString('en') + ' of ' + p.total.toLocaleString('en') + ' rows';
+                ratShowProgress(box, text, (index + p.done / p.total) / files.length);
+              }
+            } catch (e) { /* the next poll tries again */ }
+          }
+        })(i, label);
         var chosen = document.querySelector('input[name="wave"]:checked');
-        var res = await ratPostOne(form.action, Object.assign({ filename: batch, file: files[i][0] }, chosen ? { wave: chosen.value } : {}));
+        var res = await ratPostOne(form.action, Object.assign({ filename: batch, file: stored }, chosen ? { wave: chosen.value } : {}));
+        running = false;
+        await poll;
         if (res.redirect && !res.ok && !res.message) { ratLock(form, false); window.location.href = res.redirect; return; }
         results.push({ name: files[i][1], ok: !!res.ok, message: res.message || res.error || 'error' });
       }

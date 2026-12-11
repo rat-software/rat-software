@@ -253,11 +253,13 @@ def web_address(value):
     return url if '.' in host else ""
 
 
-def process_upload_file(study_id, filepath, wave=None):
+def process_upload_file(study_id, filepath, wave=None, progress=None):
     """
     Imports one results file into a study, into wave ``wave`` (default: the current wave, see utils/waves.py).
     What is already in that wave is not imported twice (organic results by search query, engine and rank,
     AI answers by search query and engine, ...); other waves are not looked at.
+    ``progress(done, total)``, if given, is called with the number of rows done (for the progress bar of the
+    import page).
     """
     study = Study.query.get(study_id)
     if not study: return False, "Study not found"
@@ -311,7 +313,10 @@ def process_upload_file(study_id, filepath, wave=None):
         segments_added = 0
         images_added = 0
 
-        for index, row in df.iterrows():
+        total_rows = len(df)
+        for done_rows, (index, row) in enumerate(df.iterrows()):
+            if progress:
+                progress(done_rows, total_rows)
             img_fn = row['screenshot_file'] if 'screenshot_file' in df.columns and pd.notna(row['screenshot_file']) else None
             html_fn = row['html_file'] if 'html_file' in df.columns and pd.notna(row['html_file']) else None
 
@@ -528,6 +533,8 @@ def process_upload_file(study_id, filepath, wave=None):
                                          result_type_text='chatbot', engine_text=engine_str, wave=wave_no))
             chatbot_added += 1
 
+        if progress:
+            progress(total_rows, total_rows)
         db.session.commit()
         hint = None
         if zip_ref:
@@ -710,6 +717,31 @@ def _original_name(stored):
     return stored.split('_', 1)[1] if '_' in stored else stored
 
 
+def _progress_file(batch, stored):
+    """Where the import of one file of a batch notes how far it is (in a sub folder: not a file of the batch)."""
+    return os.path.join(_batch_dir(batch), '.progress', secure_filename(stored) + '.json')
+
+
+def _progress_writer(batch, stored, every=0.5):
+    """progress(done, total) for process_upload_file: writes the numbers at most every ``every`` seconds."""
+    path = _progress_file(batch, stored)
+    last = [0.0]
+
+    def report(done, total):
+        now = time.time()
+        if done < total and now - last[0] < every:
+            return
+        last[0] = now
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path + '.tmp', 'w') as f:
+                json.dump({'done': int(done), 'total': int(total)}, f)
+            os.replace(path + '.tmp', path)
+        except OSError:
+            pass            # only the progress bar misses a step
+    return report
+
+
 def _remove_old_batches(max_age_hours=24):
     """Batches that were uploaded but never confirmed (preview left with Cancel)."""
     import shutil
@@ -881,7 +913,8 @@ def confirm_study_upload(id):
 
     def import_file(stored):
         path = os.path.join(_batch_dir(batch), stored)
-        success, message = process_upload_file(id, path, wave) if wave else process_upload_file(id, path)
+        report = _progress_writer(batch, stored)
+        success, message = process_upload_file(id, path, wave, progress=report)
         try:
             os.remove(path)
         except OSError:
@@ -932,6 +965,23 @@ def confirm_study_upload(id):
         results.append((_original_name(stored), success, message))
     finish(results)
     return redirect(url_for('study', id=id))
+
+
+@app.route('/study/<id>/import_progress')
+@login_required
+@study_access_required()
+def study_import_progress(id):
+    """How far the import of one file of the pending batch is (polled by the import page every second)."""
+    batch = _pending_batch(id)
+    stored = request.args.get('file') or ''
+    if not batch or not stored:
+        return jsonify({'done': 0, 'total': 0})
+    try:
+        with open(_progress_file(batch, stored)) as f:
+            data = json.load(f)
+        return jsonify({'done': int(data.get('done', 0)), 'total': int(data.get('total', 0))})
+    except (OSError, ValueError, TypeError, AttributeError):
+        return jsonify({'done': 0, 'total': 0})          # not started yet (the file is still being read)
 
 
 @app.route('/study/preview_csv', methods=['POST'])

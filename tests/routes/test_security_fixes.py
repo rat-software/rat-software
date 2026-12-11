@@ -80,7 +80,7 @@ class TestUploadConfirmation:
         os.makedirs(uploads)
         monkeypatch.setattr(study_view, 'UPLOAD_FOLDER', str(uploads))
         calls = []
-        monkeypatch.setattr(study_view, 'process_upload_file', lambda sid, path: (calls.append(path), (True, 'ok'))[1])
+        monkeypatch.setattr(study_view, 'process_upload_file', lambda sid, path, wave=None, progress=None: (calls.append(path), (True, 'ok'))[1])
         csv = b'query,engine,country,lang,page,type,rank,title,url,snippet\nq,Google,DE,de,1,organic,1,t,https://e.org,s\n'
         r = auth_client.post(f'/study/{study_id}/upload_results',
                              data={'results_file': (io.BytesIO(csv), 'results.csv')}, content_type='multipart/form-data')
