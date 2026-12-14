@@ -281,10 +281,10 @@ class TestGetAffiliateNetwork(unittest.TestCase):
 # resolve_redirects / match_redirect_chain
 # ─────────────────────────────────────────────────────────────────────────────
 
-def _response(url, status_code=200, history=()):
-    """A requests response for url, reached via the redirect responses of the URLs in history."""
-    response = MagicMock(url=url, status_code=status_code)
-    response.history = [MagicMock(url=step) for step in history]
+def _response(status_code=200, location=None):
+    """A streamed requests response; redirects carry a Location header."""
+    response = MagicMock(status_code=status_code)
+    response.headers = {'location': location} if location is not None else {}
     response.__enter__.return_value = response
     return response
 
@@ -297,65 +297,101 @@ class TestResolveRedirects(unittest.TestCase):
     def tearDown(self):
         LinkExtractor.resolve_redirects.cache_clear()
 
-    def _resolve(self, link, head, get=None):
-        with patch.object(LinkExtractor.requests, 'head', **head) as mock_head, \
-                patch.object(LinkExtractor.requests, 'get', **(get or {})) as mock_get:
-            return LinkExtractor.resolve_redirects(link), mock_head, mock_get
+    def _resolve(self, link, responses):
+        """
+        Run resolve_redirects() with requests.get patched.
 
-    def test_redirect_chain_of_head_request(self):
+        Args:
+            responses (dict): Maps URLs to a response or an exception; other URLs answer 200.
+        """
+        def get(url, **kwargs):
+            answer = responses.get(url, _response())
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        with patch.object(LinkExtractor.requests, 'get', side_effect=get) as mock_get, \
+                patch.object(LinkExtractor.requests, 'head') as mock_head:
+            chain = LinkExtractor.resolve_redirects(link)
+        mock_head.assert_not_called()
+        return chain, mock_get
+
+    def test_redirects_are_followed_step_by_step_with_get(self):
         link = 'https://blog.example/camperdays'
         awin = 'https://www.awin1.com/cread.php?awinmid=52889&awinaffid=393079'
         shop = 'https://www.camperdays.de/?nsctrid=v01'
-        chain, mock_head, mock_get = self._resolve(
-            link, head={'return_value': _response(shop, history=[link, awin])})
+        chain, mock_get = self._resolve(link, {link: _response(307, awin), awin: _response(302, shop)})
         self.assertEqual(chain, (link, awin, shop))
-        mock_head.assert_called_once_with(link, allow_redirects=True, timeout=1)
-        mock_get.assert_not_called()
+        self.assertEqual([c.args[0] for c in mock_get.call_args_list], [link, awin, shop])
+        for c in mock_get.call_args_list:
+            self.assertEqual(c.kwargs, {'allow_redirects': False, 'timeout': 1, 'stream': True})
+
+    def test_all_redirect_status_codes(self):
+        for status in (301, 302, 303, 307, 308):
+            with self.subTest(status=status):
+                LinkExtractor.resolve_redirects.cache_clear()
+                chain, _ = self._resolve('https://short.example/a',
+                                         {'https://short.example/a': _response(status, 'https://target.example/')})
+                self.assertEqual(chain, ('https://short.example/a', 'https://target.example/'))
 
     def test_link_without_redirect(self):
-        chain, _, _ = self._resolve('https://short.example/a',
-                                    head={'return_value': _response('https://short.example/a')})
+        for response in (_response(200), _response(404), _response(403), _response(304, 'https://x.example/'),
+                         _response(302)):
+            with self.subTest(status=response.status_code, headers=response.headers):
+                LinkExtractor.resolve_redirects.cache_clear()
+                chain, _ = self._resolve('https://short.example/a', {'https://short.example/a': response})
+                self.assertEqual(chain, ('https://short.example/a',))
+
+    def test_relative_location(self):
+        chain, _ = self._resolve('https://blog.example/go/shop',
+                                 {'https://blog.example/go/shop': _response(301, '/go/shop/')})
+        self.assertEqual(chain, ('https://blog.example/go/shop', 'https://blog.example/go/shop/'))
+
+    def test_utf8_location(self):
+        # requests decodes headers as Latin-1
+        location = 'https://shop.example/küche'.encode('utf8').decode('latin1')
+        chain, _ = self._resolve('https://short.example/a',
+                                 {'https://short.example/a': _response(302, location)})
+        self.assertEqual(chain[-1], 'https://shop.example/küche')
+
+    def test_timeout_keeps_steps_reached_so_far(self):
+        link = 'https://blog.example/camperdays'
+        awin = 'https://www.awin1.com/cread.php?awinmid=52889&awinaffid=393079'
+        nonstop = 'https://a.nonstoppartner.net/a/?i=click'
+        chain, _ = self._resolve(link, {
+            link: _response(307, awin),
+            awin: _response(302, nonstop),
+            nonstop: LinkExtractor.requests.Timeout('read timeout'),
+        })
+        self.assertEqual(chain, (link, awin, nonstop))
+        self.assertEqual(LinkExtractor.match_redirect_chain(chain), (awin, 'awin'))
+
+    def test_failed_first_request_returns_only_the_link(self):
+        error = LinkExtractor.requests.ConnectionError('refused')
+        chain, _ = self._resolve('https://short.example/a', {'https://short.example/a': error})
         self.assertEqual(chain, ('https://short.example/a',))
 
-    def test_get_fallback_when_head_is_not_answered(self):
-        # e.g. Pretty Links: HEAD gives 404, GET redirects with 307
-        link = 'https://kommwirmachendaseinfach.de/booking'
-        booking = 'https://www.booking.com/index.html?aid=888668'
-        for status in (404, 405):
-            with self.subTest(status=status):
-                LinkExtractor.resolve_redirects.cache_clear()
-                chain, _, mock_get = self._resolve(
-                    link, head={'return_value': _response(link, status)},
-                    get={'return_value': _response('https://www.booking.com/', history=[link, booking])})
-                self.assertEqual(chain, (link, booking, 'https://www.booking.com/'))
-                mock_get.assert_called_once_with(link, allow_redirects=True, timeout=1, stream=True)
+    def test_redirect_loop_stops(self):
+        a, b = 'https://a.example/', 'https://b.example/'
+        chain, mock_get = self._resolve(a, {a: _response(302, b), b: _response(302, a)})
+        self.assertEqual(chain, (a, b))
+        self.assertEqual(mock_get.call_count, 2)
 
-    def test_no_get_fallback_for_other_status_codes(self):
-        for status in (200, 403, 500):
-            with self.subTest(status=status):
-                LinkExtractor.resolve_redirects.cache_clear()
-                chain, _, mock_get = self._resolve(
-                    'https://short.example/a',
-                    head={'return_value': _response('https://target.example/', status,
-                                                    history=['https://short.example/a'])})
-                self.assertEqual(chain, ('https://short.example/a', 'https://target.example/'))
-                mock_get.assert_not_called()
-
-    def test_request_errors_return_only_the_link(self):
-        error = LinkExtractor.requests.RequestException('timeout')
-        chain, _, _ = self._resolve('https://short.example/a', head={'side_effect': error})
+    def test_redirect_to_app_link_stops(self):
+        chain, _ = self._resolve('https://short.example/a',
+                                 {'https://short.example/a': _response(302, 'itms-apps://apps.apple.com/app/id1')})
         self.assertEqual(chain, ('https://short.example/a',))
-        chain, _, _ = self._resolve('https://short.example/b',
-                                    head={'return_value': _response('https://short.example/b', 404)},
-                                    get={'side_effect': error})
-        self.assertEqual(chain, ('https://short.example/b',))
+
+    def test_number_of_redirects_is_limited(self):
+        responses = {f'https://r.example/{i}': _response(302, f'https://r.example/{i + 1}') for i in range(50)}
+        chain, mock_get = self._resolve('https://r.example/0', responses)
+        self.assertEqual(len(chain), LinkExtractor.MAX_REDIRECTS + 1)
+        self.assertEqual(mock_get.call_count, LinkExtractor.MAX_REDIRECTS)
 
     def test_result_is_cached(self):
-        with patch.object(LinkExtractor.requests, 'head',
-                          return_value=_response('https://target.example/')) as mock_head:
-            LinkExtractor.resolve_redirects('https://short.example/a')
-            LinkExtractor.resolve_redirects('https://short.example/a')
-        mock_head.assert_called_once()
+        chain, mock_get = self._resolve('https://short.example/a', {})
+        self.assertEqual(LinkExtractor.resolve_redirects('https://short.example/a'), chain)
+        mock_get.assert_called_once()
 
 
 class TestMatchRedirectChain(unittest.TestCase):

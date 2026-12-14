@@ -8,10 +8,15 @@ import re
 import requests
 from urllib.parse import urljoin, urlparse
 
-# Status codes after which a HEAD request is repeated as GET: some redirect plugins
-# (e.g. the WordPress plugin Pretty Links) answer HEAD with 404 and only redirect GET
-# requests, and servers without HEAD support answer 405
-HEAD_FALLBACK_STATUS = {404, 405}
+# Redirects are followed step by step with GET requests:
+# - GET instead of HEAD: some redirect plugins (e.g. the WordPress plugin Pretty Links) answer
+#   HEAD with 404 or let WordPress redirect to a similar article, and some servers do not support
+#   HEAD at all. With stream=True only the status and headers are read, not the page content.
+# - Step by step instead of allow_redirects=True: if a later step times out, the steps reached so
+#   far are kept (the affiliate network is often an intermediate step).
+REDIRECT_STATUS = {301, 302, 303, 307, 308}
+MAX_REDIRECTS = 10
+REQUEST_TIMEOUT = 1  # seconds per step (connect and read)
 
 @lru_cache(maxsize=8589934592)
 def resolve_redirects(link):
@@ -23,27 +28,40 @@ def resolve_redirects(link):
 
     Returns:
         tuple[str]: The URLs of the redirect chain, starting with the link and ending with the
-            final target, e.g. (blog.example/camperdays, awin1.com/cread.php?..., camperdays.de/?...).
-            Only (link,) if the link does not redirect or the request fails.
+            last URL reached, e.g. (blog.example/camperdays, awin1.com/cread.php?..., camperdays.de/?...).
+            Only (link,) if the link does not redirect or the first request fails.
     """
-    try:
-        response = requests.head(link, allow_redirects=True, timeout=1) #timeout verkürzen falls zu lange dauert
-        if response.status_code in HEAD_FALLBACK_STATUS:
-            # stream=True: only the headers are read, not the content of the target page
-            with requests.get(link, allow_redirects=True, timeout=1, stream=True) as response:
-                return _redirect_chain(link, response)
-        return _redirect_chain(link, response)
-    except requests.RequestException as e:
-        #print(f"Fehler beim Auflösen des Links {link}: {e}")
-        return (link,)
-
-def _redirect_chain(link, response):
-    """URLs of the link, its redirect steps (response.history) and the final target, without repeats."""
-    chain = []
-    for url in [link] + [step.url for step in response.history] + [response.url]:
-        if url and (not chain or chain[-1] != url):
-            chain.append(url)
+    chain = [link]
+    for _ in range(MAX_REDIRECTS):
+        location = _get_redirect_location(chain[-1])
+        if location is None:
+            break
+        # The Location header may be relative to the current URL
+        next_url = urljoin(chain[-1], location)
+        # Stop at app links (e.g. "itms-apps://") and redirect loops
+        if urlparse(next_url).scheme not in ('http', 'https') or next_url in chain:
+            break
+        chain.append(next_url)
     return tuple(chain)
+
+def _get_redirect_location(url):
+    """Location header of a redirect response for url, or None (no redirect or request failed)."""
+    try:
+        with requests.get(url, allow_redirects=False, timeout=REQUEST_TIMEOUT, stream=True) as response:
+            if response.status_code not in REDIRECT_STATUS:
+                return None
+            location = response.headers.get('location')
+    except requests.RequestException as e:
+        #print(f"Fehler beim Auflösen des Links {url}: {e}")
+        return None
+    if not location:
+        return None
+    # HTTP headers are decoded as Latin-1; non-ASCII Location headers are usually UTF-8
+    # (requests does the same when it follows redirects itself)
+    try:
+        return location.encode('latin1').decode('utf8')
+    except (UnicodeEncodeError, UnicodeDecodeError):
+        return location
 
 def match_redirect_chain(chain):
     """
