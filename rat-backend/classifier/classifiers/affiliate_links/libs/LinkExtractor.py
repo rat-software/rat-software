@@ -8,14 +8,62 @@ import re
 import requests
 from urllib.parse import urljoin, urlparse
 
+# Status codes after which a HEAD request is repeated as GET: some redirect plugins
+# (e.g. the WordPress plugin Pretty Links) answer HEAD with 404 and only redirect GET
+# requests, and servers without HEAD support answer 405
+HEAD_FALLBACK_STATUS = {404, 405}
+
 @lru_cache(maxsize=8589934592)
-def resolve_url(link):
+def resolve_redirects(link):
+    """
+    Follow a link through its redirects.
+
+    Args:
+        link (str): The absolute URL of the link.
+
+    Returns:
+        tuple[str]: The URLs of the redirect chain, starting with the link and ending with the
+            final target, e.g. (blog.example/camperdays, awin1.com/cread.php?..., camperdays.de/?...).
+            Only (link,) if the link does not redirect or the request fails.
+    """
     try:
         response = requests.head(link, allow_redirects=True, timeout=1) #timeout verkürzen falls zu lange dauert
-        return response.url
+        if response.status_code in HEAD_FALLBACK_STATUS:
+            # stream=True: only the headers are read, not the content of the target page
+            with requests.get(link, allow_redirects=True, timeout=1, stream=True) as response:
+                return _redirect_chain(link, response)
+        return _redirect_chain(link, response)
     except requests.RequestException as e:
         #print(f"Fehler beim Auflösen des Links {link}: {e}")
-        return link
+        return (link,)
+
+def _redirect_chain(link, response):
+    """URLs of the link, its redirect steps (response.history) and the final target, without repeats."""
+    chain = []
+    for url in [link] + [step.url for step in response.history] + [response.url]:
+        if url and (not chain or chain[-1] != url):
+            chain.append(url)
+    return tuple(chain)
+
+def match_redirect_chain(chain):
+    """
+    Find the affiliate network in a redirect chain.
+
+    The network often only appears in an intermediate step: e.g. a cloaked link redirects to
+    awin1.com/cread.php, which redirects to the shop without any affiliate parameter.
+
+    Args:
+        chain (tuple[str]): URLs of the redirect chain (see resolve_redirects).
+
+    Returns:
+        tuple: (url, network) of the first step that matches a network,
+            or (final target, None) if no step matches.
+    """
+    for url in chain:
+        network = get_affiliate_network(url)
+        if network is not None:
+            return url, network
+    return chain[-1], None
 
 # Network key for links marked rel="sponsored" that match no known affiliate network
 SPONSORED_UNKNOWN = "sponsored_unknown"
@@ -86,8 +134,8 @@ def extract_affiliate_links(html_content, page_url=None):
                                 or is_redirect_path_link(link, page_url or base_url)
                                 or (masked and is_same_site(link, page_url or base_url))):
             #print("resolving: "+ str(link))
-            link = resolve_url(link)  # follow link
-            network = get_affiliate_network(link)
+            # Follow the link and check every redirect step; the matching step is stored
+            link, network = match_redirect_chain(resolve_redirects(link))
 
         location = get_parent_tags(tag)
 

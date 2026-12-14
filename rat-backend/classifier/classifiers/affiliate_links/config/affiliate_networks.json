@@ -151,6 +151,24 @@
         ]
     },
     {
+        "key": "booking",
+        "name": "Booking.com Affiliate Partner Programme",
+        "pattern": "(?i)^https?://(?:[\\w-]+\\.)?booking\\.com(?:[/?#].*)?[?&]aid=(?!304142(?:\\D|$))\\d+",
+        "examples": [
+            "https://www.booking.com/index.html?aid=888668",
+            "https://www.booking.com/hotel/de/example.de.html?label=gen173nr&aid=1234567"
+        ]
+    },
+    {
+        "key": "getyourguide",
+        "name": "GetYourGuide Partner Program",
+        "pattern": "(?i)^https?://(?:[\\w-]+\\.)?getyourguide\\.[a-z]{2,3}(?:\\.[a-z]{2})?(?:[/?#].*)?[?&]partner_id=[\\w-]+",
+        "examples": [
+            "http://www.getyourguide.de/?partner_id=6V416PU",
+            "https://www.getyourguide.com/berlin-l17/?partner_id=ABC123&utm_medium=online_publisher"
+        ]
+    },
+    {
         "key": "affiliatefuture",
         "name": "Affiliate Future",
         "pattern": "(?i)^https?://scripts\\.affiliatefuture\\.com/AFClick\\.asp|[?&]affc=",

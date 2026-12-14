@@ -11,7 +11,8 @@ Covers: config consistency (every example link matches its own network),
         relative links), getTextLength(), and AffiliateLinks.get_indicators() /
         process_result().
 
-No test performs network requests: resolve_url() is always patched.
+No test performs network requests: resolve_redirects() is always patched, and its own
+tests patch requests.head / requests.get.
 """
 import base64
 import importlib.util
@@ -81,18 +82,23 @@ def _page(body: str) -> str:
 
 def _extract(html: str, page_url=_PAGE_URL, resolved=None):
     """
-    Run extract_affiliate_links() with resolve_url() patched.
+    Run extract_affiliate_links() with resolve_redirects() patched.
 
     Args:
-        resolved (dict): Maps links to their resolved target; links not in it
-            resolve to themselves (like an unreachable link).
+        resolved (dict): Maps links to their final target (str) or to their redirect
+            steps after the link (list, ending with the final target); links not in it
+            do not redirect (like an unreachable link).
 
     Returns:
-        tuple: (affiliate links, the resolve_url mock)
+        tuple: (affiliate links, the resolve_redirects mock)
     """
     resolved = resolved or {}
-    with patch.object(LinkExtractor, 'resolve_url',
-                      side_effect=lambda link: resolved.get(link, link)) as mock_resolve:
+
+    def chain(link):
+        steps = resolved.get(link, [])
+        return (link,) + tuple([steps] if isinstance(steps, str) else steps)
+
+    with patch.object(LinkExtractor, 'resolve_redirects', side_effect=chain) as mock_resolve:
         links = extract_affiliate_links(html, page_url)
     return links, mock_resolve
 
@@ -199,6 +205,11 @@ class TestGetAffiliateNetwork(unittest.TestCase):
             ('https://freiepresse.de/erfahrungen/go/n26-studentenkonto/checkingaccount', 'gl_operations'),
             ('https://www.blick.de/erfahrungen/go/comdirect/stocks', 'gl_operations'),
             ('https://www.blick.de/vergleich/go/hostinger/', 'gl_operations'),
+            ('https://www.booking.com/index.html?aid=888668', 'booking'),
+            ('https://secure.booking.com/book.html?hotel_id=1&aid=1234567', 'booking'),
+            ('http://www.getyourguide.de/?partner_id=6V416PU', 'getyourguide'),
+            ('https://www.getyourguide.com/berlin-l17/?cmp=x&partner_id=ABC123', 'getyourguide'),
+            ('https://www.getyourguide.co.uk/?partner_id=ABC123', 'getyourguide'),
             ('https://alnk.to/dAq9zai', 'avantlink'),
             ('https://classic.avantlink.com/click.php?shortened_url_id=dAq9zai', 'avantlink'),
             ('https://www.avantlink.com/click.php?tt=cl&mi=123', 'avantlink'),
@@ -245,8 +256,129 @@ class TestGetAffiliateNetwork(unittest.TestCase):
             'https://www.testberichte.de/testsieger/level3_camping_rucksaecke_869.html'))
         self.assertIsNone(get_affiliate_network('https://www.testberichte.de/d/datenschutz.html'))
 
+    def test_other_booking_and_getyourguide_links_are_not_detected(self):
+        for link in ('https://www.booking.com/hotel/de/example.de.html',
+                     # aid=304142 is the default aid of Booking.com itself (no partner)
+                     'https://www.booking.com/index.html?aid=304142',
+                     'https://www.booking.com/index.html?label=x&aid=304142&sid=1',
+                     'https://www.booking.com/index.html?said=888668',
+                     'https://booking.com.example.com/?aid=888668',
+                     'https://www.example.com/?aid=888668',
+                     'https://www.getyourguide.de/berlin-l17/',
+                     'https://www.getyourguide.de/?xpartner_id=ABC123',
+                     'https://getyourguide.de.example.com/?partner_id=ABC123'):
+            with self.subTest(link=link):
+                self.assertIsNone(get_affiliate_network(link))
+
+    def test_booking_aid_starting_with_default_aid_is_detected(self):
+        self.assertEqual(get_affiliate_network('https://www.booking.com/?aid=3041425'), 'booking')
+
     def test_sca_ref_must_be_a_query_parameter(self):
         self.assertIsNone(get_affiliate_network('https://www.example.com/?xsca_ref=1'))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# resolve_redirects / match_redirect_chain
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _response(url, status_code=200, history=()):
+    """A requests response for url, reached via the redirect responses of the URLs in history."""
+    response = MagicMock(url=url, status_code=status_code)
+    response.history = [MagicMock(url=step) for step in history]
+    response.__enter__.return_value = response
+    return response
+
+
+class TestResolveRedirects(unittest.TestCase):
+
+    def setUp(self):
+        LinkExtractor.resolve_redirects.cache_clear()
+
+    def tearDown(self):
+        LinkExtractor.resolve_redirects.cache_clear()
+
+    def _resolve(self, link, head, get=None):
+        with patch.object(LinkExtractor.requests, 'head', **head) as mock_head, \
+                patch.object(LinkExtractor.requests, 'get', **(get or {})) as mock_get:
+            return LinkExtractor.resolve_redirects(link), mock_head, mock_get
+
+    def test_redirect_chain_of_head_request(self):
+        link = 'https://blog.example/camperdays'
+        awin = 'https://www.awin1.com/cread.php?awinmid=52889&awinaffid=393079'
+        shop = 'https://www.camperdays.de/?nsctrid=v01'
+        chain, mock_head, mock_get = self._resolve(
+            link, head={'return_value': _response(shop, history=[link, awin])})
+        self.assertEqual(chain, (link, awin, shop))
+        mock_head.assert_called_once_with(link, allow_redirects=True, timeout=1)
+        mock_get.assert_not_called()
+
+    def test_link_without_redirect(self):
+        chain, _, _ = self._resolve('https://short.example/a',
+                                    head={'return_value': _response('https://short.example/a')})
+        self.assertEqual(chain, ('https://short.example/a',))
+
+    def test_get_fallback_when_head_is_not_answered(self):
+        # e.g. Pretty Links: HEAD gives 404, GET redirects with 307
+        link = 'https://kommwirmachendaseinfach.de/booking'
+        booking = 'https://www.booking.com/index.html?aid=888668'
+        for status in (404, 405):
+            with self.subTest(status=status):
+                LinkExtractor.resolve_redirects.cache_clear()
+                chain, _, mock_get = self._resolve(
+                    link, head={'return_value': _response(link, status)},
+                    get={'return_value': _response('https://www.booking.com/', history=[link, booking])})
+                self.assertEqual(chain, (link, booking, 'https://www.booking.com/'))
+                mock_get.assert_called_once_with(link, allow_redirects=True, timeout=1, stream=True)
+
+    def test_no_get_fallback_for_other_status_codes(self):
+        for status in (200, 403, 500):
+            with self.subTest(status=status):
+                LinkExtractor.resolve_redirects.cache_clear()
+                chain, _, mock_get = self._resolve(
+                    'https://short.example/a',
+                    head={'return_value': _response('https://target.example/', status,
+                                                    history=['https://short.example/a'])})
+                self.assertEqual(chain, ('https://short.example/a', 'https://target.example/'))
+                mock_get.assert_not_called()
+
+    def test_request_errors_return_only_the_link(self):
+        error = LinkExtractor.requests.RequestException('timeout')
+        chain, _, _ = self._resolve('https://short.example/a', head={'side_effect': error})
+        self.assertEqual(chain, ('https://short.example/a',))
+        chain, _, _ = self._resolve('https://short.example/b',
+                                    head={'return_value': _response('https://short.example/b', 404)},
+                                    get={'side_effect': error})
+        self.assertEqual(chain, ('https://short.example/b',))
+
+    def test_result_is_cached(self):
+        with patch.object(LinkExtractor.requests, 'head',
+                          return_value=_response('https://target.example/')) as mock_head:
+            LinkExtractor.resolve_redirects('https://short.example/a')
+            LinkExtractor.resolve_redirects('https://short.example/a')
+        mock_head.assert_called_once()
+
+
+class TestMatchRedirectChain(unittest.TestCase):
+
+    def test_network_in_intermediate_step(self):
+        awin = 'https://www.awin1.com/cread.php?awinmid=52889&awinaffid=393079'
+        chain = ('https://blog.example/camperdays', awin, 'https://www.camperdays.de/?nsctrid=v01')
+        self.assertEqual(LinkExtractor.match_redirect_chain(chain), (awin, 'awin'))
+
+    def test_first_matching_step_wins(self):
+        # The network the publisher used, not the one of a later step
+        skim = 'https://go.skimresources.com/?id=1X2&url=https%3A%2F%2Fshop.example'
+        awin = 'https://www.awin1.com/cread.php?awinmid=1&awinaffid=2'
+        self.assertEqual(LinkExtractor.match_redirect_chain(('https://blog.example/x', skim, awin)),
+                         (skim, 'skimlinks'))
+
+    def test_no_matching_step_gives_final_target(self):
+        chain = ('https://blog.example/x', 'https://shop.example/', 'https://shop.example/de/')
+        self.assertEqual(LinkExtractor.match_redirect_chain(chain), ('https://shop.example/de/', None))
+
+    def test_single_link(self):
+        self.assertEqual(LinkExtractor.match_redirect_chain(('https://shop.example/',)),
+                         ('https://shop.example/', None))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -328,6 +460,22 @@ class TestExtractAffiliateLinks(unittest.TestCase):
                 # The resolved target is stored, not the short link
                 self.assertEqual(links[0]['link'], 'https://www.amazon.de/dp/B0ABC?tag=mysite-21')
 
+    def test_network_in_intermediate_redirect_step_is_detected(self):
+        # e.g. Pretty Links "/camperdays" -> awin1.com/cread.php -> camperdays.de (no parameter left)
+        awin = 'https://www.awin1.com/cread.php?awinmid=52889&awinaffid=393079'
+        html = _page('<a rel="nofollow" href="https://short.example/camperdays">CamperDays</a>')
+        links, _ = _extract(html, resolved={
+            'https://short.example/camperdays': [awin, 'https://www.camperdays.de/?nsctrid=v01']})
+        # The matching step is stored, not the final target
+        self.assertEqual([(x['link'], x['network']) for x in links], [(awin, 'awin')])
+
+    def test_redirect_chain_without_network_stores_final_target(self):
+        html = _page('<main><a rel="sponsored" href="https://short.example/a">Shop</a></main>')
+        links, _ = _extract(html, resolved={
+            'https://short.example/a': ['https://shop.example/', 'https://shop.example/de/']})
+        self.assertEqual([(x['link'], x['network']) for x in links],
+                         [('https://shop.example/de/', SPONSORED_UNKNOWN)])
+
     def test_noopener_link_is_not_resolved(self):
         # noopener is a security attribute, e.g. on all internal review links of
         # thegamehaus.com/igaming; following those links found nothing
@@ -405,7 +553,7 @@ class TestExtractAffiliateLinks(unittest.TestCase):
         mock_resolve.assert_not_called()
 
     def test_unresolvable_nofollow_link_is_not_detected(self):
-        # resolve_url() returns the original link if the request fails
+        # resolve_redirects() returns only the original link if the request fails
         links, mock_resolve = _extract(_page('<a rel="nofollow" href="https://short.example/abc">Shop</a>'))
         mock_resolve.assert_called_once()
         self.assertEqual(links, [])
@@ -812,7 +960,7 @@ class TestAffiliateLinksClassifier(unittest.TestCase):
     def _indicators(self, html, **result):
         self.helper.decode_code.return_value = html
         result.setdefault('file_path', 'abc.zip')
-        with patch.object(LinkExtractor, 'resolve_url', side_effect=lambda link: link):
+        with patch.object(LinkExtractor, 'resolve_redirects', side_effect=lambda link: (link,)):
             return self.classifier.get_indicators(result, self.helper)
 
     def test_indicators_for_page_with_affiliate_links(self):
