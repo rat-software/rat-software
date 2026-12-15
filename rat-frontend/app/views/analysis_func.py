@@ -203,6 +203,42 @@ def get_evaluation_stats(study):
     return evaluation_stats
 
 
+# Classifier results that are not finished yet; they are shown as their own group
+IN_PROCESS_VALUE = 'in process'
+
+
+def group_affiliate_links_value(value):
+    """
+    Group a result of the affiliate links classifier for the analysis display.
+
+    The classifier stores the number of affiliate links found on a page (or "error").
+    For the analysis, only whether a page contains affiliate links matters.
+
+    Args:
+        value (str): The stored classifier result, e.g. "0", "3" or "error".
+
+    Returns:
+        str: "yes" (count > 0), "no" (count = 0), "in process" (not classified yet)
+            or "error" (failed classification or any other value).
+    """
+    val_str = str(value).strip() if value is not None else ''
+    if val_str.lower() == IN_PROCESS_VALUE:
+        return IN_PROCESS_VALUE
+    try:
+        count = int(val_str)
+    except ValueError:
+        return 'error'
+    if count < 0:
+        return 'error'
+    return 'yes' if count > 0 else 'no'
+
+
+# Classifiers whose results are grouped before they are counted: classifier name -> grouping function
+CLASSIFIER_VALUE_GROUPS = {
+    'affiliate_links': group_affiliate_links_value,
+}
+
+
 def get_classifier_stats(study, use_limit=True):
     """
     Groups classifier output trends, supporting standard classifiers and the multi-task LLM system.
@@ -332,7 +368,10 @@ def get_classifier_stats(study, use_limit=True):
 
             if stats_query:
                 task_key = classifier.display_name
+                group_value = CLASSIFIER_VALUE_GROUPS.get(classifier.name)
                 for src_type, val, count in stats_query:
+                    if group_value:
+                        val = group_value(val)
                     if task_key not in all_classifier_stats:
                         all_classifier_stats[task_key] = {'is_json': False, 'source_types': defaultdict(lambda: {'raw_stats': {}})}
                         

@@ -14,6 +14,7 @@ import sys
 import types
 import unittest
 from itertools import combinations
+import unittest.mock
 from unittest.mock import MagicMock
 
 # ── Mock Flask/SQLAlchemy package so the module loads without a running app ──
@@ -414,6 +415,78 @@ class TestEarlyReturns(unittest.TestCase):
     def test_classifier_stats_live_link_mode_returns_none(self):
         study = _MockStudy(classifier=['some'], live_link_mode=True)
         self.assertIsNone(get_classifier_stats(study))
+
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Affiliate links: grouping into yes / no / error
+# ─────────────────────────────────────────────────────────────────────────────
+
+group_affiliate_links_value = _mod.group_affiliate_links_value
+
+
+class TestGroupAffiliateLinksValue(unittest.TestCase):
+
+    def test_counts_above_zero_are_yes(self):
+        for value in ('1', '3', '120', ' 7 ', 5):
+            with self.subTest(value=value):
+                self.assertEqual(group_affiliate_links_value(value), 'yes')
+
+    def test_zero_is_no(self):
+        for value in ('0', ' 0', 0):
+            with self.subTest(value=value):
+                self.assertEqual(group_affiliate_links_value(value), 'no')
+
+    def test_errors_and_other_values_are_error(self):
+        for value in ('error', 'classifier_error', 'source_failed', '', None, '-1', '2.5', 'abc'):
+            with self.subTest(value=value):
+                self.assertEqual(group_affiliate_links_value(value), 'error')
+
+    def test_in_process_is_kept(self):
+        for value in ('in process', 'In Process'):
+            with self.subTest(value=value):
+                self.assertEqual(group_affiliate_links_value(value), 'in process')
+
+
+class _MockClassifier:
+    def __init__(self, name, display_name):
+        self.id = 7
+        self.name = name
+        self.display_name = display_name
+
+
+class TestClassifierStatsGrouping(unittest.TestCase):
+
+    def _stats(self, classifier, rows):
+        """Run get_classifier_stats() with the database query returning rows of (source type, value, count)."""
+        db = MagicMock()
+        query = db.session.query.return_value.select_from.return_value
+        for _ in range(5):
+            query = query.outerjoin.return_value
+        query.filter.return_value.group_by.return_value.all.return_value = rows
+        study = _MockStudy(classifier=[classifier])
+        with unittest.mock.patch.object(_mod, 'db', db), \
+                unittest.mock.patch.object(_mod, 'case', MagicMock()), \
+                unittest.mock.patch.object(_mod, 'func', MagicMock()), \
+                unittest.mock.patch.object(_mod, 'or_', MagicMock()):
+            return get_classifier_stats(study)
+
+    def test_affiliate_links_are_grouped_into_yes_no_error(self):
+        rows = [('Organic Results', '0', 40), ('Organic Results', '1', 5), ('Organic Results', '12', 3),
+                ('Organic Results', 'error', 2), ('Organic Results', 'source_failed', 1),
+                ('Organic Results', 'in process', 4), ('AI Sources', '0', 6), ('AI Sources', '2', 1)]
+        stats = self._stats(_MockClassifier('affiliate_links', 'Affiliate Links'), rows)
+        self.assertEqual(stats['Affiliate Links']['source_types'], {
+            'Organic Results': {'raw_stats': {'no': 40, 'yes': 8, 'error': 3, 'in process': 4}},
+            'AI Sources': {'raw_stats': {'no': 6, 'yes': 1}},
+        })
+        self.assertFalse(stats['Affiliate Links']['is_json'])
+
+    def test_other_classifiers_keep_their_values(self):
+        rows = [('Organic Results', '0', 40), ('Organic Results', '12', 3), ('Organic Results', 'error', 2)]
+        stats = self._stats(_MockClassifier('seo_score', 'SEO Score'), rows)
+        self.assertEqual(stats['SEO Score']['source_types'],
+                         {'Organic Results': {'raw_stats': {'0': 40, '12': 3, 'error': 2}}})
 
 
 if __name__ == '__main__':
